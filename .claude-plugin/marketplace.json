@@ -1,0 +1,15 @@
+{
+  "name": "jira-workflow-marketplace",
+  "owner": {
+    "name": "jira-workflow contributors",
+    "email": "user@example.com"
+  },
+  "plugins": [
+    {
+      "name": "jira-workflow",
+      "source": "./",
+      "description": "Full Jira lifecycle management with Agile/Scrum best practices — issue discovery, quality gates, sprint management, and scrum master ceremonies.",
+      "version": "0.1.0"
+    }
+  ]
+}
