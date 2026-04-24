@@ -1,0 +1,103 @@
+---
+name: Jira Issue Quality Check
+description: >
+  This skill should be used when the user asks to "check this issue's quality",
+  "does PROJ-XXXX meet DoR", "review the issue description", "is this ticket
+  ready to work on", "check if the issue is ready", "validate this Jira issue",
+  or "what's missing from PROJ-XXXX". Evaluates a Jira issue against the
+  Definition of Ready and surfaces gaps.
+version: 0.1.0
+---
+
+# Jira Issue Quality Check
+
+On-demand quality audit for a Jira issue. Evaluates all four Definition of
+Ready criteria and produces a structured gap report with actionable fixes.
+
+## Invocation
+
+```
+/jira-workflow:jira-quality PROJ-1234
+```
+
+If no issue key is provided, extract from the current branch name.
+
+## Workflow
+
+### Step 1 — Load Issue
+
+Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract all relevant fields:
+- `summary`, `description`, `assignee`, `status`
+- Story points: `customfield_10016`, `customfield_10028`, or `story_points`
+  (field name varies by Jira configuration — check both)
+- Epic link: `customfield_10014`, `customfield_10008`, or `parent`
+
+### Step 2 — Run Quality Agent
+
+Invoke the `jira-quality-checker` agent with the full issue JSON. The agent
+evaluates each DoR criterion and returns a structured report.
+
+### Step 3 — Display Gap Report
+
+Present results clearly:
+
+```
+PROJ-1234: Fix payment processor routing
+Status: In Progress | Assignee: jsmith | Sprint: Sprint 12
+
+DoR Checklist:
+  ✓ Description: present and non-empty
+  ✗ Acceptance criteria: no AC section found in description
+  ✓ Assignee: user@example.com
+  ✗ Story points: not set
+  ✓ Epic link: PROJ-800 (Platform Phase 1)
+
+2 gaps found.
+```
+
+### Step 4 — Offer Fixes
+
+For each gap, offer to fix it:
+
+**Missing AC:**
+Ask the user to describe the acceptance criteria, then draft and confirm
+before calling `mcp__claude_ai_Atlassian__editJiraIssue` to append the
+AC section to the description.
+
+**Missing story points:**
+Present the T-shirt scale picker:
+```
+"What's the estimated size of PROJ-1234?"
+○ XS (trivial, < 1 hour)
+○ S (half a day)
+○ M (1 day)
+○ L (2–3 days)
+○ XL (full sprint — consider splitting)
+```
+Map to Fibonacci and call `editJiraIssue` with the points field.
+
+**Missing assignee:**
+Ask who to assign. Look up the account ID with
+`mcp__claude_ai_Atlassian__lookupJiraAccountId` then call `editJiraIssue`.
+
+**Missing epic:**
+Ask which epic to link. Search with JQL:
+`project = DEMO AND issuetype = Epic AND status != Done`
+Present results as a picker.
+
+### Step 5 — Re-evaluate
+
+After fixes are applied, re-run the quality check and show the updated
+DoR status.
+
+## Stance Behavior
+
+The quality check output is the same regardless of `agile_stance`. The stance
+only affects whether gaps *block* workflows in `jira-start` — this skill
+always reports fully.
+
+## Reference Files
+
+- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Full DoR checklist
+- **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guidance
+- **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — AC format requirements

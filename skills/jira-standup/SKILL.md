@@ -1,0 +1,112 @@
+---
+name: Jira Standup Recap
+description: >
+  This skill should be used when the user asks for "my standup update",
+  "what did I work on yesterday", "generate a standup", "what should I say
+  at standup today", "summarize my sprint activity", or "standup".
+  Generates a Yesterday / Today / Blockers standup summary from Jira activity
+  and git history.
+version: 0.1.0
+---
+
+# Jira Standup Recap
+
+Generates a standup update in Yesterday / Today / Blockers format. Sources
+data from recent Jira activity and git commits on active branches. Filterable
+by issue, sprint, or date range.
+
+## Invocation
+
+```
+/jira-workflow:jira-standup
+/jira-workflow:jira-standup --sprint 12
+/jira-workflow:jira-standup PROJ-1234
+/jira-workflow:jira-standup --since yesterday
+```
+
+Arguments:
+- `--sprint N`: limit to a specific sprint
+- `PROJ-XXXX`: focus on a single issue
+- `--since <date>`: limit git log to commits after this date (default: yesterday)
+- `--all`: include all issues in the active sprint, not just assigned to me
+
+## Workflow
+
+### Step 1 — Gather Jira Activity
+
+Fetch issues assigned to the current user in the active sprint:
+```jql
+project = DEMO
+AND assignee = currentUser()
+AND sprint in openSprints()
+ORDER BY updated DESC
+```
+
+Call `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql`.
+
+If `--all` is set, remove the `assignee` filter.
+If a specific issue key was provided, fetch only that issue.
+
+### Step 2 — Gather Git Activity
+
+```bash
+git log --since="yesterday 00:00" --format="%h %s%n%b" --all
+```
+
+Grep for `Jira-Issue:` trailers to map commits to DEMO keys. Group commits
+by issue.
+
+### Step 3 — Build Standup
+
+Synthesize into the three-part format from
+`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:
+
+**Yesterday:**
+List issues with commits or Jira transitions from the previous working day.
+Format: `PROJ-XXXX — <summary>: <brief activity>`
+
+**Today:**
+List issues currently In Progress assigned to the user. If any are not
+yet In Progress but in the sprint, flag them as "planned to start."
+
+**Blockers:**
+Surface issues that:
+- Have been In Progress for > 2 days with no recent commits
+- Have unresolved linked issues blocking them
+- Have comments mentioning "blocked", "waiting on", "need help"
+
+### Step 4 — Display and Offer Options
+
+Present the standup and ask:
+```
+"What would you like to do with this?"
+
+○  Copy to clipboard (show as formatted text)
+○  Post to Jira as comments on each active issue
+○  Nothing — just show it
+```
+
+If posting to Jira, draft the comment for each issue and confirm before
+writing each one.
+
+## Format
+
+```
+**Yesterday**
+* PROJ-1234 — Fix payment processor handler: pushed PR #42, addressed review feedback
+* PROJ-891 — README fixes: merged
+
+**Today**
+* PROJ-1234 — Fix payment processor handler: addressing final review comments
+* PROJ-1050 — Starting investigation into queue polling timeout
+
+**Blockers**
+* None
+```
+
+## Reference Files
+
+- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Standup format,
+  velocity signals
+- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Commit trailer
+  format for git parsing

@@ -1,0 +1,118 @@
+---
+name: Jira Sprint Review
+description: >
+  This skill should be used when the user asks to "run the sprint review",
+  "how did the sprint go", "sprint retrospective", "what did we complete
+  this sprint", "sprint velocity", "sprint summary for DEMO", "what carried
+  over", or "end of sprint report". Summarizes sprint outcomes, calculates
+  velocity, flags carryover, and surfaces retrospective signals.
+version: 0.1.0
+---
+
+# Jira Sprint Review
+
+Generates a sprint review: completed vs. planned issues, velocity calculation,
+carryover analysis, and retrospective signals. Read-only — no Jira writes.
+
+## Invocation
+
+```
+/jira-workflow:jira-sprint-review
+/jira-workflow:jira-sprint-review --sprint 12
+/jira-workflow:jira-sprint-review --last
+```
+
+Arguments:
+- `--sprint N`: review a specific sprint by number
+- `--last`: review the most recently closed sprint (default if no active sprint)
+- No args: review the active sprint at its current state
+
+## Workflow
+
+### Step 1 — Fetch Sprint Issues
+
+Identify the target sprint. Fetch all issues:
+```jql
+project = DEMO AND sprint = "Sprint 12"
+ORDER BY status, priority
+```
+
+For each issue, collect: status, story points, assignee, type.
+
+### Step 2 — Calculate Metrics
+
+**Completed** (reached Done):
+```
+velocity = sum of story points for issues with status = Done
+```
+
+**Planned** (all issues that entered the sprint):
+```
+planned_points = sum of all story points in sprint
+```
+
+**Completion rate:**
+```
+completion_rate = velocity / planned_points × 100
+```
+
+**Carryover:**
+Issues not Done at sprint end → count and sum points.
+
+Display:
+
+```
+Sprint 12 Review (2026-04-14 – 2026-04-28)
+
+  Planned:     8 issues  |  42 pts
+  Completed:   6 issues  |  32 pts
+  Carryover:   2 issues  |  10 pts
+  Velocity:    32 pts (76% completion)
+
+  3-sprint avg velocity: 35 pts
+  Delta from avg: -3 pts (-9%)
+```
+
+### Step 3 — Issue Breakdown
+
+List all sprint issues grouped by status:
+
+```
+Done (6):
+  ✓ PROJ-1234  Fix payment processor handler         M (3)  jsmith
+  ✓ PROJ-891   README fixes                XS (1) jsmith
+  ...
+
+Carryover (2):
+  ⟳ PROJ-1050  Case polling timeout        S (2)  jsmith  [no commits in sprint]
+  ⟳ PROJ-1060  Nvidia note support         L (5)  jsmith  [partially complete]
+```
+
+### Step 4 — Retrospective Signals
+
+Evaluate patterns from
+`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:
+
+- **Overloaded sprint**: > 2 carryover items OR completion < 75% → flag
+- **Velocity drop**: > 20% below 3-sprint average → flag
+- **Backward transitions**: any issue that went Done → In Progress → flag
+- **No-commit issues**: In Progress issues with zero commits → flag as
+  potential scope creep or blocking issue
+- **Oversized stories**: any XL issue that didn't complete → suggest splitting
+
+Display flags as a bulleted list with specific issue keys.
+
+### Step 5 — Velocity History
+
+If 3+ closed sprints exist, show a simple velocity table:
+
+```
+Sprint 10: 38 pts  ████████████████████████████████████████
+Sprint 11: 35 pts  ███████████████████████████████████
+Sprint 12: 32 pts  ████████████████████████████████
+```
+
+## Reference Files
+
+- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Velocity, DoD,
+  retrospective signals, completion thresholds
