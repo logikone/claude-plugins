@@ -21,4 +21,4 @@ Point Claude Code at the plugin's subdirectory:
 ## Add a new plugin
 
 1. Create `plugins/<plugin-name>/` with `.claude-plugin/plugin.json` and components
-2. Add an entry to the root `marketplace.json`
+2. Add an entry to `.claude-plugin/marketplace.json`
