@@ -1,0 +1,33 @@
+{
+  "planPath": "docs/superpowers/plans/2026-04-24-marketplace-restructure.md",
+  "tasks": [
+    {
+      "id": 7,
+      "subject": "Task 1: Move repo directory on disk",
+      "status": "pending",
+      "description": "**Goal:** Relocate repo from ~/Source/jira-workflow to ~/Source-Personal/claude-plugins and verify git intact.\n\n**Files:**\n- Move: ~/Source/jira-workflow → ~/Source-Personal/claude-plugins\n\n**Acceptance Criteria:**\n- [ ] Directory exists at ~/Source-Personal/claude-plugins\n- [ ] git status shows clean working tree\n- [ ] git log shows recent commits with correct author\n\n**Verify:** `git -C ~/Source-Personal/claude-plugins log --oneline -3` → 3 recent commits\n\n```json:metadata\n{\"files\": [], \"verifyCommand\": \"git -C ~/Source-Personal/claude-plugins log --oneline -3\", \"acceptanceCriteria\": [\"Directory exists at ~/Source-Personal/claude-plugins\", \"git status clean\", \"git log shows correct author\"]}\n```"
+    },
+    {
+      "id": 8,
+      "subject": "Task 2: Restructure plugin content into plugins/jira-workflow/",
+      "status": "pending",
+      "blockedBy": [7],
+      "description": "**Goal:** Move all jira-workflow plugin content from repo root into plugins/jira-workflow/ using git mv to preserve history.\n\n```json:metadata\n{\"files\": [\"plugins/jira-workflow/\"], \"verifyCommand\": \"git diff --stat HEAD\", \"acceptanceCriteria\": [\"plugins/jira-workflow/ contains all plugin components\", \"marketplace.json at root\", \"history preserved\"]}\n```"
+    },
+    {
+      "id": 9,
+      "subject": "Task 3: Update marketplace.json and write root README.md",
+      "status": "pending",
+      "blockedBy": [8],
+      "description": "**Goal:** Update root marketplace index to point to new plugin path and add README.\n\n```json:metadata\n{\"files\": [\"marketplace.json\", \"README.md\"], \"verifyCommand\": \"cat marketplace.json | jq '{name, source: .plugins[0].source}'\", \"acceptanceCriteria\": [\"marketplace.json name is claude-plugins\", \"source is ./plugins/jira-workflow\", \"README.md has install instructions\"]}\n```"
+    },
+    {
+      "id": 10,
+      "subject": "Task 4: Verify plugin integrity",
+      "status": "pending",
+      "blockedBy": [9],
+      "description": "**Goal:** Confirm all internal hook references resolve correctly and no hardcoded paths remain.\n\n```json:metadata\n{\"files\": [], \"verifyCommand\": \"grep -r 'Source/jira-workflow' plugins/ --include='*.sh' --include='*.json'\", \"acceptanceCriteria\": [\"No hardcoded paths in hooks\", \"All commands use $CLAUDE_PLUGIN_ROOT\", \"Root structure is clean\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-04-24T22:00:00Z"
+}
