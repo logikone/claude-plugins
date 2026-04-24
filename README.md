@@ -1,161 +1,24 @@
-# jira-workflow
+# claude-plugins
 
-A Claude Code plugin for full Jira lifecycle management with Agile/Scrum best
-practices baked in. Handles issue discovery, quality gates, sprint management,
-state transitions, and scrum master ceremonies — all draft-first, confirm before
-writing.
+A personal Claude Code plugin marketplace.
 
-## Prerequisites
+## Install the full marketplace
 
-- Claude Code with the **Atlassian MCP** integration configured (provides all
-  `mcp__claude_ai_Atlassian__*` tools used internally)
-- `git`, `gh` (GitHub CLI), and `jq` available on `$PATH`
-- A Jira project with states: Backlog → In Progress → In Review → Done
-
-## Installation
-
-```bash
-cc --plugin-dir ~/path/to/jira-workflow
-```
-
-Or copy to a project-local plugin directory to limit scope to one repo.
-
-## Configuration
-
-Copy `jira-workflow.example.json` to your project root as `.jira-workflow.json`
-and set your project key:
-
-```json
-{
-  "jira_project": "MYPROJ",
-  "agile_stance": "pragmatic",
-  "points_scale": "tshirt",
-  "sprint_auto_add": false,
-  "branch_excludes": ["main", "master", "develop", "release/*"]
-}
-```
-
-For per-developer overrides (gitignored), create `.jira-workflow.local.json`:
-
-```json
-{
-  "user_prefix": "jsmith",
-  "agile_stance": "structural"
-}
-```
-
-See `settings.example.md` for full documentation of all config options.
-
-## Skills (slash commands)
-
-### Workflow
-
-| Command                                        | Purpose                                                  |
-|------------------------------------------------|----------------------------------------------------------|
-| `/jira-workflow:jira-start [PROJ-KEY]`         | All-in-one kickoff: quality check, sprint, → In Progress |
-| `/jira-workflow:jira-find [text]`              | Find the Jira issue for current work context             |
-| `/jira-workflow:jira-create [description]`     | Create a well-structured issue from a prompt             |
-| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]`   | Transition → In Review + post PR comment                 |
-| `/jira-workflow:jira-done [PROJ-KEY]`          | Verify DoD and transition → Done                         |
-
-### Individual Controls
-
-| Command                                              | Purpose                                               |
-|------------------------------------------------------|-------------------------------------------------------|
-| `/jira-workflow:jira-quality [PROJ-KEY]`             | On-demand quality / DoR check                         |
-| `/jira-workflow:jira-sprint [PROJ-KEY]`              | Add or remove from active sprint                      |
-| `/jira-workflow:jira-transition [PROJ-KEY] [state]`  | Manual state transition                               |
-| `/jira-workflow:jira-comment [PROJ-KEY] [text]`      | Post a comment on an issue                            |
-| `/jira-workflow:jira-standup`                        | Generate standup recap (Yesterday / Today / Blockers) |
-
-### Scrum Master Ceremonies
-
-| Command                             | Purpose                                                 |
-|-------------------------------------|---------------------------------------------------------|
-| `/jira-workflow:jira-sprint-plan`   | Sprint planning: backlog review, capacity, draft sprint |
-| `/jira-workflow:jira-sprint-review` | Sprint review: velocity, carryover, retro signals       |
-| `/jira-workflow:jira-groom`         | Backlog grooming: find and fix quality gaps in bulk     |
-
-All commands omit the `[PROJ-KEY]` argument and fall back to the current branch
-name if you're already on a feature branch.
-
-## Automatic Hooks
-
-Three hooks fire silently in the background:
-
-**Commit validator** (`PostToolUse/Bash`) — After a `git commit`, soft-warns
-if the commit body has no `Jira-Issue: PROJ-XXXX` trailer. Suggests the key
-extracted from your branch name. Skips branches listed in `branch_excludes`.
-
-**Branch detector** (`PostToolUse/Bash`) — After `git checkout -b` or
-`git branch`, extracts any project key from the branch name and suggests
-running `jira-start` to kick off the full workflow.
-
-**Context monitor** (`UserPromptSubmit`) — On every prompt, injects a compact
-git context block (branch, commit trailers, modified files). Claude uses its
-judgment to decide when enough work context has accumulated to offer a Jira
-issue association. When it does offer, it presents a picker:
+Point Claude Code at this repo's root:
 
 ```
-No Jira issue detected — what would you like to do?
-  ○  Find or create using current context
-  ○  I have the key (type PROJ-XXXX)
-  ○  Skip for now
-  + Other (type a description to search by)
+source: "https://github.com/logikone/claude-plugins"
 ```
 
-Selecting "Skip for now" suppresses the hook for the rest of the session.
+## Install a single plugin
 
-## Commit Convention
+Point Claude Code at the plugin's subdirectory:
 
-Add a `Jira-Issue` trailer to every commit body:
+| Plugin | Path |
+|--------|------|
+| jira-workflow | `plugins/jira-workflow/` |
 
-```
-Fix payment processor routing
+## Add a new plugin
 
-Brief explanation of why this change was made.
-
-Jira-Issue: PROJ-1234
-```
-
-The commit-validator hook reminds you when it's missing.
-
-## Branch Naming
-
-```
-{user_prefix}/{PROJ-KEY}-<short-description>
-```
-
-`user_prefix` comes from `.jira-workflow.local.json`. If omitted, branches are
-named `{PROJ-KEY}-<short-description>` directly.
-
-## Agile Stances
-
-| Stance       | Behavior                                                                    |
-|--------------|-----------------------------------------------------------------------------|
-| `textbook`   | Enforces DoR/DoD/INVEST. Blocks workflows until gaps are resolved.          |
-| `pragmatic`  | Suggests best practices. Warns on gaps but never blocks. *(default)*        |
-| `structural` | Enforces issue format (description, AC) only. Relaxed about sprint process. |
-
-## Story Point Scale
-
-Default scale is T-shirt sizing:
-
-| T-Shirt | Fibonacci | Effort                           |
-|---------|-----------|----------------------------------|
-| XS      | 1         | < 1 hour                         |
-| S       | 2         | Half a day                       |
-| M       | 3         | 1 day                            |
-| L       | 5         | 2–3 days                         |
-| XL      | 8         | Full sprint — consider splitting |
-
-## Reference Files
-
-The `references/` directory contains the canonical knowledge the plugin uses:
-
-- `agile-practices.md` — DoR, DoD, INVEST, standup format, velocity, retro signals
-- `issue-templates.md` — User story, bug, task, epic templates + Jira formatting rules
-- `point-scale.md` — T-shirt sizing guide and estimation principles
-- `conventions.md` — State names, commit trailer format, branch naming
-
-Edit these files to tune the plugin's behavior for your team's conventions.
+1. Create `plugins/<plugin-name>/` with `.claude-plugin/plugin.json` and components
+2. Add an entry to the root `marketplace.json`
