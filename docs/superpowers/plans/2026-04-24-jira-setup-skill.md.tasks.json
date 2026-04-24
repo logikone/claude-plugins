@@ -1,0 +1,19 @@
+{
+  "planPath": "docs/superpowers/plans/2026-04-24-jira-setup-skill.md",
+  "tasks": [
+    {
+      "id": 8,
+      "subject": "Task 8: Write the complete jira-setup SKILL.md",
+      "status": "pending",
+      "description": "**Goal:** Create `plugins/jira-workflow/skills/jira-setup/SKILL.md` with all six sections per the approved spec.\n\n**Files:**\n- Create: `plugins/jira-workflow/skills/jira-setup/SKILL.md`\n\n**Acceptance Criteria:**\n- [ ] YAML frontmatter valid with correct name, description, version, allowed-tools\n- [ ] Step 1 detects project root and both config files, reports findings\n- [ ] Step 2 presents a numbered picker for mode (interactive vs table)\n- [ ] Step 3 covers all shared config fields with explanations before each interactive picker\n- [ ] Step 4 handles local config — skips question if file missing, asks if file exists\n- [ ] Step 5 covers all three gitignore cases with numbered pickers\n- [ ] Step 6 prints a final summary of all changes\n- [ ] No open-ended questions except free-text fields\n\n**Verify:** `cat plugins/jira-workflow/skills/jira-setup/SKILL.md`\n\n```json:metadata\n{\"files\": [\"plugins/jira-workflow/skills/jira-setup/SKILL.md\"], \"verifyCommand\": \"cat plugins/jira-workflow/skills/jira-setup/SKILL.md\", \"acceptanceCriteria\": [\"YAML frontmatter valid\", \"All 6 steps present\", \"Every interactive field has explanation before picker\", \"No open-ended questions except free-text fields\"]}\n```"
+    },
+    {
+      "id": 9,
+      "subject": "Task 9: Smoke test jira-setup in a test project",
+      "status": "pending",
+      "blockedBy": [8],
+      "description": "**Goal:** Manually invoke `/jira-workflow:jira-setup` in a temporary project to verify the skill flows correctly for both new-file and update scenarios.\n\n**Files:**\n- No file changes — validation only\n\n**Acceptance Criteria:**\n- [ ] Interactive mode walks through each field with explanation, writes correct JSON\n- [ ] Table mode shows all fields, accepts changes, writes file\n- [ ] Local config: no file → goes straight in; file exists → asks first\n- [ ] Gitignore: all three cases detected with correct picker\n- [ ] Final summary lists all files touched\n\n**Verify:** `cat /tmp/test-jira-project/.jira-workflow.json`\n\n```json:metadata\n{\"files\": [], \"verifyCommand\": \"cat /tmp/test-jira-project/.jira-workflow.json\", \"acceptanceCriteria\": [\"Interactive mode writes correct JSON\", \"Local config flow branches correctly\", \"Gitignore handled for all three cases\", \"Final summary accurate\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-04-24T17:45:00-06:00"
+}
