@@ -17,8 +17,8 @@ description: >
   </example>
 
   <example>
-  Context: Context monitor hook fires after several exchanges about payment-processor processor work.
-  user: "why is the ApplyUpdate call returning a nil pointer here?"
+  Context: Context monitor hook fires after several exchanges about service work.
+  user: "why is the handler returning a nil pointer here?"
   assistant: "I'll use the jira-context-analyzer agent to check if we have a Jira issue for this work before answering."
   <commentary>
   After multiple exchanges showing meaningful work in progress, the context
@@ -87,14 +87,10 @@ Use `$jira_project` from the config read above to build key patterns
 2. **Commit trailers** — grep `Jira-Issue:\s*({jira_project}-[0-9]+)`
    from commit bodies. Collect all unique keys. Set `confidence: high`.
 
-3. **Modified file paths** — map paths to domain keywords:
-   - `services/payment-processor/` → `"payment processor" OR "delta" OR "hardware replacement"`
-   - `services/billing-service/` → `"demo app" OR "ticket lifecycle"`
-   - `services/vendor-processor/` → `"SMC" OR "supermicro"`
-   - `services/vendor-processor/` → `"QSRV" OR "Quanta"`
-   - `services/vendor-processor/` → `"Vertiv" OR "PDU"`
-   - `apps/queue/` → `"ticket queue" OR "UI"`
-   - `chart/` → `"Helm" OR "deployment" OR "chart"`
+3. **Modified file paths** — map paths to domain keywords by extracting
+   directory and file names and using them as search terms. For example, a
+   file at `services/payment-processor/handler.go` suggests searching for
+   "payment processor" or "handler". Use path components as search hints.
    Set `confidence: medium`.
 
 4. **Free-text input** — if provided by the calling skill, use as-is.

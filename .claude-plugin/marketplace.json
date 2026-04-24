@@ -1,8 +1,7 @@
 {
   "name": "jira-workflow-marketplace",
   "owner": {
-    "name": "jira-workflow contributors",
-    "email": "user@example.com"
+    "name": "jira-workflow contributors"
   },
   "plugins": [
     {

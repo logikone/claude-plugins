@@ -87,9 +87,9 @@ Display the proposed sprint list as a draft table:
 ```
 Proposed Sprint 13 (target: 34 pts)
 
-  PROJ-1234  Fix payment processor routing       M (3)   In Progress  Epic: PROJ-800
-  PROJ-1050  Case polling timeout investigation S (2)   Backlog      Epic: PROJ-800
-  PROJ-1100  Add vendor notification support    L (5)   Backlog      Epic: PROJ-900
+  PROJ-1234  Fix payment processor routing    M (3)   In Progress  Epic: PROJ-800
+  PROJ-1050  Queue polling timeout            S (2)   Backlog      Epic: PROJ-800
+  PROJ-1100  Add vendor notification support  L (5)   Backlog      Epic: PROJ-900
   ...
   Total: 32 pts (94% of capacity)
 ```

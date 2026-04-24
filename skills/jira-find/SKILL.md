@@ -61,12 +61,8 @@ git diff --name-only HEAD
 git diff --cached --name-only
 ```
 
-Map file paths to likely issue domains. Examples:
-- `services/payment-processor/` → search for payment processor or service-related issues
-- `apps/queue/` → search for ticket queue UI issues
-- `chart/` → search for deployment or Helm-related issues
-
-Build a JQL query from the file path keywords.
+Map file paths to likely issue domains by extracting directory and file name
+components as search terms. Build a JQL query from those path keywords.
 
 ### 4. Free-Text Argument (user-provided)
 
@@ -99,7 +95,7 @@ Use `AskUserQuestion` to present up to 4 top matches:
 "Which Jira issue matches your current work?"
 
 ○  PROJ-1234: Fix payment processor routing (In Progress)
-○  PROJ-891: payment processor README fixes (Done)
+○  PROJ-891: README fixes (Done)
 ○  PROJ-1067: Add integration test harness (In Review)
 ○  None of these — create a new issue
 + Other: type a description to search again

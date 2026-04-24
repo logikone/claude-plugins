@@ -10,51 +10,63 @@ writing.
 - Claude Code with the **Atlassian MCP** integration configured (provides all
   `mcp__claude_ai_Atlassian__*` tools used internally)
 - `git`, `gh` (GitHub CLI), and `jq` available on `$PATH`
-- A DEMO Jira project with states: Backlog → In Progress → In Review → Done
+- A Jira project with states: Backlog → In Progress → In Review → Done
 
 ## Installation
 
 ```bash
-cc --plugin-dir ~/Source/jira-workflow
+cc --plugin-dir ~/path/to/jira-workflow
 ```
 
 Or copy to a project-local plugin directory to limit scope to one repo.
 
 ## Configuration
 
-Copy `settings.example.md` to `.claude/jira-workflow.local.json` and adjust:
+Copy `jira-workflow.example.json` to your project root as `.jira-workflow.json`
+and set your project key:
 
-```markdown
-## Jira Workflow Settings
-jira_project: MYPROJ
-agile_stance: pragmatic    # textbook | pragmatic | structural
-points_scale: tshirt       # tshirt | fibonacci | linear | none
-sprint_auto_add: false     # true to skip sprint-add confirmation
+```json
+{
+  "jira_project": "MYPROJ",
+  "agile_stance": "pragmatic",
+  "points_scale": "tshirt",
+  "sprint_auto_add": false,
+  "branch_excludes": ["main", "master", "develop", "release/*"]
+}
 ```
 
-This file is gitignored — settings are personal.
+For per-developer overrides (gitignored), create `.jira-workflow.local.json`:
+
+```json
+{
+  "user_prefix": "jsmith",
+  "agile_stance": "structural"
+}
+```
+
+See `settings.example.md` for full documentation of all config options.
 
 ## Skills (slash commands)
 
 ### Workflow
 
-| Command                                     | Purpose                                                  |
-|---------------------------------------------|----------------------------------------------------------|
-| `/jira-workflow:jira-start [PROJ-KEY]`       | All-in-one kickoff: quality check, sprint, → In Progress |
-| `/jira-workflow:jira-find [text]`           | Find the Jira issue for current work context             |
-| `/jira-workflow:jira-create [description]`  | Create a well-structured issue from a prompt             |
-| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]` | Transition → In Review + post PR comment                 |
-| `/jira-workflow:jira-done [PROJ-KEY]`        | Verify DoD and transition → Done                         |
+| Command                                        | Purpose                                                  |
+|------------------------------------------------|----------------------------------------------------------|
+| `/jira-workflow:jira-start [PROJ-KEY]`         | All-in-one kickoff: quality check, sprint, → In Progress |
+| `/jira-workflow:jira-find [text]`              | Find the Jira issue for current work context             |
+| `/jira-workflow:jira-create [description]`     | Create a well-structured issue from a prompt             |
+| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]`   | Transition → In Review + post PR comment                 |
+| `/jira-workflow:jira-done [PROJ-KEY]`          | Verify DoD and transition → Done                         |
 
 ### Individual Controls
 
-| Command                                            | Purpose                                               |
-|----------------------------------------------------|-------------------------------------------------------|
-| `/jira-workflow:jira-quality [PROJ-KEY]`            | On-demand quality / DoR check                         |
-| `/jira-workflow:jira-sprint [PROJ-KEY]`             | Add or remove from active sprint                      |
-| `/jira-workflow:jira-transition [PROJ-KEY] [state]` | Manual state transition                               |
-| `/jira-workflow:jira-comment [PROJ-KEY] [text]`     | Post a comment on an issue                            |
-| `/jira-workflow:jira-standup`                      | Generate standup recap (Yesterday / Today / Blockers) |
+| Command                                              | Purpose                                               |
+|------------------------------------------------------|-------------------------------------------------------|
+| `/jira-workflow:jira-quality [PROJ-KEY]`             | On-demand quality / DoR check                         |
+| `/jira-workflow:jira-sprint [PROJ-KEY]`              | Add or remove from active sprint                      |
+| `/jira-workflow:jira-transition [PROJ-KEY] [state]`  | Manual state transition                               |
+| `/jira-workflow:jira-comment [PROJ-KEY] [text]`      | Post a comment on an issue                            |
+| `/jira-workflow:jira-standup`                        | Generate standup recap (Yesterday / Today / Blockers) |
 
 ### Scrum Master Ceremonies
 
@@ -73,17 +85,16 @@ Three hooks fire silently in the background:
 
 **Commit validator** (`PostToolUse/Bash`) — After a `git commit`, soft-warns
 if the commit body has no `Jira-Issue: PROJ-XXXX` trailer. Suggests the key
-extracted from your branch name.
+extracted from your branch name. Skips branches listed in `branch_excludes`.
 
 **Branch detector** (`PostToolUse/Bash`) — After `git checkout -b` or
-`git branch`, extracts any DEMO key from the branch name and suggests running
-`jira-start` to kick off the full workflow.
+`git branch`, extracts any project key from the branch name and suggests
+running `jira-start` to kick off the full workflow.
 
 **Context monitor** (`UserPromptSubmit`) — On every prompt, injects a compact
 git context block (branch, commit trailers, modified files). Claude uses its
 judgment to decide when enough work context has accumulated to offer a Jira
-issue association — not on trivial or first-message exchanges. When it does
-offer, it presents a picker:
+issue association. When it does offer, it presents a picker:
 
 ```
 No Jira issue detected — what would you like to do?
@@ -100,7 +111,7 @@ Selecting "Skip for now" suppresses the hook for the rest of the session.
 Add a `Jira-Issue` trailer to every commit body:
 
 ```
-Fix payment processor routing for hardware events
+Fix payment processor routing
 
 Brief explanation of why this change was made.
 
@@ -112,10 +123,11 @@ The commit-validator hook reminds you when it's missing.
 ## Branch Naming
 
 ```
-user/<PROJ-KEY>-<short-description>
+{user_prefix}/{PROJ-KEY}-<short-description>
 ```
 
-Example: `user/PROJ-1234-fix-payment-processor-handler`
+`user_prefix` comes from `.jira-workflow.local.json`. If omitted, branches are
+named `{PROJ-KEY}-<short-description>` directly.
 
 ## Agile Stances
 
@@ -144,6 +156,6 @@ The `references/` directory contains the canonical knowledge the plugin uses:
 - `agile-practices.md` — DoR, DoD, INVEST, standup format, velocity, retro signals
 - `issue-templates.md` — User story, bug, task, epic templates + Jira formatting rules
 - `point-scale.md` — T-shirt sizing guide and estimation principles
-- `conventions.md` — DEMO state names, commit trailer format, branch naming
+- `conventions.md` — State names, commit trailer format, branch naming
 
 Edit these files to tune the plugin's behavior for your team's conventions.

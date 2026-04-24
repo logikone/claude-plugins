@@ -82,13 +82,13 @@ List all sprint issues grouped by status:
 
 ```
 Done (6):
-  ✓ PROJ-1234  Fix payment processor handler         M (3)  jsmith
-  ✓ PROJ-891   README fixes                XS (1) jsmith
+  ✓ PROJ-1234  Fix payment processor routing  M (3)  jsmith
+  ✓ PROJ-891   README fixes                  XS (1) jsmith
   ...
 
 Carryover (2):
-  ⟳ PROJ-1050  Case polling timeout        S (2)  jsmith  [no commits in sprint]
-  ⟳ PROJ-1060  Nvidia note support         L (5)  jsmith  [partially complete]
+  ⟳ PROJ-1050  Queue polling timeout         S (2)  jsmith  [no commits in sprint]
+  ⟳ PROJ-1060  Vendor notification support   L (5)  jsmith  [partially complete]
 ```
 
 ### Step 4 — Retrospective Signals

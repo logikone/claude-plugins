@@ -50,9 +50,9 @@ Status: In Progress | Assignee: jsmith | Sprint: Sprint 12
 DoR Checklist:
   ✓ Description: present and non-empty
   ✗ Acceptance criteria: no AC section found in description
-  ✓ Assignee: user@example.com
+  ✓ Assignee: jsmith@example.com
   ✗ Story points: not set
-  ✓ Epic link: PROJ-800 (Platform Phase 1)
+  ✓ Epic link: PROJ-800 (Q2 Platform)
 
 2 gaps found.
 ```

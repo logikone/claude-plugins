@@ -97,11 +97,11 @@ writing each one.
 
 ```
 **Yesterday**
-* PROJ-1234 — Fix payment processor handler: pushed PR #42, addressed review feedback
+* PROJ-1234 — Fix payment processor routing: pushed PR #42, addressed review feedback
 * PROJ-891 — README fixes: merged
 
 **Today**
-* PROJ-1234 — Fix payment processor handler: addressing final review comments
+* PROJ-1234 — Fix payment processor routing: addressing final review comments
 * PROJ-1050 — Starting investigation into queue polling timeout
 
 **Blockers**

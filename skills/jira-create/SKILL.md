@@ -58,23 +58,23 @@ Apply the correct template from
 **Story draft example:**
 ```
 Type: Story
-Project: DEMO
+Project: {jira_project}
 Summary: Fix payment processor routing for incoming events
 
 Description:
 As a platform operator,
 I want the payment processor to correctly route incoming events,
-so that downstream actions are created without manual intervention.
+so that downstream actions are triggered without manual intervention.
 
 ## Acceptance Criteria
 
-1. Given a incoming event, when the payment processor receives
-   it, then a Jira ticket is created within 30 seconds.
+1. Given a valid incoming event, when the processor receives it, then the
+   downstream action is triggered within 30 seconds.
 2. Given an invalid event payload, when the processor receives it, then
    the error is logged and the event is not retried.
 
 ## Notes
-Relates to recent nil pointer in handler — see services/payment-processor/
+See services/payment-processor/ for relevant code.
 
 Story Points: M
 Epic: [needs linking]

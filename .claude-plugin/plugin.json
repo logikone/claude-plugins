@@ -3,8 +3,7 @@
   "version": "0.1.0",
   "description": "Full Jira lifecycle management with Agile/Scrum best practices — issue discovery, quality gates, sprint management, and scrum master ceremonies.",
   "author": {
-    "name": "jira-workflow contributors",
-    "email": "user@example.com"
+    "name": "jira-workflow contributors"
   },
   "keywords": ["jira", "scrum", "agile", "workflow", "atlassian"]
 }

@@ -26,7 +26,7 @@ _jw_load() {
   [ -f "$local_file" ] && merged=$(jq -s '.[0] * .[1]' <(echo "$merged") "$local_file")
 
   # Export values with JIRA_ prefix
-  JIRA_PROJECT=$(echo "$merged"    | jq -r '.jira_project    // "DEMO"')
+  JIRA_PROJECT=$(echo "$merged"    | jq -r '.jira_project    // "MYPROJ"')
   JIRA_STANCE=$(echo "$merged"     | jq -r '.agile_stance    // "pragmatic"')
   JIRA_POINTS=$(echo "$merged"     | jq -r '.points_scale    // "tshirt"')
   JIRA_SPRINT_AUTO=$(echo "$merged"| jq -r '.sprint_auto_add // false')
