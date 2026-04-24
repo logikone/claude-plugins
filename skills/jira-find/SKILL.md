@@ -110,7 +110,7 @@ this issue? (yes / search instead)"
 Once an issue is selected:
 
 1. Display a brief issue summary (key, summary, status, assignee, sprint).
-2. If the branch has no DEMO key in its name, suggest renaming or note the
+2. If the branch has no project key in its name, suggest renaming or note the
    association for the session.
 3. Offer to run `jira-start` if the issue is not yet In Progress.
 

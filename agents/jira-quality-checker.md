@@ -85,7 +85,7 @@ Check each criterion in order:
    - Check `customfield_10014`, `customfield_10008`, `parent`, and
      `epic` fields for a non-null issue link
    - FAIL if all are null or empty
-   - PASS if any contains a DEMO key reference
+   - PASS if any contains a project key reference
 
 5. **Assignee**
    - FAIL if `assignee` is null

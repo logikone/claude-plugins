@@ -2,7 +2,7 @@
 name: jira-create
 description: >
   This skill should be used when the user asks to "create a Jira issue",
-  "make a new DEMO ticket", "open a ticket for this", "file a bug",
+  "make a new ticket", "open a ticket for this", "file a bug",
   "create a story for X", "I need a Jira issue for this work", or
   "write up a ticket". Creates a well-structured Jira issue using the
   appropriate template, drafts it for review, and writes to Jira only
@@ -46,7 +46,7 @@ If ambiguous, ask via picker before proceeding.
 ### Step 2 — Gather Context
 
 Collect all available context to pre-fill the template:
-- Current branch name and any DEMO key in it
+- Current branch name and any project key in it
 - Modified files (`git diff --name-only HEAD`)
 - Recent commit messages on the branch
 

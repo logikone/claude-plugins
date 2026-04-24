@@ -78,7 +78,7 @@ Out of scope:
 [Links added as issues are created]
 ```
 
-## Jira Formatting Rules (the project)
+## Jira Formatting Rules
 
 - Bullet points: use `*` at start of line, NOT `-`
 - Nested bullets: `**`

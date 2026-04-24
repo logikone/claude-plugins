@@ -137,7 +137,7 @@ over Done issues.
 
 Set `should_suggest: true` only when:
 - `confidence` is `medium` or higher
-- At least one of: branch has no DEMO key, OR modified files are present,
+- At least one of: branch has no project key, OR modified files are present,
   OR free-text was provided
 - `confidence: none` → always `false` (nothing to suggest)
 
@@ -151,6 +151,6 @@ zero work signals.
 - If branch is `main`, `master`, or matches a `branch_excludes` glob from
   `.jira-workflow.json`, set `confidence: none` — these branches don't map
   to a single issue
-- If multiple DEMO keys appear across signals (e.g., two different issues in
+- If multiple project keys appear across signals (e.g., two different issues in
   commits), list all in `extracted_keys` and pick the most recent as
   `primary_key`, noting the ambiguity in `reason`

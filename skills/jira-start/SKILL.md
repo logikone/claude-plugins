@@ -24,7 +24,7 @@ Draft all Jira writes and confirm with the user before executing.
 ```
 
 If no issue key is provided, extract it from the current branch name using
-`git branch --show-current`. If the branch has no DEMO key, use the
+`git branch --show-current`. If the branch has no project key, use the
 `jira-find` skill to locate or create the relevant issue first.
 
 ## Workflow
