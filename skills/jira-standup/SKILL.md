@@ -1,5 +1,5 @@
 ---
-name: Jira Standup Recap
+name: jira-standup
 description: >
   This skill should be used when the user asks for "my standup update",
   "what did I work on yesterday", "generate a standup", "what should I say
@@ -7,6 +7,8 @@ description: >
   Generates a Yesterday / Today / Blockers standup summary from Jira activity
   and git history.
 version: 0.1.0
+argument-hint: "[PROJ-KEY | --sprint N | --since date | --all]"
+allowed-tools: ["Bash", "Read"]
 ---
 
 # Jira Standup Recap

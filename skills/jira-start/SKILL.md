@@ -1,5 +1,5 @@
 ---
-name: Jira Start Work
+name: jira-start
 description: >
   This skill should be used when the user asks to "start working on PROJ-XXXX",
   "kick off this issue", "begin work on a Jira issue", "start PROJ-XXXX", or
@@ -7,6 +7,8 @@ description: >
   workflow: issue quality check, sprint placement, transition to In Progress,
   and branch naming guidance — all in one command.
 version: 0.1.0
+argument-hint: "[PROJ-KEY]"
+allowed-tools: ["Bash", "Read"]
 ---
 
 # Jira Start Work

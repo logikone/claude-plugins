@@ -1,5 +1,5 @@
 ---
-name: Jira Find Issue
+name: jira-find
 description: >
   This skill should be used when the user asks to "find my Jira issue",
   "what ticket am I working on", "find a Jira issue for this work",
@@ -8,6 +8,8 @@ description: >
   ticket. Also activates when the context monitor hook detects work in
   progress without a Jira issue association.
 version: 0.1.0
+argument-hint: "[search text]"
+allowed-tools: ["Bash", "Read"]
 ---
 
 # Jira Find Issue

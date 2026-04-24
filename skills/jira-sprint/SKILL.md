@@ -1,11 +1,13 @@
 ---
-name: Jira Sprint Management
+name: jira-sprint
 description: >
   This skill should be used when the user asks to "add this to the sprint",
   "remove PROJ-XXXX from the sprint", "move this issue to the active sprint",
   "put this ticket in the current sprint", "what sprint is PROJ-XXXX in",
   or "check sprint membership". Manages sprint placement for individual issues.
 version: 0.1.0
+argument-hint: "[PROJ-KEY] [--remove]"
+allowed-tools: ["Read"]
 ---
 
 # Jira Sprint Management

@@ -12,7 +12,7 @@ tool_result=$(echo "$input" | jq -r '.tool_result // ""')
 [ "$tool_name" != "Bash" ] && exit 0
 
 # Only relevant for branch creation commands
-echo "$tool_input_cmd" | grep -qE 'git (checkout -b|switch -c|branch [[:space:]][^-])' || exit 0
+echo "$tool_input_cmd" | grep -qE 'git (checkout -b|switch -c|branch[[:space:]]+[^-])' || exit 0
 
 # Don't fire if the command failed (non-zero hint in result or "error" text)
 echo "$tool_result" | grep -qi 'error\|already exists\|fatal' && exit 0

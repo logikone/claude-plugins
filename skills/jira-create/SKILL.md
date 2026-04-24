@@ -1,5 +1,5 @@
 ---
-name: Jira Create Issue
+name: jira-create
 description: >
   This skill should be used when the user asks to "create a Jira issue",
   "make a new DEMO ticket", "open a ticket for this", "file a bug",
@@ -8,6 +8,8 @@ description: >
   appropriate template, drafts it for review, and writes to Jira only
   after confirmation.
 version: 0.1.0
+argument-hint: "[description] [--type Story|Bug|Task] [--epic PROJ-KEY]"
+allowed-tools: ["Bash", "Read"]
 ---
 
 # Jira Create Issue

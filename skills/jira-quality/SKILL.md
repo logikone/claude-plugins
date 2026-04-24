@@ -1,5 +1,5 @@
 ---
-name: Jira Issue Quality Check
+name: jira-quality
 description: >
   This skill should be used when the user asks to "check this issue's quality",
   "does PROJ-XXXX meet DoR", "review the issue description", "is this ticket
@@ -7,6 +7,8 @@ description: >
   or "what's missing from PROJ-XXXX". Evaluates a Jira issue against the
   Definition of Ready and surfaces gaps.
 version: 0.1.0
+argument-hint: "[PROJ-KEY]"
+allowed-tools: ["Read"]
 ---
 
 # Jira Issue Quality Check

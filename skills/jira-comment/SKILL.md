@@ -1,11 +1,13 @@
 ---
-name: Jira Post Comment
+name: jira-comment
 description: >
   This skill should be used when the user asks to "add a comment to PROJ-XXXX",
   "post a note on this ticket", "comment on this Jira issue", "leave a note
   for the team on PROJ-XXXX", or "write a Jira comment". Posts a comment on a
   Jira issue, drafting for review before writing.
 version: 0.1.0
+argument-hint: "[PROJ-KEY] [comment text]"
+allowed-tools: ["Read"]
 ---
 
 # Jira Post Comment

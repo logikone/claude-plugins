@@ -1,5 +1,5 @@
 ---
-name: Jira PR Opened
+name: jira-pr
 description: >
   This skill should be used when the user asks to "mark this issue in review",
   "update Jira for my PR", "link my PR to the Jira issue", "transition to In
@@ -7,6 +7,8 @@ description: >
   Transitions the associated issue to In Review and posts the PR URL as a
   comment on the Jira issue.
 version: 0.1.0
+argument-hint: "[PROJ-KEY] [PR-URL]"
+allowed-tools: ["Bash", "Read"]
 ---
 
 # Jira PR Opened

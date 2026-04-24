@@ -1,5 +1,5 @@
 ---
-name: Jira Backlog Grooming
+name: jira-groom
 description: >
   This skill should be used when the user asks to "groom the backlog",
   "clean up the backlog", "fix issues missing descriptions", "which
@@ -7,6 +7,8 @@ description: >
   points", "prepare the backlog for sprint planning", or "audit issues".
   Finds issues with quality gaps and offers to fix them in bulk.
 version: 0.1.0
+argument-hint: "[--epic PROJ-KEY] [--missing points|description|ac|assignee|epic] [--all]"
+allowed-tools: ["Read"]
 ---
 
 # Jira Backlog Grooming
@@ -48,11 +50,11 @@ Fetch up to 100 issues. Apply epic filter if `--epic` is set.
 For each issue, check all DoR criteria and INVEST flags:
 
 **DoR checks:**
-- [ ] Non-empty description
-- [ ] Acceptance criteria section present
-- [ ] Story points set
-- [ ] Epic linked
-- [ ] Assignee set
+- Non-empty description
+- Acceptance criteria section present
+- Story points set
+- Epic linked
+- Assignee set
 
 **INVEST checks (textbook stance only):**
 - Too large: XL with no subtasks → suggest splitting

@@ -1,11 +1,13 @@
 ---
-name: Jira Mark Done
+name: jira-done
 description: >
   This skill should be used when the user asks to "close this ticket",
   "mark PROJ-XXXX as done", "transition to Done", "this issue is complete",
   "PR merged — close the ticket", or "wrap up PROJ-XXXX". Verifies the
   Definition of Done, then transitions the issue to Done.
 version: 0.1.0
+argument-hint: "[PROJ-KEY]"
+allowed-tools: ["Bash", "Read"]
 ---
 
 # Jira Mark Done

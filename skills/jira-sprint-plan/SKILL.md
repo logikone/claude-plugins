@@ -1,5 +1,5 @@
 ---
-name: Jira Sprint Planning
+name: jira-sprint-plan
 description: >
   This skill should be used when the user asks to "run sprint planning",
   "plan the next sprint", "what should go in the sprint", "help me fill
@@ -8,6 +8,8 @@ description: >
   planning ceremony: reviews the backlog, scores and ranks issues,
   recommends a sprint load, and moves selected issues into the sprint.
 version: 0.1.0
+argument-hint: "[--capacity N] [--sprint-name name]"
+allowed-tools: ["Read"]
 ---
 
 # Jira Sprint Planning

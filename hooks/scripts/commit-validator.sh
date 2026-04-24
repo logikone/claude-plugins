@@ -3,10 +3,10 @@
 # Fires on every PostToolUse/Bash call — exits immediately if not a git commit.
 set -euo pipefail
 
-input=$(cat)
-tool_name=$(echo "$input" | jq -r '.tool_name // ""')
-tool_input_cmd=$(echo "$input" | jq -r '.tool_input.command // ""')
-tool_result=$(echo "$input" | jq -r '.tool_result // ""')
+input=$(cat) || exit 0
+tool_name=$(echo "$input" | jq -r '.tool_name // ""' 2>/dev/null) || exit 0
+tool_input_cmd=$(echo "$input" | jq -r '.tool_input.command // ""' 2>/dev/null) || true
+tool_result=$(echo "$input" | jq -r '.tool_result // ""' 2>/dev/null) || true
 
 # Only relevant for Bash tool
 [ "$tool_name" != "Bash" ] && exit 0
