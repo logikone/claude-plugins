@@ -33,9 +33,10 @@ Arguments:
 
 ### Step 1 — Fetch Sprint Issues
 
-Identify the target sprint. Fetch all issues:
+Identify the target sprint. Read `jira_project` from `.jira-workflow.json`
+(merged with `.jira-workflow.local.json` if present). Fetch all issues:
 ```jql
-project = DEMO AND sprint = "Sprint 12"
+project = {jira_project} AND sprint = "Sprint 12"
 ORDER BY status, priority
 ```
 

@@ -34,7 +34,8 @@ whether to proceed.
 
 ### Step 2 — DoD Check (stance-dependent)
 
-Read `agile_stance` from `.claude/jira-workflow.local.json`.
+Read `agile_stance` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present).
 
 Run a lightweight DoD check against
 `$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:

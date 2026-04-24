@@ -44,7 +44,8 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key. Extract:
 Invoke the `jira-quality-checker` agent with the issue data. The agent
 evaluates all four DoR criteria and returns a structured gap report.
 
-Read the agile stance from `.claude/jira-workflow.local.json`:
+Read the agile stance from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present):
 
 - `textbook`: If any DoR gap is flagged, block the workflow. Offer to fix
   each gap before proceeding. Do not transition until all gaps are resolved.
@@ -57,7 +58,7 @@ Read the agile stance from `.claude/jira-workflow.local.json`:
 
 Query the active sprint via:
 ```
-GET /rest/agile/1.0/board?projectKeyOrId=DEMO
+GET /rest/agile/1.0/board?projectKeyOrId={jira_project}
 ```
 then:
 ```
@@ -87,10 +88,11 @@ Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue`.
 
 If the user is not already on a branch for this issue, recommend:
 ```
-git checkout -b user/<PROJ-KEY>-<short-description>
+git checkout -b {user_prefix}/{PROJ-KEY}-<short-description>
 ```
-where `<short-description>` is a 2–4 word kebab-case slug derived from
-the issue summary.
+where `{user_prefix}` comes from `user_prefix` in `.jira-workflow.local.json`
+(omit the prefix segment if not set), and `<short-description>` is a 2–4
+word kebab-case slug derived from the issue summary.
 
 ### Step 6 — Summary
 
@@ -99,18 +101,21 @@ Print a completion summary:
 ✓ Quality: [pass / N gaps fixed / N gaps outstanding]
 ✓ Sprint: [added to Sprint X / already in sprint]
 ✓ Status: Backlog → In Progress
-✓ Branch: user/PROJ-1234-short-description
+✓ Branch: {user_prefix}/{PROJ-KEY}-short-description
 ```
 
-## Settings
+## Configuration
 
-Read from `.claude/jira-workflow.local.json`:
+Read from `.jira-workflow.json` (committed, shared) and
+`.jira-workflow.local.json` (gitignored, per-user overrides) at the
+project root. Local values override shared ones.
 
-| Key | Default | Effect |
-|-----|---------|--------|
-| `agile_stance` | `pragmatic` | Controls quality gate strictness |
-| `sprint_auto_add` | `false` | Skip sprint-add confirmation when true |
-| `jira_project` | `DEMO` | Project key for all Jira calls |
+| Key              | Default      | Effect                                       |
+|------------------|--------------|----------------------------------------------|
+| `jira_project`   | required     | Project key prefix (e.g. `MYPROJ`, `ACME`)   |
+| `agile_stance`   | `pragmatic`  | Controls quality gate strictness             |
+| `sprint_auto_add`| `false`      | Skip sprint-add confirmation when true       |
+| `user_prefix`    | `""`         | Branch name prefix (local only, e.g. `jsmith`) |
 
 ## Reference Files
 

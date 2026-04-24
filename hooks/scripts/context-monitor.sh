@@ -5,40 +5,40 @@
 # Jira issue association. Never blocks — always exits 0.
 set -euo pipefail
 
-# Respect session-level skip flag written when user selects "Skip for now"
+# shellcheck source=load-config.sh
+source "$(dirname "$0")/load-config.sh" || exit 0
+
 [ -f "${TMPDIR:-/tmp}/jira-skip-session" ] && exit 0
 
-# Gather signals
 branch=$(git branch --show-current 2>/dev/null || echo "")
 
-# Extract DEMO key from branch name (most reliable signal)
-demo_in_branch=$(echo "$branch" | grep -oE 'DEMO-[0-9]+' | head -1 || echo "")
+# Skip excluded branches
+jw_branch_excluded "$branch" && exit 0
 
-# Extract Jira-Issue trailers from commit bodies on this branch only
-# Uses origin/main..HEAD so we never bleed in commits from other branches
+key_pattern="${JIRA_PROJECT}-[0-9]+"
+
+issue_in_branch=$(echo "$branch" | grep -oE "$key_pattern" | head -1 || echo "")
+
 commit_keys=$(
   git log origin/main..HEAD --format="%B" 2>/dev/null \
-    | grep -oE 'Jira-Issue:[[:space:]]*DEMO-[0-9]+' \
-    | grep -oE 'DEMO-[0-9]+' \
+    | grep -oE "Jira-Issue:[[:space:]]*${key_pattern}" \
+    | grep -oE "$key_pattern" \
     | sort -u \
     | tr '\n' ',' \
     | sed 's/,$//' \
   || echo ""
 )
 
-# Top 5 modified files (gives domain context when no DEMO key is present)
 modified=$(git diff --name-only HEAD 2>/dev/null | head -5 | tr '\n' ' ' | sed 's/ $//' || echo "")
 
-# Build compact status line
-if [ -n "$demo_in_branch" ]; then
-  jira_status="DEMO key in branch: ${demo_in_branch}"
+if [ -n "$issue_in_branch" ]; then
+  jira_status="${JIRA_PROJECT} key in branch: ${issue_in_branch}"
 elif [ -n "$commit_keys" ]; then
-  jira_status="DEMO keys in commits: ${commit_keys}"
+  jira_status="${JIRA_PROJECT} keys in commits: ${commit_keys}"
 else
-  jira_status="No DEMO key detected"
+  jira_status="No ${JIRA_PROJECT} key detected"
 fi
 
-# Compose the injected context block
 context=$(cat <<EOF
 [Jira context — secondary check, address the user's request first]
 Branch: ${branch:-none} | ${jira_status}
@@ -49,10 +49,10 @@ or very early exchange) AND no Jira issue is yet associated, offer to help
 after addressing the user's primary request. When you do, use AskUserQuestion
 with these options:
   - Find or create using current context
-  - I have the key (they type PROJ-XXXX)
+  - I have the key (they type ${JIRA_PROJECT}-XXXX)
   - Skip for now (write to \$TMPDIR/jira-skip-session)
   + Other / free-text (automatic — user types a description to search by)
-If a DEMO key is already known, note it passively and do not ask again.
+If a ${JIRA_PROJECT} key is already known, note it passively and do not ask again.
 EOF
 )
 

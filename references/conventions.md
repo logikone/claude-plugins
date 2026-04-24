@@ -1,4 +1,9 @@
-# DEMO Project Conventions
+# Project Conventions
+
+All project-specific values (project key, branch prefix, etc.) come from
+`.jira-workflow.json` at the repo root, optionally overridden by
+`.jira-workflow.local.json`. References to `{jira_project}` and `{user_prefix}`
+below should be substituted from those config files.
 
 ## Jira Workflow States
 
@@ -18,23 +23,27 @@ Short summary line (imperative, under ~50 chars)
 
 Optional extended description wrapping at 72 chars.
 
-Jira-Issue: PROJ-1234
+Jira-Issue: {jira_project}-1234
 ```
 
 The trailer must be on its own line, separated from the body by a blank line.
 The soft-warn hook fires if the trailer is absent from a `git commit` call.
+Branches listed in `branch_excludes` in `.jira-workflow.json` are exempt.
 
 ## Branch Naming
 
 ```
-user/<PROJ-KEY>-<short-description>
+{user_prefix}/{jira_project}-KEY-<short-description>
 ```
 
-Examples:
-- `user/PROJ-1234-fix-payment-processor-handler`
-- `user/PROJ-891-readme-fixes`
+`user_prefix` is set in `.jira-workflow.local.json` (per-developer, not
+committed). If omitted, use just `{jira_project}-KEY-<short-description>`.
 
-The DEMO key in the branch name is the primary signal for issue association.
+Examples (with `jira_project: MYPROJ`, `user_prefix: jsmith`):
+- `jsmith/PROJ-1234-fix-handler`
+- `jsmith/PROJ-891-readme-fixes`
+
+The project key in the branch name is the primary signal for issue association.
 
 ## Issue Hierarchy
 
@@ -51,13 +60,14 @@ Epic
 ## PR ↔ Issue Linkage
 
 When opening a PR:
-- Title should reference the DEMO key: `fix(payment-processor): PROJ-1234 fix payment processor routing`
+- Title should reference the project key: `fix(area): {jira_project}-1234 short description`
 - PR body should include a link to the Jira issue
 - The jira-pr skill posts a comment on the Jira issue with the PR URL
 
 ## Agile Stance Configuration
 
-The plugin behavior is controlled by `agile_stance` in `.claude/jira-workflow.local.json`:
+The plugin behavior is controlled by `agile_stance` in `.jira-workflow.json`
+(or `.jira-workflow.local.json` for personal override):
 
 | Stance       | Behavior |
 |--------------|---------|

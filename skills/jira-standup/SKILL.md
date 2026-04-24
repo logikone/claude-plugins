@@ -36,9 +36,11 @@ Arguments:
 
 ### Step 1 — Gather Jira Activity
 
-Fetch issues assigned to the current user in the active sprint:
+Read `jira_project` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present). Fetch issues assigned to the
+current user in the active sprint:
 ```jql
-project = DEMO
+project = {jira_project}
 AND assignee = currentUser()
 AND sprint in openSprints()
 ORDER BY updated DESC
@@ -55,8 +57,8 @@ If a specific issue key was provided, fetch only that issue.
 git log --since="yesterday 00:00" --format="%h %s%n%b" --all
 ```
 
-Grep for `Jira-Issue:` trailers to map commits to DEMO keys. Group commits
-by issue.
+Grep for `Jira-Issue:` trailers to map commits to project keys. Group
+commits by issue.
 
 ### Step 3 — Build Standup
 

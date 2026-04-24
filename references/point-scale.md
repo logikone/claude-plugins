@@ -28,7 +28,8 @@ Re-estimate during grooming if:
 
 ## Configurable Scale
 
-The active scale is set in `.claude/jira-workflow.local.json` under `points_scale`.
+The active scale is set via `points_scale` in `.jira-workflow.json`
+(or `.jira-workflow.local.json` for per-developer override).
 Accepted values: `tshirt` | `fibonacci` | `linear` | `none`
 
 When `points_scale: none`, skip point validation entirely in all quality checks.

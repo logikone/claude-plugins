@@ -48,7 +48,9 @@ Call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the transition ID.
 
 Print: "✓ PROJ-1234: [old status] → [new status]"
 
-## Valid States (the project)
+## Valid States
+
+Read `jira_project` from `.jira-workflow.json`. The default workflow states:
 
 | State | Typical entry point |
 |-------|---------------------|

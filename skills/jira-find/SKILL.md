@@ -8,7 +8,7 @@ description: >
   ticket. Also activates when the context monitor hook detects work in
   progress without a Jira issue association.
 version: 0.1.0
-argument-hint: "[search text]"
+argument-hint: "[search text | PROJ-KEY]"
 allowed-tools: ["Bash", "Read"]
 ---
 
@@ -39,8 +39,11 @@ Gather context in priority order:
 git branch --show-current
 ```
 
-Extract a DEMO key with `grep -oE 'DEMO-[0-9]+'`. If found, fetch the
-issue directly and skip JQL search — the branch name is authoritative.
+Read `jira_project` from `.jira-workflow.json` at the project root (merged
+with `.jira-workflow.local.json` if present). Use it to build the key
+pattern (e.g. `DEMO-[0-9]+`). Extract a project key with that pattern. If
+found, fetch the issue directly and skip JQL search — the branch name is
+authoritative.
 
 ### 2. Commit Trailers (high confidence)
 
@@ -48,8 +51,8 @@ issue directly and skip JQL search — the branch name is authoritative.
 git log origin/main..HEAD --format="%B"
 ```
 
-Grep for `Jira-Issue: DEMO-[0-9]+` in full commit bodies (not `--oneline`
-— the trailer lives in the body). Collect all unique DEMO keys found.
+Grep for `Jira-Issue: {jira_project}-[0-9]+` in full commit bodies (not
+`--oneline` — the trailer lives in the body). Collect all unique keys found.
 
 ### 3. Modified Files (medium confidence)
 
@@ -72,10 +75,11 @@ term alongside the other context signals.
 
 ## Search
 
-Build a JQL query combining the signals:
+Build a JQL query combining the signals. Read `jira_project` from
+`.jira-workflow.json` and substitute below:
 
 ```
-project = DEMO
+project = {jira_project}
 AND status != Done
 AND (
   summary ~ "delta processor"

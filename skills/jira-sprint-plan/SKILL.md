@@ -14,7 +14,7 @@ allowed-tools: ["Read"]
 
 # Jira Sprint Planning
 
-Facilitates sprint planning for the project: surfaces ready backlog
+Facilitates sprint planning: surfaces ready backlog
 issues, scores them, recommends a sprint load based on capacity, and moves
 the confirmed set into the next sprint. All Jira writes are drafted first.
 
@@ -40,8 +40,10 @@ sprint early, or should those be closed first?"
 
 ### Step 2 — Fetch Backlog
 
+Read `jira_project` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present):
 ```jql
-project = DEMO
+project = {jira_project}
 AND status = Backlog
 AND sprint is EMPTY
 ORDER BY priority DESC, updated DESC
@@ -70,7 +72,7 @@ Apply `agile_stance`:
 
 If `--capacity` is not provided, use the 3-sprint rolling velocity:
 ```jql
-project = DEMO AND sprint in closedSprints() ORDER BY sprint DESC
+project = {jira_project} AND sprint in closedSprints() ORDER BY sprint DESC
 ```
 Average story points completed across the last 3 sprints. Apply 85%
 capacity buffer: `recommended_capacity = avg_velocity × 0.85`.

@@ -103,8 +103,10 @@ If "Edit description first", accept free-text input and update the draft.
 
 ### Step 5 — Write to Jira
 
-Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
-- `project.key`: value from settings (`jira_project`, default DEMO)
+Read `jira_project` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present). Call
+`mcp__claude_ai_Atlassian__createJiraIssue` with:
+- `project.key`: `jira_project` from config
 - `issuetype.name`: Story / Bug / Task / Epic
 - `summary`: from draft
 - `description`: Jira wiki markup formatted body
@@ -139,5 +141,5 @@ When writing story points to Jira, convert:
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
   INVEST criteria
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Jira issue hierarchy,
+- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Issue hierarchy,
   Jira formatting rules

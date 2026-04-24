@@ -59,7 +59,7 @@ Draft the comment:
 PR opened for review:
 [#42 — <PR title>](<PR URL>)
 
-Branch: user/PROJ-1234-fix-handler-routing
+Branch: {user_prefix}/{PROJ-KEY}-fix-handler-routing
 ```
 
 Confirm before calling `mcp__claude_ai_Atlassian__addCommentToJiraIssue`.

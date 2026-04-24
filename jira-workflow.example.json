@@ -1,0 +1,13 @@
+{
+  "jira_project": "MYPROJ",
+  "agile_stance": "pragmatic",
+  "points_scale": "tshirt",
+  "sprint_auto_add": false,
+  "branch_excludes": [
+    "main",
+    "master",
+    "develop",
+    "release/*",
+    "hotfix/*"
+  ]
+}

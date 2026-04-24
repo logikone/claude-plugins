@@ -35,9 +35,10 @@ Arguments:
 
 ### Step 1 — Fetch Issues
 
-Default query:
+Read `jira_project` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present). Default query:
 ```jql
-project = DEMO
+project = {jira_project}
 AND status in (Backlog, "In Progress")
 AND sprint is EMPTY
 ORDER BY priority DESC, created DESC

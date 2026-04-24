@@ -26,9 +26,10 @@ and presents the active sprint before writing.
 
 ### Step 1 — Find Active Sprint
 
-Fetch the board for the project:
+Read `jira_project` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present). Fetch the board:
 ```
-GET /rest/agile/1.0/board?projectKeyOrId=DEMO
+GET /rest/agile/1.0/board?projectKeyOrId={jira_project}
 ```
 
 Then fetch the active sprint:
