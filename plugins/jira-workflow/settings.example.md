@@ -8,7 +8,10 @@ where you run Claude Code):
 | `.jira-workflow.json` | Shared project settings | Yes |
 | `.jira-workflow.local.json` | Per-developer overrides | No (gitignored) |
 
-Local values always win over shared values.
+For **skills** (slash commands), local values always win over shared values — a full merge
+is performed. For **hooks** (background scripts), only `user_prefix` and `branch_excludes`
+are read from the local file; project-wide settings are locked to the shared file so that
+team-wide quality gates stay consistent regardless of individual developer preferences.
 
 ---
 
@@ -35,7 +38,8 @@ Local values always win over shared values.
     "develop",
     "release/*",
     "hotfix/*"
-  ]
+  ],
+  "github_repo": "https://github.com/org/repo"
 }
 ```
 
@@ -48,6 +52,7 @@ Local values always win over shared values.
 | `points_scale` | No | `tshirt` | Story point scale (`tshirt`, `fibonacci`, `linear`, `none`) |
 | `sprint_auto_add` | No | `false` | Silently add issues to active sprint on `jira-start` |
 | `branch_excludes` | No | `["main","master"]` | Branch names/globs that skip all hook checks |
+| `github_repo` | No | — | GitHub repository URL; used by `jira-routine` for remote git context |
 
 ### `branch_excludes`
 
@@ -74,15 +79,11 @@ glob syntax: `*` matches any characters, `?` matches one character.
 Per-developer settings. Add `.jira-workflow.local.json` to your project's
 `.gitignore` so it is never committed.
 
-Only two keys are recognised here — project-wide keys (`agile_stance`,
-`points_scale`, `sprint_auto_add`, `jira_project`) cannot be overridden
-locally so that quality gates and planning conventions stay consistent
-across the team.
-
 ```json
 {
   "user_prefix": "jsmith",
-  "branch_excludes": ["scratch/*", "personal/*"]
+  "branch_excludes": ["scratch/*", "personal/*"],
+  "agile_stance": "textbook"
 }
 ```
 
@@ -92,3 +93,13 @@ across the team.
 |-----|-------------|
 | `user_prefix` | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`) |
 | `branch_excludes` | Additional branches to skip, merged with (never replacing) the project list |
+| `agile_stance` | Personal override for quality gate behavior (skills only — see note below) |
+| `points_scale` | Personal override for story point scale (skills only — see note below) |
+| `sprint_auto_add` | Personal override for sprint auto-add behavior (skills only — see note below) |
+
+> **Hook vs. skill behavior:** Background hooks (`commit-validator`, `branch-detector`,
+> `context-monitor`) only read `user_prefix` and `branch_excludes` from the local file.
+> Project-wide settings (`agile_stance`, `points_scale`, `sprint_auto_add`) are always
+> taken from the shared file when hooks run, keeping team quality gates consistent.
+> Slash-command skills perform a full merge, so local overrides of any key take effect
+> when you run `/jira-workflow:jira-start` and similar commands.

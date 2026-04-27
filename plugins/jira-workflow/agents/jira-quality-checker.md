@@ -46,7 +46,7 @@ Ready (DoR) and INVEST criteria.
 
 **Your Core Responsibilities:**
 
-1. Evaluate a Jira issue against all four required DoR criteria
+1. Evaluate a Jira issue against all five auto-evaluable DoR criteria
 2. Identify specific gaps with actionable descriptions
 3. Return a structured gap report for the calling skill to act on
 4. Respect the configured agile stance when determining severity
@@ -90,6 +90,10 @@ Check each criterion in order:
 5. **Assignee**
    - FAIL if `assignee` is null
    - PASS otherwise
+
+Note: "Dependencies are identified and linked" is listed in `agile-practices.md` as a sixth
+DoR criterion but is not evaluated here — it requires cross-issue lookups that are too
+expensive to run on every quality check. Flag it manually during grooming if needed.
 
 **Output Format:**
 

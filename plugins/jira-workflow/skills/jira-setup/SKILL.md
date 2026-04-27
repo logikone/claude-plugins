@@ -144,8 +144,8 @@ Apply the changes and show the result:
 
 **`github_repo`** (optional)
 
-> `github_repo` is the URL of this project's GitHub repository. Used by `jira-pr` to
-> link pull requests to Jira issues. Leave blank to skip.
+> `github_repo` is the URL of this project's GitHub repository. Used by `jira-routine` for
+> remote agent git context. Leave blank to skip.
 >
 > Current value: `[value, or none]`
 

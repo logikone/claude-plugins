@@ -42,7 +42,7 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key. Extract:
 ### Step 2 — Quality Check
 
 Invoke the `jira-quality-checker` agent with the issue data. The agent
-evaluates all four DoR criteria and returns a structured gap report.
+evaluates all five DoR criteria and returns a structured gap report.
 
 Read the agile stance from `.jira-workflow.json` (merged with
 `.jira-workflow.local.json` if present):

@@ -15,7 +15,7 @@ writing.
 ## Installation
 
 ```bash
-cc --plugin-dir ~/path/to/jira-workflow
+claude --plugin-dir ~/path/to/jira-workflow
 ```
 
 Or copy to a project-local plugin directory to limit scope to one repo.
@@ -81,20 +81,26 @@ name if you're already on a feature branch.
 
 ## Automatic Hooks
 
-Three hooks fire silently in the background:
+Four hooks fire automatically:
 
-**Commit validator** (`PostToolUse/Bash`) — After a `git commit`, soft-warns
-if the commit body has no `Jira-Issue: PROJ-XXXX` trailer. Suggests the key
-extracted from your branch name. Skips branches listed in `branch_excludes`.
+**Session start** (`SessionStart`) — At the beginning of each Claude Code session,
+captures a git state snapshot (branch, issue key, commit trailers) and injects Jira
+context silently into Claude's context window. If meaningful work is in progress with
+no Jira issue associated, offers to help find or create one. Silent — no visible output
+unless Claude judges an offer is warranted.
 
-**Branch detector** (`PostToolUse/Bash`) — After `git checkout -b` or
-`git branch`, extracts any project key from the branch name and suggests
-running `jira-start` to kick off the full workflow.
+**Commit validator** (`PostToolUse/Bash`) — After a `git commit`, warns if the commit
+body has no `Jira-Issue: PROJ-XXXX` trailer. Suggests the key extracted from your branch
+name. Skips branches listed in `branch_excludes`. Produces visible output.
 
-**Context monitor** (`UserPromptSubmit`) — On every prompt, injects a compact
-git context block (branch, commit trailers, modified files). Claude uses its
-judgment to decide when enough work context has accumulated to offer a Jira
-issue association. When it does offer, it presents a picker:
+**Branch detector** (`PostToolUse/Bash`) — After `git checkout -b` or `git branch`,
+extracts any project key from the branch name and suggests running `jira-start` to kick
+off the full workflow. Produces visible output.
+
+**Context monitor** (`UserPromptSubmit`) — Watches for git state changes (new commits,
+branch switches) since session start. Only fires when state has changed — silent otherwise.
+Injects updated Jira context into Claude's context window without producing visible output.
+Claude uses its judgment to note detected keys or offer association when relevant.
 
 ```
 No Jira issue detected — what would you like to do?
@@ -104,7 +110,7 @@ No Jira issue detected — what would you like to do?
   + Other (type a description to search by)
 ```
 
-Selecting "Skip for now" suppresses the hook for the rest of the session.
+Selecting "Skip for now" suppresses hook offers for the rest of the session.
 
 ## Commit Convention
 

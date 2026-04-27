@@ -79,7 +79,7 @@ git diff --cached --name-only 2>/dev/null
 **Key Extraction (Priority Order):**
 
 Use `$jira_project` from the config read above to build key patterns
-(e.g. if `jira_project=MYPROJ`, the pattern is `DEMO-[0-9]+`).
+(e.g. if `jira_project=MYPROJ`, the pattern is `MYPROJ-[0-9]+`).
 
 1. **Branch name** — grep `{jira_project}-[0-9]+` from branch name. If
    found, this is authoritative. Set `confidence: high`.
