@@ -69,7 +69,7 @@ validate_plugin() {
     else
       local scripts_dir="$plugin_dir/hooks/scripts"
       while IFS= read -r cmd; do
-        if [[ "$cmd" =~ hooks/scripts/([^[:space:]]+) ]]; then
+        if [[ "$cmd" =~ hooks/scripts/([^[:space:]\"\']+) ]]; then
           local script_name="${BASH_REMATCH[1]}"
           if [[ ! -f "$scripts_dir/$script_name" ]]; then
             fail "[$plugin_name] hooks.json references missing script: hooks/scripts/$script_name"
