@@ -20,20 +20,27 @@ _jw_load() {
   local shared="$root/.jira-workflow.json"
   local local_file="$root/.jira-workflow.local.json"
 
-  # Build merged JSON — start with empty object, overlay each file present
-  local merged="{}"
-  [ -f "$shared" ]     && merged=$(jq -s '.[0] * .[1]' <(echo "$merged") "$shared")
-  [ -f "$local_file" ] && merged=$(jq -s '.[0] * .[1]' <(echo "$merged") "$local_file")
+  local shared_json="{}"
+  local local_json="{}"
+  [ -f "$shared" ]     && shared_json=$(cat "$shared")
+  [ -f "$local_file" ] && local_json=$(cat "$local_file")
 
-  # Export values with JIRA_ prefix
-  JIRA_PROJECT=$(echo "$merged"    | jq -r '.jira_project    // "MYPROJ"')
-  JIRA_STANCE=$(echo "$merged"     | jq -r '.agile_stance    // "pragmatic"')
-  JIRA_POINTS=$(echo "$merged"     | jq -r '.points_scale    // "tshirt"')
-  JIRA_SPRINT_AUTO=$(echo "$merged"| jq -r '.sprint_auto_add // false')
-  JIRA_USER_PREFIX=$(echo "$merged"| jq -r '.user_prefix     // ""')
+  # Project-wide settings — local config cannot override these
+  JIRA_PROJECT=$(printf '%s' "$shared_json"    | jq -r '.jira_project    // "MYPROJ"')
+  JIRA_STANCE=$(printf '%s' "$shared_json"     | jq -r '.agile_stance    // "pragmatic"')
+  JIRA_POINTS=$(printf '%s' "$shared_json"     | jq -r '.points_scale    // "tshirt"')
+  JIRA_SPRINT_AUTO=$(printf '%s' "$shared_json"| jq -r '.sprint_auto_add // false')
 
-  # branch_excludes as newline-separated list for easy iteration
-  JIRA_BRANCH_EXCLUDES=$(echo "$merged" | jq -r '(.branch_excludes // ["main","master"]) | .[]')
+  # Per-developer: local only
+  JIRA_USER_PREFIX=$(printf '%s' "$local_json" | jq -r '.user_prefix // ""')
+
+  # branch_excludes: project list + local additions (additive, never replaced)
+  JIRA_BRANCH_EXCLUDES=$(
+    jq -rn \
+      --argjson s "$shared_json" \
+      --argjson l "$local_json" \
+      '($s.branch_excludes // ["main","master"]) + ($l.branch_excludes // []) | unique | .[]'
+  )
 
   export JIRA_PROJECT JIRA_STANCE JIRA_POINTS JIRA_SPRINT_AUTO JIRA_USER_PREFIX JIRA_BRANCH_EXCLUDES
 }

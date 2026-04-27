@@ -71,13 +71,18 @@ glob syntax: `*` matches any characters, `?` matches one character.
 
 ## Local Config (`.jira-workflow.local.json`)
 
-Per-developer overrides. Add `.jira-workflow.local.json` to your project's
+Per-developer settings. Add `.jira-workflow.local.json` to your project's
 `.gitignore` so it is never committed.
+
+Only two keys are recognised here — project-wide keys (`agile_stance`,
+`points_scale`, `sprint_auto_add`, `jira_project`) cannot be overridden
+locally so that quality gates and planning conventions stay consistent
+across the team.
 
 ```json
 {
   "user_prefix": "jsmith",
-  "agile_stance": "structural"
+  "branch_excludes": ["scratch/*", "personal/*"]
 }
 ```
 
@@ -86,4 +91,4 @@ Per-developer overrides. Add `.jira-workflow.local.json` to your project's
 | Key | Description |
 |-----|-------------|
 | `user_prefix` | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`) |
-| Any shared key | Overrides the shared `.jira-workflow.json` value |
+| `branch_excludes` | Additional branches to skip, merged with (never replacing) the project list |
