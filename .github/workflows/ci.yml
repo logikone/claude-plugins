@@ -5,10 +5,17 @@ on:
     branches: ['**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
     name: Validate plugins
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
