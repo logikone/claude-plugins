@@ -20,7 +20,7 @@ jw_branch_excluded "$branch" && exit 0
 key_pattern="${JIRA_PROJECT}-[0-9]+"
 issue_in_branch=$(echo "$branch" | grep -oE "$key_pattern" | head -1 || echo "")
 commit_keys=$(
-  git log origin/main..HEAD --format="%B" 2>/dev/null \
+  timeout 5 git log origin/main..HEAD --format="%B" 2>/dev/null \
     | grep -oE "Jira-Issue:[[:space:]]*${key_pattern}" \
     | grep -oE "$key_pattern" \
     | sort -u \
@@ -44,6 +44,16 @@ else
   jira_status="no key detected"
 fi
 
-msg="[Jira state changed: branch=${branch:-none}, ${JIRA_PROJECT} ${jira_status}]"
-printf '{"continue": true, "suppressOutput": true, "systemMessage": %s}' \
-  "$(printf '%s' "$msg" | jq -Rs .)"
+context=$(cat <<EOF
+[Jira context update — address the user's request first]
+Branch: ${branch:-none} | ${JIRA_PROJECT} ${jira_status}
+
+State changed since session start. If a ${JIRA_PROJECT} key is now detected and
+wasn't before, note it passively after addressing the user's request.
+If no key is detected and meaningful work appears in progress, apply the same
+judgment as the session-start prompt — offer to help only if it seems genuinely useful.
+EOF
+)
+
+printf '{"continue": true, "suppressOutput": true, "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": %s}}' \
+  "$(printf '%s' "$context" | jq -Rs .)"
