@@ -135,6 +135,22 @@ assert_exit 1 $rc "script without shebang exits 1"
 assert_output "missing shebang" "$out" "missing shebang error message"
 rm -rf "$T"
 
+# Test 10: two plugins both failing — neither should report "all checks passed"
+T=$(mktemp -d)
+mkdir -p "$T/plugin-a/.claude-plugin" "$T/plugin-b/.claude-plugin"
+echo '{"name":"plugin-a","version":"1.0.0","author":{"name":"T","email":"t@t.com"}}' \
+  > "$T/plugin-a/.claude-plugin/plugin.json"
+echo '{"name":"plugin-b","version":"bad","description":"d","author":{"name":"T","email":"t@t.com"}}' \
+  > "$T/plugin-b/.claude-plugin/plugin.json"
+out=$(run_validate "$T" /dev/null); rc=$?
+assert_exit 1 $rc "two failing plugins exits 1"
+if echo "$out" | grep -q "all checks passed"; then
+  echo "FAIL: two failing plugins (false pass reported)"; ((FAIL++)) || true
+else
+  echo "PASS: two failing plugins (no false pass)"; ((PASS++)) || true
+fi
+rm -rf "$T"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

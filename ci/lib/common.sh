@@ -9,7 +9,7 @@ NC='\033[0m'
 
 pass() { echo -e "${GREEN}✓${NC} $*"; }
 warn() { echo -e "${YELLOW}⚠${NC} $*"; }
-fail() { echo -e "${RED}✗${NC} $*" >&2; FAILED=1; }
+fail() { echo -e "${RED}✗${NC} $*" >&2; FAILED=$((FAILED+1)); }
 
 require_jq() {
   if ! command -v jq &>/dev/null; then
