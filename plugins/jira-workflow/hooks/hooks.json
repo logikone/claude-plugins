@@ -1,6 +1,18 @@
 {
   "description": "Jira workflow automation: commit trailer validation, branch detection, and ambient context monitoring",
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $CLAUDE_PLUGIN_ROOT/hooks/scripts/session-start.sh",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Bash",
@@ -25,7 +37,7 @@
           {
             "type": "command",
             "command": "bash $CLAUDE_PLUGIN_ROOT/hooks/scripts/context-monitor.sh",
-            "timeout": 15
+            "timeout": 10
           }
         ]
       }
