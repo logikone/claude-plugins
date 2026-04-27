@@ -1,3 +1,4 @@
 .claude/*.local.md
 .jira-workflow.local.json
 .superpowers/
+.worktrees/

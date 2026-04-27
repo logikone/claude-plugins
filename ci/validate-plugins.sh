@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+
+PLUGINS_DIR="${PLUGINS_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)/plugins}"
+MARKETPLACE_JSON="${MARKETPLACE_JSON:-$(cd "$SCRIPT_DIR/.." && pwd)/.claude-plugin/marketplace.json}"
+
+require_jq
+
+validate_plugin() {
+  local plugin_dir="$1"
+  local plugin_name; plugin_name="$(basename "$plugin_dir")"
+  local manifest="$plugin_dir/.claude-plugin/plugin.json"
+  local failed_before=$FAILED
+
+  # Check 1: plugin.json exists
+  if [[ ! -f "$manifest" ]]; then
+    fail "[$plugin_name] .claude-plugin/plugin.json not found"
+    return
+  fi
+
+  # Check 2: valid JSON
+  if ! jq empty "$manifest" 2>/dev/null; then
+    fail "[$plugin_name] .claude-plugin/plugin.json is not valid JSON"
+    return
+  fi
+
+  # Check 3: required fields
+  for field in '.name' '.version' '.description' '.author.name' '.author.email'; do
+    local value; value="$(jq_get "$manifest" "$field")"
+    if [[ -z "$value" ]]; then
+      fail "[$plugin_name] missing required field: $field"
+    fi
+  done
+
+  # Check 4: semver
+  local version; version="$(jq_get "$manifest" '.version')"
+  if [[ -n "$version" ]] && ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    fail "[$plugin_name] version '$version' is not valid semver (X.Y.Z)"
+  fi
+
+  # Check 5: name matches directory
+  local json_name; json_name="$(jq_get "$manifest" '.name')"
+  if [[ -n "$json_name" && "$json_name" != "$plugin_name" ]]; then
+    fail "[$plugin_name] plugin.json name '$json_name' does not match directory name '$plugin_name'"
+  fi
+
+  # Check 6: marketplace entry with matching version
+  if [[ -f "$MARKETPLACE_JSON" ]]; then
+    local marketplace_version
+    marketplace_version="$(jq -r --arg name "$plugin_name" \
+      '.plugins[] | select(.name == $name) | .version // empty' \
+      "$MARKETPLACE_JSON" 2>/dev/null || true)"
+    if [[ -z "$marketplace_version" ]]; then
+      fail "[$plugin_name] no entry in marketplace.json"
+    elif [[ -n "$version" && "$marketplace_version" != "$version" ]]; then
+      fail "[$plugin_name] marketplace.json version '$marketplace_version' != plugin.json version '$version'"
+    fi
+  fi
+
+  # Check 7: hooks.json valid JSON and all referenced scripts exist
+  local hooks_json="$plugin_dir/hooks/hooks.json"
+  if [[ -f "$hooks_json" ]]; then
+    if ! jq empty "$hooks_json" 2>/dev/null; then
+      fail "[$plugin_name] hooks/hooks.json is not valid JSON"
+    else
+      local scripts_dir="$plugin_dir/hooks/scripts"
+      while IFS= read -r cmd; do
+        if [[ "$cmd" =~ hooks/scripts/([^[:space:]\"\']+) ]]; then
+          local script_name="${BASH_REMATCH[1]}"
+          if [[ ! -f "$scripts_dir/$script_name" ]]; then
+            fail "[$plugin_name] hooks.json references missing script: hooks/scripts/$script_name"
+          fi
+        fi
+      done < <(jq -r '.. | .command? // empty' "$hooks_json" 2>/dev/null)
+    fi
+  fi
+
+  # Check 8: all .sh files have shebangs
+  if [[ -d "$plugin_dir/hooks/scripts" ]]; then
+    while IFS= read -r script; do
+      local first_line; first_line="$(head -1 "$script")"
+      if [[ "$first_line" != "#!"* ]]; then
+        fail "[$plugin_name] $(basename "$script") is missing shebang on line 1"
+      fi
+    done < <(find "$plugin_dir/hooks/scripts" -name "*.sh" -type f)
+  fi
+
+  if [[ $FAILED -eq $failed_before ]]; then
+    pass "[$plugin_name] all checks passed"
+  fi
+}
+
+main() {
+  if [[ ! -d "$PLUGINS_DIR" ]]; then
+    exit 0
+  fi
+
+  local found=0
+  for plugin_dir in "$PLUGINS_DIR"/*/; do
+    [[ -d "$plugin_dir" ]] || continue
+    found=1
+    validate_plugin "$plugin_dir"
+  done
+
+  [[ $found -gt 0 ]] || { echo "No plugins found in $PLUGINS_DIR"; exit 0; }
+
+  [[ $FAILED -eq 0 ]] || exit 1
+}
+
+main "$@"
