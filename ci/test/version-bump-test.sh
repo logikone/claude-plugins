@@ -32,6 +32,8 @@ JSON
 
   git -C "$tmpdir" add .
   git -C "$tmpdir" commit -q -m "initial"
+  # Second commit so HEAD~1 resolves cleanly; git diff HEAD~1 HEAD is empty (no changes test)
+  git -C "$tmpdir" commit -q --allow-empty -m "baseline"
   echo "$tmpdir"
 }
 

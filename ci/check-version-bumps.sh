@@ -28,7 +28,7 @@ semver_gt() {
 get_base_sha() {
   if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
     git merge-base HEAD "origin/${GITHUB_BASE_REF:-main}"
-  elif git rev-parse HEAD~1 &>/dev/null 2>&1; then
+  elif git rev-parse HEAD~1 &>/dev/null; then
     git rev-parse HEAD~1
   else
     echo "$EMPTY_TREE"
