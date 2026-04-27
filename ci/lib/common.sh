@@ -18,7 +18,8 @@ require_jq() {
   fi
 }
 
+# Returns empty string on any error (missing file, bad JSON, absent key). Validate JSON before calling.
 jq_get() {
-  local file="$1" key="$2"
-  jq -r "$key // empty" "$file" 2>/dev/null
+  local file="$1" filter="$2"
+  jq -r "$filter // empty" "$file" 2>/dev/null
 }
