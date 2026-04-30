@@ -4,8 +4,6 @@ description: >
   This skill should be used when the user asks for "my standup update",
   "what did I work on yesterday", "generate a standup", "what should I say
   at standup today", "summarize my sprint activity", or "standup".
-  Generates a Yesterday / Today / Blockers standup summary from Jira activity
-  and git history.
 version: 0.1.0
 argument-hint: "[PROJ-KEY | --sprint N | --since date | --all]"
 allowed-tools: ["Bash", "Read"]
@@ -54,7 +52,14 @@ If a specific issue key was provided, fetch only that issue.
 ### Step 2 — Gather Git Activity
 
 ```bash
-git log --since="yesterday 00:00" --format="%h %s%n%b" --all
+# On Monday, "yesterday" is Sunday — reach back to Friday so we don't drop
+# the previous working day's commits.
+if [ "$(date +%u)" = "1" ]; then
+  SINCE="last Friday 00:00"
+else
+  SINCE="yesterday 00:00"
+fi
+git log --since="$SINCE" --format="%h %s%n%b" --all
 ```
 
 Grep for `Jira-Issue:` trailers to map commits to project keys. Group

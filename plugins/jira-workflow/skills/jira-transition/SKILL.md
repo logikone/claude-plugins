@@ -4,7 +4,6 @@ description: >
   This skill should be used when the user asks to "transition PROJ-XXXX to
   In Review", "move this issue to Done", "change the status of this ticket",
   "set PROJ-XXXX to In Progress", or "manually update the Jira status".
-  Transitions a Jira issue to any valid workflow state.
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [state]"
 allowed-tools: ["Read"]

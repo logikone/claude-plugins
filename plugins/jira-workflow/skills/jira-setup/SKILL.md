@@ -4,8 +4,6 @@ description: >
   Use when the user wants to set up or update jira-workflow configuration for the current
   project. Triggers on: "set up jira-workflow", "configure jira plugin", "create jira config",
   "update jira settings", "init jira-workflow", or "make sure local config is gitignored".
-  Handles first-time setup and updates to existing .jira-workflow.json and
-  .jira-workflow.local.json. Also ensures .jira-workflow.local.json is gitignored.
 version: 0.1.0
 argument-hint: ""
 allowed-tools: ["Bash", "Read", "Write", "Edit"]

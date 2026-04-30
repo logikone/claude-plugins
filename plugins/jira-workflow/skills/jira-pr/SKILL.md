@@ -4,8 +4,6 @@ description: >
   This skill should be used when the user asks to "mark this issue in review",
   "update Jira for my PR", "link my PR to the Jira issue", "transition to In
   Review", "I opened a PR for PROJ-XXXX", or "post the PR link to Jira".
-  Transitions the associated issue to In Review and posts the PR URL as a
-  comment on the Jira issue.
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [PR-URL]"
 allowed-tools: ["Bash", "Read"]
@@ -59,13 +57,14 @@ Draft the comment:
 PR opened for review:
 [#42 — <PR title>](<PR URL>)
 
-Branch: {user_prefix}/{PROJ-KEY}-fix-handler-routing
+Branch: {user_prefix}/{PROJ-KEY}-<branch-name>
 ```
 
 Confirm before calling `mcp__claude_ai_Atlassian__addCommentToJiraIssue`.
 
-Use Jira wiki markup: no markdown links (`[text](url)` format is valid
-in newer Jira versions — use it, as the Atlassian MCP handles formatting).
+Use plain prose with markdown-style structure (`-` bullets, `**bold**`,
+`[text](url)` links, fenced code blocks). The Atlassian MCP renders this
+correctly in Jira.
 
 ### Step 4 — Summary
 

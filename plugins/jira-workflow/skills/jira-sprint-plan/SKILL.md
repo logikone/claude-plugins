@@ -4,9 +4,7 @@ description: >
   This skill should be used when the user asks to "run sprint planning",
   "plan the next sprint", "what should go in the sprint", "help me fill
   the sprint", "sprint planning", "groom the sprint backlog",
-  or "what issues should we pull in next sprint". Facilitates a sprint
-  planning ceremony: reviews the backlog, scores and ranks issues,
-  recommends a sprint load, and moves selected issues into the sprint.
+  or "what issues should we pull in next sprint".
 version: 0.1.0
 argument-hint: "[--capacity N] [--sprint-name name]"
 allowed-tools: ["Read"]
@@ -56,6 +54,7 @@ link, DoR status.
 
 For each backlog issue, run a quick DoR check (no agent needed — inline):
 - Has non-empty description?
+- Has acceptance criteria?
 - Has story points?
 - Has epic link?
 - Has assignee?
