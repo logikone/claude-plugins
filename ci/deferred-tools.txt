@@ -1,0 +1,29 @@
+# Deferred-only tool names — Claude Code surfaces these as <name>-only references
+# in the system prompt, but their schemas must be loaded via ToolSearch before they
+# can actually be invoked. Any skill that mentions one of these tools should also
+# mention `ToolSearch` so a future reader knows the tool isn't directly callable.
+#
+# Maintain alphabetically. One name per line. Comments and blank lines ignored.
+AskUserQuestion
+CronCreate
+CronDelete
+CronList
+EnterPlanMode
+EnterWorktree
+ExitPlanMode
+ExitWorktree
+NotebookEdit
+PushNotification
+RemoteTrigger
+ScheduleWakeup
+SendMessage
+TaskCreate
+TaskGet
+TaskList
+TaskOutput
+TaskStop
+TaskUpdate
+TeamCreate
+TeamDelete
+WebFetch
+WebSearch

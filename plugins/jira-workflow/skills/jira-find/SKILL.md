@@ -89,7 +89,9 @@ limit 10 results.
 
 ## Present Results
 
-Use `AskUserQuestion` to present up to 4 top matches:
+`AskUserQuestion` is a deferred tool — its schema must be loaded via
+`ToolSearch` (`ToolSearch({query: "select:AskUserQuestion"})`) before the
+first call. Then use it to present up to 4 top matches:
 
 ```
 "Which Jira issue matches your current work?"
