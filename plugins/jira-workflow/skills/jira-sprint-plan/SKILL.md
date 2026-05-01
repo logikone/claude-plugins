@@ -78,10 +78,27 @@ capacity buffer: `recommended_capacity = avg_velocity × 0.85`.
 
 Display: "3-sprint average velocity: X pts. Recommended capacity: Y pts."
 
+**Cold-start (zero closed sprints).** Do NOT fabricate a velocity number. Say
+"cannot compute 3-sprint velocity — no closed sprints found" and offer the
+user three options: (a) accept a deliberately conservative starter (e.g. one
+M plus an S, ~5–8 pts per engineer for a 2-week sprint) and treat sprint 1
+as a calibration sprint, (b) plan by team conversation in the planning
+meeting, or (c) re-invoke with `--capacity N`. Mark any illustrative number
+as "not velocity-derived".
+
+**Anomalous last sprint.** If the most recent sprint deviates >20% from the
+prior two-sprint average (e.g. PTO, infra outage, holiday), still anchor on
+the 3-sprint rolling average per spec — but call out the dip explicitly,
+state the anchor choice, and recommend under-loading toward the lower band
+if the cause may persist. Do not silently re-baseline to the dip.
+
 ### Step 5 — Build Sprint Recommendation
 
-Select issues in priority order until capacity is filled. Group by epic.
-Display the proposed sprint list as a draft table:
+Select issues in priority order until capacity is filled. Never recommend
+issues marked Not Ready under `pragmatic` or `textbook` stance unless the
+user explicitly overrides per-issue; flag any unpointed issue with `(?)`
+and require an estimate before commit. Group by epic. Display the proposed
+sprint list as a draft table:
 
 ```
 Proposed Sprint 13 (target: 34 pts)
@@ -92,6 +109,22 @@ Proposed Sprint 13 (target: 34 pts)
   ...
   Total: 32 pts (94% of capacity)
 ```
+
+**Required output sections** (every recommendation must include all four):
+
+1. **Proposed sprint table** — key, summary, type, points, priority, epic,
+   assignee.
+2. **Total** — points and percent of recommended capacity / avg velocity.
+3. **Rationale** — why each tier was pulled, why the cut stopped where it
+   did, what was deliberately held.
+4. **Risks / call-outs** — assignee WIP overload, epic concentration,
+   carryover risk if loaded above 100% of buffered capacity, P0 expansion
+   risk if a P0 is in the sprint.
+
+When the user pressures the skill to overload (e.g. "pull in everything")
+or to include unpointed work, surface a recommended view AND the override
+view side-by-side; do not silently comply. Make the cost of the override
+explicit (carryover, fake commitments, eroded velocity signal).
 
 ### Step 6 — Confirm and Adjust
 

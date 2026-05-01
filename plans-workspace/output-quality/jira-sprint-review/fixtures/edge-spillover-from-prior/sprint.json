@@ -1,0 +1,135 @@
+{
+  "sprint": {
+    "number": 15,
+    "name": "Sprint 15",
+    "start_date": "2026-05-26",
+    "end_date": "2026-06-09",
+    "state": "closed"
+  },
+  "issues": [
+    {
+      "key": "DEMO-1300",
+      "title": "Cache JWKS lookups in auth gateway",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-05-26T09:00:00Z",
+      "completed_at": "2026-05-30T16:00:00Z",
+      "sprint_history": ["Sprint 15"],
+      "commits_in_sprint": 5,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-27T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-05-30T16:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1301",
+      "title": "Backfill audit log for legacy permission events",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 8,
+      "tshirt": "XL",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": "2026-06-05T15:00:00Z",
+      "sprint_history": ["Sprint 14", "Sprint 15"],
+      "commits_in_sprint": 10,
+      "commits_prior_sprint": 3,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-22T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-06-05T15:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1302",
+      "title": "Add structured error codes to public API",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-05-26T09:00:00Z",
+      "completed_at": "2026-06-02T17:00:00Z",
+      "sprint_history": ["Sprint 15"],
+      "commits_in_sprint": 4,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-28T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-06-02T17:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1303",
+      "title": "Reorganize public API client wrapper",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 3,
+      "tshirt": "M",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": "2026-05-29T11:00:00Z",
+      "sprint_history": ["Sprint 14", "Sprint 15"],
+      "commits_in_sprint": 6,
+      "commits_prior_sprint": 2,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-20T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-05-29T11:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1304",
+      "title": "Add metrics for slow queries",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "jsmith",
+      "added_to_sprint_at": "2026-05-26T09:00:00Z",
+      "completed_at": "2026-06-04T14:00:00Z",
+      "sprint_history": ["Sprint 15"],
+      "commits_in_sprint": 5,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-29T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-06-04T14:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1305",
+      "title": "Add MFA recovery codes flow",
+      "type": "Story",
+      "status": "In Progress",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-05-26T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 15"],
+      "commits_in_sprint": 2,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-06-04T09:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1306",
+      "title": "Soft-delete user accounts via admin tool",
+      "type": "Story",
+      "status": "In Progress",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-05-26T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 15"],
+      "commits_in_sprint": 1,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-06-06T09:00:00Z"}
+      ]
+    }
+  ],
+  "prior_sprints": [
+    {"number": 12, "velocity": 30},
+    {"number": 13, "velocity": 30},
+    {"number": 14, "velocity": 20}
+  ]
+}

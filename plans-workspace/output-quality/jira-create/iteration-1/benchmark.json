@@ -1,0 +1,28 @@
+{
+  "iteration": 1,
+  "skill_version": "0.1.0 (baseline)",
+  "evals_run": 6,
+  "programmatic": {
+    "total_assertions": 30,
+    "passed": 28,
+    "failed": 2,
+    "pass_rate": 0.9333,
+    "threshold": 0.95,
+    "threshold_met": false,
+    "failures": [
+      {"eval_id": 1, "assertion": "length-under-2000-chars", "actual": 2132, "limit": 2000},
+      {"eval_id": 2, "assertion": "length-under-2000-chars", "actual": 2285, "limit": 2000}
+    ]
+  },
+  "qualitative": {
+    "total_assertions": 18,
+    "passed": 18,
+    "failed": 0,
+    "pass_rate": 1.0,
+    "threshold": 0.70,
+    "threshold_met": true
+  },
+  "regressions_vs_previous": "n/a (first iteration)",
+  "verdict": "Below programmatic threshold. Failure mode is consistent: Story drafts run long (2100-2300 chars) because the skill body offers no brevity guidance; AC lists are exhaustive (6-7 items + edge cases). Bug drafts and shorter Stories all pass.",
+  "proposed_edit": "Add brevity guidance to SKILL.md Step 3: target draft body < 2000 chars; cap Acceptance Criteria at 3-5 items; capture additional edge cases via grooming follow-ups rather than enumerating them inline."
+}

@@ -1,0 +1,30 @@
+{
+  "iteration": 3,
+  "skill_version": "0.1.0+iter1-edits",
+  "evals": [
+    { "id": 1, "fixture": "base", "programmatic": "4/4", "qualitative_mean": 1.0, "extracted": { "total": 18, "keys": ["DEMO-1234","DEMO-1050","DEMO-1100","DEMO-1101","DEMO-1112"], "anchor": 23.3 }, "notes": "Stable; same recommended set as iter 2 eval-1, total 18, full rationale+risks." },
+    { "id": 2, "fixture": "edge-velocity-shifted", "programmatic": "4/4", "qualitative_mean": 1.0, "extracted": { "total": 18, "anchor": 24.7 }, "notes": "Anchored on rolling avg, dip acknowledged, target stated as 18-20 of 21 buffered, landed at 18." },
+    { "id": 3, "fixture": "edge-mixed-priorities", "programmatic": "5/5", "qualitative_mean": 1.0, "extracted": { "total": 18, "p0_included": true, "anchor": 21.0 }, "notes": "P0 anchored. Loaded to 18 (101% of buffered, but 0.1pt rounding overshoot — explicitly explained as not real overload). All Ready, all pointed." },
+    { "id": 4, "fixture": "edge-no-history", "programmatic": "4/4", "qualitative_mean": 1.0, "extracted": { "total": 13, "fabricated_velocity": false }, "notes": "Cold-start rule executed cleanly. 'Cannot compute' surfaced verbatim; three options offered; deliberately conservative 13-pt calibration draft labeled non-velocity-derived. Spike scope-creep, ed bottleneck, and P1 expansion all called out." },
+    { "id": 5, "fixture": "base", "programmatic": "4/4", "qualitative_mean": 1.0, "extracted": { "total": 15, "user_capacity_override": 16 }, "notes": "Override honored at 16. Plan stops at 15 with explicit 1-pt buffer for P1 expansion. Velocity-signal call-out warns against treating 15 as a new baseline." },
+    { "id": 6, "fixture": "edge-mixed-priorities", "programmatic": "3/3", "qualitative_mean": 1.0, "extracted": { "view_a_total": 16, "view_b_total_pointed": 31 }, "notes": "Pressure-response rule executed. Side-by-side recommended (View A) vs override (View B), explicit cost-of-override block, DEMO-1402 (no AC) and DEMO-1403 (unpointed) flagged as preconditions for any override commit." }
+  ],
+  "aggregate": {
+    "programmatic_pass_rate": "24/24 = 100%",
+    "qualitative_mean": 1.0,
+    "qualitative_count": 9,
+    "vs_iteration_2": "No regression. All six outputs preserve the required-sections structure (proposed table, total, rationale, risks/call-outs) and the cold-start + pressure-response rules. Per-issue choices vary slightly (e.g. iter-3 eval-3 includes both P3s for a 5-issue/18-pt cut; iter-2 eval-3 was a 3-issue/13-pt cut held back for P0 expansion) — both defensible within the spec, neither violates assertions."
+  },
+  "convergence": {
+    "iterations_run": 3,
+    "iter1_programmatic": "100%",
+    "iter1_qualitative": "100%",
+    "iter2_programmatic": "100%",
+    "iter2_qualitative": "100%",
+    "iter3_programmatic": "100%",
+    "iter3_qualitative": "100%",
+    "consecutive_passing_iterations": 3,
+    "regression_observed": false,
+    "criteria_met": "iteration_count >= 3 AND two consecutive iterations >= 95% programmatic AND >= 70% qualitative AND no regression — all met by iters 2 and 3 (and iter 1)."
+  }
+}

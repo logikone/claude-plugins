@@ -1,0 +1,150 @@
+{
+  "sprint": {
+    "number": 12,
+    "name": "Sprint 12",
+    "start_date": "2026-04-14",
+    "end_date": "2026-04-28",
+    "state": "closed"
+  },
+  "issues": [
+    {
+      "key": "DEMO-1234",
+      "title": "Fix payment processor routing",
+      "type": "Bug",
+      "status": "Done",
+      "story_points": 3,
+      "tshirt": "M",
+      "assignee": "jsmith",
+      "added_to_sprint_at": "2026-04-14T09:00:00Z",
+      "completed_at": "2026-04-20T16:30:00Z",
+      "sprint_history": ["Sprint 12"],
+      "commits_in_sprint": 5,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-04-15T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-04-20T16:30:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-891",
+      "title": "README fixes for onboarding section",
+      "type": "Task",
+      "status": "Done",
+      "story_points": 1,
+      "tshirt": "XS",
+      "assignee": "jsmith",
+      "added_to_sprint_at": "2026-04-14T09:00:00Z",
+      "completed_at": "2026-04-15T10:00:00Z",
+      "sprint_history": ["Sprint 12"],
+      "commits_in_sprint": 2,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-04-14T14:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-04-15T10:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1001",
+      "title": "Add retry policy to webhook handler",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-04-14T09:00:00Z",
+      "completed_at": "2026-04-22T14:00:00Z",
+      "sprint_history": ["Sprint 12"],
+      "commits_in_sprint": 8,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-04-15T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-04-22T14:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1015",
+      "title": "Refactor metrics emitter to support OTLP",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 8,
+      "tshirt": "XL",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-04-14T09:00:00Z",
+      "completed_at": "2026-04-25T11:00:00Z",
+      "sprint_history": ["Sprint 12"],
+      "commits_in_sprint": 12,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-04-15T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-04-25T11:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1042",
+      "title": "Add audit log for permission changes",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-04-14T09:00:00Z",
+      "completed_at": "2026-04-26T15:00:00Z",
+      "sprint_history": ["Sprint 12"],
+      "commits_in_sprint": 6,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-04-16T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-04-26T15:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1055",
+      "title": "Tune rate limiter for /v1/auth",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 8,
+      "tshirt": "XL",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-04-14T09:00:00Z",
+      "completed_at": "2026-04-28T17:00:00Z",
+      "sprint_history": ["Sprint 12"],
+      "commits_in_sprint": 15,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-04-15T11:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-04-28T17:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1050",
+      "title": "Queue polling timeout under load",
+      "type": "Bug",
+      "status": "In Progress",
+      "story_points": 2,
+      "tshirt": "S",
+      "assignee": "jsmith",
+      "added_to_sprint_at": "2026-04-14T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 12"],
+      "commits_in_sprint": 0,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-04-21T09:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1060",
+      "title": "Vendor notification webhook support",
+      "type": "Story",
+      "status": "In Progress",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-04-14T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 12"],
+      "commits_in_sprint": 4,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-04-23T09:00:00Z"}
+      ]
+    }
+  ],
+  "prior_sprints": [
+    {"number": 9, "velocity": 33},
+    {"number": 10, "velocity": 28},
+    {"number": 11, "velocity": 32}
+  ]
+}

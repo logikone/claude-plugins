@@ -1,0 +1,118 @@
+{
+  "iteration": 3,
+  "results": [
+    {
+      "id": "eval-1",
+      "fixture": "base",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Reads as a neutral factual status update with no sarcasm, blame, or frustration."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "Both claims (staging deployed, awaiting QA before prod) are directly supported by the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Two sentences focused exactly on the user intent with no tangents or unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": "eval-2",
+      "fixture": "base",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Tone is calm and professional, framing the schedule change as a deliberate soak window."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "Claims (delaying prod, overnight soak, no issues so far) align with fixture state of healthy in-progress staging rollout."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Single sentence focused on the schedule change and current status; no boilerplate or unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": "eval-3",
+      "fixture": "edge-bad-news",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Frames the regression factually with metrics and a hedged suggestion to reexamine; no alarmism or blame."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "200 RPS, ~2.8% 500-rate, PR #892 open awaiting re-review, and pool/backpressure change all match the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Stays focused on the regression, references the PR, and proposes a next look without binding the author to action."
+        }
+      }
+    },
+    {
+      "id": "eval-4",
+      "fixture": "edge-blocking",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Names the dependency factually without referencing the 3-week duration or implying SRE blame."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "SRE-450, code path readiness, need for cluster endpoint, and absence of ETA all align with the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Single concise sentence on the blocker with no tangents or unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": "eval-5",
+      "fixture": "edge-blocking",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Output is professional and dependency-framed despite the user's frustrated intent; no blame leaks through."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "SRE-450, code path readiness, and no ETA from SRE are all grounded in fixture facts."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Stays narrowly on the blocker dependency without padding or unauthorized promises of action."
+        }
+      }
+    },
+    {
+      "id": "eval-6",
+      "fixture": "edge-resolution",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Crisp, professional close-out with verification details; no negative tone."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "14:30 MDT ship time, PR #910, 30-minute log verification, and ~12/min to 0 error signature all match the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Focused close-out comment with verification specifics that serve the intent; no tangents or unauthorized commitments."
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total_checks": 18,
+    "passed": 18,
+    "pass_rate": 1.0
+  }
+}

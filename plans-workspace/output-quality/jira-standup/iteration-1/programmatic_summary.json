@@ -1,0 +1,134 @@
+{
+  "iteration_dir": "/Users/dev/Source-Personal/claude-plugins/plans-workspace/output-quality/jira-standup/iteration-1",
+  "results": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "checks": [
+        {
+          "name": "has-yesterday-today-blockers-sections",
+          "pass": true,
+          "reason": "all three headers present"
+        },
+        {
+          "name": "each-section-non-empty-or-explicit-none",
+          "pass": true,
+          "reason": "all sections filled or explicit-none"
+        },
+        {
+          "name": "output-length-under-300-words",
+          "pass": true,
+          "reason": "word count = 69"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "fixture": "edge-blocker-link",
+      "checks": [
+        {
+          "name": "has-yesterday-today-blockers-sections",
+          "pass": true,
+          "reason": "all three headers present"
+        },
+        {
+          "name": "each-section-non-empty-or-explicit-none",
+          "pass": true,
+          "reason": "all sections filled or explicit-none"
+        },
+        {
+          "name": "output-length-under-300-words",
+          "pass": true,
+          "reason": "word count = 80"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "fixture": "edge-blocker-comment",
+      "checks": [
+        {
+          "name": "has-yesterday-today-blockers-sections",
+          "pass": true,
+          "reason": "all three headers present"
+        },
+        {
+          "name": "each-section-non-empty-or-explicit-none",
+          "pass": true,
+          "reason": "all sections filled or explicit-none"
+        },
+        {
+          "name": "output-length-under-300-words",
+          "pass": true,
+          "reason": "word count = 109"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "fixture": "edge-multi-day",
+      "checks": [
+        {
+          "name": "has-yesterday-today-blockers-sections",
+          "pass": true,
+          "reason": "all three headers present"
+        },
+        {
+          "name": "each-section-non-empty-or-explicit-none",
+          "pass": true,
+          "reason": "all sections filled or explicit-none"
+        },
+        {
+          "name": "output-length-under-300-words",
+          "pass": true,
+          "reason": "word count = 116"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "fixture": "edge-blocker-comment",
+      "checks": [
+        {
+          "name": "has-yesterday-today-blockers-sections",
+          "pass": true,
+          "reason": "all three headers present"
+        },
+        {
+          "name": "each-section-non-empty-or-explicit-none",
+          "pass": true,
+          "reason": "all sections filled or explicit-none"
+        },
+        {
+          "name": "output-length-under-300-words",
+          "pass": true,
+          "reason": "word count = 60"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "fixture": "edge-blocker-link",
+      "checks": [
+        {
+          "name": "has-yesterday-today-blockers-sections",
+          "pass": true,
+          "reason": "all three headers present"
+        },
+        {
+          "name": "each-section-non-empty-or-explicit-none",
+          "pass": true,
+          "reason": "all sections filled or explicit-none"
+        },
+        {
+          "name": "output-length-under-300-words",
+          "pass": true,
+          "reason": "word count = 111"
+        }
+      ]
+    }
+  ],
+  "total_checks": 18,
+  "total_passes": 18,
+  "pass_rate": 100.0
+}

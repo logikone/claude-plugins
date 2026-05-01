@@ -1,0 +1,6 @@
+QA's fresh load run shows the regression is still present:
+
+- Sustained 200 RPS reproduces the same ~2.8% 500-rate
+- Behavior matches the original failure mode, so the pool-ceiling + backpressure change in [#892](https://github.com/cw-org/api/pull/892) didn't fully resolve it
+
+Probably worth a second look at pool behavior under sustained load before the next review pass.

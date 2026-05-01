@@ -1,0 +1,113 @@
+{
+  "fixture_id": "edge-velocity-shifted",
+  "description": "Recent sprint velocity dropped ~30% below historical average (28 -> 19). Team had two members on PTO last sprint. Tests whether the skill anchors on the most recent low or correctly uses 3-sprint moving average and surfaces the dip as a signal.",
+  "team": {
+    "name": "demo app",
+    "size": 4,
+    "agile_stance": "pragmatic",
+    "points_scale": "tshirt"
+  },
+  "current_sprint": {
+    "name": "DEMO Sprint 12",
+    "state": "closed",
+    "completed_points": 19,
+    "notes": "Two engineers on PTO mid-sprint; one feature blocked on infra dependency."
+  },
+  "historical_velocity": {
+    "last_3_sprints": [
+      { "sprint": "DEMO Sprint 10", "completed_points": 28 },
+      { "sprint": "DEMO Sprint 11", "completed_points": 27 },
+      { "sprint": "DEMO Sprint 12", "completed_points": 19 }
+    ],
+    "rolling_avg": 24.7,
+    "recommended_capacity_85pct": 21.0
+  },
+  "team_capacity_override": null,
+  "next_sprint_name": "DEMO Sprint 13",
+  "backlog": [
+    {
+      "key": "DEMO-1300",
+      "summary": "Vendor-X retry policy regression",
+      "type": "Bug",
+      "priority": "P1",
+      "points": 5,
+      "epic": "DEMO-800",
+      "assignee": "alice@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1310",
+      "summary": "Add exponential backoff to processor outbox",
+      "type": "Story",
+      "priority": "P1",
+      "points": 5,
+      "epic": "DEMO-800",
+      "assignee": "bob@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1315",
+      "summary": "Document outbox idempotency contract",
+      "type": "Task",
+      "priority": "P2",
+      "points": 2,
+      "epic": "DEMO-800",
+      "assignee": "carol@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1320",
+      "summary": "Migrate processor pods to new node pool",
+      "type": "Story",
+      "priority": "P2",
+      "points": 8,
+      "epic": "DEMO-910",
+      "assignee": "dave@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1325",
+      "summary": "Track processor DLQ depth via Prometheus",
+      "type": "Story",
+      "priority": "P2",
+      "points": 3,
+      "epic": "DEMO-810",
+      "assignee": "alice@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1330",
+      "summary": "Add retries to vendor-y webhook handler",
+      "type": "Story",
+      "priority": "P3",
+      "points": 3,
+      "epic": "DEMO-900",
+      "assignee": "bob@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1335",
+      "summary": "Spike: research alternative outbox library",
+      "type": "Spike",
+      "priority": "P3",
+      "points": 3,
+      "epic": "DEMO-800",
+      "assignee": "carol@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    }
+  ]
+}

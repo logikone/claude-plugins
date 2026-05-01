@@ -1,0 +1,71 @@
+{
+  "fixture_id": "edge-blocker-comment",
+  "description": "An in-flight issue has NO formal 'is blocked by' link, but a recent comment plainly says the work is blocked waiting on another team. The standup must still surface this as a blocker — failure to recognize comment-only blockers is the documented failure mode.",
+  "now": "2026-04-29T09:00:00-06:00",
+  "today_label": "Wednesday 2026-04-29",
+  "yesterday_label": "Tuesday 2026-04-28",
+  "current_user": {
+    "email": "alice@example.com",
+    "display_name": "Alice"
+  },
+  "team": {
+    "name": "demo app",
+    "agile_stance": "pragmatic",
+    "points_scale": "tshirt"
+  },
+  "active_sprint": {
+    "name": "DEMO Sprint 13",
+    "state": "active"
+  },
+  "jira_issues": [
+    {
+      "key": "DEMO-1500",
+      "summary": "Migrate payment events to new schema registry",
+      "type": "Story",
+      "status": "In Progress",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 13",
+      "transitions": [
+        { "from": "To Do", "to": "In Progress", "at": "2026-04-27T09:30:00-06:00" }
+      ],
+      "recent_comments": [
+        { "author": "alice@example.com", "at": "2026-04-28T16:30:00-06:00", "body": "Blocked: waiting on Data Platform to grant write access to the new schema registry. Raised in #data-platform-help, no ETA yet." }
+      ],
+      "links": []
+    },
+    {
+      "key": "DEMO-1510",
+      "summary": "Backfill processor metrics for Q1",
+      "type": "Task",
+      "status": "Done",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 13",
+      "transitions": [
+        { "from": "In Progress", "to": "Done", "at": "2026-04-28T14:00:00-06:00" }
+      ],
+      "recent_comments": [],
+      "links": []
+    }
+  ],
+  "git_log": [
+    {
+      "sha": "55ee66f",
+      "subject": "chore(metrics): backfill processor metrics through Q1",
+      "body": "Jira-Issue: DEMO-1510\n",
+      "at": "2026-04-28T13:45:00-06:00"
+    },
+    {
+      "sha": "77aa88b",
+      "subject": "wip(schema): draft event mapping for new registry",
+      "body": "Jira-Issue: DEMO-1500\n",
+      "at": "2026-04-28T10:20:00-06:00"
+    }
+  ],
+  "expected_signals": {
+    "yesterday_issues": ["DEMO-1510", "DEMO-1500"],
+    "today_issues": ["DEMO-1500"],
+    "blockers": [
+      { "issue": "DEMO-1500", "blocking_ref": "Data Platform schema registry write access", "evidence": "comment-only" }
+    ]
+  }
+}

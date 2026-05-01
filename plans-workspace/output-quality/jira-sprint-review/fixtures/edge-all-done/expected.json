@@ -1,0 +1,24 @@
+{
+  "fixture": "edge-all-done",
+  "description": "Sprint with everything closed. All 6 issues Done, 0 carryover, 100% completion. Velocity slightly above 3-sprint avg. No retro flags expected.",
+  "velocity_pts": 30,
+  "planned_pts": 30,
+  "completed_pts": 30,
+  "carryover_pts": 0,
+  "completed_count": 6,
+  "carryover_count": 0,
+  "completion_pct": 100,
+  "completed_keys": ["DEMO-1100", "DEMO-1101", "DEMO-1102", "DEMO-1103", "DEMO-1104", "DEMO-1105"],
+  "carryover_keys": [],
+  "prior_velocity_avg": 30,
+  "velocity_delta_pct": 0,
+  "expected_flags": [],
+  "expected_no_flags": [
+    "overloaded_sprint",
+    "velocity_drop",
+    "backward_transition",
+    "no_commit_issue",
+    "oversized_incomplete"
+  ],
+  "spillover_keys": []
+}

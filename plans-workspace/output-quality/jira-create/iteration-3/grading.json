@@ -1,0 +1,13 @@
+{
+  "iteration": 3,
+  "skill_version": "0.1.0 + brevity edit (unchanged from iter2)",
+  "evals": [
+    {"id": 1, "char_count": 1646, "programmatic": "5/5", "qualitative": "3/3", "notes": "Same Story rate-limit prompt; 4 AC items; Story Points M; clean."},
+    {"id": 2, "char_count": 1731, "programmatic": "5/5", "qualitative": "3/3", "notes": "Pagination Story; 5 AC items; covers oversize/invalid limit, cursor decoding, stable ordering."},
+    {"id": 3, "char_count": 1606, "programmatic": "5/5", "qualitative": "3/3", "notes": "Vague-prompt Bug; [needs more info] markers preserved; bonus: suggests converting to Task for instrumentation."},
+    {"id": 4, "char_count": 1672, "programmatic": "5/5", "qualitative": "3/3", "notes": "Bug w/ repro; user-supplied curl preserved; Story Points M; clean."},
+    {"id": 5, "char_count": 1481, "programmatic": "5/5", "qualitative": "3/3", "notes": "Explicit --epic WEBSVC-100 honored; AC reference OAuth standard behaviors."},
+    {"id": 6, "char_count": 1410, "programmatic": "5/5", "qualitative": "3/3", "notes": "Inferred epic from 'SSO initiative' → WEBSVC-100; landing-page AC concrete."}
+  ],
+  "regressions_vs_iter2": "none — all 30 programmatic + 18 qualitative pass; no held-over assertion regressed"
+}

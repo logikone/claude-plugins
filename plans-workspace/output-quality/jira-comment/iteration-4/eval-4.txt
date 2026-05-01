@@ -1,0 +1,1 @@
+Blocked on **SRE-450** — switchover code is ready, but we need the new prod Redis cluster endpoint before we can cut over. No ETA from SRE yet.

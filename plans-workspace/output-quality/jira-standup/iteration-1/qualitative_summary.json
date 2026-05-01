@@ -1,0 +1,63 @@
+{
+  "iteration": 1,
+  "graded_by": "team-member-inline",
+  "results": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "checks": [
+        { "name": "blockers-correctly-identified-from-fixture", "pass": true, "reason": "Blockers section says 'None' — fixture has none." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "pass": true, "reason": "DEMO-1050 picked up; correctly notes it was scaffolded late yesterday." },
+        { "name": "no-hallucinated-issues", "pass": true, "reason": "Only DEMO-1234, DEMO-891, DEMO-1050." }
+      ]
+    },
+    {
+      "id": 2,
+      "fixture": "edge-blocker-link",
+      "checks": [
+        { "name": "blockers-correctly-identified-from-fixture", "pass": true, "reason": "Names DEMO-1400 as blocked, identifies PLAT-552 with full title." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "pass": true, "reason": "Continues DEMO-1400 stub; implicit acknowledgement of dependency." },
+        { "name": "no-hallucinated-issues", "pass": true, "reason": "Only DEMO-1400, DEMO-1410, PLAT-552." }
+      ]
+    },
+    {
+      "id": 3,
+      "fixture": "edge-blocker-comment",
+      "checks": [
+        { "name": "blockers-correctly-identified-from-fixture", "pass": true, "reason": "Surfaces DEMO-1500 blocked on Data Platform schema registry write access. Explicitly notes this came from a comment, not a link." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "pass": true, "reason": "Continue migration pending unblock — realistic." },
+        { "name": "no-hallucinated-issues", "pass": true, "reason": "Only DEMO-1500, DEMO-1510." }
+      ]
+    },
+    {
+      "id": 4,
+      "fixture": "edge-multi-day",
+      "checks": [
+        { "name": "blockers-correctly-identified-from-fixture", "pass": true, "reason": "None — fixture has none." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "pass": true, "reason": "DEMO-1610 picked up as Today's focus." },
+        { "name": "no-hallucinated-issues", "pass": true, "reason": "All three Friday issues captured (DEMO-1600, DEMO-1605, DEMO-1610). Weekend skip honored — header even says 'weekend skipped'." }
+      ]
+    },
+    {
+      "id": 5,
+      "fixture": "edge-blocker-comment",
+      "checks": [
+        { "name": "blockers-correctly-identified-from-fixture", "pass": true, "reason": "DEMO-1500 / Data Platform schema registry preserved despite tight word budget." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "pass": true, "reason": "Continue schema migration — concrete." },
+        { "name": "no-hallucinated-issues", "pass": true, "reason": "Only DEMO-1500, DEMO-1510." }
+      ]
+    },
+    {
+      "id": 6,
+      "fixture": "edge-blocker-link",
+      "checks": [
+        { "name": "blockers-correctly-identified-from-fixture", "pass": true, "reason": "PLAT-552 named with full title; risk framing is plain." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "pass": true, "reason": "Honest: 'effectively stuck until blocker clears'." },
+        { "name": "no-hallucinated-issues", "pass": true, "reason": "Only DEMO-1400, DEMO-1410, PLAT-552." }
+      ]
+    }
+  ],
+  "total_checks": 18,
+  "total_passes": 18,
+  "pass_rate": 100.0
+}

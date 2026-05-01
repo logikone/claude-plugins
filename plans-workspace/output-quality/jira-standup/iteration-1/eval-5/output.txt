@@ -1,0 +1,11 @@
+Standup — Wednesday 2026-04-29
+
+Yesterday:
+- DEMO-1510 Backfill processor metrics for Q1 — Done.
+- DEMO-1500 Migrate payment events to new schema registry — drafted event mapping (wip commit).
+
+Today:
+- DEMO-1500 Continue schema registry migration.
+
+Blockers:
+- DEMO-1500 Blocked waiting on Data Platform for write access to the new schema registry (per yesterday's comment; raised in #data-platform-help, no ETA).

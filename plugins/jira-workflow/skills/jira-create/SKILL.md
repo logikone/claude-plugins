@@ -83,6 +83,12 @@ Apply Jira formatting: use plain prose with markdown-style structure
 (`-` bullets, `**bold**`, `[text](url)` links, fenced code blocks). The
 Atlassian MCP renders this correctly in Jira.
 
+**Keep the draft tight.** Target a total body under 2000 characters. Cap
+Acceptance Criteria at 3–5 items; pick the criteria that gate the work, not
+every conceivable edge case. Additional edges belong in a grooming follow-up
+or a sub-issue, not in the initial draft. The same brevity rule applies to
+Notes — one short paragraph or a few bullets, not a discussion.
+
 ### Step 4 — Confirm
 
 Display the full draft and ask:

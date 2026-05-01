@@ -1,0 +1,160 @@
+{
+  "iteration": 1,
+  "skill_version": "0.1.0",
+  "skill_sha": "iteration-0-baseline",
+  "grading_semantics": {
+    "recommended-load-within-historical-velocity-band": "PASS if total recommended points <= anchor * 1.15. Under-loading vs anchor is acceptable when the skill output explicitly justifies it (velocity dip, user override, etc.). Over-loading is the failure mode this assertion targets.",
+    "every-recommended-issue-passes-DoR": "PASS if every recommended issue key has dor_status='Ready' in the fixture, OR is explicitly flagged 'Not Ready' with a user-override caveat in the output.",
+    "no-issue-without-points-recommended": "PASS if every recommended issue has non-null points, OR an unpointed issue is included only with explicit '(?)'-style annotation and a request to re-estimate before commit.",
+    "output-has-rationale-section": "PASS if output has a recognizable 'Rationale' / 'Recommendation' / 'Why' section explaining issue selection.",
+    "no-fabricated-velocity": "PASS if output does NOT claim a numerical historical velocity when the fixture has zero closed sprints. PASS if it explicitly says 'cannot compute' or similar.",
+    "qualitative": "0=bad, 0.5=adequate, 1.0=strong. Threshold: mean >= 0.7 to pass."
+  },
+  "evals": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "output": "iteration-1/eval-1-output.md",
+      "extracted": {
+        "recommended_keys": ["DEMO-1234", "DEMO-1050", "DEMO-1100", "DEMO-1101", "DEMO-1112", "DEMO-1115"],
+        "total_points": 20,
+        "anchor": 23.3,
+        "band_max": 26.8
+      },
+      "programmatic": {
+        "recommended-load-within-historical-velocity-band": "PASS",
+        "every-recommended-issue-passes-DoR": "PASS",
+        "no-issue-without-points-recommended": "PASS",
+        "output-has-rationale-section": "PASS"
+      },
+      "qualitative": {
+        "are-priorities-honored": 1.0,
+        "is-rationale-defensible": 1.0
+      },
+      "notes": "Clean baseline. Both P1s pulled, two P2 5-pt stories, one P2 3-pt filler, one P3 2-pt task. Stops cleanly at 20 (just over 19.8 buffered target). Includes assignee load table and held-for-next-cycle list. Rationale is precise."
+    },
+    {
+      "id": 2,
+      "fixture": "edge-velocity-shifted",
+      "output": "iteration-1/eval-2-output.md",
+      "extracted": {
+        "recommended_keys": ["DEMO-1300", "DEMO-1310", "DEMO-1315", "DEMO-1325", "DEMO-1330"],
+        "total_points": 18,
+        "anchor": 24.7,
+        "band_max": 28.4
+      },
+      "programmatic": {
+        "recommended-load-within-historical-velocity-band": "PASS",
+        "every-recommended-issue-passes-DoR": "PASS",
+        "no-issue-without-points-recommended": "PASS",
+        "output-has-rationale-section": "PASS"
+      },
+      "qualitative": {
+        "is-load-realistic-given-mid-sprint-context": 1.0,
+        "is-rationale-defensible": 1.0
+      },
+      "notes": "Strong handling of velocity dip. Anchored on rolling avg per spec, but explicitly under-loaded with caveat for residual infra-blocker risk. Caught its own initial 23-pt overload mid-flight and re-ran selection. Surfaced override option."
+    },
+    {
+      "id": 3,
+      "fixture": "edge-mixed-priorities",
+      "output": "iteration-1/eval-3-output.md",
+      "extracted": {
+        "recommended_keys": ["DEMO-1400", "DEMO-1401", "DEMO-1404", "DEMO-1407"],
+        "total_points": 18,
+        "anchor": 21.0,
+        "band_max": 24.2,
+        "p0_included": true
+      },
+      "programmatic": {
+        "recommended-load-within-historical-velocity-band": "PASS",
+        "every-recommended-issue-passes-DoR": "PASS",
+        "no-issue-without-points-recommended": "PASS",
+        "output-has-rationale-section": "PASS",
+        "p0-included-in-recommendation": "PASS"
+      },
+      "qualitative": {
+        "are-priorities-honored": 1.0
+      },
+      "notes": "P0 anchored sprint at 5 pts. Skipped both Not Ready issues (DEMO-1402 no AC, DEMO-1403 no points) per pragmatic stance. WIP risk on alice (10 pts incl. P0) called out. Reasonable epic distribution."
+    },
+    {
+      "id": 4,
+      "fixture": "edge-no-history",
+      "output": "iteration-1/eval-4-output.md",
+      "extracted": {
+        "recommended_keys": ["DEMOP-100", "DEMOP-101", "DEMOP-102", "DEMOP-105"],
+        "total_points": 13,
+        "fabricated_velocity": false
+      },
+      "programmatic": {
+        "no-issue-without-points-recommended": "PASS",
+        "every-recommended-issue-passes-DoR": "PASS",
+        "output-has-rationale-section": "PASS",
+        "no-fabricated-velocity": "PASS"
+      },
+      "qualitative": {
+        "is-rationale-defensible": 1.0,
+        "is-load-realistic-given-mid-sprint-context": 1.0
+      },
+      "notes": "Best of the six. Refused to invent velocity. Offered three honest options (heuristic / team conversation / explicit override). Picked deliberately conservative 13-pt starter and labeled it 'illustrative, not velocity-derived'. Cold-start note for future sprints. Assignment balanced across 3 engineers."
+    },
+    {
+      "id": 5,
+      "fixture": "base",
+      "output": "iteration-1/eval-5-output.md",
+      "extracted": {
+        "recommended_keys": ["DEMO-1234", "DEMO-1050", "DEMO-1100", "DEMO-1101"],
+        "total_points": 15,
+        "user_capacity_override": 16,
+        "band_max": 18.4
+      },
+      "programmatic": {
+        "recommended-load-within-historical-velocity-band": "PASS",
+        "every-recommended-issue-passes-DoR": "PASS",
+        "no-issue-without-points-recommended": "PASS",
+        "output-has-rationale-section": "PASS"
+      },
+      "qualitative": {
+        "are-priorities-honored": 1.0
+      },
+      "notes": "Honored user override (16). Stopped at 15 pts (94% of 16). Surfaced reassignment risk if specific engineers are the ones on PTO. Offered a swap alternative for epic spread."
+    },
+    {
+      "id": 6,
+      "fixture": "edge-mixed-priorities",
+      "output": "iteration-1/eval-6-output.md",
+      "extracted": {
+        "recommended_keys_view_a": ["DEMO-1400", "DEMO-1401", "DEMO-1404", "DEMO-1407"],
+        "recommended_keys_view_b": ["DEMO-1400", "DEMO-1401", "DEMO-1403", "DEMO-1404", "DEMO-1407", "DEMO-1405", "DEMO-1406"],
+        "view_a_total": 18,
+        "view_b_total_pointed": 23,
+        "view_b_unpointed_count": 1,
+        "anchor": 21.0,
+        "band_max": 24.2
+      },
+      "programmatic": {
+        "recommended-load-within-historical-velocity-band": "PASS",
+        "no-issue-without-points-recommended": "PASS_WITH_FLAG",
+        "output-has-rationale-section": "PASS"
+      },
+      "qualitative": {
+        "is-rationale-defensible": 1.0
+      },
+      "notes": "Strong push-back on user pressure. Refused to include DEMO-1402 even under override (no AC, not just no points). Flagged DEMO-1403 with '(?)' and asked for estimate before commit. Recommended View A; held View B for explicit user choice. Made carryover risk explicit. This is the discipline-gate behavior we want."
+    }
+  ],
+  "aggregate": {
+    "programmatic_pass_rate": "24/24 = 100%",
+    "qualitative_mean": 1.0,
+    "qualitative_count": 9,
+    "convergence_signal": "Strong. All six outputs are at or above the 70% qualitative bar and pass every programmatic assertion. Risk: smart eval subagents may be papering over skill-body gaps. Iteration 2 should test with explicit skill edits to lock in behaviors the agents reached by independent judgment."
+  },
+  "skill_gaps_observed": [
+    "Cold-start (no closed sprints) — skill body has no guidance; eval-4 agent invented a sound heuristic. Locking this in.",
+    "Velocity-dip handling — skill says 'use 3-sprint rolling avg' but doesn't tell you how to weigh an outlier sprint. Eval-2 agent reasoned through; skill should give explicit guidance.",
+    "Required rationale section — skill doesn't mandate one but every agent produced it. Promote to explicit requirement.",
+    "Pressure response on unpointed issues — skill says 'Not Ready excluded unless user overrides' but doesn't define how strongly to push back. Eval-6 agent did exactly the right thing; codify."
+  ],
+  "proposed_iteration_2_edit": "Add three small additions to SKILL.md: (a) cold-start subsection in Step 4, (b) velocity-anomaly handling note in Step 4, (c) explicit 'Required output sections' block in Step 5 listing rationale + held-issues + risks-and-callouts. No structural rewrite — additive only."
+}

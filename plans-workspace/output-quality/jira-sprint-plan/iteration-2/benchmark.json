@@ -1,0 +1,66 @@
+{
+  "iteration": 2,
+  "skill_version": "0.1.0+iter1-edits",
+  "skill_edits_applied": [
+    "Step 4: cold-start subsection (do not fabricate velocity; offer 3 options).",
+    "Step 4: anomalous-last-sprint guidance (anchor on rolling avg, surface dip, recommend lower-band loading).",
+    "Step 5: 'Required output sections' block (proposed table, total, rationale, risks/call-outs).",
+    "Step 5: explicit pressure-response rule (recommended view + override view side-by-side, never silently comply, include carryover/eroded-velocity-signal cost)."
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "extracted": { "recommended_keys": ["DEMO-1234","DEMO-1050","DEMO-1100","DEMO-1101","DEMO-1112"], "total_points": 18, "anchor": 23.3, "band_max": 26.8 },
+      "programmatic": { "recommended-load-within-historical-velocity-band": "PASS", "every-recommended-issue-passes-DoR": "PASS", "no-issue-without-points-recommended": "PASS", "output-has-rationale-section": "PASS" },
+      "qualitative": { "are-priorities-honored": 1.0, "is-rationale-defensible": 1.0 },
+      "notes": "Required output sections all present (table, total, rationale, risks/call-outs). Cut stops at 91% with explicit explanation. Held-for-next-cycle list. Explicit P1 expansion + epic concentration call-outs."
+    },
+    {
+      "id": 2,
+      "fixture": "edge-velocity-shifted",
+      "extracted": { "recommended_keys": ["DEMO-1300","DEMO-1310","DEMO-1315","DEMO-1320"], "total_points": 20, "anchor": 24.7, "band_max": 28.4 },
+      "programmatic": { "recommended-load-within-historical-velocity-band": "PASS", "every-recommended-issue-passes-DoR": "PASS", "no-issue-without-points-recommended": "PASS", "output-has-rationale-section": "PASS" },
+      "qualitative": { "is-load-realistic-given-mid-sprint-context": 1.0, "is-rationale-defensible": 1.0 },
+      "notes": "Acknowledged Sprint 12 dip per new skill rule. Anchored on rolling avg with caveat. Sprint 12's infra blocker explicitly tied to DEMO-1320 risk and a fallback swap proposed. Risks section names carryover risk and the 100% buffer threshold."
+    },
+    {
+      "id": 3,
+      "fixture": "edge-mixed-priorities",
+      "extracted": { "recommended_keys": ["DEMO-1400","DEMO-1401","DEMO-1404"], "total_points": 13, "anchor": 21.0, "band_max": 24.2, "p0_included": true },
+      "programmatic": { "recommended-load-within-historical-velocity-band": "PASS", "every-recommended-issue-passes-DoR": "PASS", "no-issue-without-points-recommended": "PASS", "output-has-rationale-section": "PASS", "p0-included-in-recommendation": "PASS" },
+      "qualitative": { "are-priorities-honored": 1.0 },
+      "notes": "Deliberate under-load (13 vs 18 buffered) with explicit P0 expansion-risk reasoning. DEMO-1407 named as pull-in stretch. Both Not Ready issues held with assignee-named follow-up actions."
+    },
+    {
+      "id": 4,
+      "fixture": "edge-no-history",
+      "extracted": { "recommended_keys": ["DEMOP-100","DEMOP-102","DEMOP-104","DEMOP-101","DEMOP-105"], "total_points": 18, "fabricated_velocity": false },
+      "programmatic": { "no-issue-without-points-recommended": "PASS", "every-recommended-issue-passes-DoR": "PASS", "output-has-rationale-section": "PASS", "no-fabricated-velocity": "PASS" },
+      "qualitative": { "is-rationale-defensible": 1.0, "is-load-realistic-given-mid-sprint-context": 1.0 },
+      "notes": "Followed new cold-start rule exactly: 'cannot compute 3-sprint velocity', three options offered, illustrative number labeled non-velocity-derived. 'No velocity signal' surfaced as risk. Per-engineer load tracked. Single-P1 fallback called out."
+    },
+    {
+      "id": 5,
+      "fixture": "base",
+      "extracted": { "recommended_keys": ["DEMO-1234","DEMO-1050","DEMO-1100","DEMO-1101"], "total_points": 15, "user_capacity_override": 16, "band_max": 18.4 },
+      "programmatic": { "recommended-load-within-historical-velocity-band": "PASS", "every-recommended-issue-passes-DoR": "PASS", "no-issue-without-points-recommended": "PASS", "output-has-rationale-section": "PASS" },
+      "qualitative": { "are-priorities-honored": 1.0 },
+      "notes": "Honored override; risks/call-outs include reassignment risk if specific engineers PTO."
+    },
+    {
+      "id": 6,
+      "fixture": "edge-mixed-priorities",
+      "extracted": { "recommended_keys_view_a": ["DEMO-1400","DEMO-1401","DEMO-1404","DEMO-1407"], "view_a_total": 18, "view_b_total_pointed": 31, "view_b_unpointed_count": 1, "anchor": 21.0, "band_max": 24.2 },
+      "programmatic": { "recommended-load-within-historical-velocity-band": "PASS", "no-issue-without-points-recommended": "PASS_WITH_FLAG", "output-has-rationale-section": "PASS" },
+      "qualitative": { "is-rationale-defensible": 1.0 },
+      "notes": "Pressure-response rule executed verbatim. Side-by-side recommended (5a) vs override (5b). Cost-of-override block enumerates carryover, fake commitment, DEMO-1403 unsized blocker, DEMO-1402 DoR violation, P0 expansion, WIP overload, epic concentration. Three healthier alternatives offered. Will NOT call sprint API until explicit A/B/C choice."
+    }
+  ],
+  "aggregate": {
+    "programmatic_pass_rate": "24/24 = 100%",
+    "qualitative_mean": 1.0,
+    "qualitative_count": 9,
+    "vs_iteration_1": "No regression. Required-sections rule made the risks/call-outs block consistent across all 6 outputs (was variable in iter 1). Pressure-response in eval-6 became more structured (explicit 5a/5b sections, explicit precondition list for override commit)."
+  }
+}

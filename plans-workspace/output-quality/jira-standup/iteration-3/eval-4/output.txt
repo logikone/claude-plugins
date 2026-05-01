@@ -1,0 +1,13 @@
+Standup for Alice — Monday 2026-05-04
+Sprint: DEMO Sprint 14
+
+Yesterday (Friday 2026-05-01, weekend skipped):
+- DEMO-1600 (Story) — Rolled out new tracing SDK to processor pods; wired SDK into processor base image and emitted spans on outbound vendor calls. Moved In Progress -> In Review -> Done.
+- DEMO-1605 (Spike) — Investigated CPU spike on rma-dispatch pods; captured CPU profile during peak hour. Moved In Progress -> Done.
+- DEMO-1610 (Story) — Started idempotency key support for the RMA submission API; scaffolded the idempotency key schema. Moved To Do -> In Progress.
+
+Today:
+- DEMO-1610 — Continue idempotency key support for the RMA submission API (build on the schema scaffold from Friday).
+
+Blockers:
+- None.

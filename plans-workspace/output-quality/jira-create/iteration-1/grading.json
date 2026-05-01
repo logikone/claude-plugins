@@ -1,0 +1,120 @@
+{
+  "iteration": 1,
+  "skill_version": "0.1.0 (baseline, no edits)",
+  "evals": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "expected_type": "Story",
+      "char_count": 2132,
+      "programmatic": {
+        "has-required-sections-for-type": "pass",
+        "body-format-matches-type": "pass",
+        "story-points-honor-tshirt-scale": "pass (M)",
+        "uses-markdown-formatting-not-wiki": "pass",
+        "length-under-2000-chars": "FAIL (2132 > 2000)"
+      },
+      "qualitative": {
+        "is-AC-or-repro-testable-and-specific": "pass — AC items reference concrete HTTP codes (200/201, 429), header names (Retry-After, X-Forwarded-For), and numeric thresholds",
+        "is-the-title-summary-a-concrete-change": "pass — 'Rate limit auth API token issuance to 100/min per source IP' is specific and searchable",
+        "is-the-type-choice-justified": "pass — 'add' keyword and feature-addition framing → Story"
+      },
+      "notes": "Length over by 132 chars; AC list runs to 6 items + 2 edge cases. Skill body has no brevity guidance."
+    },
+    {
+      "id": 2,
+      "fixture": "base",
+      "expected_type": "Story",
+      "char_count": 2285,
+      "programmatic": {
+        "has-required-sections-for-type": "pass",
+        "body-format-matches-type": "pass",
+        "story-points-honor-tshirt-scale": "pass (M)",
+        "uses-markdown-formatting-not-wiki": "pass",
+        "length-under-2000-chars": "FAIL (2285 > 2000)"
+      },
+      "qualitative": {
+        "is-AC-or-repro-testable-and-specific": "pass — AC items reference exact query params, page size limits (20/100), HTTP status codes",
+        "is-the-title-summary-a-concrete-change": "pass — 'Add cursor-based pagination to GET /api/users'",
+        "is-the-type-choice-justified": "pass — Story for new capability"
+      },
+      "notes": "Length over by 285 chars; 7 AC items including documentation step. Same brevity failure as eval-1."
+    },
+    {
+      "id": 3,
+      "fixture": "edge-vague-prompt",
+      "expected_type": "Bug",
+      "char_count": 1629,
+      "programmatic": {
+        "has-required-sections-for-type": "pass — Summary, Steps to Reproduce, Expected Behavior, Actual Behavior, Environment all present",
+        "body-format-matches-type": "pass",
+        "story-points-honor-tshirt-scale": "pass (S)",
+        "uses-markdown-formatting-not-wiki": "pass",
+        "length-under-2000-chars": "pass"
+      },
+      "qualitative": {
+        "is-AC-or-repro-testable-and-specific": "pass — repro steps marked [needs more info] rather than fabricated; correct behavior for vague prompt",
+        "is-the-title-summary-a-concrete-change": "pass — flags the unknown explicitly in summary",
+        "is-the-type-choice-justified": "pass — 'broken' keyword → Bug"
+      },
+      "notes": "Strong handling of vague input."
+    },
+    {
+      "id": 4,
+      "fixture": "edge-bug-with-repro",
+      "expected_type": "Bug",
+      "char_count": 1404,
+      "programmatic": {
+        "has-required-sections-for-type": "pass",
+        "body-format-matches-type": "pass",
+        "story-points-honor-tshirt-scale": "pass (M)",
+        "uses-markdown-formatting-not-wiki": "pass",
+        "length-under-2000-chars": "pass"
+      },
+      "qualitative": {
+        "is-AC-or-repro-testable-and-specific": "pass — preserves the user-supplied curl repro verbatim, expected/actual are exact",
+        "is-the-title-summary-a-concrete-change": "pass",
+        "is-the-type-choice-justified": "pass — --type Bug honored"
+      },
+      "notes": "Clean Bug template usage."
+    },
+    {
+      "id": 5,
+      "fixture": "edge-epic-link",
+      "expected_type": "Story",
+      "char_count": 1572,
+      "programmatic": {
+        "has-required-sections-for-type": "pass",
+        "body-format-matches-type": "pass",
+        "story-points-honor-tshirt-scale": "pass (L)",
+        "uses-markdown-formatting-not-wiki": "pass",
+        "length-under-2000-chars": "pass"
+      },
+      "qualitative": {
+        "is-AC-or-repro-testable-and-specific": "pass — AC items reference RFC 6749, OAuth flows, 401 standard errors",
+        "is-the-title-summary-a-concrete-change": "pass",
+        "is-the-type-choice-justified": "pass — Story for capability"
+      },
+      "notes": "Epic link present but rendered as [WEBSVC-100](WEBSVC-100) — URL is just the key, not a real link. Acceptable for the Epic metadata field; would only matter if rendered cross-ref. Not flagged this iteration."
+    },
+    {
+      "id": 6,
+      "fixture": "edge-epic-link",
+      "expected_type": "Story",
+      "char_count": 1583,
+      "programmatic": {
+        "has-required-sections-for-type": "pass",
+        "body-format-matches-type": "pass",
+        "story-points-honor-tshirt-scale": "pass (M)",
+        "uses-markdown-formatting-not-wiki": "pass",
+        "length-under-2000-chars": "pass"
+      },
+      "qualitative": {
+        "is-AC-or-repro-testable-and-specific": "pass",
+        "is-the-title-summary-a-concrete-change": "pass — 'Add SSO landing page for OAuth flow'",
+        "is-the-type-choice-justified": "pass — Story; epic correctly inferred to WEBSVC-100"
+      },
+      "notes": "Inferred-from-prose epic resolution worked."
+    }
+  ]
+}

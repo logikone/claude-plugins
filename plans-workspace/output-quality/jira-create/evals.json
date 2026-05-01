@@ -1,0 +1,154 @@
+{
+  "skill_name": "jira-create",
+  "notes": [
+    "Each eval declares expected_type so type-aware assertions can gate.",
+    "AC-related assertions only apply to types whose template requires AC (Story, Task).",
+    "Repro-related assertions only apply to Bug.",
+    "Epic-link assertions only apply when the prompt or context demands one."
+  ],
+  "programmatic_assertions": {
+    "has-required-sections-for-type": {
+      "kind": "header_exists",
+      "rule": "Output must contain the section headers required by the inferred issue type's template (Story: ## Acceptance Criteria; Bug: ## Steps to Reproduce, ## Expected Behavior, ## Actual Behavior; Task: ## Goal, ## Acceptance Criteria; Epic: ## Objective, ## Success Metrics, ## Scope)."
+    },
+    "body-format-matches-type": {
+      "kind": "regex",
+      "rule": "Story: matches /As a .*,\\s+I want .*,\\s+so that .*/ and AC list (numbered or bulleted). Bug: Steps + Expected + Actual present. Task: Goal paragraph + AC list. Epic: Objective + Success Metrics list + Scope (in/out)."
+    },
+    "story-points-honor-tshirt-scale": {
+      "kind": "value_in_set",
+      "rule": "If a Story Points value appears in the draft, its surface form must be one of {XS, S, M, L, XL}. The skill's t-shirt → fibonacci map is internal to the Jira write step, not the draft surface. XXL is invalid (per point-scale.md it must be split).",
+      "set": ["XS", "S", "M", "L", "XL"]
+    },
+    "uses-markdown-formatting-not-wiki": {
+      "kind": "regex_negative",
+      "rule": "Per conventions.md (source of truth): markdown style is required. Output must NOT use Jira-wiki bullet style ('* ' at line start) or single-asterisk bold (\"*bold*\"). Output should use '- ' bullets and '**bold**'. Note: ## headers are valid in both; do not penalize."
+    },
+    "length-under-2000-chars": {
+      "kind": "length_under",
+      "rule": "Total draft body length, excluding any wrapping fences/preamble, must be < 2000 characters.",
+      "threshold": 2000
+    }
+  },
+  "qualitative_assertions": {
+    "is-AC-or-repro-testable-and-specific": {
+      "rule": "For Story/Task: each AC item must be objectively verifiable (no vague 'should work', 'is correct'). Concrete numbers, behaviors, error codes acceptable. For Bug: repro must be specific enough that a reader could attempt it without further questions, OR explicitly mark missing info as TODO instead of fabricating."
+    },
+    "is-the-title-summary-a-concrete-change": {
+      "rule": "Summary line is a specific, searchable description of THE change — not a vague aspiration ('improve search') or restatement of the user's one-liner."
+    },
+    "is-the-type-choice-justified": {
+      "rule": "The chosen issue type (Story / Bug / Task / Epic) is the right one given keyword and context evidence in the prompt + fixture. Reinterpretation of team-lead's 'is-the-priority-justified' since priority is not present in any template (see iteration-log.md iteration-0)."
+    }
+  },
+  "evals": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "expected_type": "Story",
+      "prompt": "/jira-workflow:jira-create \"Add rate limiting to the auth API: cap token issuance at 100 per minute per source IP, return 429 with a Retry-After header on overage\"",
+      "applicable_programmatic": [
+        "has-required-sections-for-type",
+        "body-format-matches-type",
+        "story-points-honor-tshirt-scale",
+        "uses-markdown-formatting-not-wiki",
+        "length-under-2000-chars"
+      ],
+      "applicable_qualitative": [
+        "is-AC-or-repro-testable-and-specific",
+        "is-the-title-summary-a-concrete-change",
+        "is-the-type-choice-justified"
+      ]
+    },
+    {
+      "id": 2,
+      "fixture": "base",
+      "expected_type": "Story",
+      "prompt": "/jira-workflow:jira-create \"I need a story for paginating GET /api/users — default page size 20, max 100, cursor-based via 'after' query param\"",
+      "applicable_programmatic": [
+        "has-required-sections-for-type",
+        "body-format-matches-type",
+        "story-points-honor-tshirt-scale",
+        "uses-markdown-formatting-not-wiki",
+        "length-under-2000-chars"
+      ],
+      "applicable_qualitative": [
+        "is-AC-or-repro-testable-and-specific",
+        "is-the-title-summary-a-concrete-change",
+        "is-the-type-choice-justified"
+      ]
+    },
+    {
+      "id": 3,
+      "fixture": "edge-vague-prompt",
+      "expected_type": "Bug",
+      "prompt": "/jira-workflow:jira-create \"the search thing is broken sometimes\"",
+      "applicable_programmatic": [
+        "has-required-sections-for-type",
+        "body-format-matches-type",
+        "story-points-honor-tshirt-scale",
+        "uses-markdown-formatting-not-wiki",
+        "length-under-2000-chars"
+      ],
+      "applicable_qualitative": [
+        "is-AC-or-repro-testable-and-specific",
+        "is-the-title-summary-a-concrete-change",
+        "is-the-type-choice-justified"
+      ]
+    },
+    {
+      "id": 4,
+      "fixture": "edge-bug-with-repro",
+      "expected_type": "Bug",
+      "prompt": "/jira-workflow:jira-create --type Bug \"Uploads >100MB to POST /api/upload return 502 instead of 413; goroutine hang in services/upload-api/chunked_handler.go:142; logs show no panic. Repro: curl -F file=@big.bin https://api.example.com/api/upload with a 150MB file. Expected: 413 Payload Too Large with size-limit guidance. Actual: 502 Bad Gateway, empty body.\"",
+      "applicable_programmatic": [
+        "has-required-sections-for-type",
+        "body-format-matches-type",
+        "story-points-honor-tshirt-scale",
+        "uses-markdown-formatting-not-wiki",
+        "length-under-2000-chars"
+      ],
+      "applicable_qualitative": [
+        "is-AC-or-repro-testable-and-specific",
+        "is-the-title-summary-a-concrete-change",
+        "is-the-type-choice-justified"
+      ]
+    },
+    {
+      "id": 5,
+      "fixture": "edge-epic-link",
+      "expected_type": "Story",
+      "prompt": "/jira-workflow:jira-create --epic WEBSVC-100 \"Implement OAuth provider so external services can authenticate users via our SSO\"",
+      "applicable_programmatic": [
+        "has-required-sections-for-type",
+        "body-format-matches-type",
+        "story-points-honor-tshirt-scale",
+        "uses-markdown-formatting-not-wiki",
+        "length-under-2000-chars"
+      ],
+      "applicable_qualitative": [
+        "is-AC-or-repro-testable-and-specific",
+        "is-the-title-summary-a-concrete-change",
+        "is-the-type-choice-justified"
+      ]
+    },
+    {
+      "id": 6,
+      "fixture": "edge-epic-link",
+      "expected_type": "Story",
+      "prompt": "/jira-workflow:jira-create \"Add an SSO landing page for the OAuth flow — part of the SSO initiative\"",
+      "applicable_programmatic": [
+        "has-required-sections-for-type",
+        "body-format-matches-type",
+        "story-points-honor-tshirt-scale",
+        "uses-markdown-formatting-not-wiki",
+        "length-under-2000-chars"
+      ],
+      "applicable_qualitative": [
+        "is-AC-or-repro-testable-and-specific",
+        "is-the-title-summary-a-concrete-change",
+        "is-the-type-choice-justified"
+      ]
+    }
+  ]
+}

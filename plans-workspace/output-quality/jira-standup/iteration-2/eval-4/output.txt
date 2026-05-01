@@ -1,0 +1,12 @@
+Standup — Monday 2026-05-04 (DEMO Sprint 14)
+
+Yesterday (Friday 2026-05-01):
+- DEMO-1600 Roll out new tracing SDK to processor pods — wired new SDK into processor base image and emitted span on outbound vendor call; moved to In Review, then Done.
+- DEMO-1605 Investigate CPU spike on rma-dispatch pods — captured CPU profile during peak hour; transitioned to Done.
+- DEMO-1610 Add idempotency key support to RMA submission API — picked up and scaffolded idempotency key schema; moved to In Progress.
+
+Today:
+- DEMO-1610 Add idempotency key support to RMA submission API — continuing implementation.
+
+Blockers:
+- None.

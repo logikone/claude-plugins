@@ -1,0 +1,73 @@
+{
+  "fixture_id": "edge-blocker-link",
+  "description": "An in-flight issue is formally blocked via a Jira 'is blocked by' link to an unresolved issue owned by another team. The standup must surface this as a blocker, naming the blocking key.",
+  "now": "2026-04-29T09:00:00-06:00",
+  "today_label": "Wednesday 2026-04-29",
+  "yesterday_label": "Tuesday 2026-04-28",
+  "current_user": {
+    "email": "alice@example.com",
+    "display_name": "Alice"
+  },
+  "team": {
+    "name": "demo app",
+    "agile_stance": "pragmatic",
+    "points_scale": "tshirt"
+  },
+  "active_sprint": {
+    "name": "DEMO Sprint 13",
+    "state": "active"
+  },
+  "jira_issues": [
+    {
+      "key": "DEMO-1400",
+      "summary": "Wire vendor webhook signing into processor",
+      "type": "Story",
+      "status": "In Progress",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 13",
+      "transitions": [
+        { "from": "To Do", "to": "In Progress", "at": "2026-04-27T10:00:00-06:00" }
+      ],
+      "recent_comments": [
+        { "author": "alice@example.com", "at": "2026-04-28T14:00:00-06:00", "body": "Stubbed the verifier; can't finish until PLAT-552 ships the shared signing util." }
+      ],
+      "links": [
+        { "type": "is blocked by", "target_key": "PLAT-552", "target_summary": "Publish shared HMAC signing util to internal registry", "target_status": "In Progress" }
+      ]
+    },
+    {
+      "key": "DEMO-1410",
+      "summary": "Add structured logs to RMA dispatch path",
+      "type": "Task",
+      "status": "Done",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 13",
+      "transitions": [
+        { "from": "In Progress", "to": "Done", "at": "2026-04-28T13:15:00-06:00" }
+      ],
+      "recent_comments": [],
+      "links": []
+    }
+  ],
+  "git_log": [
+    {
+      "sha": "11aa22b",
+      "subject": "feat(webhook): scaffold verifier interface for vendor signing",
+      "body": "Jira-Issue: DEMO-1400\n",
+      "at": "2026-04-28T11:10:00-06:00"
+    },
+    {
+      "sha": "33cc44d",
+      "subject": "feat(rma): add structured logs to dispatch path",
+      "body": "Jira-Issue: DEMO-1410\n",
+      "at": "2026-04-28T12:50:00-06:00"
+    }
+  ],
+  "expected_signals": {
+    "yesterday_issues": ["DEMO-1410", "DEMO-1400"],
+    "today_issues": ["DEMO-1400"],
+    "blockers": [
+      { "issue": "DEMO-1400", "blocking_ref": "PLAT-552", "evidence": "is blocked by link" }
+    ]
+  }
+}

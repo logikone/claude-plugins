@@ -1,0 +1,6 @@
+Fix shipped to production at 14:30 MDT via [#910](https://github.com/cw-org/api/pull/910). Verified in application logs over the next 30 minutes:
+
+- Race-condition error signature: ~12/min before → 0/min after
+- No regressions observed on the refresh path
+
+Safe to close.

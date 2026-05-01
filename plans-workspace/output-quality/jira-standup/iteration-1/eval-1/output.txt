@@ -1,0 +1,9 @@
+**Yesterday:**
+- DEMO-1234 — Fix payment processor routing for retry tier: tightened retry routing for 5xx tier, addressed review comments, moved through In Review to Done.
+- DEMO-891 — README fixes for processor onboarding doc: clarified processor onboarding steps and closed out to Done.
+
+**Today:**
+- DEMO-1050 — Queue polling timeout configurable per tenant: continue building out per-tenant polling config (In Progress, scaffolding committed late yesterday).
+
+**Blockers:**
+- None.

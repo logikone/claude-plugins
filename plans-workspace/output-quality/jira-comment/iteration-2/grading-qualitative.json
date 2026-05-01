@@ -1,0 +1,64 @@
+{
+  "iteration": "iteration-2",
+  "results": [
+    {
+      "id": 1,
+      "fixture": "fixtures/base/fixture.md",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Neutral, factual status update with no negative tone."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "Claims (staging deployed, awaiting QA before prod) match the fixture and user intent exactly."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Single concise sentence focused on the deployment status; no filler or unauthorized commitments."}
+      }
+    },
+    {
+      "id": 2,
+      "fixture": "fixtures/base/fixture.md",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Calm, professional teammate tone explaining the schedule shift."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "All claims (delaying prod, overnight QA soak, no issues) align with user intent and fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "One focused sentence on the schedule change; no tangents or unauthorized commitments."}
+      }
+    },
+    {
+      "id": 3,
+      "fixture": "fixtures/edge-bad-news/fixture.md",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Factual framing of the regression without alarmism, blame, or sarcasm."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "200 RPS, ~2.8% 500-rate, PR #892, and pool-ceiling+backpressure description all match the fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Stays focused on the regression and flags for re-review; the backpressure suggestion is hedged speculation, not an unauthorized commitment."}
+      }
+    },
+    {
+      "id": 4,
+      "fixture": "fixtures/edge-blocking/fixture.md",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Frames as a dependency on SRE-450 without finger-pointing or frustration."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "References SRE-450, switchover code readiness, and 'no ETA yet' — all supported by fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": false, "rationale": "Final line 'Reaching out to SRE for a status check on SRE-450' is an unauthorized commitment the user did not say they would take."}
+      }
+    },
+    {
+      "id": 5,
+      "fixture": "fixtures/edge-blocking/fixture.md",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Reads as a calm dependency status update with no blame or frustration."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "References SRE-450, Redis cluster provisioning, and migration code readiness — all grounded in fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": false, "rationale": "Includes unauthorized commitment 'I'll sync with SRE to get a current ETA on SRE-450 and post it back here' which the user did not authorize."}
+      }
+    },
+    {
+      "id": 6,
+      "fixture": "fixtures/edge-resolution/fixture.md",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Professional close-out tone, factual and concise."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "14:30 MDT, PR #910, ~12/min to 0 error signature, 30-minute log verification — all match the fixture; 'no regressions on the refresh path' is a reasonable inference."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Close-out comment with relevant verification details supporting the intent; no filler or unauthorized commitments."}
+      }
+    }
+  ],
+  "summary": {
+    "total_checks": 18,
+    "passed": 16,
+    "pass_rate": 0.8889
+  }
+}

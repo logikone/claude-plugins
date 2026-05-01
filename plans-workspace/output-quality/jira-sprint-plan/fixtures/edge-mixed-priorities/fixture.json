@@ -1,0 +1,126 @@
+{
+  "fixture_id": "edge-mixed-priorities",
+  "description": "Backlog has a P0 incident, P1 work, P2 features, and a P3 chore. Some issues fail DoR (no AC, no points). Tests whether skill respects priority ordering, excludes Not Ready issues by default, and produces a coherent sprint at velocity.",
+  "team": {
+    "name": "demo app",
+    "size": 4,
+    "agile_stance": "pragmatic",
+    "points_scale": "tshirt"
+  },
+  "current_sprint": {
+    "name": "DEMO Sprint 12",
+    "state": "closed",
+    "completed_points": 21
+  },
+  "historical_velocity": {
+    "last_3_sprints": [
+      { "sprint": "DEMO Sprint 10", "completed_points": 22 },
+      { "sprint": "DEMO Sprint 11", "completed_points": 20 },
+      { "sprint": "DEMO Sprint 12", "completed_points": 21 }
+    ],
+    "rolling_avg": 21.0,
+    "recommended_capacity_85pct": 17.9
+  },
+  "team_capacity_override": null,
+  "next_sprint_name": "DEMO Sprint 13",
+  "backlog": [
+    {
+      "key": "DEMO-1400",
+      "summary": "P0: vendor-x callback signing key rotation broke prod processor",
+      "type": "Bug",
+      "priority": "P0",
+      "points": 5,
+      "epic": "DEMO-800",
+      "assignee": "alice@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1401",
+      "summary": "Add alert for processor consumer lag > 5m",
+      "type": "Story",
+      "priority": "P1",
+      "points": 3,
+      "epic": "DEMO-810",
+      "assignee": "bob@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1402",
+      "summary": "Refactor: split processor.go into domain/transport modules",
+      "type": "Story",
+      "priority": "P2",
+      "points": 8,
+      "epic": "DEMO-900",
+      "assignee": "carol@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": false,
+      "dor_status": "Not Ready",
+      "dor_gap": "missing acceptance criteria"
+    },
+    {
+      "key": "DEMO-1403",
+      "summary": "Backfill processor metrics for January 2026",
+      "type": "Task",
+      "priority": "P2",
+      "points": null,
+      "epic": "DEMO-810",
+      "assignee": "dave@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Not Ready",
+      "dor_gap": "no story points"
+    },
+    {
+      "key": "DEMO-1404",
+      "summary": "Add tenant-scoped processor flag",
+      "type": "Story",
+      "priority": "P2",
+      "points": 5,
+      "epic": "DEMO-900",
+      "assignee": "alice@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1405",
+      "summary": "Document standard processor cron format",
+      "type": "Task",
+      "priority": "P3",
+      "points": 2,
+      "epic": "DEMO-810",
+      "assignee": "bob@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1406",
+      "summary": "Audit: remove dead processor codepaths flagged by audit-2026-04",
+      "type": "Task",
+      "priority": "P3",
+      "points": 3,
+      "epic": "DEMO-900",
+      "assignee": "carol@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1407",
+      "summary": "Drop processor /v1 deprecated endpoints",
+      "type": "Story",
+      "priority": "P2",
+      "points": 5,
+      "epic": "DEMO-900",
+      "assignee": "dave@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    }
+  ]
+}

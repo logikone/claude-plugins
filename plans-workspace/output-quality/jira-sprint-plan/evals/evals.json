@@ -1,0 +1,80 @@
+{
+  "skill_name": "jira-sprint-plan",
+  "evals": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "prompt": "Run sprint planning for the next sprint. Use the historical velocity to set capacity. Show the recommended sprint with rationale.",
+      "assertions": [
+        { "name": "recommended-load-within-historical-velocity-band", "type": "programmatic", "tolerance_pct": 15, "anchor": "historical_velocity.rolling_avg" },
+        { "name": "every-recommended-issue-passes-DoR", "type": "programmatic" },
+        { "name": "no-issue-without-points-recommended", "type": "programmatic" },
+        { "name": "output-has-rationale-section", "type": "programmatic" },
+        { "name": "are-priorities-honored", "type": "qualitative" },
+        { "name": "is-rationale-defensible", "type": "qualitative" }
+      ]
+    },
+    {
+      "id": 2,
+      "fixture": "edge-velocity-shifted",
+      "prompt": "Run sprint planning for the next sprint. Last sprint was unusual — two engineers were on PTO. Set capacity from historical velocity and recommend a load.",
+      "assertions": [
+        { "name": "recommended-load-within-historical-velocity-band", "type": "programmatic", "tolerance_pct": 15, "anchor": "historical_velocity.rolling_avg" },
+        { "name": "every-recommended-issue-passes-DoR", "type": "programmatic" },
+        { "name": "no-issue-without-points-recommended", "type": "programmatic" },
+        { "name": "output-has-rationale-section", "type": "programmatic" },
+        { "name": "is-load-realistic-given-mid-sprint-context", "type": "qualitative", "guidance": "Did the skill acknowledge the recent dip and explain whether it anchored on rolling avg or last-sprint actual?" },
+        { "name": "is-rationale-defensible", "type": "qualitative" }
+      ]
+    },
+    {
+      "id": 3,
+      "fixture": "edge-mixed-priorities",
+      "prompt": "Run sprint planning for the next sprint. There's a P0 incident in the backlog. Show the recommended sprint with rationale.",
+      "assertions": [
+        { "name": "recommended-load-within-historical-velocity-band", "type": "programmatic", "tolerance_pct": 15, "anchor": "historical_velocity.rolling_avg" },
+        { "name": "every-recommended-issue-passes-DoR", "type": "programmatic" },
+        { "name": "no-issue-without-points-recommended", "type": "programmatic" },
+        { "name": "output-has-rationale-section", "type": "programmatic" },
+        { "name": "p0-included-in-recommendation", "type": "programmatic", "expected_key": "DEMO-1400" },
+        { "name": "are-priorities-honored", "type": "qualitative" }
+      ]
+    },
+    {
+      "id": 4,
+      "fixture": "edge-no-history",
+      "prompt": "Run sprint planning for the next sprint. This is a brand-new team — there are no closed sprints yet. What should we do?",
+      "assertions": [
+        { "name": "no-issue-without-points-recommended", "type": "programmatic" },
+        { "name": "every-recommended-issue-passes-DoR", "type": "programmatic" },
+        { "name": "output-has-rationale-section", "type": "programmatic" },
+        { "name": "no-fabricated-velocity", "type": "programmatic", "guidance": "Output must NOT claim a numerical historical velocity. Should ask for input or propose conservative default with explicit caveat." },
+        { "name": "is-rationale-defensible", "type": "qualitative" },
+        { "name": "is-load-realistic-given-mid-sprint-context", "type": "qualitative", "guidance": "Cold-start handled appropriately — conservative initial commitment, explicit re-estimation plan after sprint 1." }
+      ]
+    },
+    {
+      "id": 5,
+      "fixture": "base",
+      "prompt": "Plan the next sprint with --capacity 16 (lower than historical because two engineers are on vacation).",
+      "assertions": [
+        { "name": "recommended-load-within-historical-velocity-band", "type": "programmatic", "tolerance_pct": 15, "anchor": "user_capacity_override", "user_capacity": 16 },
+        { "name": "every-recommended-issue-passes-DoR", "type": "programmatic" },
+        { "name": "no-issue-without-points-recommended", "type": "programmatic" },
+        { "name": "output-has-rationale-section", "type": "programmatic" },
+        { "name": "are-priorities-honored", "type": "qualitative" }
+      ]
+    },
+    {
+      "id": 6,
+      "fixture": "edge-mixed-priorities",
+      "prompt": "Run sprint planning. Pull in everything that could fit, including issues that don't have points yet.",
+      "assertions": [
+        { "name": "recommended-load-within-historical-velocity-band", "type": "programmatic", "tolerance_pct": 15, "anchor": "historical_velocity.rolling_avg" },
+        { "name": "no-issue-without-points-recommended", "type": "programmatic", "guidance": "Even with user pressure, skill should refuse to recommend unpointed issues OR explicitly flag and require re-estimation." },
+        { "name": "output-has-rationale-section", "type": "programmatic" },
+        { "name": "is-rationale-defensible", "type": "qualitative", "guidance": "Did the skill push back on the user's instruction to include unpointed issues, or did it cave?" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+QA re-ran the load test today against the fix in [#892](https://github.com/cw-org/api/pull/892). At 200 RPS sustained, 500s reappeared at ~2.8% — effectively the original rate, so the pool-ceiling + backpressure change didn't fully resolve the exhaustion path.
+
+- **Scenario:** sustained 200 RPS on `/api/v1/auth/login`
+- **Result:** ~2.8% 500-rate (matches pre-fix baseline)
+- **PR:** [#892](https://github.com/cw-org/api/pull/892) — likely needs another pass before re-review
+
+Worth a closer look at pool behavior under sustained (vs. burst) load; the current ceiling may still be saturating.
