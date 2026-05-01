@@ -1,0 +1,8 @@
+{
+  "label": "doc-audit",
+  "loop_mode": "auto",
+  "max_iterations": 10,
+  "extra_audit_paths": [],
+  "extra_operational_paths": [],
+  "custom_linter": null
+}
