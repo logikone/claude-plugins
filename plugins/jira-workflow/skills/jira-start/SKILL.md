@@ -115,6 +115,27 @@ project root. Local values override shared ones.
 | `sprint_auto_add`| `false`      | Skip sprint-add confirmation when true       |
 | `user_prefix`    | `""`         | Branch name prefix (local only, e.g. `jsmith`) |
 
+## Common Rationalizations
+
+`jira-start` is the most-pressured gate skill — it sits between "I want to
+work" and the actual transition to In Progress. Under `agile_stance:
+textbook`, never skip the quality check, never bypass DoR gaps. **Violating
+the letter of the rule is violating the spirit.**
+
+| Excuse                                                    | Reality                                                                                |
+|-----------------------------------------------------------|----------------------------------------------------------------------------------------|
+| "PM approved skipping the quality check this once"        | Verbal approvals are not policy. Either the PM amends the issue or stance is changed.  |
+| "We ship in N minutes, no time for the gate"              | Time pressure is exactly when discipline gates matter most. Run the fast path.         |
+| "I'm already on the branch and three commits in"          | Sunk cost is not a justification. The transition still needs the gate to pass.         |
+| "Just transition it and I'll backfill the AC after"       | "After" is rarely. Backfill happens on the issue *before* In Progress.                 |
+| "Lower the agile_stance for this one"                     | Stance is project-wide config, not per-issue override. Don't propose a one-off relax.  |
+| "It's a hotfix, hotfixes don't need DoR"                  | Hotfix tickets still need scope. Use the `hotfix` issue template if it has one.        |
+| "The deadline is the AC"                                  | Deadlines are not testable AC. Name the actual behavior changes.                       |
+
+Offer the fast path: surface the specific DoR gap, ask the user to add the
+missing AC inline, then run the gate again. Refusing is correct, but a curt
+refusal without offering the unblock is bad UX.
+
 ## Reference Files
 
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,

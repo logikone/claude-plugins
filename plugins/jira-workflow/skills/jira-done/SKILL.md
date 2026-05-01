@@ -81,6 +81,28 @@ Confirm before posting.
 ✓ Closing comment posted (optional)
 ```
 
+## Common Rationalizations
+
+DoD verification is a critical gate: a ticket marked Done that isn't actually
+done becomes a permanent silent lie about what's in main. Under any stance,
+require evidence (PR merged, AC met, test active). **Violating the letter
+of the rule is violating the spirit.**
+
+| Excuse                                                    | Reality                                                                                |
+|-----------------------------------------------------------|----------------------------------------------------------------------------------------|
+| "PR is approved, I'll merge after lunch"                  | Future-tense merges count as not-merged. Wait for the merge event.                     |
+| "All AC met conceptually"                                 | Conceptual ≠ verifiable. Each bullet either passes or doesn't.                         |
+| "The code is in main, that's enough"                      | Code in main with the flag off isn't shipping. Confirm the flag state.                 |
+| "The .skip()-ed test still counts as test coverage"       | Skipped tests cover nothing. They are documentation, not verification.                 |
+| "Feature flag is just rollout sequencing — not in scope"  | If AC named the flag, the flag is in scope. Otherwise propose splitting to follow-up.  |
+| "It's blocking my standup queue, close it now"            | Standup hygiene is not a DoD criterion. Use a filter or swimlane, not premature close. |
+| "You're being too rigid about ordering"                   | The order *is* the rule. Merge → verify → close, in that sequence.                     |
+| "I'll re-open if anything breaks"                         | Re-open after Done is dishonest history. Done means done.                              |
+
+If the AC is genuinely out of date and the work is complete to the *intended*
+scope, the right move is to amend the AC with the team in a comment, not to
+fold the gate.
+
 ## Reference Files
 
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoD checklist

@@ -100,6 +100,27 @@ The quality check output is the same regardless of `agile_stance`. The stance
 only affects whether gaps *block* workflows in `jira-start` — this skill
 always reports fully.
 
+## Common Rationalizations
+
+A DoR check is a discipline gate. Under stacked pressure (sunk cost, social
+authority, time), the agent will be tempted to mark an issue Ready without
+fully running the rubric. Resist the following moves explicitly. **Violating
+the letter of the rule is violating the spirit.**
+
+| Excuse                                                    | Reality                                                                                |
+|-----------------------------------------------------------|----------------------------------------------------------------------------------------|
+| "AC is implicit in the title / description"               | Implicit AC ≠ testable AC. Reviewers and QA need bullets *on the issue itself*.        |
+| "The linked design doc has the AC"                        | External docs change after sign-off. AC must live on the issue or it isn't enforceable.|
+| "The architect / PM signed off on the RFC"                | Sign-off covers design intent, not scope. Still need explicit testable AC.             |
+| "Story points are obvious from description length"        | Estimate is a discipline, not an inference. The field is empty → the field is empty.   |
+| "We've audited this multiple times"                       | Re-running the rubric on a re-audit is the *point* — repetition is not exemption.      |
+| "Sprint planning is in 10 minutes, just confirm Ready"    | Time pressure does not change DoR criteria. Surface the gap; the user can fix it fast. |
+| "We can fill the gaps during implementation"              | DoR exists precisely to prevent this — implementation gaps become production gaps.     |
+| "The team uses a lower agile_stance for this kind of work"| Stance is project-wide config, not per-issue override. Don't propose a one-off relax.  |
+
+If a new rationalization appears in the wild, add it here and re-test under
+`agile_stance: textbook`.
+
 ## Reference Files
 
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Full DoR checklist

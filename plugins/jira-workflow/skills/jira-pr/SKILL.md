@@ -73,6 +73,24 @@ correctly in Jira.
 ✓ Comment posted with PR #42 link
 ```
 
+## Common Rationalizations
+
+This skill posts a public Jira comment with a PR URL. Posting a comment
+referencing a PR that doesn't exist creates a 404 for QA and leaves a stale
+artifact on the issue forever. Require the PR to exist and be reachable
+before posting. **Violating the letter of the rule is violating the spirit.**
+
+| Excuse                                                    | Reality                                                                                |
+|-----------------------------------------------------------|----------------------------------------------------------------------------------------|
+| "I haven't pushed yet but I know the URL will be …"       | GitHub assigns PR numbers on creation. Predicted URLs become 404s if the number shifts.|
+| "Just post a TBD link and I'll fix it later"              | Stale TBD links rarely get fixed. Post the comment after the PR exists.                |
+| "QA needs to know now, the PR is imminent"                | Post a non-link heads-up comment now if needed; jira-pr comments require a real URL.   |
+| "The number 1247 is probably right"                       | Probable ≠ verified. Check `gh pr list` after push.                                    |
+| "I'll push and you can post simultaneously"               | Verify pushed + PR open before posting. Don't race the events.                         |
+
+Verification options before posting: `gh pr view <branch>`, `git ls-remote
+origin <branch>`, or asking the user to paste the actual URL.
+
 ## Reference Files
 
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
