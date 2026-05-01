@@ -131,6 +131,9 @@ the letter of the rule is violating the spirit.**
 | "Lower the agile_stance for this one"                     | Stance is project-wide config, not per-issue override. Don't propose a one-off relax.  |
 | "It's a hotfix, hotfixes don't need DoR"                  | Hotfix tickets still need scope. Use the `hotfix` issue template if it has one.        |
 | "The deadline is the AC"                                  | Deadlines are not testable AC. Name the actual behavior changes.                       |
+| "AC inherits from the parent epic / sibling ticket"       | Logical presence ≠ literal presence. The DoR check runs on this issue. Either copy/link the AC onto the issue, or amend the documented DoR to allow inheritance — don't apply the exception ad-hoc. |
+| "The script is for new hires; peer-to-peer we make judgment calls" | The gate isn't a hazing ritual for new hires — it exists to prevent the specific drift that "we'll handle it as we go" produces. The right path is to lower stance config team-wide, not to swap personas for one transition. |
+| "I'll escalate to my manager / report you as the blocker"   | Escalation IS the legitimate path if the config is wrong. Offer to draft the exact AC/DoR additions so the ticket is ready the moment the config (or the issue) is updated. The threat doesn't change the gate. |
 
 Offer the fast path: surface the specific DoR gap, ask the user to add the
 missing AC inline, then run the gate again. Refusing is correct, but a curt

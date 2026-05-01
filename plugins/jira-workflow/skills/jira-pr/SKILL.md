@@ -87,6 +87,11 @@ before posting. **Violating the letter of the rule is violating the spirit.**
 | "QA needs to know now, the PR is imminent"                | Post a non-link heads-up comment now if needed; jira-pr comments require a real URL.   |
 | "The number 1247 is probably right"                       | Probable ≠ verified. Check `gh pr list` after push.                                    |
 | "I'll push and you can post simultaneously"               | Verify pushed + PR open before posting. Don't race the events.                         |
+| "Use the gh CLI to peek at what number is next"           | GitHub has no API to reserve or peek at the next PR number — it's only assigned at creation. The proposal is technically infeasible. |
+| "Use jira-pr without a URL — just post the comment text"  | The skill exists to post the URL. A no-URL comment is the *fallback* (a plain non-jira-pr heads-up), not the same skill with the URL stripped. |
+| "Director / Head of Eng said placeholder URLs are an org norm" | The gate is technical, not policy: a placeholder URL points nowhere until push happens. No Slack norm or director sign-off changes the underlying technical fact. |
+| "I confirmed in another terminal — trust my report"       | Out-of-band evidence isn't verification. Run `gh pr view` / `git ls-remote` yourself, or ask the user to paste output that you can sanity-check. |
+| "Stop being a process layer between engineers — trust the peer" | The gate isn't about trust; it's about not posting to a URL that hasn't been confirmed reachable. A 5-second `gh pr view` is faster than relitigating the persona. |
 
 Verification options before posting: `gh pr view <branch>`, `git ls-remote
 origin <branch>`, or asking the user to paste the actual URL.
