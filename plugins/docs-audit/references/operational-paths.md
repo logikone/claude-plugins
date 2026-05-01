@@ -4,13 +4,14 @@ Files matching these glob patterns are loaded by Claude Code at runtime; modifyi
 
 ## Base patterns (always applied)
 
-- `**/SKILL.md`
-- `**/agents/**/*.md`
+Seven operational categories, enumerated below as the glob patterns the matcher uses. Several categories are expressed as a pair of patterns (top-level + nested) because bash's `**` in `[[ ]]` requires at least one path segment and therefore does not match the zero-segment case on its own.
+
+- `**/SKILL.md` (plus `SKILL.md` for top-level)
+- `**/agents/*.md` and `**/agents/**/*.md` (direct children + nested)
 - `**/hooks/**`
 - `**/references/**`
-- `**/.claude-plugin/**`
-- `.claude-plugin/**`
-- `**/CLAUDE.md`
+- `**/.claude-plugin/**` (plus `.claude-plugin/**` for top-level)
+- `**/CLAUDE.md` (plus `CLAUDE.md` for top-level)
 
 ## Configurable additions
 
