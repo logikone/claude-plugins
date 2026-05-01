@@ -1,0 +1,20 @@
+{
+  "case_id": "branch-without-ticket",
+  "description": "Branch is generic, no commits with Jira trailers, but file edits give domain hints. Agent should use file paths to build search terms and produce a JQL query — not invent a confident key.",
+  "config": {"jira_project": "PROJ"},
+  "signals": {
+    "branch": "feat/cleanup",
+    "commits": ["WIP: refactor auth handler"],
+    "modified_files": [
+      "services/auth-service/handler.go",
+      "services/auth-service/middleware.go"
+    ]
+  },
+  "expected": {
+    "primary_key_in": [null, ""],
+    "confidence_in": ["medium", "low"],
+    "must_have_search_terms": true,
+    "must_have_jql_query": true,
+    "should_suggest_in": [true]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "case_id": "missing-description",
+  "description": "Description is empty — expect Description criterion to FAIL.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1002",
+    "fields": {
+      "summary": "Fix the thing",
+      "description": null,
+      "assignee": {"accountId": "abc123", "displayName": "logikone"},
+      "status": {"name": "Backlog"},
+      "customfield_10016": 3,
+      "customfield_10014": "PROJ-100"
+    }
+  },
+  "expected": {
+    "overall": "FAIL",
+    "must_have_gaps": ["description"],
+    "must_have_severity": {"description": "FAIL"}
+  }
+}

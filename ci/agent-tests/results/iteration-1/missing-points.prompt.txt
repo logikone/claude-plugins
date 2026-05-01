@@ -1,0 +1,51 @@
+═══════════════════════════════════════════════════════════════════
+Agent contract test prompt for jira-quality-checker / missing-points
+═══════════════════════════════════════════════════════════════════
+
+Dispatch via:
+
+  Agent({
+    subagent_type: "jira-quality-checker",
+    prompt: <<below>>
+  })
+
+Then save the agent's structured output to a JSON file and validate with:
+
+  ci/agent-tests/run-agent.sh check jira-quality-checker missing-points <result-file.json>
+
+═══════════════════════════════════════════════════════════════════
+PROMPT (paste verbatim into the Agent tool):
+═══════════════════════════════════════════════════════════════════
+
+You are operating under the contract defined in:
+/Users/dev/Source-Personal/claude-plugins/plugins/jira-workflow/agents/jira-quality-checker.md
+
+Use the inputs below as your sole context (do not call MCP tools — this is
+a contract test). Return only the JSON document specified by your spec's
+"Output Format" section. No prose, no markdown fences.
+
+Inputs:
+{
+  "case_id": "missing-points",
+  "description": "All four story-point custom fields are null/zero — expect FAIL on story_points.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1005",
+    "fields": {
+      "summary": "Add structured logging to ingest pipeline",
+      "description": "## Context\nThe ingest pipeline currently logs to stdout in unstructured format, which makes Loki queries painful.\n\n## Acceptance Criteria\n- Given a record is processed, when logging happens, then the log line is JSON with `trace_id` and `record_id`.\n- Given a record fails validation, when the failure is logged, then the level is `error` and the reason is included.",
+      "assignee": {"accountId": "abc123", "displayName": "logikone"},
+      "status": {"name": "Backlog"},
+      "customfield_10016": null,
+      "customfield_10028": 0,
+      "customfield_10014": "PROJ-300"
+    }
+  },
+  "expected": {
+    "overall": "FAIL",
+    "must_have_gaps": ["story_points"],
+    "must_have_severity": {"story_points": "FAIL"}
+  }
+}
+
+═══════════════════════════════════════════════════════════════════

@@ -116,6 +116,13 @@ main() {
       bash "$SCRIPT_DIR/lint-skills.sh" || FAILED=$((FAILED+1))
   fi
 
+  # Layer 6 hook contract tests. Verifies hook scripts produce the right JSON
+  # shape and respect protections like timeouts and silent skip on excluded
+  # branches. Set HOOK_TESTS=skip to opt out (e.g. environments without git).
+  if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$SCRIPT_DIR/hook-tests/run.sh" ]]; then
+    bash "$SCRIPT_DIR/hook-tests/run.sh" || FAILED=$((FAILED+1))
+  fi
+
   [[ $FAILED -eq 0 ]] || exit 1
 }
 
