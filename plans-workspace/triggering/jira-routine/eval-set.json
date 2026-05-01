@@ -1,0 +1,23 @@
+[
+  {"query": "schedule a weekly sprint review routine that runs whether or not im in claude code", "should_trigger": true},
+  {"query": "set up a permanent cloud schedule for the standup skill — every weekday at 9am, autonomous", "should_trigger": true},
+  {"query": "create a jira routine that runs nightly groom even when claude code is closed", "should_trigger": true},
+  {"query": "automate Friday grooming reports as a background agent in the cloud", "should_trigger": true},
+  {"query": "run sprint review every monday morning autonomously, persistent across sessions", "should_trigger": true},
+  {"query": "list my active jira-workflow cloud routines", "should_trigger": true},
+  {"query": "I want a long-running scheduled agent that does my morning jira standup prep", "should_trigger": true},
+  {"query": "set up a recurring cloud agent for end-of-sprint reports — fire on the last day of each sprint", "should_trigger": true},
+  {"query": "convert my in-session cron for groom into a permanent cloud routine instead", "should_trigger": true},
+  {"query": "schedule a routine to run jira-groom weekly in the background, no claude code session needed", "should_trigger": true},
+
+  {"query": "remind me to run /jira-workflow:jira-standup every weekday while im in this session", "should_trigger": false},
+  {"query": "set up an in-session cron to run sprint check every 2 hours", "should_trigger": false},
+  {"query": "auto-run sprint-review every monday during this session, expires when claude code closes", "should_trigger": false},
+  {"query": "how did the sprint go, summarize the velocity", "should_trigger": false},
+  {"query": "create a Jira issue for the auth-token rotation bug", "should_trigger": false},
+  {"query": "find my Jira issue for the current work", "should_trigger": false},
+  {"query": "set up a github actions cron for nightly builds", "should_trigger": false},
+  {"query": "add a calendar reminder for sprint planning", "should_trigger": false},
+  {"query": "configure the jira-workflow plugin for this repo", "should_trigger": false},
+  {"query": "leave a comment on DEMO-1234 about the deferred work", "should_trigger": false}
+]

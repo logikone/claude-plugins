@@ -1,0 +1,23 @@
+[
+  {"query": "remind me to run /jira-workflow:jira-standup every weekday at 9am while im in this session", "should_trigger": true},
+  {"query": "schedule jira-groom to run every Friday at 4pm in the current session", "should_trigger": true},
+  {"query": "set up an in-session cron to run sprint check every 2 hours", "should_trigger": true},
+  {"query": "have the standup skill auto-fire each morning while im actively working in claude code", "should_trigger": true},
+  {"query": "set a recurring jira check for fridays — list the active in-session jobs", "should_trigger": true},
+  {"query": "schedule the groom skill weekly, durable so it survives restarts", "should_trigger": true},
+  {"query": "/jira-workflow:jira-cron --list", "should_trigger": true},
+  {"query": "cancel my in-session jira cron job — I think the id is c-9f2", "should_trigger": true},
+  {"query": "auto-run sprint-review skill every other monday during this session", "should_trigger": true},
+  {"query": "set up a once-a-day reminder to run jira-quality on my open ticket — only while claude code is open", "should_trigger": true},
+
+  {"query": "schedule a weekly sprint review routine that runs whether or not claude code is open", "should_trigger": false},
+  {"query": "run sprint-review every monday morning autonomously in the cloud", "should_trigger": false},
+  {"query": "set up a permanent cloud schedule for the standup skill", "should_trigger": false},
+  {"query": "list my running cloud routines for jira workflows", "should_trigger": false},
+  {"query": "how did the sprint go, summarize the velocity", "should_trigger": false},
+  {"query": "create a Jira issue for the auth-token rotation bug", "should_trigger": false},
+  {"query": "leave a comment on DEMO-1234 about the regression QA found", "should_trigger": false},
+  {"query": "find my Jira issue for the work im doing", "should_trigger": false},
+  {"query": "set up a github actions cron for nightly builds", "should_trigger": false},
+  {"query": "add a calendar reminder for the sprint planning meeting", "should_trigger": false}
+]

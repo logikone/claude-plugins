@@ -1,0 +1,23 @@
+[
+  {"query": "mark DEMO-9999 as done — I just merged the PR and the migration ran clean in staging and prod", "should_trigger": true},
+  {"query": "PR is merged for DEMO-1234, close the ticket", "should_trigger": true},
+  {"query": "wrap up PROJ-77 — work is complete and deployed", "should_trigger": true},
+  {"query": "this issue is finished, transition it to Done", "should_trigger": true},
+  {"query": "DEMO-2200 is shipped. mark as done please", "should_trigger": true},
+  {"query": "close DEMO-456 — verified in prod, AC met, no follow-ups", "should_trigger": true},
+  {"query": "im done with ACME-203, can you flip it to done", "should_trigger": true},
+  {"query": "i just merged the PR for DEMO-1247, update Jira accordingly", "should_trigger": true},
+  {"query": "transition DEMO-1100 to Done, all checks passed and customer confirmed", "should_trigger": true},
+  {"query": "the work for PROJ-9999 is fully complete — close it out", "should_trigger": true},
+
+  {"query": "transition DEMO-1234 to In Progress — im starting work this morning", "should_trigger": false},
+  {"query": "transition this issue to In Review — pull request is open", "should_trigger": false},
+  {"query": "set DEMO-1234 to Blocked — the upstream API is down", "should_trigger": false},
+  {"query": "I just opened a PR for DEMO-1234 — link it to the issue and move it to in review", "should_trigger": false},
+  {"query": "mark this PR as ready to merge", "should_trigger": false},
+  {"query": "is DEMO-1234 ready to pick up — does it have AC and points", "should_trigger": false},
+  {"query": "leave a comment on DEMO-1234 that work is wrapping up — final review tomorrow", "should_trigger": false},
+  {"query": "create a Jira issue for the auth-token rotation bug we found", "should_trigger": false},
+  {"query": "summary of what I completed this sprint", "should_trigger": false},
+  {"query": "delete DEMO-1234 — it was a duplicate", "should_trigger": false}
+]

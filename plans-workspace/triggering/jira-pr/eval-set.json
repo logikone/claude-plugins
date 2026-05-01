@@ -1,0 +1,23 @@
+[
+  {"query": "I just opened a PR for DEMO-1234 — link it to the issue and move it to In Review", "should_trigger": true},
+  {"query": "PR is up at github.com/myorg/api/pull/892 for PROJ-77. mark the ticket in review", "should_trigger": true},
+  {"query": "transition this issue to In Review — pull request is open", "should_trigger": true},
+  {"query": "post my PR link to DEMO-203 and update the status", "should_trigger": true},
+  {"query": "can you update Jira for the PR I just opened on the auth-rotation branch (DEMO-1247)", "should_trigger": true},
+  {"query": "ive opened PR 1234 for ACME-77, please link and transition", "should_trigger": true},
+  {"query": "my PR is ready for review — sync the Jira ticket DEMO-2200", "should_trigger": true},
+  {"query": "PR open. mark PROJ-9999 as in review and drop the link in", "should_trigger": true},
+  {"query": "got a draft PR up for DEMO-456 — flip it to in review and post the link", "should_trigger": true},
+  {"query": "im opening a pull request for DEMO-1100, tell jira about it", "should_trigger": true},
+
+  {"query": "DEMO-1234 — leave a note that QA found a regression in the checkout flow", "should_trigger": false},
+  {"query": "review my pull request for code quality issues — its on the feat/auth branch", "should_trigger": false},
+  {"query": "transition DEMO-1234 to In Progress — im starting work this morning", "should_trigger": false},
+  {"query": "mark DEMO-9999 as done, the PR was merged yesterday and migration is complete", "should_trigger": false},
+  {"query": "create a Jira issue for the bug I just found in payments", "should_trigger": false},
+  {"query": "what's the status of DEMO-1234 — I forgot if it's in review or done", "should_trigger": false},
+  {"query": "summarize the PRs I have open right now", "should_trigger": false},
+  {"query": "is DEMO-1234 ready to pick up — does it have AC and points", "should_trigger": false},
+  {"query": "find a Jira ticket related to the auth-rotation work im doing", "should_trigger": false},
+  {"query": "groom the backlog and flag issues missing AC", "should_trigger": false}
+]

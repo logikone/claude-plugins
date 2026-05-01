@@ -165,3 +165,42 @@ The `references/` directory contains the canonical knowledge the plugin uses:
 - `conventions.md` — State names, commit trailer format, branch naming
 
 Edit these files to tune the plugin's behavior for your team's conventions.
+
+## Description Triggering Evals
+
+Skill descriptions are the only signal Claude Code uses to route a user
+prompt to a skill, so trigger-rate accuracy matters. Layer 2 of the
+testing strategy (`plans/02-description-triggering.md`) measures it
+empirically using `skill-creator`'s `run_loop.py`.
+
+Eval sets live in `plans-workspace/triggering/<skill>/eval-set.json` at
+the repo root. Each is 20 prompts: ~10 should-trigger and ~10 near-miss
+should-not-trigger.
+
+**Skills with authored eval sets** (priority pairs, highest user-facing
+routing risk):
+
+- `jira-quality` — distinguished from `jira-groom`
+- `jira-pr` — distinguished from `jira-transition`
+- `jira-create` ↔ `jira-comment`
+- `jira-find` — distinguished from `jira-suggest` (cross-plugin)
+- `jira-done` — distinguished from `jira-transition`
+- `jira-cron` ↔ `jira-routine`
+
+**Skills still needing eval sets**: `jira-standup`, `jira-sprint-review`,
+`jira-sprint-plan`, `jira-groom`, `jira-setup`, `jira-transition`,
+`jira-sprint`, `jira-start`. These have lower routing-collision risk and
+are deferred to a later iteration.
+
+**Running an eval** (manual, not in PR CI — each takes ~10 minutes of
+paid Claude API calls):
+
+```bash
+make trigger-eval SKILL=jira-quality
+```
+
+The loop splits the eval set 60/40 train/test, runs each prompt 3× per
+iteration to smooth non-deterministic routing, and proposes improved
+descriptions up to 5 iterations. Selected by held-out test score to avoid
+overfit. See `plans-workspace/triggering/README.md` for authoring
+conventions and the rationale for keeping runs out of CI.

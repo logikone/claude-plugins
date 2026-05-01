@@ -1,0 +1,23 @@
+[
+  {"query": "create a Jira issue for the auth-token rotation bug we found in staging this morning — repro is in the dropbox link from the slack thread", "should_trigger": true},
+  {"query": "I need a ticket for the work to migrate the payments service off Redis 6 — should be a story under the platform-cleanup epic", "should_trigger": true},
+  {"query": "file a bug: when the cart total exceeds $10k the discount calc rounds wrong, customer hit it on order #44782", "should_trigger": true},
+  {"query": "open a ticket for refactoring the retry logic in the SQS consumer. medium priority", "should_trigger": true},
+  {"query": "make a new ticket for me — title 'add tracing to the OAuth flow', description should reference the postmortem from 2026-04-15", "should_trigger": true},
+  {"query": "write up a Jira issue for the work I described above and put it in the DEMO backlog", "should_trigger": true},
+  {"query": "I want a Jira ticket for the doc work to update the onboarding guide. small story, no points yet", "should_trigger": true},
+  {"query": "create a story for adding rate-limit headers to all public endpoints, AC should require integration test coverage", "should_trigger": true},
+  {"query": "spin up a ticket for the engineer offsite planning task — task type, no AC needed", "should_trigger": true},
+  {"query": "we just discovered a CSV-injection bug in the export. open a Jira issue for it as a bug, high priority", "should_trigger": true},
+
+  {"query": "leave a comment on DEMO-1234 saying QA caught a regression in the checkout flow", "should_trigger": false},
+  {"query": "is DEMO-1234 ready to pick up — does it have AC and points", "should_trigger": false},
+  {"query": "find a Jira ticket related to the auth-rotation work im doing", "should_trigger": false},
+  {"query": "transition PROJ-1234 to In Progress", "should_trigger": false},
+  {"query": "create a feature branch off main for the refactor work", "should_trigger": false},
+  {"query": "create a pull request from my current branch", "should_trigger": false},
+  {"query": "make a new repository called payments-billing-service", "should_trigger": false},
+  {"query": "set up the jira-workflow plugin for this repo", "should_trigger": false},
+  {"query": "groom the backlog and find tickets without descriptions", "should_trigger": false},
+  {"query": "create a CSV file with the open-issue counts by component", "should_trigger": false}
+]
