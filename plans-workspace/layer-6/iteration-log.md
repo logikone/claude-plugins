@@ -211,3 +211,46 @@ Iteration 5 plan: zero-add. Re-run hook suite, re-run cumulative checker validat
 
 **Plan for iteration 6:** zero-add. Re-run hook suite, re-validate. If iteration 6 also adds zero new cases, the two-consecutive rule is satisfied and the promise is true.
 
+## Iteration 6 — 2026-05-01 (second consecutive zero-add)
+
+**Surface 1 (hooks) — added cases:** none.
+**Surface 2 (agents) — added cases:** none.
+
+This is the second consecutive zero-add iteration, satisfying acceptance condition (2).
+
+**Final regression matrix:**
+
+| Check                                                                       | Result                  |
+|-----------------------------------------------------------------------------|-------------------------|
+| Hook suite (default mode): 21 cases                                         | PASS in 8.4s            |
+| Hook suite (SLOW=1): 22 cases (adds memory-963 30s-stub integration)        | PASS in 14.1s           |
+| ci/validate-plugins.sh end-to-end                                           | PASS (exit 0)           |
+| ci/validate-plugins.sh propagates failure (injected failing hook suite)     | exit 1 (correct)        |
+| Deterministic checker across all 17 agent results (12 quality + 5 context)  | 17 PASS, 0 FAIL          |
+| Cases authored: jira-quality-checker                                        | 12                      |
+| Cases authored: jira-context-analyzer                                       | 5                       |
+
+**Acceptance conditions — final state:**
+
+| # | Condition                                                                 | Status      |
+|---|---------------------------------------------------------------------------|-------------|
+| 1 | iteration count ≥ 3                                                       | ✓ MET (6)    |
+| 2 | two consecutive iterations produce zero new test cases                    | ✓ MET (iter 5 + iter 6) |
+| 3 | all 3 plan-named regression tests exist (memory 960, 963a/b, 974)         | ✓ MET        |
+| 4 | every jira-quality-checker rubric criterion has ≥1 positive + ≥1 negative | ✓ MET        |
+| 5 | bash hook suite < 10s on default mode                                     | ✓ MET (8.4s) |
+| 6 | ci/validate-plugins.sh invokes hook suite + non-zero on failure           | ✓ MET        |
+
+**Convergence achieved.** The Layer 6 hook + agent contract test coverage is saturated. Adding more cases at this point would be over-coverage on already-tested behaviors.
+
+## Final summary
+
+- 21 hook contract tests (22 with SLOW=1) covering all 3 in-scope hook scripts. Suite runs in ~8s on default mode, well under the 10s budget.
+- 17 agent contract tests covering both LLM subagents (12 jira-quality-checker + 5 jira-context-analyzer). Each rubric criterion has positive + negative coverage. 100% pass rate across all dispatches.
+- 3 plan-named regression tests structurally protected:
+  - Memory 960 (context-monitor uses additionalContext, not systemMessage): direct hook test scenario.
+  - Memory 963 (context-monitor honors `timeout 5`): split into 963a (anchored source assertion) + 963b (functional fast-stub) + 963c (opt-in slow integration test). Removing either the source guard or the wrapped pathway breaks the default suite.
+  - Memory 974 (jira-quality-checker dropped Dependencies criterion): protected by behavioral assertion (agent must not include `dependencies` in gaps) AND spec-integrity assertion (out-of-scope documentation must remain in `jira-quality-checker.md`).
+- Hook suite wired into `ci/validate-plugins.sh` with `HOOK_TESTS=skip` opt-out for environments without git.
+- `make agent-test AGENT=<name>` and `make agent-test-list` Makefile targets for operator-driven agent contract test runs.
+
