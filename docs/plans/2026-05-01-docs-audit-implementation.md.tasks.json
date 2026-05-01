@@ -1,0 +1,82 @@
+{
+  "planPath": "docs/plans/2026-05-01-docs-audit-implementation.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Task 1: Plugin Scaffolding",
+      "status": "pending",
+      "description": "**Goal:** Create plugin directory skeleton, manifest, and marketplace registration.\n\n**Files:**\n- Create: `plugins/docs-audit/.claude-plugin/plugin.json`\n- Modify: `.claude-plugin/marketplace.json`\n- Create: skeleton dirs under `plugins/docs-audit/`\n\n**Acceptance:** `bash ci/validate-plugins.sh` exits 0; plugin entry in marketplace.json with version 0.1.0.\n\n**Verify:** `bash ci/validate-plugins.sh`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/.claude-plugin/plugin.json\",\".claude-plugin/marketplace.json\"],\"verifyCommand\":\"bash ci/validate-plugins.sh\",\"acceptanceCriteria\":[\"plugin.json valid\",\"marketplace entry added\",\"validator passes\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 2: Reference Documents",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "**Goal:** Write three reference markdown files codifying spec invariants.\n\n**Files:**\n- Create: `plugins/docs-audit/references/operational-paths.md`\n- Create: `plugins/docs-audit/references/finding-schema.md`\n- Create: `plugins/docs-audit/references/detection-categories.md`\n\n**Acceptance:** Each file non-empty and well-formed; operational-paths.md lists 7 base patterns.\n\n**Verify:** `grep -c '^- ' plugins/docs-audit/references/operational-paths.md` ≥ 7\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/references/operational-paths.md\",\"plugins/docs-audit/references/finding-schema.md\",\"plugins/docs-audit/references/detection-categories.md\"],\"verifyCommand\":\"grep -c '^- ' plugins/docs-audit/references/operational-paths.md\",\"acceptanceCriteria\":[\"3 reference files exist\",\"operational-paths lists 7 base patterns\",\"finding-schema documents the JSON shape\",\"detection-categories describes all 5 categories\"]}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Task 3: Configuration Templates",
+      "status": "pending",
+      "blockedBy": [2],
+      "description": "**Goal:** Provide example config files and settings documentation.\n\n**Files:**\n- Create: `plugins/docs-audit/docs-audit.example.json`\n- Create: `plugins/docs-audit/docs-audit.local.example.json`\n- Create: `plugins/docs-audit/settings.example.md`\n\n**Acceptance:** JSON files parse; settings.example.md documents all schema fields.\n\n**Verify:** `jq . plugins/docs-audit/docs-audit.example.json`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/docs-audit.example.json\",\"plugins/docs-audit/docs-audit.local.example.json\",\"plugins/docs-audit/settings.example.md\"],\"verifyCommand\":\"jq . plugins/docs-audit/docs-audit.example.json\",\"acceptanceCriteria\":[\"example JSON valid\",\"local example JSON valid\",\"settings docs cover every field\"]}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Task 4: Config Loader Script",
+      "status": "pending",
+      "blockedBy": [3],
+      "description": "**Goal:** TDD `load-config.sh` — merge .docs-audit.json + .local.json with defaults; emit JSON to stdout.\n\n**Files:**\n- Create: `plugins/docs-audit/scripts/load-config.sh`\n- Create: `plugins/docs-audit/tests/test-load-config.sh`\n\n**Acceptance:** All four merge scenarios pass (defaults / shared-only / local-only / both with override). Invalid JSON exits non-zero.\n\n**Verify:** `bash plugins/docs-audit/tests/test-load-config.sh`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/scripts/load-config.sh\",\"plugins/docs-audit/tests/test-load-config.sh\"],\"verifyCommand\":\"bash plugins/docs-audit/tests/test-load-config.sh\",\"acceptanceCriteria\":[\"defaults applied when files absent\",\"shared-only used\",\"local-only used\",\"local overrides shared field-by-field\",\"invalid JSON exits non-zero\"]}\n```"
+    },
+    {
+      "id": 5,
+      "subject": "Task 5: Denylist Matcher Script",
+      "status": "pending",
+      "blockedBy": [4],
+      "description": "**Goal:** TDD `match-denylist.sh` — exit 0 if path matches operational denylist, 1 otherwise.\n\n**Files:**\n- Create: `plugins/docs-audit/scripts/match-denylist.sh`\n- Create: `plugins/docs-audit/tests/test-match-denylist.sh`\n\n**Acceptance:** All 7 base patterns match. Human-facing paths don't match. extra_operational_paths from config matched.\n\n**Verify:** `bash plugins/docs-audit/tests/test-match-denylist.sh`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/scripts/match-denylist.sh\",\"plugins/docs-audit/tests/test-match-denylist.sh\"],\"verifyCommand\":\"bash plugins/docs-audit/tests/test-match-denylist.sh\",\"acceptanceCriteria\":[\"matches all 7 base patterns\",\"ignores human-facing paths\",\"honors extra_operational_paths from config\"]}\n```"
+    },
+    {
+      "id": 6,
+      "subject": "Task 6: Iteration State Machine",
+      "status": "pending",
+      "blockedBy": [5],
+      "description": "**Goal:** TDD `iterate.sh` with subcommands start | apply-fixes | check-convergence. Apply-fixes gates auto findings via match-denylist.sh and commits per category.\n\n**Files:**\n- Create: `plugins/docs-audit/scripts/iterate.sh`\n- Create: `plugins/docs-audit/tests/test-iterate.sh`\n\n**Acceptance:** start creates run dir, increments iteration; apply-fixes blocks operational paths; check-convergence emits CONTINUE/DONE/TIMEOUT correctly.\n\n**Verify:** `bash plugins/docs-audit/tests/test-iterate.sh`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/scripts/iterate.sh\",\"plugins/docs-audit/tests/test-iterate.sh\"],\"verifyCommand\":\"bash plugins/docs-audit/tests/test-iterate.sh\",\"acceptanceCriteria\":[\"start creates run dir on first call\",\"start increments iteration on subsequent calls\",\"apply-fixes denylist gate blocks SKILL.md\",\"check-convergence DONE on 2 zero-add iters\",\"check-convergence TIMEOUT at max\"]}\n```"
+    },
+    {
+      "id": 7,
+      "subject": "Task 7: GitHub Helper Scripts",
+      "status": "pending",
+      "blockedBy": [6],
+      "description": "**Goal:** TDD `ensure-label.sh` and `create-issue-fallback.sh`. Tests use a stubbed `gh` binary on PATH.\n\n**Files:**\n- Create: `plugins/docs-audit/scripts/ensure-label.sh`\n- Create: `plugins/docs-audit/scripts/create-issue-fallback.sh`\n- Create: `plugins/docs-audit/tests/test-ensure-label.sh`\n- Create: `plugins/docs-audit/tests/test-create-issue-fallback.sh`\n- Create: `plugins/docs-audit/tests/fixtures/gh-stub.sh`\n\n**Acceptance:** Tests pass without real GitHub calls.\n\n**Verify:** `bash plugins/docs-audit/tests/test-ensure-label.sh && bash plugins/docs-audit/tests/test-create-issue-fallback.sh`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/scripts/ensure-label.sh\",\"plugins/docs-audit/scripts/create-issue-fallback.sh\",\"plugins/docs-audit/tests/test-ensure-label.sh\",\"plugins/docs-audit/tests/test-create-issue-fallback.sh\",\"plugins/docs-audit/tests/fixtures/gh-stub.sh\"],\"verifyCommand\":\"bash plugins/docs-audit/tests/test-ensure-label.sh && bash plugins/docs-audit/tests/test-create-issue-fallback.sh\",\"acceptanceCriteria\":[\"ensure-label idempotent\",\"create-issue-fallback returns issue URL\",\"tests pass with stubbed gh\"]}\n```"
+    },
+    {
+      "id": 8,
+      "subject": "Task 8: Audit Prompt Body",
+      "status": "pending",
+      "blockedBy": [7],
+      "description": "**Goal:** Write `references/audit-prompt.md` — mode-agnostic iteration body with 5 sub-agent prompt templates, completion-promise emission, MCP-first GitHub access with gh fallback.\n\n**Files:**\n- Create: `plugins/docs-audit/references/audit-prompt.md`\n\n**Acceptance:** 4 phases, 5 sub-agent prompts, references all helper scripts, no TBD/TODO.\n\n**Verify:** `! grep -E '\\b(TBD|TODO|FIXME)\\b' plugins/docs-audit/references/audit-prompt.md`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/references/audit-prompt.md\"],\"verifyCommand\":\"! grep -E '\\\\b(TBD|TODO|FIXME)\\\\b' plugins/docs-audit/references/audit-prompt.md\",\"acceptanceCriteria\":[\"4 phases documented\",\"5 sub-agent prompts present\",\"completion promises specified\",\"MCP-first GitHub access\",\"no placeholders\"]}\n```"
+    },
+    {
+      "id": 9,
+      "subject": "Task 9: SKILL.md Entry Point",
+      "status": "pending",
+      "blockedBy": [8],
+      "description": "**Goal:** Write `skills/docs-audit/SKILL.md` — verifies marketplace structure, loads config, manages .gitignore, detects loop mode, dispatches to audit-prompt.md.\n\n**Files:**\n- Create: `plugins/docs-audit/skills/docs-audit/SKILL.md`\n\n**Acceptance:** Frontmatter passes lint; body covers all dispatch paths; ralph-loop detection works.\n\n**Verify:** `bash ci/lint-skills.sh plugins/docs-audit/`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/skills/docs-audit/SKILL.md\"],\"verifyCommand\":\"bash ci/lint-skills.sh plugins/docs-audit/\",\"acceptanceCriteria\":[\"frontmatter valid\",\"marketplace check\",\"config load\",\"gitignore management\",\"loop mode detection\",\"dispatch logic\"]}\n```"
+    },
+    {
+      "id": 10,
+      "subject": "Task 10: Test Driver and Smoke Test",
+      "status": "pending",
+      "blockedBy": [9],
+      "description": "**Goal:** Provide top-level `run-all.sh` test runner and end-to-end `test-smoke.sh` exercising iterate.sh with mocked findings (no LLM, no gh).\n\n**Files:**\n- Create: `plugins/docs-audit/tests/run-all.sh`\n- Create: `plugins/docs-audit/tests/test-smoke.sh`\n\n**Acceptance:** Smoke test simulates 3 iterations, verifies convergence on DONE, verifies SKILL.md untouched.\n\n**Verify:** `bash plugins/docs-audit/tests/run-all.sh`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/tests/run-all.sh\",\"plugins/docs-audit/tests/test-smoke.sh\"],\"verifyCommand\":\"bash plugins/docs-audit/tests/run-all.sh\",\"acceptanceCriteria\":[\"run-all discovers and runs all test-*.sh\",\"smoke test exercises 3-iter convergence\",\"smoke test verifies SKILL.md never modified\",\"no real gh or LLM calls\"]}\n```"
+    },
+    {
+      "id": 11,
+      "subject": "Task 11: Plugin README and CI Integration",
+      "status": "pending",
+      "blockedBy": [10],
+      "description": "**Goal:** Write plugin README documenting installation, configuration, usage, dependencies. Add Makefile target `docs-audit-test`.\n\n**Files:**\n- Create: `plugins/docs-audit/README.md`\n- Modify: `Makefile`\n\n**Acceptance:** README covers usage in both modes; Makefile target works.\n\n**Verify:** `make docs-audit-test`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/README.md\",\"Makefile\"],\"verifyCommand\":\"make docs-audit-test\",\"acceptanceCriteria\":[\"README documents usage\",\"README documents config\",\"README documents ralph-loop soft dep\",\"README documents MCP-first GH\",\"Makefile target runs tests\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-05-01T16:50:00Z"
+}
