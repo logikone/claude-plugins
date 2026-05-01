@@ -4,8 +4,7 @@ description: >
   This skill should be used when the user asks to "check this issue's quality",
   "does PROJ-XXXX meet DoR", "review the issue description", "is this ticket
   ready to work on", "check if the issue is ready", "validate this Jira issue",
-  or "what's missing from PROJ-XXXX". Evaluates a Jira issue against the
-  Definition of Ready and surfaces gaps.
+  or "what's missing from PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
 allowed-tools: ["Read"]
@@ -13,8 +12,11 @@ allowed-tools: ["Read"]
 
 # Jira Issue Quality Check
 
-On-demand quality audit for a Jira issue. Evaluates all four Definition of
-Ready criteria and produces a structured gap report with actionable fixes.
+On-demand quality audit for a Jira issue. Evaluates all five auto-evaluable
+Definition of Ready criteria and produces a structured gap report with
+actionable fixes. (Dependencies is the 6th DoR criterion but is not
+auto-evaluated because reliable detection requires cross-issue link lookups
+that are expensive at audit scale — verify it manually.)
 
 ## Invocation
 

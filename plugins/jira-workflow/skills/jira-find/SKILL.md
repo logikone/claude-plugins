@@ -41,7 +41,7 @@ git branch --show-current
 
 Read `jira_project` from `.jira-workflow.json` at the project root (merged
 with `.jira-workflow.local.json` if present). Use it to build the key
-pattern (e.g. `DEMO-[0-9]+`). Extract a project key with that pattern. If
+pattern (e.g. `MYPROJ-[0-9]+`). Extract a project key with that pattern. If
 found, fetch the issue directly and skip JQL search — the branch name is
 authoritative.
 
@@ -116,19 +116,8 @@ Once an issue is selected:
 
 ## Skip Logic (Context Monitor)
 
-When this skill is invoked by the `UserPromptSubmit` hook (not the user
-directly), check for a skip flag first:
-
-```bash
-[ -f "$TMPDIR/jira-skip-session" ] && exit 0
-```
-
-If the user selects "Skip for now" in the picker, write:
-```bash
-touch "$TMPDIR/jira-skip-session"
-```
-
-This suppresses the hook for the remainder of the session.
+If the user selects "Skip for now" in the picker, the context monitor hook
+is suppressed for the remainder of the session.
 
 ## Reference Files
 

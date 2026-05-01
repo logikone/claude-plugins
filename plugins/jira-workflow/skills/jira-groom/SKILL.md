@@ -5,7 +5,6 @@ description: >
   "clean up the backlog", "fix issues missing descriptions", "which
   tickets need AC", "backlog health check", "find issues without story
   points", "prepare the backlog for sprint planning", or "audit issues".
-  Finds issues with quality gaps and offers to fix them in bulk.
 version: 0.1.0
 argument-hint: "[--epic PROJ-KEY] [--missing points|description|ac|assignee|epic] [--all]"
 allowed-tools: ["Read"]
@@ -56,6 +55,8 @@ For each issue, check all DoR criteria and INVEST flags:
 - Story points set
 - Epic linked
 - Assignee set
+
+Dependencies (the 6th DoR item) is checked manually — see jira-quality.
 
 **INVEST checks (textbook stance only):**
 - Too large: XL with no subtasks → suggest splitting

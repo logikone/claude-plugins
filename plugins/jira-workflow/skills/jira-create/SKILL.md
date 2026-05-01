@@ -4,9 +4,7 @@ description: >
   This skill should be used when the user asks to "create a Jira issue",
   "make a new ticket", "open a ticket for this", "file a bug",
   "create a story for X", "I need a Jira issue for this work", or
-  "write up a ticket". Creates a well-structured Jira issue using the
-  appropriate template, drafts it for review, and writes to Jira only
-  after confirmation.
+  "write up a ticket".
 version: 0.1.0
 argument-hint: "[description] [--type Story|Bug|Task] [--epic PROJ-KEY]"
 allowed-tools: ["Bash", "Read"]
@@ -81,11 +79,9 @@ Epic: [needs linking]
 Assignee: user@example.com
 ```
 
-Apply Jira formatting rules:
-- Bullets use `*` not `-`
-- Headers use `##`
-- No checkboxes
-- Cross-references as markdown links
+Apply Jira formatting: use plain prose with markdown-style structure
+(`-` bullets, `**bold**`, `[text](url)` links, fenced code blocks). The
+Atlassian MCP renders this correctly in Jira.
 
 ### Step 4 — Confirm
 
@@ -109,9 +105,13 @@ Read `jira_project` from `.jira-workflow.json` (merged with
 - `project.key`: `jira_project` from config
 - `issuetype.name`: Story / Bug / Task / Epic
 - `summary`: from draft
-- `description`: Jira wiki markup formatted body
-- `customfield_10016` or equivalent: story points (T-shirt → Fibonacci map)
-- `parent` or `customfield_10014`: epic link if provided
+- `description`: markdown-style prose body (per the formatting rules above)
+- The project's story-points custom field (commonly `customfield_10016`,
+  but project-specific — confirm with `getJiraIssueTypeMetaWithFields` if
+  unknown): story points (T-shirt → Fibonacci map)
+- `parent` or the project's epic-link custom field (commonly
+  `customfield_10014`, but project-specific — confirm with
+  `getJiraIssueTypeMetaWithFields` if unknown): epic link if provided
 
 ### Step 6 — Post-Creation
 

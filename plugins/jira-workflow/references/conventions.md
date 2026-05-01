@@ -7,12 +7,12 @@ below should be substituted from those config files.
 
 ## Jira Workflow States
 
-| State       | Meaning |
-|-------------|---------|
+| State       | Meaning                                    |
+|-------------|--------------------------------------------|
 | Backlog     | Accepted into backlog; not yet in a sprint |
-| In Progress | Actively being worked on |
-| In Review   | PR open; awaiting code review |
-| Done        | PR merged, DoD met |
+| In Progress | Actively being worked on                   |
+| In Review   | PR open; awaiting code review              |
+| Done        | PR merged, DoD met                         |
 
 ## Commit Message Convention
 
@@ -69,10 +69,18 @@ When opening a PR:
 The plugin behavior is controlled by `agile_stance` in `.jira-workflow.json`
 (or `.jira-workflow.local.json` for personal override):
 
-| Stance       | Behavior |
-|--------------|---------|
-| `textbook`   | Enforces DoR, DoD, INVEST; corrects deviations with warnings |
-| `pragmatic`  | Suggests best practices as defaults; never blocks |
+| Stance       | Behavior                                                                       |
+|--------------|--------------------------------------------------------------------------------|
+| `textbook`   | Enforces DoR, DoD, INVEST; corrects deviations with warnings                   |
+| `pragmatic`  | Suggests best practices as defaults; never blocks                              |
 | `structural` | Enforces issue format and quality gates; relaxed about sprint/ceremony process |
 
 Default (if not set): `pragmatic`
+
+## Jira Comment / Description Markup
+
+Use plain prose with markdown-style structure (`-` bullets, `**bold**`,
+`[text](url)` links, fenced code blocks). The Atlassian MCP renders this
+correctly in Jira. This is the single source of truth — skills posting
+comments or descriptions (e.g. `jira-comment`, `jira-pr`, `jira-create`)
+should align with this rule.

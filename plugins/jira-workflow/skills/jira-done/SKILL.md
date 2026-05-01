@@ -3,8 +3,7 @@ name: jira-done
 description: >
   This skill should be used when the user asks to "close this ticket",
   "mark PROJ-XXXX as done", "transition to Done", "this issue is complete",
-  "PR merged — close the ticket", or "wrap up PROJ-XXXX". Verifies the
-  Definition of Done, then transitions the issue to Done.
+  "PR merged — close the ticket", or "wrap up PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
 allowed-tools: ["Bash", "Read"]
@@ -48,11 +47,15 @@ Run a lightweight DoD check against
 
 **Quick DoD heuristic:**
 ```bash
-# Check if a merged PR exists for this branch
-gh pr list --state merged --head "$(git branch --show-current)" --json number,title
+# Search by issue key first — when a PR is merged with auto-delete-branch
+# enabled, the source branch no longer exists, so a --head lookup misses it.
+# Fall back to the branch lookup if the issue-key search returns nothing.
+gh pr list --search "<issue-key>" --state merged --limit 1 --json number,title || \
+  gh pr list --head "$(git branch --show-current)" --state merged --limit 1 --json number,title
 ```
 
-If a merged PR is found, note it as DoD evidence.
+If a merged PR is found, note it as DoD evidence. If neither lookup returns
+a merged PR, the issue is not yet Done.
 
 ### Step 3 — Transition to Done
 

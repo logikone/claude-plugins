@@ -3,8 +3,8 @@ name: jira-comment
 description: >
   This skill should be used when the user asks to "add a comment to PROJ-XXXX",
   "post a note on this ticket", "comment on this Jira issue", "leave a note
-  for the team on PROJ-XXXX", or "write a Jira comment". Posts a comment on a
-  Jira issue, drafting for review before writing.
+  for the team on PROJ-XXXX", "write a Jira comment", or "add an ad-hoc
+  comment without changing status".
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [comment text]"
 allowed-tools: ["Read"]
@@ -30,15 +30,12 @@ drafting.
 ### Step 1 — Compose Draft
 
 Apply Jira formatting rules from
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md`:
-- Bullets: `*` not `-`
-- Headers: `##`
-- Inline code: backticks
-- No checkboxes
-- Bold: `*bold*`
+`$CLAUDE_PLUGIN_ROOT/references/conventions.md`. Use plain prose with
+markdown-style structure (`-` bullets, `**bold**`, `[text](url)` links,
+fenced code blocks). The Atlassian MCP renders this correctly in Jira.
 
 If the user provided raw text, format it appropriately. If the user provided
-structured content (steps, lists), apply the correct Jira markup.
+structured content (steps, lists), apply the correct markdown structure.
 
 ### Step 2 — Display Draft
 

@@ -11,6 +11,8 @@ An issue is ready to enter a sprint only when ALL of the following are true:
 - [ ] Assignee is set
 - [ ] Dependencies are identified and linked
 
+All six are part of DoR; the first five are auto-evaluable by the jira-quality-checker agent. Dependencies is verified manually because reliable detection requires cross-issue link inspection that is expensive at audit scale.
+
 If any DoR item is missing, flag it and offer to fix it before pulling the issue into a sprint.
 
 ## Definition of Done (DoD)
