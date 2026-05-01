@@ -418,7 +418,8 @@ git commit -m "feat(docs-audit): add config example templates and settings docs"
 - [ ] Local-only: local values used, defaults filled
 - [ ] Both: local overrides shared field-by-field; arrays in local replace shared (no merging)
 - [ ] Invalid JSON in either file: exits non-zero with an error to stderr
-- [ ] Test driver passes all four scenarios
+- [ ] Non-object JSON (empty file, array, scalar) in either file: exits non-zero with an error to stderr
+- [ ] Test driver passes all scenarios (no-config, shared-only, local-only, both, invalid JSON, empty file, array, scalar)
 
 **Verify:** `bash plugins/docs-audit/tests/test-load-config.sh` → "All tests passed"
 
@@ -430,7 +431,7 @@ Create `plugins/docs-audit/tests/test-load-config.sh`:
 
 ```bash
 #!/usr/bin/env bash
-set -euo pipefail
+set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -458,8 +459,8 @@ with_tmpdir() {
   local saved_pwd="$PWD"
   # Run in current shell (no subshell) so $PASS/$FAIL updates propagate.
   cd "$tmp"
-  "$fn"
-  local rc=$?
+  local rc=0
+  "$fn" || rc=$?
   cd "$saved_pwd"
   rm -rf "$tmp"
   return $rc
@@ -536,6 +537,48 @@ test_invalid_shared() {
 echo "TEST: invalid JSON in shared file"
 with_tmpdir test_invalid_shared
 
+# Scenario 6: empty file in shared
+test_empty_shared() {
+  : > .docs-audit.json   # empty file
+  if bash "$LOAD" 2>/dev/null; then
+    echo "  FAIL: empty_shared: expected non-zero exit"
+    FAIL=$((FAIL+1))
+  else
+    echo "  PASS: empty_shared: exited non-zero"
+    PASS=$((PASS+1))
+  fi
+}
+echo "TEST: empty JSON file in shared"
+with_tmpdir test_empty_shared
+
+# Scenario 7: JSON array (not object) in shared
+test_array_shared() {
+  echo '[1,2,3]' > .docs-audit.json
+  if bash "$LOAD" 2>/dev/null; then
+    echo "  FAIL: array_shared: expected non-zero exit"
+    FAIL=$((FAIL+1))
+  else
+    echo "  PASS: array_shared: exited non-zero"
+    PASS=$((PASS+1))
+  fi
+}
+echo "TEST: JSON array (not object) in shared"
+with_tmpdir test_array_shared
+
+# Scenario 8: JSON scalar (not object) in shared
+test_scalar_shared() {
+  echo '"hello"' > .docs-audit.json
+  if bash "$LOAD" 2>/dev/null; then
+    echo "  FAIL: scalar_shared: expected non-zero exit"
+    FAIL=$((FAIL+1))
+  else
+    echo "  PASS: scalar_shared: exited non-zero"
+    PASS=$((PASS+1))
+  fi
+}
+echo "TEST: JSON scalar (not object) in shared"
+with_tmpdir test_scalar_shared
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]] || exit 1
@@ -574,15 +617,15 @@ shared_json='{}'
 local_json='{}'
 
 if [[ -f "$SHARED" ]]; then
-  if ! shared_json=$(jq -c . < "$SHARED" 2>/dev/null); then
-    echo "ERROR: $SHARED is not valid JSON" >&2
+  if ! shared_json=$(jq -ce 'if type == "object" then . else error("not an object") end' < "$SHARED" 2>/dev/null); then
+    echo "ERROR: $SHARED is not a valid JSON object" >&2
     exit 1
   fi
 fi
 
 if [[ -f "$LOCAL" ]]; then
-  if ! local_json=$(jq -c . < "$LOCAL" 2>/dev/null); then
-    echo "ERROR: $LOCAL is not valid JSON" >&2
+  if ! local_json=$(jq -ce 'if type == "object" then . else error("not an object") end' < "$LOCAL" 2>/dev/null); then
+    echo "ERROR: $LOCAL is not a valid JSON object" >&2
     exit 1
   fi
 fi

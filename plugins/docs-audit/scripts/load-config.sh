@@ -20,15 +20,15 @@ shared_json='{}'
 local_json='{}'
 
 if [[ -f "$SHARED" ]]; then
-  if ! shared_json=$(jq -c . < "$SHARED" 2>/dev/null); then
-    echo "ERROR: $SHARED is not valid JSON" >&2
+  if ! shared_json=$(jq -ce 'if type == "object" then . else error("not an object") end' < "$SHARED" 2>/dev/null); then
+    echo "ERROR: $SHARED is not a valid JSON object" >&2
     exit 1
   fi
 fi
 
 if [[ -f "$LOCAL" ]]; then
-  if ! local_json=$(jq -c . < "$LOCAL" 2>/dev/null); then
-    echo "ERROR: $LOCAL is not valid JSON" >&2
+  if ! local_json=$(jq -ce 'if type == "object" then . else error("not an object") end' < "$LOCAL" 2>/dev/null); then
+    echo "ERROR: $LOCAL is not a valid JSON object" >&2
     exit 1
   fi
 fi
