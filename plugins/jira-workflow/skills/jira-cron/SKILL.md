@@ -18,6 +18,11 @@ within the active Claude Code session using `CronCreate`. Jobs fire when the
 REPL is idle. Use `--durable` to survive restarts (written to
 `.claude/scheduled_tasks.json`). All recurring jobs auto-expire after 7 days.
 
+> **Deferred tools.** `CronCreate`, `CronList`, and `CronDelete` are
+> deferred-only — their schemas must be loaded via `ToolSearch` before the
+> first call (e.g. `ToolSearch({query: "select:CronCreate,CronList,CronDelete"})`),
+> otherwise invocation fails with `InputValidationError`.
+
 **When to choose this over `/jira-workflow:jira-routine`:**
 Use `jira-cron` for lightweight in-session reminders where you'll be actively
 working in Claude Code. Use `jira-routine` for autonomous cloud agents that

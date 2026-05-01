@@ -108,6 +108,14 @@ main() {
 
   [[ $found -gt 0 ]] || { echo "No plugins found in $PLUGINS_DIR"; exit 0; }
 
+  # Layer 1 structural lint runs as a follow-on so existing CI workflow files
+  # don't need to call it separately. Inherits the same PLUGINS_DIR /
+  # MARKETPLACE_JSON env, so validate-test.sh fixtures stay in their own scope.
+  if [[ -x "$SCRIPT_DIR/lint-skills.sh" ]]; then
+    PLUGINS_DIR="$PLUGINS_DIR" MARKETPLACE_JSON="$MARKETPLACE_JSON" \
+      bash "$SCRIPT_DIR/lint-skills.sh" || FAILED=$((FAILED+1))
+  fi
+
   [[ $FAILED -eq 0 ]] || exit 1
 }
 

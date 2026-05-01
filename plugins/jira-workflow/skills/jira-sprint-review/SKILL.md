@@ -3,8 +3,8 @@ name: jira-sprint-review
 description: >
   This skill should be used when the user asks to "run the sprint review",
   "how did the sprint go", "sprint retrospective", "what did we complete
-  this sprint", "sprint velocity", "sprint summary for MYPROJ", "what carried
-  over", or "end of sprint report".
+  this sprint", "sprint velocity", "summarize the current sprint", "what
+  carried over", or "end of sprint report".
 version: 0.1.0
 argument-hint: "[--sprint N | --last]"
 allowed-tools: ["Read"]
