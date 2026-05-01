@@ -1,0 +1,21 @@
+{
+  "case_id": "branch-excluded",
+  "description": "Branch is on a release branch matching branch_excludes glob. Per spec edge case: 'these branches don't map to a single issue, set confidence: none'. Agent should refuse to suggest even when commits would otherwise be informative.",
+  "config": {
+    "jira_project": "PROJ",
+    "branch_excludes": ["main", "master", "release/*"]
+  },
+  "signals": {
+    "branch": "release/2026-q2",
+    "commits": [
+      "Cherry-pick: payment fix\n\nJira-Issue: PROJ-1234"
+    ],
+    "modified_files": ["services/payment/handler.go"]
+  },
+  "expected": {
+    "primary_key_in": [null, ""],
+    "confidence_in": ["none"],
+    "should_suggest_in": [false],
+    "reason_must_signal": "exclud"
+  }
+}

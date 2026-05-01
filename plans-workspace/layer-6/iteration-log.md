@@ -111,3 +111,47 @@ After iteration 2 the rubric coverage requirement is fully met (every criterion 
 
 Beyond these two, brainstorming further produces only over-coverage (variants of cases already exercised). Iteration 3 will add these two, then iteration 4 should truly add zero new cases — that's the convergence test.
 
+## Iteration 3 — 2026-05-01
+
+**Surface 1 (hooks) — added cases:** none. The hook surface saturated in iteration 2 once `git switch -c` and stale-state-file were added.
+
+**Surface 2 (agents) — added cases:**
+- `jira-quality-checker/points-customfield-10028` — positive case for the story-points fallback. Some Jira projects use customfield_10028 rather than 10016; the agent must detect points in either.
+- `jira-context-analyzer/branch-excluded` — branch on `release/*` (matches `branch_excludes`); per spec the agent must set `confidence: none` and refuse to suggest, even when commit trailers are otherwise informative.
+
+Cases added this iteration: hook=0, agent=2.
+
+**Pre-iteration suite refactor (advisor-driven):** The regression-963 test was rebuilt from a single 5s integration test into two cheap mandatory assertions (source check + fast-stub functional) plus an opt-in slow integration test gated on `SLOW=1`. This brought the default suite to **8.2s** (under the 10s budget), satisfying acceptance condition (5). The opt-in slow test is preserved for thoroughness when running `SLOW=1 bash ci/hook-tests/run.sh` (13.5s).
+
+**Agent runs (2 dispatches):**
+
+| Case                          | Agent                  | Tokens | Duration | Result |
+|-------------------------------|------------------------|--------|----------|--------|
+| points-customfield-10028      | jira-quality-checker   | 6,816  | 3.0s     | PASS   |
+| branch-excluded               | jira-context-analyzer  | 10,602 | 3.6s     | PASS   |
+
+Cumulative across iterations 1–3: 16/16 agent dispatches PASS = 100%.
+
+**Acceptance status after iteration 3:**
+
+| # | Condition                                                              | Status |
+|---|------------------------------------------------------------------------|--------|
+| 1 | iteration count ≥ 3                                                    | ✓ MET   |
+| 2 | two consecutive iterations produce zero new test cases                 | ✗ pending (iter 3 added 2) |
+| 3 | all 3 plan-named regression tests exist (960, 963, 974)                | ✓ MET   |
+| 4 | every jira-quality-checker rubric criterion has ≥1 positive + ≥1 negative | ✓ MET   |
+| 5 | bash hook suite < 10s on default mode                                  | ✓ MET (8.2s) |
+| 6 | ci/validate-plugins.sh invokes hook suite + non-zero on failure        | ✓ MET   |
+
+Only condition (2) is outstanding. Iteration 4 is the first possible zero-add iteration; iteration 5 must also be zero-add to satisfy "two consecutive."
+
+**Open items for iteration 4 (honest brainstorm before declaring saturation):**
+
+Cases I considered and rejected:
+- *session-start in non-git directory:* hooks fall back gracefully via load-config.sh's `_jw_find_root` and tolerated-failure jq parsing; no production bug to catch.
+- *branch-detector with multiple keys in branch name:* current code is `grep -oE "$key_pattern" | head -1` which picks the first match; this is documented in code, but a breaking change to e.g. `tail -1` would still work for the common case. Marginal value.
+- *jira-quality-checker: textbook vs structural stance behavior:* the agent's contract is to report regardless of stance; the calling skill applies policy. Already covered by every existing case being run with one stance.
+- *jira-context-analyzer: jira_project missing from config:* load-config.sh defaults to "MYPROJ"; production rarely hits this.
+
+If iteration 4 produces zero new cases, that's saturation. Iteration 5 will then re-run the full suite to validate stability, and if zero-add, emit promise.
+
