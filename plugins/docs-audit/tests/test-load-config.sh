@@ -24,8 +24,14 @@ assert_eq() {
 with_tmpdir() {
   local fn="$1"
   local tmp; tmp=$(mktemp -d)
-  trap "rm -rf '$tmp'" RETURN
-  ( cd "$tmp" && "$fn" )
+  local saved_pwd="$PWD"
+  # Run in current shell (no subshell) so $PASS/$FAIL updates propagate.
+  cd "$tmp"
+  "$fn"
+  local rc=$?
+  cd "$saved_pwd"
+  rm -rf "$tmp"
+  return $rc
 }
 
 # Scenario 1: no config files → all defaults
