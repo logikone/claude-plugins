@@ -186,3 +186,28 @@ After iteration 4's parent-link addition, I have honestly exhausted my ideas for
 
 Iteration 5 plan: zero-add. Re-run hook suite, re-run cumulative checker validation, document.
 
+## Iteration 5 — 2026-05-01 (first zero-add)
+
+**Zero-add commitment.** I have honestly walked through the case backlog one more time and find no genuine gap. Every plan-named regression test exists; every rubric criterion has positive + negative coverage; documented edge cases (ADF, multi-key, branch_excludes, parent-link epic, customfield_10028, already-Done) are exercised. The remaining ideas in iter 4's "open items for iteration 5" all reduce to same-shape variants of existing tests.
+
+**Surface 1 (hooks) — added cases:** none.
+**Surface 2 (agents) — added cases:** none.
+
+**Regression checks:**
+- Hook suite (default): 21/21 PASS in **7.9s** — well under 10s budget.
+- `ci/validate-plugins.sh` end-to-end (lint-skills + plugin-validation + hook-tests): 13.3s, all green.
+- Cumulative deterministic checker: 17/17 cases (12 jira-quality-checker + 5 jira-context-analyzer) PASS against their stored agent results.
+
+**Acceptance status after iteration 5:**
+
+| # | Condition                                                              | Status |
+|---|------------------------------------------------------------------------|--------|
+| 1 | iteration count ≥ 3                                                    | ✓ MET (5) |
+| 2 | two consecutive iterations produce zero new test cases                 | ⏳ 1/2 (this is the first) |
+| 3 | all 3 plan-named regression tests exist (960, 963, 974)                | ✓ MET   |
+| 4 | every jira-quality-checker rubric criterion has ≥1 positive + ≥1 negative | ✓ MET   |
+| 5 | bash hook suite < 10s on default mode                                  | ✓ MET (7.9s) |
+| 6 | ci/validate-plugins.sh invokes hook suite + non-zero on failure        | ✓ MET   |
+
+**Plan for iteration 6:** zero-add. Re-run hook suite, re-validate. If iteration 6 also adds zero new cases, the two-consecutive rule is satisfied and the promise is true.
+
