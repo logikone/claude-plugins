@@ -781,14 +781,21 @@ set -euo pipefail
 
 PATH_ARG="${1:?usage: match-denylist.sh <path>}"
 
-# Base patterns — keep in sync with references/operational-paths.md
+# Base patterns — keep in sync with references/operational-paths.md.
+# Note: bash globstar `**` in `[[ ]]` requires at least one path segment, so
+# we include explicit top-level / direct-child siblings for SKILL.md, the
+# agents pattern, and CLAUDE.md. Same operational categories, more bash
+# globstar coverage.
 BASE_PATTERNS=(
+  'SKILL.md'
   '**/SKILL.md'
+  '**/agents/*.md'
   '**/agents/**/*.md'
   '**/hooks/**'
   '**/references/**'
   '**/.claude-plugin/**'
   '.claude-plugin/**'
+  'CLAUDE.md'
   '**/CLAUDE.md'
 )
 
