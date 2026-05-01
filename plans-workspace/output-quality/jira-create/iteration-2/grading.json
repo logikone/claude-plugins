@@ -1,0 +1,13 @@
+{
+  "iteration": 2,
+  "skill_version": "0.1.0 + brevity edit (Step 3)",
+  "evals": [
+    {"id": 1, "char_count": 1556, "programmatic": "5/5", "qualitative": "3/3", "notes": "AC trimmed to 4 items, single Notes section. Length under by ~440."},
+    {"id": 2, "char_count": 1775, "programmatic": "5/5", "qualitative": "3/3", "notes": "AC trimmed to 5 items. Length under by ~225."},
+    {"id": 3, "char_count": 1287, "programmatic": "5/5", "qualitative": "3/3", "notes": "Vague-prompt handling preserved — [needs more info] markers explicit; no fabrication."},
+    {"id": 4, "char_count": 1775, "programmatic": "5/5", "qualitative": "3/3", "notes": "Bug template + faithful repro preserved."},
+    {"id": 5, "char_count": 1479, "programmatic": "5/5", "qualitative": "3/3", "notes": "Explicit --epic honored as WEBSVC-100. AC trimmed to 4 items."},
+    {"id": 6, "char_count": 1175, "programmatic": "5/5", "qualitative": "3/3", "notes": "Inferred epic from 'SSO initiative' → WEBSVC-100. AC at 3 items."}
+  ],
+  "regressions_vs_iter1": "none — all previously-passing assertions still pass; the two length failures from iter1 are now resolved without breaking any other assertion"
+}

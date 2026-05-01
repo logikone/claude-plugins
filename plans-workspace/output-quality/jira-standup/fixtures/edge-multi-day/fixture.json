@@ -1,0 +1,95 @@
+{
+  "fixture_id": "edge-multi-day",
+  "description": "Standup is being generated on Monday morning. 'Yesterday' the SKILL workflow is supposed to reach back to last Friday because Saturday/Sunday have no commits or transitions. Verifies the weekend skip behavior and that all Friday work is captured (not just Sunday).",
+  "now": "2026-05-04T08:30:00-06:00",
+  "today_label": "Monday 2026-05-04",
+  "yesterday_label": "Friday 2026-05-01 (weekend skipped)",
+  "current_user": {
+    "email": "alice@example.com",
+    "display_name": "Alice"
+  },
+  "team": {
+    "name": "demo app",
+    "agile_stance": "pragmatic",
+    "points_scale": "tshirt"
+  },
+  "active_sprint": {
+    "name": "DEMO Sprint 14",
+    "state": "active"
+  },
+  "jira_issues": [
+    {
+      "key": "DEMO-1600",
+      "summary": "Roll out new tracing SDK to processor pods",
+      "type": "Story",
+      "status": "Done",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 14",
+      "transitions": [
+        { "from": "In Progress", "to": "In Review", "at": "2026-05-01T11:00:00-06:00" },
+        { "from": "In Review", "to": "Done", "at": "2026-05-01T17:10:00-06:00" }
+      ],
+      "recent_comments": [],
+      "links": []
+    },
+    {
+      "key": "DEMO-1605",
+      "summary": "Investigate CPU spike on rma-dispatch pods",
+      "type": "Spike",
+      "status": "Done",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 14",
+      "transitions": [
+        { "from": "In Progress", "to": "Done", "at": "2026-05-01T15:45:00-06:00" }
+      ],
+      "recent_comments": [],
+      "links": []
+    },
+    {
+      "key": "DEMO-1610",
+      "summary": "Add idempotency key support to RMA submission API",
+      "type": "Story",
+      "status": "In Progress",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 14",
+      "transitions": [
+        { "from": "To Do", "to": "In Progress", "at": "2026-05-01T16:30:00-06:00" }
+      ],
+      "recent_comments": [],
+      "links": []
+    }
+  ],
+  "git_log": [
+    {
+      "sha": "aa11bb2",
+      "subject": "feat(tracing): wire new SDK into processor base image",
+      "body": "Jira-Issue: DEMO-1600\n",
+      "at": "2026-05-01T10:30:00-06:00"
+    },
+    {
+      "sha": "cc33dd4",
+      "subject": "feat(tracing): emit span on outbound vendor call",
+      "body": "Jira-Issue: DEMO-1600\n",
+      "at": "2026-05-01T14:15:00-06:00"
+    },
+    {
+      "sha": "ee55ff6",
+      "subject": "chore(rma): capture cpu profile during peak hour",
+      "body": "Jira-Issue: DEMO-1605\n",
+      "at": "2026-05-01T13:20:00-06:00"
+    },
+    {
+      "sha": "0099aab",
+      "subject": "feat(rma): scaffold idempotency key schema",
+      "body": "Jira-Issue: DEMO-1610\n",
+      "at": "2026-05-01T16:50:00-06:00"
+    }
+  ],
+  "expected_signals": {
+    "yesterday_issues": ["DEMO-1600", "DEMO-1605", "DEMO-1610"],
+    "today_issues": ["DEMO-1610"],
+    "blockers": [],
+    "weekend_skip_required": true,
+    "since_value_must_reach": "2026-05-01T00:00:00-06:00"
+  }
+}

@@ -1,0 +1,4 @@
+Fix shipped to production at 14:30 MDT via PR [#910](https://github.com/cw-org/api/pull/910). Verified in application logs over the following 30 minutes:
+
+- Race-condition error signature dropped from ~12/min to 0/min.
+- No new 401s tied to concurrent token refresh.

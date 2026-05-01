@@ -1,0 +1,11 @@
+Standup — Wednesday 2026-04-29 (Alice, DEMO Sprint 13)
+
+Yesterday:
+- DEMO-1510 — Backfill processor metrics for Q1: completed (transitioned to Done) and committed backfill (55ee66f).
+- DEMO-1500 — Migrate payment events to new schema registry: drafted event mapping for the new registry (77aa88b).
+
+Today:
+- DEMO-1500 — Continue migration to the new schema registry, pending unblock (see below).
+
+Blockers:
+- DEMO-1500 — Blocked waiting on Data Platform to grant write access to the new schema registry. Flagged in #data-platform-help on 2026-04-28; no ETA yet. Note: there is no formal "is blocked by" link on the issue — surfaced from the most recent comment. Need help escalating to Data Platform.

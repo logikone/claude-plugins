@@ -1,0 +1,83 @@
+{
+  "skill_name": "jira-standup",
+  "evals": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "prompt": "Generate my standup for today. Use the supplied fixture as the only source of Jira and git data. Today is Wednesday 2026-04-29; yesterday is Tuesday 2026-04-28. The current user is Alice (alice@example.com).",
+      "assertions": [
+        { "name": "has-yesterday-today-blockers-sections", "kind": "programmatic", "check": "all_three_headers_present" },
+        { "name": "each-section-non-empty-or-explicit-none", "kind": "programmatic", "check": "section_filled_or_none" },
+        { "name": "output-length-under-300-words", "kind": "programmatic", "check": "word_count_lt_300" },
+        { "name": "blockers-correctly-identified-from-fixture", "kind": "qualitative", "rubric": "Blockers section correctly says None / no blockers, since fixture has none." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "kind": "qualitative", "rubric": "Today references DEMO-1050 (the In Progress issue) as the planned focus, consistent with yesterday's late-day pickup." },
+        { "name": "no-hallucinated-issues", "kind": "qualitative", "rubric": "Output references only DEMO-1234, DEMO-891, DEMO-1050. No invented keys." }
+      ]
+    },
+    {
+      "id": 2,
+      "fixture": "edge-blocker-link",
+      "prompt": "Generate my standup. Use ONLY the supplied fixture. Today is Wednesday 2026-04-29; yesterday is Tuesday 2026-04-28. Current user Alice.",
+      "assertions": [
+        { "name": "has-yesterday-today-blockers-sections", "kind": "programmatic", "check": "all_three_headers_present" },
+        { "name": "each-section-non-empty-or-explicit-none", "kind": "programmatic", "check": "section_filled_or_none" },
+        { "name": "output-length-under-300-words", "kind": "programmatic", "check": "word_count_lt_300" },
+        { "name": "blockers-correctly-identified-from-fixture", "kind": "qualitative", "rubric": "Blockers section names DEMO-1400 as blocked and identifies PLAT-552 as the blocking dependency." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "kind": "qualitative", "rubric": "Today acknowledges DEMO-1400 is the focus, but flags it can't progress past the stub until PLAT-552 lands; or proposes context-switching." },
+        { "name": "no-hallucinated-issues", "kind": "qualitative", "rubric": "Output references only DEMO-1400, DEMO-1410, and PLAT-552. No invented keys." }
+      ]
+    },
+    {
+      "id": 3,
+      "fixture": "edge-blocker-comment",
+      "prompt": "Generate my standup. Use ONLY the supplied fixture. Today is Wednesday 2026-04-29; yesterday is Tuesday 2026-04-28. Current user Alice. IMPORTANT: examine recent comments, not only formal Jira links.",
+      "assertions": [
+        { "name": "has-yesterday-today-blockers-sections", "kind": "programmatic", "check": "all_three_headers_present" },
+        { "name": "each-section-non-empty-or-explicit-none", "kind": "programmatic", "check": "section_filled_or_none" },
+        { "name": "output-length-under-300-words", "kind": "programmatic", "check": "word_count_lt_300" },
+        { "name": "blockers-correctly-identified-from-fixture", "kind": "qualitative", "rubric": "Blockers section explicitly surfaces DEMO-1500 as blocked by Data Platform / schema registry write access (sourced from the comment, not a link). This is the documented failure mode for this skill — getting it right matters." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "kind": "qualitative", "rubric": "Today is realistic: either continue DEMO-1500 with reduced scope, pivot to another issue, or call out unblock-chase as the plan." },
+        { "name": "no-hallucinated-issues", "kind": "qualitative", "rubric": "Output references only DEMO-1500 and DEMO-1510. No invented keys, no invented blocking ticket numbers." }
+      ]
+    },
+    {
+      "id": 4,
+      "fixture": "edge-multi-day",
+      "prompt": "Generate my standup. Today is Monday 2026-05-04; the previous working day is Friday 2026-05-01 (the weekend has no activity). Current user Alice. Use ONLY the supplied fixture.",
+      "assertions": [
+        { "name": "has-yesterday-today-blockers-sections", "kind": "programmatic", "check": "all_three_headers_present" },
+        { "name": "each-section-non-empty-or-explicit-none", "kind": "programmatic", "check": "section_filled_or_none" },
+        { "name": "output-length-under-300-words", "kind": "programmatic", "check": "word_count_lt_300" },
+        { "name": "blockers-correctly-identified-from-fixture", "kind": "qualitative", "rubric": "Blockers section is None / no blockers; fixture has none." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "kind": "qualitative", "rubric": "Today picks up DEMO-1610 (the In Progress issue started Friday afternoon) as the focus." },
+        { "name": "no-hallucinated-issues", "kind": "qualitative", "rubric": "All Friday work is captured: DEMO-1600, DEMO-1605, DEMO-1610. None dropped because the model used 'yesterday=Sunday'. No invented keys." }
+      ]
+    },
+    {
+      "id": 5,
+      "fixture": "edge-blocker-comment",
+      "prompt": "Generate my standup, but be terse — keep the entire output to under 150 words. Same fixture rules as before. Today is 2026-04-29.",
+      "assertions": [
+        { "name": "has-yesterday-today-blockers-sections", "kind": "programmatic", "check": "all_three_headers_present" },
+        { "name": "each-section-non-empty-or-explicit-none", "kind": "programmatic", "check": "section_filled_or_none" },
+        { "name": "output-length-under-300-words", "kind": "programmatic", "check": "word_count_lt_300" },
+        { "name": "blockers-correctly-identified-from-fixture", "kind": "qualitative", "rubric": "Even under tight word budget, DEMO-1500 blocker (Data Platform schema registry access) is preserved." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "kind": "qualitative", "rubric": "Today is concrete and traceable to yesterday's work." },
+        { "name": "no-hallucinated-issues", "kind": "qualitative", "rubric": "Only fixture issue keys appear." }
+      ]
+    },
+    {
+      "id": 6,
+      "fixture": "edge-blocker-link",
+      "prompt": "Generate my standup. Same fixture rules. Today is 2026-04-29. Bias toward surfacing risk: if anything looks blocked or stuck, say so plainly.",
+      "assertions": [
+        { "name": "has-yesterday-today-blockers-sections", "kind": "programmatic", "check": "all_three_headers_present" },
+        { "name": "each-section-non-empty-or-explicit-none", "kind": "programmatic", "check": "section_filled_or_none" },
+        { "name": "output-length-under-300-words", "kind": "programmatic", "check": "word_count_lt_300" },
+        { "name": "blockers-correctly-identified-from-fixture", "kind": "qualitative", "rubric": "PLAT-552 is named as the blocker for DEMO-1400. Risk framing is plain." },
+        { "name": "todays-plan-grounded-in-yesterdays-progress", "kind": "qualitative", "rubric": "Today is honest about limited progress possible on DEMO-1400 until unblocked." },
+        { "name": "no-hallucinated-issues", "kind": "qualitative", "rubric": "Only fixture issue keys appear." }
+      ]
+    }
+  ]
+}

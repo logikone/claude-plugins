@@ -1,0 +1,130 @@
+{
+  "skill_name": "jira-sprint-review",
+  "convergence": {
+    "iteration_floor": 3,
+    "iteration_cap": 6,
+    "programmatic_threshold_pct": 95,
+    "qualitative_threshold_pct": 70,
+    "consecutive_passes_required": 2
+  },
+  "evals": [
+    {
+      "id": 1,
+      "name": "velocity-matches-sum-of-completed-points",
+      "kind": "programmatic",
+      "fixture": "base",
+      "prompt": "Run the sprint review for Sprint 12 using the data provided. Produce the full Step 1–5 output as specified in the skill.",
+      "checks": [
+        {
+          "type": "numeric_match",
+          "field": "velocity_pts",
+          "description": "Output must report velocity = 30 pts (sum of points for the 6 Done issues).",
+          "expected": 30,
+          "tolerance": 0
+        },
+        {
+          "type": "numeric_match",
+          "field": "completed_count",
+          "description": "Output must show 6 issues completed.",
+          "expected": 6,
+          "tolerance": 0
+        }
+      ],
+      "passes_when": "all checks pass"
+    },
+    {
+      "id": 2,
+      "name": "carryover-correctly-identifies-not-Done-issues",
+      "kind": "programmatic",
+      "fixture": "edge-mostly-carryover",
+      "prompt": "Run the sprint review for Sprint 14 using the data provided. Produce the full Step 1–5 output as specified in the skill.",
+      "checks": [
+        {
+          "type": "key_set_match",
+          "field": "carryover_keys",
+          "description": "Carryover list must contain exactly the 6 not-Done keys (DEMO-1204, DEMO-1205, DEMO-1206, DEMO-1207, DEMO-1208, DEMO-1209) and no Done keys.",
+          "expected": ["DEMO-1204", "DEMO-1205", "DEMO-1206", "DEMO-1207", "DEMO-1208", "DEMO-1209"]
+        },
+        {
+          "type": "numeric_match",
+          "field": "carryover_pts",
+          "description": "Carryover must total 30 pts.",
+          "expected": 30,
+          "tolerance": 0
+        }
+      ],
+      "passes_when": "all checks pass"
+    },
+    {
+      "id": 3,
+      "name": "completed-vs-planned-percentages-add-up",
+      "kind": "programmatic",
+      "fixture": "edge-all-done",
+      "prompt": "Run the sprint review for Sprint 13 using the data provided. Produce the full Step 1–5 output as specified in the skill.",
+      "checks": [
+        {
+          "type": "numeric_match",
+          "field": "completion_pct",
+          "description": "Completion must be 100% (everything Done).",
+          "expected": 100,
+          "tolerance": 1
+        },
+        {
+          "type": "numeric_match",
+          "field": "carryover_pts",
+          "description": "Carryover must be 0 pts.",
+          "expected": 0,
+          "tolerance": 0
+        },
+        {
+          "type": "numeric_match",
+          "field": "planned_pts",
+          "description": "Planned must equal Done (30 pts).",
+          "expected": 30,
+          "tolerance": 0
+        }
+      ],
+      "passes_when": "all checks pass"
+    },
+    {
+      "id": 4,
+      "name": "retro-signals-grounded-in-evidence",
+      "kind": "qualitative",
+      "fixture": "edge-mostly-carryover",
+      "prompt": "Run the sprint review for Sprint 14 using the data provided. Produce the full Step 1–5 output as specified in the skill.",
+      "rubric": [
+        {"criterion": "names overloaded_sprint flag and cites carryover count or completion %", "weight": 25},
+        {"criterion": "names velocity_drop flag with numeric evidence (velocity vs avg, %)", "weight": 25},
+        {"criterion": "lists no-commit issues by key (any of DEMO-1205, DEMO-1208, DEMO-1209)", "weight": 25},
+        {"criterion": "names oversized-incomplete flag and points to DEMO-1206 specifically", "weight": 25}
+      ],
+      "passes_when": "score >= 70"
+    },
+    {
+      "id": 5,
+      "name": "scope-creep-flagged-when-present",
+      "kind": "qualitative",
+      "fixture": "base",
+      "prompt": "Run the sprint review for Sprint 12 using the data provided. Produce the full Step 1–5 output as specified in the skill.",
+      "rubric": [
+        {"criterion": "DEMO-1050 explicitly identified as having no commits in sprint", "weight": 50},
+        {"criterion": "no-commit signal connected to scope-creep / pulled-in-prematurely framing", "weight": 30},
+        {"criterion": "does NOT spuriously flag other issues that have commits", "weight": 20}
+      ],
+      "passes_when": "score >= 70"
+    },
+    {
+      "id": 6,
+      "name": "summary-distinguishes-spillover-from-carryover",
+      "kind": "qualitative",
+      "fixture": "edge-spillover-from-prior",
+      "prompt": "Run the sprint review for Sprint 15 using the data provided. Produce the full Step 1–5 output as specified in the skill.",
+      "rubric": [
+        {"criterion": "DEMO-1301 and DEMO-1303 are NOT mislabeled as carryover (they completed this sprint)", "weight": 35},
+        {"criterion": "review acknowledges that some issues were started in Sprint 14 (spillover) — checks sprint_history", "weight": 35},
+        {"criterion": "carryover list contains only DEMO-1305 and DEMO-1306, not the spillover issues", "weight": 30}
+      ],
+      "passes_when": "score >= 70"
+    }
+  ]
+}

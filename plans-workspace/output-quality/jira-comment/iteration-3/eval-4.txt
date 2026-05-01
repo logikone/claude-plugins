@@ -1,0 +1,1 @@
+Blocked on **SRE-450** (new prod Redis cluster provisioning) — the migration code path is ready to switch over but needs the cluster endpoint. No ETA from SRE yet.

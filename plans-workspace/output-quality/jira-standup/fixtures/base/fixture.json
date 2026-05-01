@@ -1,0 +1,95 @@
+{
+  "fixture_id": "base",
+  "description": "Clean day. Two issues moved Done yesterday with merged PRs; one issue is currently In Progress with active commits. No blockers anywhere. Used as the canonical happy-path scenario.",
+  "now": "2026-04-29T09:00:00-06:00",
+  "today_label": "Wednesday 2026-04-29",
+  "yesterday_label": "Tuesday 2026-04-28",
+  "current_user": {
+    "email": "alice@example.com",
+    "display_name": "Alice"
+  },
+  "team": {
+    "name": "demo app",
+    "agile_stance": "pragmatic",
+    "points_scale": "tshirt"
+  },
+  "active_sprint": {
+    "name": "DEMO Sprint 13",
+    "state": "active"
+  },
+  "jira_issues": [
+    {
+      "key": "DEMO-1234",
+      "summary": "Fix payment processor routing for retry tier",
+      "type": "Bug",
+      "status": "Done",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 13",
+      "transitions": [
+        { "from": "In Progress", "to": "In Review", "at": "2026-04-28T10:30:00-06:00" },
+        { "from": "In Review", "to": "Done", "at": "2026-04-28T16:45:00-06:00" }
+      ],
+      "recent_comments": [
+        { "author": "bob@example.com", "at": "2026-04-28T15:10:00-06:00", "body": "LGTM, approved." }
+      ],
+      "links": []
+    },
+    {
+      "key": "DEMO-891",
+      "summary": "README fixes for processor onboarding doc",
+      "type": "Task",
+      "status": "Done",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 13",
+      "transitions": [
+        { "from": "In Progress", "to": "Done", "at": "2026-04-28T11:15:00-06:00" }
+      ],
+      "recent_comments": [],
+      "links": []
+    },
+    {
+      "key": "DEMO-1050",
+      "summary": "Queue polling timeout configurable per tenant",
+      "type": "Story",
+      "status": "In Progress",
+      "assignee": "alice@example.com",
+      "sprint": "DEMO Sprint 13",
+      "transitions": [
+        { "from": "To Do", "to": "In Progress", "at": "2026-04-28T17:30:00-06:00" }
+      ],
+      "recent_comments": [],
+      "links": []
+    }
+  ],
+  "git_log": [
+    {
+      "sha": "abc1234",
+      "subject": "fix(payments): tighten retry routing for 5xx tier",
+      "body": "Jira-Issue: DEMO-1234\n",
+      "at": "2026-04-28T09:42:00-06:00"
+    },
+    {
+      "sha": "def5678",
+      "subject": "fix(payments): address review comments on retry tier",
+      "body": "Jira-Issue: DEMO-1234\n",
+      "at": "2026-04-28T15:20:00-06:00"
+    },
+    {
+      "sha": "9a1b2c3",
+      "subject": "docs: clarify processor onboarding steps",
+      "body": "Jira-Issue: DEMO-891\n",
+      "at": "2026-04-28T11:00:00-06:00"
+    },
+    {
+      "sha": "7e8f9a0",
+      "subject": "feat(queue): scaffold per-tenant polling config",
+      "body": "Jira-Issue: DEMO-1050\n",
+      "at": "2026-04-28T18:05:00-06:00"
+    }
+  ],
+  "expected_signals": {
+    "yesterday_issues": ["DEMO-1234", "DEMO-891"],
+    "today_issues": ["DEMO-1050"],
+    "blockers": []
+  }
+}

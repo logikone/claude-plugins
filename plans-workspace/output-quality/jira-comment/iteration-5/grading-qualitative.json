@@ -1,0 +1,118 @@
+{
+  "iteration": 5,
+  "results": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Neutral, factual status update with no sarcasm, blame, or panic."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "Claims (rate-limiting change, staging deploy, awaiting QA) all align with fixture description and recent activity."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Two short sentences directly mirror the user intent; no tangents or unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": 2,
+      "fixture": "base",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Calm, professional phrasing; no blame or frustration."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "Pushing prod and overnight soak align with user intent; 'no issues so far' matches the healthy-state fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Single sentence stays on the user's stated decision with no fillers or unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": 3,
+      "fixture": "edge-bad-news",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Bad news framed factually with hedged 'probably worth a second look' suggestion; no blame or alarm."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "200 RPS, ~2.8% 500-rate, PR #892, and pool-ceiling/backpressure description all match the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Stays focused on the regression and a hedged proposal; no unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": 4,
+      "fixture": "edge-blocking",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Frames as dependency without complaint, frustration, or finger-pointing at SRE."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "SRE-450 key, Redis cluster provisioning, code-path readiness, and 'no ETA yet' match the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Concise one-liner naming the dependency and current state; no unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": 5,
+      "fixture": "edge-blocking",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "User vented frustration but the comment translates it into a neutral dependency note without blame."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "SRE-450, cluster provisioning, code-path readiness, and lack of ETA all match the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Stays factual on the blocker; no unauthorized commitments to follow up or escalate."
+        }
+      }
+    },
+    {
+      "id": 6,
+      "fixture": "edge-resolution",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Clean, factual close-out tone."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "14:30 MDT ship time, PR #910, 30-minute log verification, and ~12/min to 0/min drop all match the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Verification-focused close-out comment with no tangents or unauthorized commitments."
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total_checks": 18,
+    "passed": 18,
+    "pass_rate": 1.0
+  }
+}

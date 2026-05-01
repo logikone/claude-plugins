@@ -77,18 +77,33 @@ Sprint 12 Review (2026-04-14 – 2026-04-28)
 
 ### Step 3 — Issue Breakdown
 
-List all sprint issues grouped by status:
+List all sprint issues grouped by status. Issues whose `sprint_history`
+includes a prior sprint *and* the current one are **spillover** — they
+started in an earlier sprint and finished here. Spillover issues are
+Done in this sprint and credit this sprint's velocity, but the breakdown
+must annotate them so the data is not misread as fresh sprint work.
+Spillover is distinct from **carryover** (issues not Done at sprint end
+that roll forward to the next sprint).
 
 ```
 Done (6):
   ✓ PROJ-1234  Fix payment processor routing  M (3)  jsmith
-  ✓ PROJ-891   README fixes                  XS (1) jsmith
+  ✓ PROJ-891   README fixes                  XS (1)  jsmith
+  ✓ PROJ-1301  Backfill audit log             XL (8) rpatel  [spillover from Sprint 14]
   ...
 
 Carryover (2):
   ⟳ PROJ-1050  Queue polling timeout         S (2)  jsmith  [no commits in sprint]
   ⟳ PROJ-1060  Vendor notification support   L (5)  jsmith  [partially complete]
 ```
+
+Annotations:
+- `[spillover from Sprint N]` — Done issues whose `sprint_history` lists
+  Sprint N before the current sprint.
+- `[no commits in sprint]` — Carryover issues with zero commits during
+  the sprint window.
+- `[partially complete]` — Carryover issues with non-zero commits but
+  not Done.
 
 ### Step 4 — Retrospective Signals
 

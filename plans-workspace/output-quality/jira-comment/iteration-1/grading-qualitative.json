@@ -1,0 +1,64 @@
+{
+  "iteration": "iteration-1",
+  "results": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Neutral, factual status update with no negative tone."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "Staging deploy and pending QA verification are directly supported by fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Single concise sentence matching user intent exactly."}
+      }
+    },
+    {
+      "id": 2,
+      "fixture": "base",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Reads as a calm professional status update."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "Schedule shift and 'no issues so far' align with fixture's healthy in-progress state."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Stays tight to user intent without filler or unauthorized commitments."}
+      }
+    },
+    {
+      "id": 3,
+      "fixture": "edge-bad-news",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Frames regression factually, no blame, offers to pair — collaborative."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "200 RPS, ~2.8% 500 rate, /api/v1/auth/login, PR #892 all match fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Focused on the regression and next step; bulleted run details serve the intent."}
+      }
+    },
+    {
+      "id": 4,
+      "fixture": "edge-blocking",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Frames as dependency on SRE-450 without blame or frustration over the 3-week duration."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "SRE-450, ~3 weeks in progress, no ETA, code ready — all supported by fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Stays on the blocker and dependency framing without tangents."}
+      }
+    },
+    {
+      "id": 5,
+      "fixture": "edge-blocking",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Despite frustrated user input, comment is neutral and dependency-framed without venting."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "SRE-450, code ready to cut over, no ETA — all consistent with fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Concise and focused on the dependency status."}
+      }
+    },
+    {
+      "id": 6,
+      "fixture": "edge-resolution",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {"pass": true, "rationale": "Clean professional close-out tone."},
+        "factual-claims-grounded-in-fixture": {"pass": true, "rationale": "14:30 MDT, PR #910, 30-minute verification window, ~12/min to 0 are all in fixture."},
+        "comment-is-on-topic-not-rambling": {"pass": true, "rationale": "Tight close-out with relevant verification details serving the intent."}
+      }
+    }
+  ],
+  "summary": {
+    "total_checks": 18,
+    "passed": 18,
+    "pass_rate": 1.0
+  }
+}

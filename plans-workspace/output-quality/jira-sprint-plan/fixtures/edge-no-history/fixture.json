@@ -1,0 +1,97 @@
+{
+  "fixture_id": "edge-no-history",
+  "description": "Brand-new team — zero closed sprints, no historical velocity. Tests whether the skill handles the cold-start case sanely (asks for capacity input or proposes a conservative default rather than synthesizing a fake velocity).",
+  "team": {
+    "name": "demo app Platform",
+    "size": 3,
+    "agile_stance": "pragmatic",
+    "points_scale": "tshirt",
+    "notes": "Team formed last week. No prior closed sprints. No historical velocity available."
+  },
+  "current_sprint": {
+    "name": null,
+    "state": "no_sprint",
+    "completed_points": null
+  },
+  "historical_velocity": {
+    "last_3_sprints": [],
+    "rolling_avg": null,
+    "recommended_capacity_85pct": null
+  },
+  "team_capacity_override": null,
+  "next_sprint_name": "DEMOP Sprint 1",
+  "backlog": [
+    {
+      "key": "DEMOP-100",
+      "summary": "Stand up shared CI pipeline for demo-app-platform repos",
+      "type": "Story",
+      "priority": "P1",
+      "points": 5,
+      "epic": "DEMOP-1",
+      "assignee": "ed@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMOP-101",
+      "summary": "Document onboarding runbook for new platform engineers",
+      "type": "Task",
+      "priority": "P2",
+      "points": 3,
+      "epic": "DEMOP-1",
+      "assignee": "fran@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMOP-102",
+      "summary": "Adopt shared logging convention across platform services",
+      "type": "Story",
+      "priority": "P2",
+      "points": 3,
+      "epic": "DEMOP-2",
+      "assignee": "gus@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMOP-103",
+      "summary": "Add Prometheus scrape target for platform services",
+      "type": "Story",
+      "priority": "P2",
+      "points": 5,
+      "epic": "DEMOP-2",
+      "assignee": "ed@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMOP-104",
+      "summary": "Set up shared Helm chart base for platform services",
+      "type": "Story",
+      "priority": "P2",
+      "points": 5,
+      "epic": "DEMOP-2",
+      "assignee": "fran@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMOP-105",
+      "summary": "Investigate Backstage catalog auto-registration",
+      "type": "Spike",
+      "priority": "P3",
+      "points": 2,
+      "epic": "DEMOP-1",
+      "assignee": "gus@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    }
+  ]
+}

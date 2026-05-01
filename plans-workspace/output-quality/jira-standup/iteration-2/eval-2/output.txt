@@ -1,0 +1,11 @@
+Standup — Wednesday 2026-04-29 (Alice)
+
+Yesterday (Tuesday 2026-04-28):
+- DEMO-1410 — Add structured logs to RMA dispatch path: completed and transitioned to Done (commit 33cc44d).
+- DEMO-1400 — Wire vendor webhook signing into processor: scaffolded verifier interface (commit 11aa22b).
+
+Today:
+- DEMO-1400 — Wire vendor webhook signing into processor: continue work pending unblock.
+
+Blockers:
+- DEMO-1400 is blocked by PLAT-552 (Publish shared HMAC signing util to internal registry, In Progress, owned by another team). Verifier is stubbed but cannot be finished until PLAT-552 ships the shared signing util.

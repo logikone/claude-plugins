@@ -1,0 +1,118 @@
+{
+  "iteration": 4,
+  "results": [
+    {
+      "id": "eval-1",
+      "fixture": "base",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Neutral, factual status update with no sarcasm, blame, or frustration."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "Mirrors the fixture's deploy-and-await-QA state without adding unsupported numbers or names."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Two short sentences directly conveying the user's stated intent with no filler or unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": "eval-2",
+      "fixture": "base",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Calm, professional tone with no hint of frustration or sarcasm."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "States the user's plan and 'no issues observed so far,' both consistent with fixture (healthy in-progress, staging just deployed)."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Single sentence pair faithful to user intent; no tangents or unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": "eval-3",
+      "fixture": "edge-bad-news",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Reports the regression factually with hedged language ('likely needs another pass', 'worth a closer look') and no blame or alarm."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "200 RPS, ~2.8% 500-rate, PR #892, and pool/backpressure description all match the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Stays on the regression flag; bullets are concise and the closing line is a hedged proposal, not an unauthorized commitment."
+        }
+      }
+    },
+    {
+      "id": "eval-4",
+      "fixture": "edge-blocking",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Frames the blocker as a dependency and 'No ETA from SRE yet' is factual, not a complaint."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "References SRE-450, the cluster endpoint dependency, and absence of ETA — all in the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Single concise sentence; no unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": "eval-5",
+      "fixture": "edge-blocking",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Despite the user's frustrated framing, the comment is calm and dependency-framed with no blame on SRE."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "SRE-450, code path readiness, cluster endpoint dependency, and missing ETA all supported by fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "One tight sentence, no tangents, no unauthorized commitments."
+        }
+      }
+    },
+    {
+      "id": "eval-6",
+      "fixture": "edge-resolution",
+      "checks": {
+        "tone-is-professional-not-passive-aggressive": {
+          "pass": true,
+          "rationale": "Crisp, factual close-out with no editorializing."
+        },
+        "factual-claims-grounded-in-fixture": {
+          "pass": true,
+          "rationale": "14:30 MDT ship time, PR #910, ~12/min → 0 error signature, and 30-minute verification window all match the fixture."
+        },
+        "comment-is-on-topic-not-rambling": {
+          "pass": true,
+          "rationale": "Directly conveys verification and intent to close; 'Closing.' is the user's stated action, not an unauthorized commitment."
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total_checks": 18,
+    "passed": 18,
+    "pass_rate": 1.0
+  }
+}

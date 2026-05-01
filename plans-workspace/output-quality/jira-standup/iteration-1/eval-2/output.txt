@@ -1,0 +1,9 @@
+**Yesterday:**
+- DEMO-1410 — Add structured logs to RMA dispatch path: landed structured logs on dispatch path; transitioned to Done.
+- DEMO-1400 — Wire vendor webhook signing into processor: scaffolded verifier interface for vendor signing.
+
+**Today:**
+- DEMO-1400 — Wire vendor webhook signing into processor: continue (currently In Progress).
+
+**Blockers:**
+- DEMO-1400 is blocked by PLAT-552 (Publish shared HMAC signing util to internal registry, In Progress) — verifier is stubbed but cannot finish until PLAT-552 ships the shared signing util.

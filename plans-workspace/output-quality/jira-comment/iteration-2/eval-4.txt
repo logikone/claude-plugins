@@ -1,0 +1,6 @@
+Blocked on **SRE-450** — switchover code is ready, but we need the new Redis cluster endpoint before we can cut over.
+
+- Cluster provisioning is still In Progress with SRE; no ETA yet
+- Will resume here as soon as the endpoint lands
+
+Reaching out to SRE for a status check on SRE-450.

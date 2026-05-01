@@ -1,0 +1,5 @@
+**Status:** Blocked on SRE-450 (new prod Redis cluster provisioning).
+
+The migration code path is ready to switch over — we just need the cluster endpoint before we can proceed. SRE-450 has been in progress on the SRE side for ~3 weeks and doesn't have a target date yet.
+
+Holding this issue in In Progress for now since the work can resume immediately once the cluster is available. Will check back with SRE for an ETA so we can plan around it.

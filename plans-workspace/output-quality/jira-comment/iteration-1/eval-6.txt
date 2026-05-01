@@ -1,0 +1,9 @@
+Fix shipped to production at **14:30 MDT** via [PR #910](https://github.com/cw-org/api/pull/910).
+
+Verified resolution via application logs over the following 30 minutes:
+
+- Race-condition error signature: **gone**
+- Prior rate: ~12/min
+- Current rate: 0/min
+
+No further occurrences observed. Closing this out.

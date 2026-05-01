@@ -1,0 +1,1 @@
+Blocked on **SRE-450** (new prod Redis cluster provisioning). Code path is ready to cut over once a cluster endpoint is available; no ETA from SRE yet.

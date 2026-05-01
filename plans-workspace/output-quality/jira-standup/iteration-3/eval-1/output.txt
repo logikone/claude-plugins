@@ -1,0 +1,11 @@
+Standup — Wednesday 2026-04-29 (Alice, DEMO Sprint 13)
+
+Yesterday:
+- DEMO-1234 (Bug) Fix payment processor routing for retry tier — moved In Progress to In Review to Done; 2 commits (abc1234 retry routing tightened for 5xx tier; def5678 review comments addressed); Bob approved (LGTM).
+- DEMO-891 (Task) README fixes for processor onboarding doc — moved In Progress to Done; 1 commit (9a1b2c3 clarified processor onboarding steps).
+
+Today:
+- DEMO-1050 (Story) Queue polling timeout configurable per tenant — picked up yesterday afternoon (To Do to In Progress); scaffolding for per-tenant polling config landed (7e8f9a0). Continuing implementation.
+
+Blockers:
+- None.

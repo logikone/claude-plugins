@@ -1,0 +1,11 @@
+Standup — Wednesday 2026-04-29 (Sprint: DEMO Sprint 13)
+
+Yesterday:
+- DEMO-1234 (Bug) — Fix payment processor routing for retry tier: addressed review comments and moved In Progress -> In Review -> Done.
+- DEMO-891 (Task) — README fixes for processor onboarding doc: updated onboarding steps and transitioned to Done.
+
+Today:
+- DEMO-1050 (Story) — Queue polling timeout configurable per tenant: continue building per-tenant polling config (scaffolded yesterday evening).
+
+Blockers:
+- None.

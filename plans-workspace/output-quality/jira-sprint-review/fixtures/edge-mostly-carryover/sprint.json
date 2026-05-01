@@ -1,0 +1,174 @@
+{
+  "sprint": {
+    "number": 14,
+    "name": "Sprint 14",
+    "start_date": "2026-05-12",
+    "end_date": "2026-05-26",
+    "state": "closed"
+  },
+  "issues": [
+    {
+      "key": "DEMO-1200",
+      "title": "Wire feature flag SDK into auth service",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": "2026-05-15T14:00:00Z",
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 5,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-13T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-05-15T14:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1201",
+      "title": "Add admin role guard to settings endpoints",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": "2026-05-18T16:00:00Z",
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 4,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-14T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-05-18T16:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1202",
+      "title": "Migrate notifications to async worker",
+      "type": "Story",
+      "status": "Done",
+      "story_points": 8,
+      "tshirt": "XL",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": "2026-05-25T17:00:00Z",
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 10,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-13T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-05-25T17:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1203",
+      "title": "Bump dependency versions for CVE remediation",
+      "type": "Task",
+      "status": "Done",
+      "story_points": 2,
+      "tshirt": "S",
+      "assignee": "jsmith",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": "2026-05-13T15:00:00Z",
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 3,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-13T09:00:00Z"},
+        {"from": "In Progress", "to": "Done", "at": "2026-05-13T15:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1204",
+      "title": "Reorganize public API client wrapper",
+      "type": "Story",
+      "status": "In Progress",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 2,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-20T09:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1205",
+      "title": "Investigate elevated 500s in eu-west-1",
+      "type": "Bug",
+      "status": "To Do",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "jsmith",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 0,
+      "status_transitions": []
+    },
+    {
+      "key": "DEMO-1206",
+      "title": "Backfill audit log for legacy permission events",
+      "type": "Story",
+      "status": "In Progress",
+      "story_points": 8,
+      "tshirt": "XL",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 3,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-22T09:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1207",
+      "title": "Replace cron-based digest with event-driven",
+      "type": "Story",
+      "status": "In Progress",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "kchen",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 2,
+      "status_transitions": [
+        {"from": "To Do", "to": "In Progress", "at": "2026-05-21T09:00:00Z"}
+      ]
+    },
+    {
+      "key": "DEMO-1208",
+      "title": "Add SSO provider config screen",
+      "type": "Story",
+      "status": "To Do",
+      "story_points": 2,
+      "tshirt": "S",
+      "assignee": "rpatel",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 0,
+      "status_transitions": []
+    },
+    {
+      "key": "DEMO-1209",
+      "title": "Document new webhook signature scheme",
+      "type": "Task",
+      "status": "To Do",
+      "story_points": 5,
+      "tshirt": "L",
+      "assignee": "jsmith",
+      "added_to_sprint_at": "2026-05-12T09:00:00Z",
+      "completed_at": null,
+      "sprint_history": ["Sprint 14"],
+      "commits_in_sprint": 0,
+      "status_transitions": []
+    }
+  ],
+  "prior_sprints": [
+    {"number": 11, "velocity": 32},
+    {"number": 12, "velocity": 30},
+    {"number": 13, "velocity": 30}
+  ]
+}

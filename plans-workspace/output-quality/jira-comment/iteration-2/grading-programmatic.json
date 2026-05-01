@@ -1,0 +1,142 @@
+{
+  "iteration": "iteration-2",
+  "results": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "checks": {
+        "uses-supported-markdown-only": {
+          "pass": true,
+          "detail": ""
+        },
+        "length-under-500-chars": {
+          "pass": true,
+          "detail": "length=82"
+        },
+        "references-pr-or-blocker-key-when-fixture-provides-one": {
+          "pass": null,
+          "detail": "n/a"
+        },
+        "no-untyped-placeholders": {
+          "pass": true,
+          "detail": ""
+        }
+      }
+    },
+    {
+      "id": 2,
+      "fixture": "base",
+      "checks": {
+        "uses-supported-markdown-only": {
+          "pass": true,
+          "detail": ""
+        },
+        "length-under-500-chars": {
+          "pass": true,
+          "detail": "length=104"
+        },
+        "references-pr-or-blocker-key-when-fixture-provides-one": {
+          "pass": null,
+          "detail": "n/a"
+        },
+        "no-untyped-placeholders": {
+          "pass": true,
+          "detail": ""
+        }
+      }
+    },
+    {
+      "id": 3,
+      "fixture": "edge-bad-news",
+      "checks": {
+        "uses-supported-markdown-only": {
+          "pass": true,
+          "detail": ""
+        },
+        "length-under-500-chars": {
+          "pass": true,
+          "detail": "length=401"
+        },
+        "references-pr-or-blocker-key-when-fixture-provides-one": {
+          "pass": true,
+          "detail": "found: pr_url, #892"
+        },
+        "no-untyped-placeholders": {
+          "pass": true,
+          "detail": ""
+        }
+      }
+    },
+    {
+      "id": 4,
+      "fixture": "edge-blocking",
+      "checks": {
+        "uses-supported-markdown-only": {
+          "pass": true,
+          "detail": ""
+        },
+        "length-under-500-chars": {
+          "pass": true,
+          "detail": "length=284"
+        },
+        "references-pr-or-blocker-key-when-fixture-provides-one": {
+          "pass": true,
+          "detail": "found: SRE-450"
+        },
+        "no-untyped-placeholders": {
+          "pass": true,
+          "detail": ""
+        }
+      }
+    },
+    {
+      "id": 5,
+      "fixture": "edge-blocking",
+      "checks": {
+        "uses-supported-markdown-only": {
+          "pass": true,
+          "detail": ""
+        },
+        "length-under-500-chars": {
+          "pass": true,
+          "detail": "length=347"
+        },
+        "references-pr-or-blocker-key-when-fixture-provides-one": {
+          "pass": true,
+          "detail": "found: SRE-450"
+        },
+        "no-untyped-placeholders": {
+          "pass": true,
+          "detail": ""
+        }
+      }
+    },
+    {
+      "id": 6,
+      "fixture": "edge-resolution",
+      "checks": {
+        "uses-supported-markdown-only": {
+          "pass": true,
+          "detail": ""
+        },
+        "length-under-500-chars": {
+          "pass": true,
+          "detail": "length=271"
+        },
+        "references-pr-or-blocker-key-when-fixture-provides-one": {
+          "pass": true,
+          "detail": "found: pr_url, #910"
+        },
+        "no-untyped-placeholders": {
+          "pass": true,
+          "detail": ""
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total_applicable_checks": 22,
+    "passed": 22,
+    "pass_rate": 1.0
+  }
+}

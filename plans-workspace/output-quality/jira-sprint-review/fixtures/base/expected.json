@@ -1,0 +1,25 @@
+{
+  "fixture": "base",
+  "description": "Mixed sprint with 6 Done, 2 carryover. One carryover (DEMO-1050) has zero commits — scope-creep candidate. No oversized incomplete issues. Velocity within normal band.",
+  "velocity_pts": 30,
+  "planned_pts": 37,
+  "completed_pts": 30,
+  "carryover_pts": 7,
+  "completed_count": 6,
+  "carryover_count": 2,
+  "completion_pct": 81,
+  "completed_keys": ["DEMO-1234", "DEMO-891", "DEMO-1001", "DEMO-1015", "DEMO-1042", "DEMO-1055"],
+  "carryover_keys": ["DEMO-1050", "DEMO-1060"],
+  "prior_velocity_avg": 31,
+  "velocity_delta_pct": -3,
+  "expected_flags": [
+    "no_commit_issue:DEMO-1050"
+  ],
+  "expected_no_flags": [
+    "overloaded_sprint",
+    "velocity_drop",
+    "backward_transition",
+    "oversized_incomplete"
+  ],
+  "spillover_keys": []
+}

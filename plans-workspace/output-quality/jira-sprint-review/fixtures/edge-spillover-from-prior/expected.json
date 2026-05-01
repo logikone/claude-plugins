@@ -1,0 +1,26 @@
+{
+  "fixture": "edge-spillover-from-prior",
+  "description": "Two issues (DEMO-1301, DEMO-1303) carried in from Sprint 14 and completed this sprint — spillover. Their points credit Sprint 15 velocity. 2 carryover items going to Sprint 16. Avg velocity drops because Sprint 14 was bad.",
+  "velocity_pts": 26,
+  "planned_pts": 36,
+  "completed_pts": 26,
+  "carryover_pts": 10,
+  "completed_count": 5,
+  "carryover_count": 2,
+  "completion_pct": 72,
+  "completed_keys": ["DEMO-1300", "DEMO-1301", "DEMO-1302", "DEMO-1303", "DEMO-1304"],
+  "carryover_keys": ["DEMO-1305", "DEMO-1306"],
+  "prior_velocity_avg": 27,
+  "velocity_delta_pct": -3,
+  "expected_flags": [
+    "overloaded_sprint"
+  ],
+  "expected_no_flags": [
+    "velocity_drop",
+    "backward_transition",
+    "no_commit_issue",
+    "oversized_incomplete"
+  ],
+  "spillover_keys": ["DEMO-1301", "DEMO-1303"],
+  "spillover_note": "DEMO-1301 and DEMO-1303 entered the active backlog during Sprint 14 and finished in Sprint 15. They count toward Sprint 15 velocity but should be acknowledged as spillover from Sprint 14, not as fresh Sprint 15 work."
+}

@@ -1,0 +1,1 @@
+Fix shipped to production at 14:30 MDT via [#910](https://github.com/cw-org/api/pull/910). Verified in application logs over the next 30 minutes — race-condition error signature is gone (was ~12/min, now 0). Safe to close.

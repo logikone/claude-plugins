@@ -1,0 +1,27 @@
+{
+  "fixture": "edge-mostly-carryover",
+  "description": "High-failure sprint: 60% carryover by points. Triggers all retro signals except backward transition. DEMO-1206 is XL+incomplete (oversized). Three issues with zero commits (scope-creep candidates).",
+  "velocity_pts": 20,
+  "planned_pts": 50,
+  "completed_pts": 20,
+  "carryover_pts": 30,
+  "completed_count": 4,
+  "carryover_count": 6,
+  "completion_pct": 40,
+  "completed_keys": ["DEMO-1200", "DEMO-1201", "DEMO-1202", "DEMO-1203"],
+  "carryover_keys": ["DEMO-1204", "DEMO-1205", "DEMO-1206", "DEMO-1207", "DEMO-1208", "DEMO-1209"],
+  "prior_velocity_avg": 31,
+  "velocity_delta_pct": -35,
+  "expected_flags": [
+    "overloaded_sprint",
+    "velocity_drop",
+    "no_commit_issue:DEMO-1205",
+    "no_commit_issue:DEMO-1208",
+    "no_commit_issue:DEMO-1209",
+    "oversized_incomplete:DEMO-1206"
+  ],
+  "expected_no_flags": [
+    "backward_transition"
+  ],
+  "spillover_keys": []
+}

@@ -1,0 +1,12 @@
+Standup for Alice — Wednesday 2026-04-29
+Sprint: DEMO Sprint 13
+
+Yesterday (Tuesday 2026-04-28):
+- DEMO-1410 (Task, Done): Add structured logs to RMA dispatch path — transitioned to Done; commit 33cc44d landed structured logs on the dispatch path.
+- DEMO-1400 (Story, In Progress): Wire vendor webhook signing into processor — commit 11aa22b scaffolded the verifier interface for vendor signing.
+
+Today (Wednesday 2026-04-29):
+- DEMO-1400 (Story, In Progress): Continue work on vendor webhook signing — pending unblock on the shared signing util.
+
+Blockers:
+- DEMO-1400 is blocked by PLAT-552 (Publish shared HMAC signing util to internal registry, In Progress, owned by another team). Verifier is stubbed; cannot finish until PLAT-552 ships the shared signing util (per yesterday's comment on DEMO-1400).

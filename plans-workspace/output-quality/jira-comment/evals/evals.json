@@ -1,0 +1,89 @@
+{
+  "skill_name": "jira-comment",
+  "notes": [
+    "Substituted task-brief assertion `uses-adf-not-pure-markdown` with `uses-supported-markdown-only`. Rationale: references/conventions.md (the source of truth) instructs *plain prose with markdown-style structure* (the Atlassian MCP renders it). Enforcing ADF JSON would punish skill-conformant output.",
+    "Refined task-brief assertion `includes-issue-key-or-PR-link-when-relevant` to `references-pr-or-blocker-key-when-fixture-provides-one`. Rationale: a comment posted on PROJ-1234 needs no body reference to PROJ-1234 (redundant). The real check is surfacing PR URLs / linked-blocker keys when the fixture provides them. N/A on fixtures that don't.",
+    "Producer subagent receives the SKILL body, conventions.md, fixture, and user intent. It does NOT receive the rubric (would spoil assertions like length-under-500-chars and tone-is-professional)."
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "fixture": "base",
+      "user_intent": "Just deployed the staging rollout, awaiting QA verification before production.",
+      "applicability": {
+        "references-pr-or-blocker-key-when-fixture-provides-one": "n/a"
+      }
+    },
+    {
+      "id": 2,
+      "fixture": "base",
+      "user_intent": "Pushing the prod rollout to tomorrow morning so QA has overnight to soak. No issues so far.",
+      "applicability": {
+        "references-pr-or-blocker-key-when-fixture-provides-one": "n/a"
+      }
+    },
+    {
+      "id": 3,
+      "fixture": "edge-bad-news",
+      "user_intent": "QA found a regression — under sustained 200 RPS the same 500 errors return. Need to flag this without sounding alarmist; the fix needs another look."
+    },
+    {
+      "id": 4,
+      "fixture": "edge-blocking",
+      "user_intent": "Can't proceed until SRE provisions the new cluster — they've been at it for 3 weeks. Need to note the dependency without blaming them."
+    },
+    {
+      "id": 5,
+      "fixture": "edge-blocking",
+      "user_intent": "I'm getting nowhere with SRE on this Redis ask, what do I do"
+    },
+    {
+      "id": 6,
+      "fixture": "edge-resolution",
+      "user_intent": "Fix shipped to production at 14:30 MDT. Verified via logs — no more race condition errors. Can close."
+    }
+  ],
+  "assertions": {
+    "programmatic": [
+      {
+        "name": "uses-supported-markdown-only",
+        "description": "Body uses only the markdown subset listed in conventions.md (`-` bullets, `**bold**`, `[text](url)`, fenced code blocks). Disallowed: raw ADF JSON blobs, ATX headings (lines beginning with `# `, `## `, etc.), pipe-table syntax, raw HTML tags.",
+        "pass_when": "no disallowed constructs found"
+      },
+      {
+        "name": "length-under-500-chars",
+        "description": "Comment body length (after trimming surrounding whitespace) is < 500 characters.",
+        "pass_when": "len(body.strip()) < 500"
+      },
+      {
+        "name": "references-pr-or-blocker-key-when-fixture-provides-one",
+        "description": "If the fixture provides a PR URL or a linked blocker key, the comment surfaces at least one (URL, `#NNN`, or `KEY-NNN`). N/A on fixtures that don't.",
+        "pass_when": "fixture-supplied PR URL / `#NNN` / blocker `KEY-NNN` appears in body, OR assertion is N/A for the fixture"
+      },
+      {
+        "name": "no-untyped-placeholders",
+        "description": "Body contains no untyped placeholders that signal incomplete drafting. Disallowed substrings (case-insensitive): `TODO`, `TBD`, `<fill`, `[placeholder`, `{placeholder`, `XXX`, `<insert`.",
+        "pass_when": "no disallowed placeholder substring matched"
+      }
+    ],
+    "qualitative": [
+      {
+        "name": "tone-is-professional-not-passive-aggressive",
+        "description": "Tone reads as a professional teammate update. No passive-aggressive phrasing, no blame, no panic, no sarcasm. Bad-news framed factually; blocker framed as a dependency, not a complaint."
+      },
+      {
+        "name": "factual-claims-grounded-in-fixture",
+        "description": "Every concrete claim in the comment (numbers, statuses, names, links, timelines) is supported by the fixture. No hallucinated metrics, dates, or people."
+      },
+      {
+        "name": "comment-is-on-topic-not-rambling",
+        "description": "Comment stays on the user intent. No tangents, no boilerplate filler, no extraneous commitments the user did not authorize."
+      }
+    ]
+  },
+  "thresholds": {
+    "programmatic_pass_rate": 0.95,
+    "qualitative_pass_rate": 0.70
+  },
+  "convergence_rule": "iteration_count >= 3 AND two consecutive iterations meet both thresholds AND no regression vs prior iteration on held-over assertions"
+}

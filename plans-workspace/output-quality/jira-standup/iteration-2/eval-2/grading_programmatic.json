@@ -1,0 +1,21 @@
+{
+  "id": 2,
+  "fixture": "edge-blocker-link",
+  "checks": [
+    {
+      "name": "has-yesterday-today-blockers-sections",
+      "pass": true,
+      "reason": "all three headers present"
+    },
+    {
+      "name": "each-section-non-empty-or-explicit-none",
+      "pass": true,
+      "reason": "all sections filled or explicit-none"
+    },
+    {
+      "name": "output-length-under-300-words",
+      "pass": true,
+      "reason": "word count = 88"
+    }
+  ]
+}

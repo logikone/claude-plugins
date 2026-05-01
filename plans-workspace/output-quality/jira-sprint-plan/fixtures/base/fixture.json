@@ -1,0 +1,124 @@
+{
+  "fixture_id": "base",
+  "description": "Clean backlog with healthy historical velocity. All issues meet DoR (description, AC, points, epic, assignee). Used as the canonical happy-path scenario.",
+  "team": {
+    "name": "demo app",
+    "size": 4,
+    "agile_stance": "pragmatic",
+    "points_scale": "tshirt"
+  },
+  "current_sprint": {
+    "name": "DEMO Sprint 12",
+    "state": "closed",
+    "completed_points": 24
+  },
+  "historical_velocity": {
+    "last_3_sprints": [
+      { "sprint": "DEMO Sprint 10", "completed_points": 22 },
+      { "sprint": "DEMO Sprint 11", "completed_points": 24 },
+      { "sprint": "DEMO Sprint 12", "completed_points": 24 }
+    ],
+    "rolling_avg": 23.3,
+    "recommended_capacity_85pct": 19.8
+  },
+  "team_capacity_override": null,
+  "next_sprint_name": "DEMO Sprint 13",
+  "backlog": [
+    {
+      "key": "DEMO-1234",
+      "summary": "Fix payment processor routing for retry tier",
+      "type": "Bug",
+      "priority": "P1",
+      "points": 3,
+      "epic": "DEMO-800",
+      "assignee": "alice@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1050",
+      "summary": "Queue polling timeout configurable per tenant",
+      "type": "Story",
+      "priority": "P1",
+      "points": 2,
+      "epic": "DEMO-800",
+      "assignee": "bob@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1100",
+      "summary": "Add vendor notification support for Acme RMA",
+      "type": "Story",
+      "priority": "P2",
+      "points": 5,
+      "epic": "DEMO-900",
+      "assignee": "carol@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1101",
+      "summary": "Refactor processor base interface to support webhooks",
+      "type": "Story",
+      "priority": "P2",
+      "points": 5,
+      "epic": "DEMO-900",
+      "assignee": "dave@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1112",
+      "summary": "Surface circuit breaker tripped events in dashboards",
+      "type": "Story",
+      "priority": "P2",
+      "points": 3,
+      "epic": "DEMO-810",
+      "assignee": "alice@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1115",
+      "summary": "Add error code taxonomy doc to demo-app-docs",
+      "type": "Task",
+      "priority": "P3",
+      "points": 2,
+      "epic": "DEMO-810",
+      "assignee": "bob@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1120",
+      "summary": "Re-shard processor consumer groups",
+      "type": "Story",
+      "priority": "P3",
+      "points": 3,
+      "epic": "DEMO-900",
+      "assignee": "carol@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    },
+    {
+      "key": "DEMO-1130",
+      "summary": "Investigate flaky integration test in vendor-x harness",
+      "type": "Spike",
+      "priority": "P3",
+      "points": 2,
+      "epic": "DEMO-810",
+      "assignee": "dave@example.com",
+      "has_description": true,
+      "has_acceptance_criteria": true,
+      "dor_status": "Ready"
+    }
+  ]
+}

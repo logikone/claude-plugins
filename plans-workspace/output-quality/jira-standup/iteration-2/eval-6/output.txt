@@ -1,0 +1,11 @@
+Standup — Wednesday 2026-04-29 (DEMO Sprint 13)
+
+Yesterday (Tue 2026-04-28):
+- DEMO-1410 (Add structured logs to RMA dispatch path) — finished and moved to Done; commit 33cc44d landed on the dispatch path.
+- DEMO-1400 (Wire vendor webhook signing into processor) — scaffolded the verifier interface (commit 11aa22b).
+
+Today:
+- DEMO-1400 — continue webhook signing work, but I'm stuck on the verifier until the shared signing util lands (see blocker below). Will line up follow-up work or pair with the platform team while waiting.
+
+Blockers / risk:
+- DEMO-1400 is blocked by PLAT-552 (Publish shared HMAC signing util to internal registry), which is still In Progress on the platform side. I've stubbed the verifier but cannot finish until PLAT-552 ships. Flagging this now — if PLAT-552 doesn't land soon, DEMO-1400 is at risk for the sprint. Need an ETA from the PLAT-552 owner today.
