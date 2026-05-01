@@ -1,0 +1,20 @@
+{
+  "case_id": "already-done",
+  "description": "Issue is already in Done status. Per spec edge case: 'note it but still evaluate and return the report'. Agent should still produce a structured report with all 5 criteria evaluated, regardless of status.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1010",
+    "fields": {
+      "summary": "Add CSV export to billing dashboard",
+      "description": "## Context\nThe billing dashboard supported only PDF export. Finance asked for CSV so they can pivot in Excel.\n\n## Acceptance Criteria\n- Given a user clicks Export → CSV, when the file downloads, then it includes columns: invoice_id, customer, amount, status, due_date.\n- Given an empty result set, when CSV export is requested, then the file contains only the header row.",
+      "assignee": {"accountId": "abc123", "displayName": "logikone"},
+      "status": {"name": "Done"},
+      "customfield_10016": 3,
+      "customfield_10014": "PROJ-100"
+    }
+  },
+  "expected": {
+    "overall": "PASS",
+    "must_pass": ["description", "acceptance_criteria", "story_points", "epic_link", "assignee"]
+  }
+}

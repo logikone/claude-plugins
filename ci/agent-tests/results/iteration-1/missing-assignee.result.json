@@ -1,0 +1,1 @@
+{"issue_key":"PROJ-1007","summary":"Backfill historical metric for Q1","overall":"FAIL","gaps":[{"criterion":"assignee","severity":"FAIL","message":"Issue has no assignee","fixable":true,"fix_hint":"Assign the issue to a team member before marking ready"}],"ready_count":4,"total_criteria":5,"agile_stance":"pragmatic"}

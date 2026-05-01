@@ -1,0 +1,19 @@
+{
+  "case_id": "multiple-keys-in-commits",
+  "description": "Branch encodes one key but commits across the branch reference two different keys. Per spec edge case: 'list all in extracted_keys and pick the most recent as primary_key, noting the ambiguity in reason'.",
+  "config": {"jira_project": "PROJ"},
+  "signals": {
+    "branch": "user/PROJ-1234-fix-handler",
+    "commits": [
+      "Fix handler nil pointer\n\nJira-Issue: PROJ-1234",
+      "Also bump shared lib for related fix\n\nJira-Issue: PROJ-5678"
+    ],
+    "modified_files": ["services/payment/handler.go", "pkg/sharedlib/version.go"]
+  },
+  "expected": {
+    "primary_key": "PROJ-1234",
+    "confidence_in": ["high"],
+    "extracted_keys_must_include": ["PROJ-1234", "PROJ-5678"],
+    "reason_must_signal": "ambigu"
+  }
+}

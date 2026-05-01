@@ -1,0 +1,1 @@
+{"issue_key":"PROJ-1012","summary":"Migrate database connection pool to pgxpool/v5","overall":"PASS","gaps":[],"ready_count":5,"total_criteria":5,"agile_stance":"pragmatic"}

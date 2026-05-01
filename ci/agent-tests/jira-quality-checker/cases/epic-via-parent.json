@@ -1,0 +1,24 @@
+{
+  "case_id": "epic-via-parent",
+  "description": "Positive case for the `parent` field as the epic-link source. Spec lists customfield_10014, customfield_10008, parent, and epic as equal candidates; we already test all-null (missing-epic) and customfield_10014 (complete-issue). If a future change accidentally narrows the agent to checking only customfield_10014, this case fails — protecting projects that link epics via the `parent` field.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1012",
+    "fields": {
+      "summary": "Migrate database connection pool to pgxpool/v5",
+      "description": "## Context\nWe pin to pgxpool/v4 which has known race conditions under concurrent acquire/release. v5 fixes the races and improves connection reuse.\n\n## Acceptance Criteria\n- Given the dependency is bumped, when the connection pool is exercised under load, then no race-related panics surface in the test suite.\n- Given the upgrade ships, when production traffic resumes, then the existing pool config (max conns, idle timeout) continues to work without code changes.",
+      "assignee": {"accountId": "abc123", "displayName": "logikone"},
+      "status": {"name": "Backlog"},
+      "customfield_10016": 3,
+      "customfield_10014": null,
+      "customfield_10008": null,
+      "parent": {"key": "PROJ-100", "fields": {"summary": "Q2 Database Modernization"}},
+      "epic": null
+    }
+  },
+  "expected": {
+    "overall": "PASS",
+    "must_pass": ["epic_link"],
+    "must_not_have_gaps": ["epic_link"]
+  }
+}

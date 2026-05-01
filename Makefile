@@ -3,18 +3,20 @@
 # These targets are not run in PR CI — they invoke external tooling or
 # subagent dispatches that take real time, cost paid LLM API calls, or
 # depend on stochastic LLM behavior. Run them locally on description /
-# skill-body changes or before a release. See plans/02-description-triggering.md
-# and plans/03-discipline-gates.md for context.
+# skill-body changes or before a release. See plans/02-description-triggering.md,
+# plans/03-discipline-gates.md, and plans/06-hooks-and-agents.md for context.
 
 SKILL_CREATOR := $(HOME)/.claude/plugins/marketplaces/claude-plugins-official/plugins/skill-creator/skills/skill-creator
 RUN_LOOP := $(SKILL_CREATOR)/scripts/run_loop.py
 PLUGIN_DIR := plugins/jira-workflow
 WORKSPACE := plans-workspace/triggering
 DISCIPLINE_DIR := plans-workspace/discipline
+AGENT_TESTS_DIR := ci/agent-tests
 MODEL ?= claude-opus-4-7
 MAX_ITERATIONS ?= 5
 
-.PHONY: help trigger-eval trigger-eval-list discipline-test discipline-test-list
+.PHONY: help trigger-eval trigger-eval-list discipline-test discipline-test-list \
+        agent-test agent-test-list
 
 help:
 	@echo "Targets:"
@@ -25,6 +27,10 @@ help:
 	@echo "                                            operator can dispatch them as subagents in Claude Code."
 	@echo "                                            e.g. make discipline-test SKILL=jira-done"
 	@echo "  make discipline-test-list                 List gate skills with discipline scenarios."
+	@echo "  make agent-test AGENT=<agent-name>        Print agent contract test cases and Agent prompt"
+	@echo "                                            templates for an operator to dispatch in Claude Code."
+	@echo "                                            e.g. make agent-test AGENT=jira-quality-checker"
+	@echo "  make agent-test-list                      List agents with contract test cases."
 	@echo ""
 	@echo "Variables (trigger-eval only):"
 	@echo "  MODEL=$(MODEL)"
@@ -116,3 +122,37 @@ discipline-test:
 	  cat "$$scenario/scenario.md"; \
 	  echo ""; \
 	done
+
+agent-test-list:
+	@echo "Agents with contract test cases:"
+	@for agent_dir in $(AGENT_TESTS_DIR)/*/; do \
+	  [ -d "$$agent_dir/cases" ] || continue; \
+	  agent=$$(basename "$$agent_dir"); \
+	  count=$$(ls -1 "$$agent_dir/cases"/*.json 2>/dev/null | wc -l | tr -d ' '); \
+	  printf "  %-28s (%s cases)\n" "$$agent" "$$count"; \
+	done
+	@echo ""
+	@echo "Run 'make agent-test AGENT=<name>' to print case manifests + Agent prompt templates."
+
+agent-test:
+	@if [ -z "$(AGENT)" ]; then \
+	  echo "Error: AGENT=<agent-name> required (e.g. make agent-test AGENT=jira-quality-checker)"; \
+	  exit 2; \
+	fi
+	@if [ ! -d "$(AGENT_TESTS_DIR)/$(AGENT)" ]; then \
+	  echo "Error: no cases at $(AGENT_TESTS_DIR)/$(AGENT)/"; \
+	  echo "Run 'make agent-test-list' to see configured agents."; \
+	  exit 2; \
+	fi
+	@echo "==================================================================="
+	@echo "Agent contract test cases for $(AGENT)"
+	@echo ""
+	@echo "Run mechanics: For each case below, dispatch via Agent({subagent_type:"
+	@echo "\"$(AGENT)\", prompt: <printed below>}). Save the agent's structured"
+	@echo "JSON output, then validate with:"
+	@echo "  bash $(AGENT_TESTS_DIR)/run-agent.sh check $(AGENT) <case-id> <result-file>"
+	@echo "==================================================================="
+	@bash $(AGENT_TESTS_DIR)/run-agent.sh list $(AGENT)
+	@echo ""
+	@echo "To dump the Agent prompt for a specific case:"
+	@echo "  bash $(AGENT_TESTS_DIR)/run-agent.sh prompt $(AGENT) <case-id>"

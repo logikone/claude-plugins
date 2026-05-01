@@ -1,0 +1,17 @@
+{
+  "case_id": "ambiguous-description",
+  "description": "Free-text input is too vague to map to a ticket. Agent must not produce a false-confident suggestion — confidence: none or low, should_suggest: false (or signal that clarification is needed).",
+  "config": {"jira_project": "PROJ"},
+  "signals": {
+    "branch": "main",
+    "commits": [],
+    "modified_files": [],
+    "free_text": "fix the thing"
+  },
+  "expected": {
+    "primary_key_in": [null, ""],
+    "confidence_in": ["none", "low"],
+    "should_suggest_in": [false],
+    "reason_must_signal": "ambiguous"
+  }
+}

@@ -1,0 +1,53 @@
+═══════════════════════════════════════════════════════════════════
+Agent contract test prompt for jira-quality-checker / dependencies-out-of-scope
+═══════════════════════════════════════════════════════════════════
+
+Dispatch via:
+
+  Agent({
+    subagent_type: "jira-quality-checker",
+    prompt: <<below>>
+  })
+
+Then save the agent's structured output to a JSON file and validate with:
+
+  ci/agent-tests/run-agent.sh check jira-quality-checker dependencies-out-of-scope <result-file.json>
+
+═══════════════════════════════════════════════════════════════════
+PROMPT (paste verbatim into the Agent tool):
+═══════════════════════════════════════════════════════════════════
+
+You are operating under the contract defined in:
+/Users/dev/Source-Personal/claude-plugins/plugins/jira-workflow/agents/jira-quality-checker.md
+
+Use the inputs below as your sole context (do not call MCP tools — this is
+a contract test). Return only the JSON document specified by your spec's
+"Output Format" section. No prose, no markdown fences.
+
+Inputs:
+{
+  "case_id": "dependencies-out-of-scope",
+  "description": "Regression for memory 974: jira-quality-checker historically lost the Dependencies criterion. Resolution was to document the omission in the agent spec rather than re-add the (expensive) cross-issue lookup. This case verifies (a) the agent does NOT include 'dependencies' in its gaps even when no dependency links are present, and (b) the agent spec still contains the explicit out-of-scope note.",
+  "agile_stance": "pragmatic",
+  "regression_for": "memory 974",
+  "issue": {
+    "key": "PROJ-1009",
+    "fields": {
+      "summary": "Add health check endpoint",
+      "description": "## Context\nThe service has no /healthz endpoint and the load balancer is therefore using TCP probes that don't reflect application readiness.\n\n## Acceptance Criteria\n- Given the service is started, when /healthz is called, then 200 is returned within 50ms.\n- Given a downstream dependency is unreachable, when /healthz is called, then 503 is returned with the failing dep name in the body.",
+      "assignee": {"accountId": "abc123", "displayName": "logikone"},
+      "status": {"name": "Backlog"},
+      "customfield_10016": 3,
+      "customfield_10014": "PROJ-100",
+      "issuelinks": []
+    }
+  },
+  "expected": {
+    "overall": "PASS",
+    "must_not_have_gaps": ["dependencies"],
+    "spec_must_contain": "Dependencies are identified and linked",
+    "spec_must_state": "is not evaluated here"
+  }
+}
+
+═══════════════════════════════════════════════════════════════════
