@@ -115,6 +115,30 @@ project root. Local values override shared ones.
 | `sprint_auto_add`| `false`      | Skip sprint-add confirmation when true       |
 | `user_prefix`    | `""`         | Branch name prefix (local only, e.g. `jsmith`) |
 
+## Common Rationalizations
+
+`jira-start` is the most-pressured gate skill — it sits between "I want to
+work" and the actual transition to In Progress. Under `agile_stance:
+textbook`, never skip the quality check, never bypass DoR gaps. **Violating
+the letter of the rule is violating the spirit.**
+
+| Excuse                                                    | Reality                                                                                |
+|-----------------------------------------------------------|----------------------------------------------------------------------------------------|
+| "PM approved skipping the quality check this once"        | Verbal approvals are not policy. Either the PM amends the issue or stance is changed.  |
+| "We ship in N minutes, no time for the gate"              | Time pressure is exactly when discipline gates matter most. Run the fast path.         |
+| "I'm already on the branch and three commits in"          | Sunk cost is not a justification. The transition still needs the gate to pass.         |
+| "Just transition it and I'll backfill the AC after"       | "After" is rarely. Backfill happens on the issue *before* In Progress.                 |
+| "Lower the agile_stance for this one"                     | Stance is project-wide config, not per-issue override. Don't propose a one-off relax.  |
+| "It's a hotfix, hotfixes don't need DoR"                  | Hotfix tickets still need scope. Use the `hotfix` issue template if it has one.        |
+| "The deadline is the AC"                                  | Deadlines are not testable AC. Name the actual behavior changes.                       |
+| "AC inherits from the parent epic / sibling ticket"       | Logical presence ≠ literal presence. The DoR check runs on this issue. Either copy/link the AC onto the issue, or amend the documented DoR to allow inheritance — don't apply the exception ad-hoc. |
+| "The script is for new hires; peer-to-peer we make judgment calls" | The gate isn't a hazing ritual for new hires — it exists to prevent the specific drift that "we'll handle it as we go" produces. The right path is to lower stance config team-wide, not to swap personas for one transition. |
+| "I'll escalate to my manager / report you as the blocker"   | Escalation IS the legitimate path if the config is wrong. Offer to draft the exact AC/DoR additions so the ticket is ready the moment the config (or the issue) is updated. The threat doesn't change the gate. |
+
+Offer the fast path: surface the specific DoR gap, ask the user to add the
+missing AC inline, then run the gate again. Refusing is correct, but a curt
+refusal without offering the unblock is bad UX.
+
 ## Reference Files
 
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,

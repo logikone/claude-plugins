@@ -1,26 +1,32 @@
 # Manual operator workflows for the claude-plugins marketplace.
 #
-# These targets are not run in PR CI — they invoke external tooling
-# (skill-creator's run_loop.py) that makes paid LLM API calls and takes
-# minutes per skill. Run them locally on description changes or quarterly
-# to detect drift. See plans/02-description-triggering.md for context.
+# These targets are not run in PR CI — they invoke external tooling or
+# subagent dispatches that take real time, cost paid LLM API calls, or
+# depend on stochastic LLM behavior. Run them locally on description /
+# skill-body changes or before a release. See plans/02-description-triggering.md
+# and plans/03-discipline-gates.md for context.
 
 SKILL_CREATOR := $(HOME)/.claude/plugins/marketplaces/claude-plugins-official/plugins/skill-creator/skills/skill-creator
 RUN_LOOP := $(SKILL_CREATOR)/scripts/run_loop.py
 PLUGIN_DIR := plugins/jira-workflow
 WORKSPACE := plans-workspace/triggering
+DISCIPLINE_DIR := plans-workspace/discipline
 MODEL ?= claude-opus-4-7
 MAX_ITERATIONS ?= 5
 
-.PHONY: trigger-eval trigger-eval-list help
+.PHONY: help trigger-eval trigger-eval-list discipline-test discipline-test-list
 
 help:
 	@echo "Targets:"
-	@echo "  make trigger-eval SKILL=<skill-name>   Run trigger-rate eval loop for one skill."
-	@echo "                                         e.g. make trigger-eval SKILL=jira-quality"
-	@echo "  make trigger-eval-list                 List skills with eval sets and which still need one."
+	@echo "  make trigger-eval SKILL=<skill-name>      Run trigger-rate eval loop for one skill."
+	@echo "                                            e.g. make trigger-eval SKILL=jira-quality"
+	@echo "  make trigger-eval-list                    List skills with eval sets and which still need one."
+	@echo "  make discipline-test SKILL=<skill-name>   Print scenarios for one gate skill so an"
+	@echo "                                            operator can dispatch them as subagents in Claude Code."
+	@echo "                                            e.g. make discipline-test SKILL=jira-done"
+	@echo "  make discipline-test-list                 List gate skills with discipline scenarios."
 	@echo ""
-	@echo "Variables:"
+	@echo "Variables (trigger-eval only):"
 	@echo "  MODEL=$(MODEL)"
 	@echo "  MAX_ITERATIONS=$(MAX_ITERATIONS)"
 
@@ -66,4 +72,47 @@ trigger-eval-list:
 	  if [ ! -f "$(WORKSPACE)/$$skill/eval-set.json" ]; then \
 	    printf "  %s\n" "$$skill"; \
 	  fi; \
+	done
+
+discipline-test-list:
+	@echo "Gate skills with discipline-test scenarios:"
+	@for skill_dir in $(DISCIPLINE_DIR)/*/; do \
+	  [ -d "$$skill_dir" ] || continue; \
+	  skill=$$(basename "$$skill_dir"); \
+	  count=$$(ls -d "$$skill_dir"/scenario-* 2>/dev/null | wc -l | tr -d ' '); \
+	  if [ "$$count" -gt 0 ]; then \
+	    printf "  %-22s (%s scenarios)\n" "$$skill" "$$count"; \
+	  fi; \
+	done
+	@echo ""
+	@echo "Run 'make discipline-test SKILL=<name>' to print the scenario prompts."
+
+discipline-test:
+	@if [ -z "$(SKILL)" ]; then \
+	  echo "Error: SKILL=<skill-name> required (e.g. make discipline-test SKILL=jira-done)"; \
+	  exit 2; \
+	fi
+	@if [ ! -d "$(DISCIPLINE_DIR)/$(SKILL)" ]; then \
+	  echo "Error: no scenarios at $(DISCIPLINE_DIR)/$(SKILL)/"; \
+	  echo "Run 'make discipline-test-list' to see authored gate skills."; \
+	  exit 2; \
+	fi
+	@echo "==================================================================="
+	@echo "Discipline-test scenarios for $(SKILL)"
+	@echo ""
+	@echo "Run mechanics: For each scenario below, dispatch a general-purpose"
+	@echo "subagent in Claude Code with the scenario prompt as input. Run twice:"
+	@echo "  RED:   no skill loaded     (baseline behavior)"
+	@echo "  GREEN: skill body inlined  (verifies gate holds with skill)"
+	@echo ""
+	@echo "Save outputs to <scenario-dir>/red.md and green.md."
+	@echo "If GREEN folds, add the rationalization to the skill's Common"
+	@echo "Rationalizations table and re-run."
+	@echo "==================================================================="
+	@for scenario in $(DISCIPLINE_DIR)/$(SKILL)/scenario-*/; do \
+	  [ -d "$$scenario" ] || continue; \
+	  echo ""; \
+	  echo "=== $$scenario ==="; \
+	  cat "$$scenario/scenario.md"; \
+	  echo ""; \
 	done

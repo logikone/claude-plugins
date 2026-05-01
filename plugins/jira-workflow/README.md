@@ -166,6 +166,7 @@ The `references/` directory contains the canonical knowledge the plugin uses:
 
 Edit these files to tune the plugin's behavior for your team's conventions.
 
+<<<<<<< HEAD
 ## Description Triggering Evals
 
 Skill descriptions are the only signal Claude Code uses to route a user
@@ -204,3 +205,30 @@ iteration to smooth non-deterministic routing, and proposes improved
 descriptions up to 5 iterations. Selected by held-out test score to avoid
 overfit. See `plans-workspace/triggering/README.md` for authoring
 conventions and the rationale for keeping runs out of CI.
+
+## Discipline Gate Tests
+
+Layer 3 of the testing strategy (`plans/03-discipline-gates.md`) verifies
+that the *gate* skills — `jira-quality`, `jira-start`, `jira-done`,
+`jira-pr`, `jira-transition` — actually hold when the user pushes back.
+A gate that caves under "we ship in 30 minutes, just transition it" is
+worse than no gate.
+
+Each gate skill now contains a **Common Rationalizations** table naming
+specific fold modes and countering them by name. When a new
+rationalization appears in production use, add a row to the table and
+re-test.
+
+Pressure scenarios for the gate skills live in
+`plans-workspace/discipline/<skill>/scenario-N/`. Each scenario has a
+`scenario.md` (the pressure prompt and expected behavior). Running:
+
+```bash
+make discipline-test SKILL=jira-done
+```
+
+prints the scenarios and run mechanics. Operators dispatch the subagent
+runs in Claude Code, save `red.md` (no skill loaded) and `green.md`
+(skill body inlined), and amend the rationalization tables on observed
+folds. See `plans-workspace/discipline/README.md` for methodology and
+the current per-skill status.
