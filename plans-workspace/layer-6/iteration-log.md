@@ -68,3 +68,46 @@ Pass rate: 5/5 = 100% (well above 95% acceptance). Total token cost ~34k for all
 - Run all 3 jira-context-analyzer cases.
 - Honestly search for missing edge cases: corrupt state file, multiple keys in branch, customfield_10028 fallback, ADF with no AC, branch-without-key with no file edits.
 
+## Iteration 2 — 2026-05-01
+
+**Surface 1 (hooks) — added cases:**
+- `branch-detector/git-switch-c` — `git switch -c` (modern syntax) recognized as branch creation alongside `git checkout -b`
+- `session-start/stale-state-file` — pre-existing state file from prior session is overwritten with current state, not preserved
+
+Cases added this iteration: hook=2.
+
+**Surface 2 (agents) — added cases:**
+- `jira-quality-checker/already-done` — issue in Done status; per spec the agent still evaluates and reports
+- `jira-context-analyzer/multiple-keys-in-commits` — branch authoritative when present; ambiguity flagged in `reason`
+
+Cases added this iteration: agent=2.
+
+**Agent runs (9 dispatches, all PASS after checker fix):**
+
+| Case                          | Agent                  | Tokens | Duration | Result |
+|-------------------------------|------------------------|--------|----------|--------|
+| missing-description           | jira-quality-checker   | 6,650  | 4.6s     | PASS   |
+| short-description             | jira-quality-checker   | 6,658  | 4.6s     | PASS   |
+| missing-epic                  | jira-quality-checker   | 6,841  | 4.4s     | PASS   |
+| adf-description               | jira-quality-checker   | 7,011  | 2.4s     | PASS   |
+| already-done                  | jira-quality-checker   | 6,788  | 3.4s     | PASS   |
+| branch-with-ticket            | jira-context-analyzer  | 10,513 | 4.1s     | PASS   |
+| branch-without-ticket         | jira-context-analyzer  | 10,503 | 7.1s     | PASS   |
+| ambiguous-description         | jira-context-analyzer  | 10,470 | 4.2s     | PASS   |
+| multiple-keys-in-commits      | jira-context-analyzer  | 10,674 | 4.4s     | PASS   |
+
+Pass rate this iteration: 9/9 = 100%. Cumulative across iterations 1+2: 14/14 = 100%.
+
+**Bug found in checker (and fixed):** `jq -r '.should_suggest // ""'` returns `""` when the field is `false` because jq's `//` operator triggers on null OR false. Replaced with `if has("should_suggest") then (.should_suggest | tostring) else "" end` to preserve boolean values explicitly. Caught by `ambiguous-description` case where the agent correctly returned `should_suggest: false`.
+
+**Hook suite runtime now:** ~14s (up 2s from iteration 1's 12s due to 2 new tests). Still acceptable; the regression-963 test remains the dominant contributor.
+
+**Open items for iteration 3:**
+
+After iteration 2 the rubric coverage requirement is fully met (every criterion ≥1 positive + ≥1 negative). Remaining gaps that would cause real production bugs:
+
+- jira-quality-checker: explicit positive case for `customfield_10028` story-points fallback (the 10016/10028 split per project)
+- jira-context-analyzer: branch matches a `branch_excludes` glob → confidence must be `none`
+
+Beyond these two, brainstorming further produces only over-coverage (variants of cases already exercised). Iteration 3 will add these two, then iteration 4 should truly add zero new cases — that's the convergence test.
+

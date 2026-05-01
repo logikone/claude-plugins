@@ -1,0 +1,1 @@
+{"issue_key":"PROJ-1006","summary":"Update OpenAPI generator to v7.0","overall":"FAIL","gaps":[{"criterion":"epic_link","severity":"FAIL","message":"No epic link found in customfield_10014, customfield_10008, parent, or epic fields","fixable":true,"fix_hint":"Link this issue to a parent epic in the PROJ project"}],"ready_count":4,"total_criteria":5,"agile_stance":"pragmatic"}

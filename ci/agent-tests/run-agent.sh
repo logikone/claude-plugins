@@ -232,8 +232,10 @@ check_result() {
   fi
 
   # ── should_suggest_in ──
+  # jq's `// ""` triggers on null OR false, so bool fields need a different
+  # extraction path. Use `if has(...) then tostring else "" end` to coerce.
   if jq -e '.expected.should_suggest_in' "$f" >/dev/null 2>&1; then
-    local got; got=$(jq -r '.should_suggest // ""' "$result_file")
+    local got; got=$(jq -r 'if has("should_suggest") then (.should_suggest | tostring) else "" end' "$result_file")
     if jq -e --arg g "$got" '.expected.should_suggest_in | map(. | tostring) | index($g) // false' "$f" >/dev/null; then
       printf "PASS: should_suggest '%s' in allowed set\n" "$got"
     else
