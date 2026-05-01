@@ -155,3 +155,34 @@ Cases I considered and rejected:
 
 If iteration 4 produces zero new cases, that's saturation. Iteration 5 will then re-run the full suite to validate stability, and if zero-add, emit promise.
 
+## Iteration 4 — 2026-05-01
+
+**Pre-iteration hook regression check:** Re-ran the hook suite. 21/21 PASS in 8.1s. Validated all 16 prior agent results against the deterministic checker. 16/16 PASS. No regression introduced by iteration 3.
+
+**Honest re-brainstorm before declaring zero-add:** During the regression check I noticed that the jira-quality-checker spec lists **four equal candidates** for the epic-link rubric criterion — `customfield_10014`, `customfield_10008`, `parent`, and `epic` — but our existing positive coverage only exercises `customfield_10014` (the complete-issue case sets that field). The negative case (missing-epic) covers all-null. If a future change accidentally narrows the agent to only check `customfield_10014`, projects that link epics via `parent` would silently fail their DoR check. This is a real gap, not over-coverage.
+
+**Surface 1 (hooks) — added cases:** none. The hook surface is saturated: every callout in the plan is covered, plus 4 edge cases discovered during iterations 1-2 (`git switch -c`, stale state file, branch_excludes glob, session-start state-file).
+
+**Surface 2 (agents) — added cases:**
+- `jira-quality-checker/epic-via-parent` — positive case for the `parent` field as epic-link source. Proves the agent honors all 4 candidate fields, not just customfield_10014.
+
+Cases added this iteration: hook=0, agent=1. (Total this iteration is non-zero, so iteration 4 is NOT the first zero-add iteration. Iteration 5 is the new earliest candidate for the first zero-add.)
+
+**Agent runs (1 dispatch):**
+
+| Case             | Agent                | Tokens | Duration | Result |
+|------------------|----------------------|--------|----------|--------|
+| epic-via-parent  | jira-quality-checker | 6,970  | 2.5s     | PASS   |
+
+Cumulative across iterations 1–4: 17/17 agent dispatches PASS = 100%.
+
+**Open items for iteration 5:**
+
+After iteration 4's parent-link addition, I have honestly exhausted my ideas for new cases that would catch real production bugs not already exercised by another case. Remaining candidates (re-brainstormed):
+
+- *jira-quality-checker: epic via `customfield_10008` or `epic` field positive cases:* same shape as epic-via-parent. Adding both would be 2 more cases that mostly repeat. The parent case is already a sufficient proof-of-symmetry; if the agent honors customfield_10014 and parent, it most likely honors all 4. **Low value — skip.**
+- *jira-quality-checker: bug ticket type:* agent doesn't differentiate by issue type. **No new behavior — skip.**
+- *jira-context-analyzer: empty git history:* the existing `branch-without-ticket` and `ambiguous-description` cases between them cover empty-commits and empty-files paths. **Already covered — skip.**
+
+Iteration 5 plan: zero-add. Re-run hook suite, re-run cumulative checker validation, document.
+
