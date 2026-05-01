@@ -1,0 +1,9 @@
+# Per-user local overrides (not shared with the team)
+*.local.json
+*.local.md
+
+# Runtime state / lock files
+*.lock
+
+# Allow shared, committed settings
+!settings.json
