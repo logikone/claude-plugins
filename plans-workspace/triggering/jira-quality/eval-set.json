@@ -1,0 +1,23 @@
+[
+  {"query": "is DEMO-1247 ready to start? want to make sure it has acceptance criteria and a points estimate before I pick it up next sprint", "should_trigger": true},
+  {"query": "does PROJ-5683 meet our definition of ready", "should_trigger": true},
+  {"query": "can you look at MYTICKET-42 and tell me what's missing — the description seems thin and im not sure if the AC covers the rate-limit edge cases", "should_trigger": true},
+  {"query": "im about to grab JIRA-456 off the backlog. anything missing from it or is it good to go", "should_trigger": true},
+  {"query": "DoR check on ACME-203 please", "should_trigger": true},
+  {"query": "validate this Jira issue PROJ-1111 before I pull it into the sprint", "should_trigger": true},
+  {"query": "review the description and AC on DEMO-9999 — sprint planning is in 30 min and I want to know if it's pickup-ready", "should_trigger": true},
+  {"query": "what's missing from PROJ-77 — is it ready to work on", "should_trigger": true},
+  {"query": "pre-flight check on DEMO-2200, planning to start this morning", "should_trigger": true},
+  {"query": "is DEMO-1234 well-formed? need it ready before the sprint cuts on Thursday", "should_trigger": true},
+
+  {"query": "groom the backlog and find tickets that are missing AC or story points", "should_trigger": false},
+  {"query": "which issues across DEMO need story points — I want to clean them up before sprint planning", "should_trigger": false},
+  {"query": "create a Jira issue for the auth-token rotation bug we found in staging this morning", "should_trigger": false},
+  {"query": "leave a note on PROJ-1234 that QA caught a regression in the checkout flow", "should_trigger": false},
+  {"query": "transition PROJ-1234 from Backlog to In Progress", "should_trigger": false},
+  {"query": "mark DEMO-9999 as done — I just merged the PR and ran the migration", "should_trigger": false},
+  {"query": "how did last sprint go? what carried over and what was our velocity", "should_trigger": false},
+  {"query": "set up the jira-workflow plugin for this repo", "should_trigger": false},
+  {"query": "what tickets do I have assigned in the current sprint", "should_trigger": false},
+  {"query": "review my PR for code quality issues — its on the feat/layer-2 branch", "should_trigger": false}
+]

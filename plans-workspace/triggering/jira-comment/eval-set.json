@@ -1,0 +1,23 @@
+[
+  {"query": "leave a comment on DEMO-1234 saying QA found a regression in the checkout flow at order total > $10k", "should_trigger": true},
+  {"query": "post a note on PROJ-77 — 'blocked by infra rollout, will pick up Monday'", "should_trigger": true},
+  {"query": "add a comment to ACME-203 with a link to the postmortem and a one-line summary", "should_trigger": true},
+  {"query": "drop a quick note on DEMO-2200 that I deferred this to next sprint due to the freeze", "should_trigger": true},
+  {"query": "comment on DEMO-456 saying we found the root cause and a fix is in PR #892", "should_trigger": true},
+  {"query": "write a Jira comment on PROJ-9999 noting that the migration ran clean in staging", "should_trigger": true},
+  {"query": "leave a note for the team on DEMO-1100 — flagging that the feature flag needs to flip on at noon", "should_trigger": true},
+  {"query": "can you put a comment on ACME-77 explaining why the AC was changed", "should_trigger": true},
+  {"query": "add a comment on DEMO-1247 — 'design review approved 2026-04-30, see Confluence link'", "should_trigger": true},
+  {"query": "post an update on PROJ-203 saying I split this into DEMO-456 and DEMO-457", "should_trigger": true},
+
+  {"query": "create a Jira issue for the auth-token rotation bug we found this morning", "should_trigger": false},
+  {"query": "I just opened a PR for DEMO-1234 — link it to the issue and move it to In Review", "should_trigger": false},
+  {"query": "comment on PR #892 with my code review feedback", "should_trigger": false},
+  {"query": "is DEMO-1234 ready to pick up — does it have AC and points", "should_trigger": false},
+  {"query": "transition DEMO-1234 to In Progress", "should_trigger": false},
+  {"query": "mark DEMO-9999 as done, the PR was merged", "should_trigger": false},
+  {"query": "find a Jira ticket related to the auth-rotation work im doing", "should_trigger": false},
+  {"query": "groom the backlog and find issues missing descriptions", "should_trigger": false},
+  {"query": "what's my standup update look like for today", "should_trigger": false},
+  {"query": "leave a note in this README that the deprecated endpoint will be removed in v3", "should_trigger": false}
+]

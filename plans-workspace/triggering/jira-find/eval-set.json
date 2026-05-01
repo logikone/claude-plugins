@@ -1,0 +1,23 @@
+[
+  {"query": "what ticket am I working on right now? im on the feat/auth-rotation branch and theres no key in the branch name", "should_trigger": true},
+  {"query": "find a Jira issue for this work — i've been refactoring the SQS consumer's retry logic for two days", "should_trigger": true},
+  {"query": "search for a Jira ticket about adding tracing to the oauth flow", "should_trigger": true},
+  {"query": "im pretty sure theres a ticket for the redis 6 migration somewhere in the DEMO backlog. find it", "should_trigger": true},
+  {"query": "which Jira issue covers the work im doing in services/payment-processor", "should_trigger": true},
+  {"query": "find the issue for 'add rate-limit headers to public endpoints'", "should_trigger": true},
+  {"query": "is there a ticket for what I just committed? message was 'fix(auth): handle expired refresh tokens'", "should_trigger": true},
+  {"query": "find my Jira issue", "should_trigger": true},
+  {"query": "given the modified files in this branch, suggest the most likely Jira issue", "should_trigger": true},
+  {"query": "look up the DEMO ticket about the discount-rounding bug", "should_trigger": true},
+
+  {"query": "create a Jira issue for the auth-token rotation bug we found this morning", "should_trigger": false},
+  {"query": "is DEMO-1234 ready to pick up — does it have AC and points", "should_trigger": false},
+  {"query": "search the codebase for usages of the deprecated rate-limit middleware", "should_trigger": false},
+  {"query": "find files in this repo that match 'oauth_token' and show their paths", "should_trigger": false},
+  {"query": "what tickets do I have assigned overall — give me the full backlog list", "should_trigger": false},
+  {"query": "groom the backlog and find issues missing AC", "should_trigger": false},
+  {"query": "leave a comment on DEMO-1234 saying I deferred to next sprint", "should_trigger": false},
+  {"query": "transition DEMO-1234 to Done, the PR was merged", "should_trigger": false},
+  {"query": "summarize my standup activity from yesterday", "should_trigger": false},
+  {"query": "find an open PR that touches the auth code", "should_trigger": false}
+]
