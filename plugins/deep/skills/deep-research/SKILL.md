@@ -3,8 +3,8 @@ name: deep-research
 description: >
   Use when the user asks to "research X", "deep dive on X", "give me a report on X",
   "what do I need to know about X", "investigate X", or "summarize the state of X".
-  General-purpose research on any topic — produces a structured JSON report and
-  companion markdown saved to disk.
+  General-purpose research on any topic. Saves a structured JSON report and
+  companion markdown to disk.
 version: 0.1.0
 argument-hint: "<topic> [--live] [--depth standard|comprehensive]"
 allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
