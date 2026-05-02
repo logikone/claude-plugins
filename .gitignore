@@ -2,6 +2,8 @@
 .jira-workflow.local.json
 .superpowers/
 .worktrees/
+.docs-audit/
+.docs-audit.local.json
 
 # Triggering-eval run outputs — eval-set.json files are committed but
 # per-iteration run artifacts (transient, large) are not. See
