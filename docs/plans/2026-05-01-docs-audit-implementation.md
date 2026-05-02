@@ -1420,9 +1420,19 @@ fi
 
 case "$1 ${2:-}" in
   "label list")
-    # Output the existing labels per env var, JSON if --json is requested
+    # Output the existing labels per env var. Honor --json + -q like real gh.
     if [[ " $* " == *" --json name "* ]]; then
-      printf '%s\n' "${GH_STUB_LABEL_LIST:-}" | jq -R 'select(length>0) | {name: .}' | jq -s .
+      _json="$(printf '%s\n' "${GH_STUB_LABEL_LIST:-}" | jq -R 'select(length>0) | {name: .}' | jq -s .)"
+      _q_expr=""; _prev=""
+      for _arg in "$@"; do
+        if [[ "$_prev" == "-q" ]]; then _q_expr="$_arg"; break; fi
+        _prev="$_arg"
+      done
+      if [[ -n "$_q_expr" ]]; then
+        printf '%s\n' "$_json" | jq -r "$_q_expr"
+      else
+        printf '%s\n' "$_json"
+      fi
     else
       printf '%s\n' "${GH_STUB_LABEL_LIST:-}"
     fi
