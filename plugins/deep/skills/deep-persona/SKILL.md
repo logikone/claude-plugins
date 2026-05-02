@@ -5,7 +5,7 @@ description: >
   X look like", "describe the archetype of a great X", or "build a persona for X".
   Can also be invoked from deep:profession as a sub-skill.
 version: 0.1.0
-argument-hint: "[<profession>] [--from <profile.json>] [--depth standard|comprehensive]"
+argument-hint: "[<profession>] [--from <profile.json>] [--live] [--depth standard|comprehensive]"
 allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 ---
 
@@ -65,7 +65,7 @@ Produce the `persona` block following the schema in `$CLAUDE_PLUGIN_ROOT/referen
 ```
 
 **Standard depth:** 5-7 traits, 5-7 habits, 4-6 mental models.
-**Comprehensive depth:** 8-10 traits, 8-10 habits, 6-8 mental models with a brief explanation for each.
+**Comprehensive depth:** 8-10 traits, 8-12 habits, 6-8 mental models with a brief explanation for each.
 
 ## Step 4 — Update Profile and Write Companion
 

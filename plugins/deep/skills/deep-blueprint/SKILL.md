@@ -5,7 +5,7 @@ description: >
   in X", "blueprint for success as an X", "career phases of a top X", or "what does the
   path to mastery look like for X". Can also be invoked from deep:profession as a sub-skill.
 version: 0.1.0
-argument-hint: "[<profession>] [--from <profile.json>] [--depth standard|comprehensive]"
+argument-hint: "[<profession>] [--from <profile.json>] [--live] [--depth standard|comprehensive]"
 allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 ---
 

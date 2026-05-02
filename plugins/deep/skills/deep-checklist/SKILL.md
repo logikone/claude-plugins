@@ -5,7 +5,7 @@ description: >
   do every day", "checklist for <specific task> in X", or "daily habits checklist for X".
   Can also be invoked from deep:profession as a sub-skill.
 version: 0.1.0
-argument-hint: "[<profession>] [--from <profile.json>] [--task <task-name>] [--depth standard|comprehensive]"
+argument-hint: "[<profession>] [--from <profile.json>] [--task <task-name>] [--live] [--depth standard|comprehensive]"
 allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 ---
 
@@ -89,7 +89,9 @@ If `REFRESH_MODE=true`:
 - Write updated JSON to `<output_dir>/<slug>.json`
 
 If `REFRESH_MODE=false`:
-- Create minimal profile with `profession`, `slug`, `generated_at`, `live_search_used`, `checklists`
+- Create minimal profile with `profession`, `slug`, `generated_at`, `live_search_used`, and `checklists`
+- If `--task` was specified: set `checklists` to `{ "daily_excellence": [], "common_tasks": { "<task-name>": [...] } }`
+- If no `--task`: set `checklists` to the full generated block (daily_excellence + all common_tasks)
 - Write to `<output_dir>/<slug>.json`
 
 In both cases, write `<output_dir>/<slug>-checklists.md` following section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`:
