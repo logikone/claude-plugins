@@ -9,7 +9,22 @@ MATCH_DENYLIST="$SCRIPT_DIR/match-denylist.sh"
 cmd_start() {
   mkdir -p .docs-audit/state
   local existing
-  existing=$(ls -d .docs-audit/state/run-* 2>/dev/null | head -1 || true)
+  # Pick the newest run dir (lex-largest by timestamp suffix). `ls -dt` orders by mtime.
+  existing=$(ls -dt .docs-audit/state/run-* 2>/dev/null | head -1 || true)
+  # Archive runs older than 24 hours so a crashed prior run doesn't pin every future
+  # invocation to a stale directory.
+  if [[ -n "$existing" ]] && [[ -f "$existing/run-meta.json" ]]; then
+    local mtime
+    mtime=$(stat -f %m "$existing/run-meta.json" 2>/dev/null \
+         || stat -c %Y "$existing/run-meta.json" 2>/dev/null \
+         || date +%s)
+    local meta_age=$(( $(date +%s) - mtime ))
+    if (( meta_age > 86400 )); then
+      mkdir -p .docs-audit/state/archive
+      mv "$existing" .docs-audit/state/archive/
+      existing=""
+    fi
+  fi
   if [[ -z "$existing" ]] || [[ ! -f "$existing/run-meta.json" ]]; then
     local ts; ts=$(date -u +%Y-%m-%dT%H%M%S)
     local run_dir=".docs-audit/state/run-$ts"
@@ -45,22 +60,37 @@ cmd_apply_fixes() {
   fi
   local applied=0
   # Process category-by-category so each category gets its own commit.
+  # Use `select(type=="object")` so a malformed line in findings.jsonl doesn't
+  # crash the whole pipeline under `set -euo pipefail`.
   local categories
-  categories=$(jq -r '.category' < "$findings" 2>/dev/null | sort -u)
-  for cat in $categories; do
+  categories=$(jq -r 'select(type=="object") | .category // empty' < "$findings" 2>/dev/null | sort -u || true)
+  while IFS= read -r cat; do
+    [[ -z "$cat" ]] && continue
     local applied_cat=0
+    local applied_paths=()
     while IFS= read -r line; do
       [[ -z "$line" ]] && continue
-      [[ "$(echo "$line" | jq -r '.category')" == "$cat" ]] || continue
+      # Skip non-JSON-object lines silently — they would otherwise abort jq.
+      echo "$line" | jq -e 'type=="object"' >/dev/null 2>&1 || continue
+      [[ "$(echo "$line" | jq -r '.category // empty')" == "$cat" ]] || continue
       local fix_class; fix_class=$(echo "$line" | jq -r '.fix_class // "flag-only"')
       [[ "$fix_class" == "auto" ]] || continue
       local path; path=$(echo "$line" | jq -r '.auto_fix.path')
       local op; op=$(echo "$line" | jq -r '.auto_fix.operation')
       local diff; diff=$(echo "$line" | jq -r '.auto_fix.diff')
-      # Defense-in-depth gate: even if classified auto, refuse if path is operational
-      if bash "$MATCH_DENYLIST" "$path" >/dev/null 2>&1; then
-        continue
-      fi
+      # Defense-in-depth gate: even if classified auto, refuse if path is operational.
+      # Fail-closed: only treat exit 1 (explicit allow) as a green light. Any other
+      # rc — including a crash of match-denylist.sh — is treated as deny.
+      local match_rc=0
+      bash "$MATCH_DENYLIST" "$path" >/dev/null 2>&1 || match_rc=$?
+      case "$match_rc" in
+        0) continue ;;  # explicitly denied
+        1) : ;;          # explicitly allowed
+        *)
+          echo "WARN: match-denylist.sh crashed (rc=$match_rc) for path '$path' — refusing fix" >&2
+          continue
+          ;;
+      esac
       case "$op" in
         append)
           printf '%s' "$diff" >> "$path"
@@ -70,8 +100,9 @@ cmd_apply_fixes() {
           printf '%s' "$diff" > "$path"
           ;;
         edit)
-          # diff is a unified diff; apply with patch -p0
-          echo "$diff" | patch -p0 "$path" >/dev/null 2>&1 || continue
+          # diff is a unified diff; apply with patch -p0. `--no-backup-if-mismatch`
+          # suppresses .orig files; `-r -` discards .rej rather than leaving them.
+          echo "$diff" | patch --no-backup-if-mismatch -r - -p0 "$path" >/dev/null 2>&1 || continue
           ;;
         *)
           continue
@@ -79,12 +110,15 @@ cmd_apply_fixes() {
       esac
       applied=$((applied + 1))
       applied_cat=$((applied_cat + 1))
+      applied_paths+=("$path")
     done < "$findings"
     if (( applied_cat > 0 )); then
-      git add -A
+      # Stage only the paths we actually fixed — never `git add -A`, which would
+      # sweep up developer WIP and `.docs-audit/state/` runtime files.
+      git add -- "${applied_paths[@]}"
       git diff --cached --quiet || git commit -q -m "chore(docs): freshness audit auto-fixes — $cat"
     fi
-  done
+  done <<<"$categories"
   echo "$applied"
 }
 
@@ -100,7 +134,8 @@ cmd_check_convergence() {
   local f; f=$(jq -r '.findings_count' "$summary")
   local a; a=$(jq -r '.auto_fixed_count' "$summary")
   local meta="$run_dir/run-meta.json"
-  local streak; streak=$(jq -r '.converged_streak' "$meta")
+  # `// 0` defaults missing/null streak to 0 so arithmetic doesn't trip `set -u`.
+  local streak; streak=$(jq -r '.converged_streak // 0' "$meta")
   if [[ "$f" == "0" && "$a" == "0" ]]; then
     streak=$((streak + 1))
   else

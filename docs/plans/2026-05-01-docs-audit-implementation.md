@@ -893,10 +893,11 @@ git commit -m "feat(docs-audit): add operational denylist matcher with glob patt
 - Create: `plugins/docs-audit/tests/test-iterate.sh`
 
 **Acceptance Criteria:**
-- [ ] `iterate.sh start` creates `.docs-audit/state/run-<UTC-timestamp>/` and `iteration-1/` on first call; reuses existing run dir on subsequent calls; prints `RUN_DIR=...` and `ITERATION=N` to stdout
-- [ ] `iterate.sh apply-fixes <run-dir> <iteration>` reads `iteration-N/findings.jsonl`, gates each `auto` finding via `match-denylist.sh`, applies fixes for paths that pass the gate, commits per category, returns count of applied fixes
+- [ ] `iterate.sh start` creates `.docs-audit/state/run-<UTC-timestamp>/` and `iteration-1/` on first call; reuses existing run dir on subsequent calls; archives runs whose `run-meta.json` is older than 24 hours so a crashed prior run cannot pin every future invocation; prints `RUN_DIR=...` and `ITERATION=N` to stdout
+- [ ] `iterate.sh apply-fixes <run-dir> <iteration>` reads `iteration-N/findings.jsonl`, gates each `auto` finding via `match-denylist.sh` with **defense-in-depth fail-closed semantics** (only an explicit allow rc=1 lets the fix through; rc=0 denies, any other rc — including a crash — is treated as deny with a warning), applies fixes for paths that pass the gate, **stages only those exact paths** (no `git add -A`) so dirty working-tree state and `.docs-audit/state/` runtime files are never swept into audit commits, commits per category, returns count of applied fixes
+- [ ] `iterate.sh apply-fixes` tolerates malformed `findings.jsonl` lines (non-JSON-object lines are silently skipped), missing `converged_streak` in run-meta.json (defaults to 0), and failed `patch` invocations (no `.orig`/`.rej` artifacts leak via `--no-backup-if-mismatch -r -`)
 - [ ] `iterate.sh check-convergence <run-dir> <iteration> <max-iter>` reads summary.json files, increments converged_streak when iteration had zero findings AND zero fixes, resets to 0 otherwise; outputs `DONE`, `TIMEOUT`, or `CONTINUE`
-- [ ] Test driver passes all scenarios using mocked findings
+- [ ] Test driver passes all scenarios using mocked findings, including dirty-working-tree isolation, malformed-findings tolerance, missing-streak default, and failed-patch artifact suppression
 - [ ] No real GitHub or LLM calls in tests
 
 **Verify:** `bash plugins/docs-audit/tests/test-iterate.sh` → "All tests passed"
@@ -913,6 +914,12 @@ Create `plugins/docs-audit/tests/test-iterate.sh`:
 # script before cleanup; the trailing `[[ $FAIL -eq 0 ]] || exit 1` gate
 # enforces the pass/fail contract instead.
 set -uo pipefail
+
+# Neutralize the user's global/system git config so tests are hermetic.
+# Without this, a user-level ~/.gitignore that ignores e.g. `foo/` would silently
+# swallow `git add -- <path>` calls inside iterate.sh and make assertions flaky.
+export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_SYSTEM=/dev/null
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -1053,6 +1060,133 @@ test_check_convergence() {
 echo "TEST: check-convergence state machine"
 test_check_convergence
 
+# Scenario 5: apply-fixes leaves dirty working-tree state untouched.
+# Regression test for the `git add -A` hijack bug — only audit-applied paths
+# should be staged into the per-category commit, never developer WIP or the
+# plugin's own .docs-audit/state/ runtime files.
+test_dirty_working_tree() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  cd "$repo"
+  # Developer has WIP unrelated to the audit.
+  echo "WIP edit by developer" >> README.md
+  echo "# brand new file" > UNRELATED_WIP.md
+  bash "$ITERATE" start >/dev/null
+  local run_dir; run_dir=$(ls -d .docs-audit/state/run-* | head -1)
+  local iter_dir="$run_dir/iteration-1"
+  cat > "$iter_dir/findings.jsonl" <<'JSONL'
+{"category":"coverage","severity":"low","files":["plugins/foo/README.md"],"description":"missing skill","recommendation":"add bullet","fix_class":"auto","auto_fix":{"operation":"append","path":"plugins/foo/README.md","diff":"\n- bar — does things\n"}}
+JSONL
+  local applied; applied=$(bash "$ITERATE" apply-fixes "$run_dir" 1)
+  assert_eq "dirty_working_tree: applied=1" "1" "$applied"
+  # The audit's commit must include only plugins/foo/README.md.
+  local committed_files; committed_files=$(git log -1 --name-only --pretty=format: | sed '/^$/d' | sort)
+  assert_eq "dirty_working_tree: only audit path committed" "plugins/foo/README.md" "$committed_files"
+  # Developer's WIP edit must still be unstaged.
+  if git diff --quiet -- README.md; then
+    echo "  FAIL: dirty_working_tree: README.md WIP edit was swept into commit"; FAIL=$((FAIL+1))
+  else
+    echo "  PASS: dirty_working_tree: README.md WIP edit still unstaged"; PASS=$((PASS+1))
+  fi
+  # Untracked WIP file must still be untracked (not committed).
+  if git ls-files --error-unmatch UNRELATED_WIP.md >/dev/null 2>&1; then
+    echo "  FAIL: dirty_working_tree: UNRELATED_WIP.md was committed"; FAIL=$((FAIL+1))
+  else
+    echo "  PASS: dirty_working_tree: UNRELATED_WIP.md still untracked"; PASS=$((PASS+1))
+  fi
+  # .docs-audit/state/ runtime files must not be committed.
+  if git ls-files --error-unmatch .docs-audit/state/ >/dev/null 2>&1; then
+    echo "  FAIL: dirty_working_tree: .docs-audit/state/ was committed"; FAIL=$((FAIL+1))
+  else
+    echo "  PASS: dirty_working_tree: .docs-audit/state/ not committed"; PASS=$((PASS+1))
+  fi
+  cd "$saved_pwd"
+  rm -rf "$repo"
+}
+echo "TEST: apply-fixes does not hijack dirty working tree"
+test_dirty_working_tree
+
+# Scenario 6: apply-fixes tolerates malformed findings.jsonl lines.
+# Regression test for `set -euo pipefail` + jq exit 5 on non-JSON input.
+test_malformed_findings() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  cd "$repo"
+  bash "$ITERATE" start >/dev/null
+  local run_dir; run_dir=$(ls -d .docs-audit/state/run-* | head -1)
+  local iter_dir="$run_dir/iteration-1"
+  # One valid line, one garbage line, one valid line again.
+  cat > "$iter_dir/findings.jsonl" <<'JSONL'
+{"category":"coverage","severity":"low","files":["plugins/foo/README.md"],"description":"missing","recommendation":"add","fix_class":"auto","auto_fix":{"operation":"append","path":"plugins/foo/README.md","diff":"\n- valid line 1\n"}}
+this is not json at all — should be skipped
+{"category":"coverage","severity":"low","files":["README.md"],"description":"missing","recommendation":"add","fix_class":"auto","auto_fix":{"operation":"append","path":"README.md","diff":"\n- valid line 2\n"}}
+JSONL
+  local applied; applied=$(bash "$ITERATE" apply-fixes "$run_dir" 1)
+  assert_eq "malformed_findings: applied=2 (garbage line skipped)" "2" "$applied"
+  if grep -q "valid line 1" plugins/foo/README.md; then
+    echo "  PASS: malformed_findings: first valid finding applied"; PASS=$((PASS+1))
+  else
+    echo "  FAIL: malformed_findings: first valid finding not applied"; FAIL=$((FAIL+1))
+  fi
+  if grep -q "valid line 2" README.md; then
+    echo "  PASS: malformed_findings: second valid finding applied"; PASS=$((PASS+1))
+  else
+    echo "  FAIL: malformed_findings: second valid finding not applied"; FAIL=$((FAIL+1))
+  fi
+  cd "$saved_pwd"
+  rm -rf "$repo"
+}
+echo "TEST: apply-fixes tolerates malformed findings.jsonl lines"
+test_malformed_findings
+
+# Scenario 7: check-convergence tolerates a run-meta.json missing converged_streak.
+# Regression test for `set -u` + literal "null" arithmetic.
+test_missing_streak_field() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  cd "$repo"
+  bash "$ITERATE" start >/dev/null
+  local run_dir; run_dir=$(ls -d .docs-audit/state/run-* | head -1)
+  # Strip converged_streak from run-meta.json.
+  local meta="$run_dir/run-meta.json"
+  jq 'del(.converged_streak)' "$meta" > "$meta.tmp" && mv "$meta.tmp" "$meta"
+  echo '{"findings_count":0,"auto_fixed_count":0}' > "$run_dir/iteration-1/summary.json"
+  local out; out=$(bash "$ITERATE" check-convergence "$run_dir" 1 10)
+  assert_eq "missing_streak_field: first zero → CONTINUE (streak=1 from default 0)" "CONTINUE" "$out"
+  # And run-meta.json should now have streak=1 written back.
+  local streak_after; streak_after=$(jq -r '.converged_streak' "$meta")
+  assert_eq "missing_streak_field: streak written back as 1" "1" "$streak_after"
+  cd "$saved_pwd"
+  rm -rf "$repo"
+}
+echo "TEST: check-convergence handles missing converged_streak"
+test_missing_streak_field
+
+# Scenario 8: a failed `patch` leaves no .orig or .rej artifacts.
+test_failed_patch_no_artifacts() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  cd "$repo"
+  bash "$ITERATE" start >/dev/null
+  local run_dir; run_dir=$(ls -d .docs-audit/state/run-* | head -1)
+  local iter_dir="$run_dir/iteration-1"
+  # An `edit` finding whose unified diff will not apply (wrong context lines).
+  cat > "$iter_dir/findings.jsonl" <<'JSONL'
+{"category":"drift","severity":"low","files":["README.md"],"description":"stale","recommendation":"refresh","fix_class":"auto","auto_fix":{"operation":"edit","path":"README.md","diff":"--- README.md\n+++ README.md\n@@ -1,1 +1,1 @@\n-CONTEXT THAT DOES NOT EXIST\n+REPLACEMENT\n"}}
+JSONL
+  local applied; applied=$(bash "$ITERATE" apply-fixes "$run_dir" 1)
+  assert_eq "failed_patch_no_artifacts: applied=0" "0" "$applied"
+  # No .orig or .rej files anywhere under the repo.
+  local orig_count; orig_count=$(find . -name '*.orig' -not -path './.git/*' 2>/dev/null | wc -l | tr -d ' ')
+  assert_eq "failed_patch_no_artifacts: zero .orig files" "0" "$orig_count"
+  local rej_count; rej_count=$(find . -name '*.rej' -not -path './.git/*' 2>/dev/null | wc -l | tr -d ' ')
+  assert_eq "failed_patch_no_artifacts: zero .rej files" "0" "$rej_count"
+  cd "$saved_pwd"
+  rm -rf "$repo"
+}
+echo "TEST: failed patch leaves no .orig or .rej artifacts"
+test_failed_patch_no_artifacts
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]] || exit 1
@@ -1080,7 +1214,22 @@ MATCH_DENYLIST="$SCRIPT_DIR/match-denylist.sh"
 cmd_start() {
   mkdir -p .docs-audit/state
   local existing
-  existing=$(ls -d .docs-audit/state/run-* 2>/dev/null | head -1 || true)
+  # Pick the newest run dir (lex-largest by timestamp suffix). `ls -dt` orders by mtime.
+  existing=$(ls -dt .docs-audit/state/run-* 2>/dev/null | head -1 || true)
+  # Archive runs older than 24 hours so a crashed prior run doesn't pin every future
+  # invocation to a stale directory.
+  if [[ -n "$existing" ]] && [[ -f "$existing/run-meta.json" ]]; then
+    local mtime
+    mtime=$(stat -f %m "$existing/run-meta.json" 2>/dev/null \
+         || stat -c %Y "$existing/run-meta.json" 2>/dev/null \
+         || date +%s)
+    local meta_age=$(( $(date +%s) - mtime ))
+    if (( meta_age > 86400 )); then
+      mkdir -p .docs-audit/state/archive
+      mv "$existing" .docs-audit/state/archive/
+      existing=""
+    fi
+  fi
   if [[ -z "$existing" ]] || [[ ! -f "$existing/run-meta.json" ]]; then
     local ts; ts=$(date -u +%Y-%m-%dT%H%M%S)
     local run_dir=".docs-audit/state/run-$ts"
@@ -1116,22 +1265,37 @@ cmd_apply_fixes() {
   fi
   local applied=0
   # Process category-by-category so each category gets its own commit.
+  # Use `select(type=="object")` so a malformed line in findings.jsonl doesn't
+  # crash the whole pipeline under `set -euo pipefail`.
   local categories
-  categories=$(jq -r '.category' < "$findings" 2>/dev/null | sort -u)
-  for cat in $categories; do
+  categories=$(jq -r 'select(type=="object") | .category // empty' < "$findings" 2>/dev/null | sort -u || true)
+  while IFS= read -r cat; do
+    [[ -z "$cat" ]] && continue
     local applied_cat=0
+    local applied_paths=()
     while IFS= read -r line; do
       [[ -z "$line" ]] && continue
-      [[ "$(echo "$line" | jq -r '.category')" == "$cat" ]] || continue
+      # Skip non-JSON-object lines silently — they would otherwise abort jq.
+      echo "$line" | jq -e 'type=="object"' >/dev/null 2>&1 || continue
+      [[ "$(echo "$line" | jq -r '.category // empty')" == "$cat" ]] || continue
       local fix_class; fix_class=$(echo "$line" | jq -r '.fix_class // "flag-only"')
       [[ "$fix_class" == "auto" ]] || continue
       local path; path=$(echo "$line" | jq -r '.auto_fix.path')
       local op; op=$(echo "$line" | jq -r '.auto_fix.operation')
       local diff; diff=$(echo "$line" | jq -r '.auto_fix.diff')
-      # Defense-in-depth gate: even if classified auto, refuse if path is operational
-      if bash "$MATCH_DENYLIST" "$path" >/dev/null 2>&1; then
-        continue
-      fi
+      # Defense-in-depth gate: even if classified auto, refuse if path is operational.
+      # Fail-closed: only treat exit 1 (explicit allow) as a green light. Any other
+      # rc — including a crash of match-denylist.sh — is treated as deny.
+      local match_rc=0
+      bash "$MATCH_DENYLIST" "$path" >/dev/null 2>&1 || match_rc=$?
+      case "$match_rc" in
+        0) continue ;;  # explicitly denied
+        1) : ;;          # explicitly allowed
+        *)
+          echo "WARN: match-denylist.sh crashed (rc=$match_rc) for path '$path' — refusing fix" >&2
+          continue
+          ;;
+      esac
       case "$op" in
         append)
           printf '%s' "$diff" >> "$path"
@@ -1141,8 +1305,9 @@ cmd_apply_fixes() {
           printf '%s' "$diff" > "$path"
           ;;
         edit)
-          # diff is a unified diff; apply with patch -p0
-          echo "$diff" | patch -p0 "$path" >/dev/null 2>&1 || continue
+          # diff is a unified diff; apply with patch -p0. `--no-backup-if-mismatch`
+          # suppresses .orig files; `-r -` discards .rej rather than leaving them.
+          echo "$diff" | patch --no-backup-if-mismatch -r - -p0 "$path" >/dev/null 2>&1 || continue
           ;;
         *)
           continue
@@ -1150,12 +1315,15 @@ cmd_apply_fixes() {
       esac
       applied=$((applied + 1))
       applied_cat=$((applied_cat + 1))
+      applied_paths+=("$path")
     done < "$findings"
     if (( applied_cat > 0 )); then
-      git add -A
+      # Stage only the paths we actually fixed — never `git add -A`, which would
+      # sweep up developer WIP and `.docs-audit/state/` runtime files.
+      git add -- "${applied_paths[@]}"
       git diff --cached --quiet || git commit -q -m "chore(docs): freshness audit auto-fixes — $cat"
     fi
-  done
+  done <<<"$categories"
   echo "$applied"
 }
 
@@ -1171,7 +1339,8 @@ cmd_check_convergence() {
   local f; f=$(jq -r '.findings_count' "$summary")
   local a; a=$(jq -r '.auto_fixed_count' "$summary")
   local meta="$run_dir/run-meta.json"
-  local streak; streak=$(jq -r '.converged_streak' "$meta")
+  # `// 0` defaults missing/null streak to 0 so arithmetic doesn't trip `set -u`.
+  local streak; streak=$(jq -r '.converged_streak // 0' "$meta")
   if [[ "$f" == "0" && "$a" == "0" ]]; then
     streak=$((streak + 1))
   else
