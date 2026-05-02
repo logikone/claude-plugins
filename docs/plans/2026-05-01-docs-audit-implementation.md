@@ -909,7 +909,10 @@ Create `plugins/docs-audit/tests/test-iterate.sh`:
 
 ```bash
 #!/usr/bin/env bash
-set -euo pipefail
+# Test drivers use `-uo` (not `-euo`) so failing assertions don't abort the
+# script before cleanup; the trailing `[[ $FAIL -eq 0 ]] || exit 1` gate
+# enforces the pass/fail contract instead.
+set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
