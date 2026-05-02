@@ -55,7 +55,7 @@
     {
       "id": 7,
       "subject": "Task 7: GitHub Helper Scripts",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [
         6
       ],
@@ -98,5 +98,5 @@
       "description": "**Goal:** Write plugin README documenting installation, configuration, usage, dependencies. Add Makefile target `docs-audit-test`.\n\n**Files:**\n- Create: `plugins/docs-audit/README.md`\n- Modify: `Makefile`\n\n**Acceptance:** README covers usage in both modes; Makefile target works.\n\n**Verify:** `make docs-audit-test`\n\n```json:metadata\n{\"files\":[\"plugins/docs-audit/README.md\",\"Makefile\"],\"verifyCommand\":\"make docs-audit-test\",\"acceptanceCriteria\":[\"README documents usage\",\"README documents config\",\"README documents ralph-loop soft dep\",\"README documents MCP-first GH\",\"Makefile target runs tests\"]}\n```"
     }
   ],
-  "lastUpdated": "2026-05-01T18:50:00Z"
+  "lastUpdated": "2026-05-01T19:05:00Z"
 }
