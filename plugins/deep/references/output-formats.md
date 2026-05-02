@@ -27,15 +27,16 @@ DEFAULT_DEPTH="standard"
 LIVE_SEARCH_DEFAULT="false"
 
 if [[ -f "$CONFIG_FILE" ]]; then
-  OUTPUT_DIR=$(python3 -c "import json,sys; d=json.load(open('$CONFIG_FILE')); print(d.get('output_dir','research'))")
-  DEFAULT_DEPTH=$(python3 -c "import json,sys; d=json.load(open('$CONFIG_FILE')); print(d.get('default_depth','standard'))")
-  LIVE_SEARCH_DEFAULT=$(python3 -c "import json,sys; d=json.load(open('$CONFIG_FILE')); print(str(d.get('live_search_default',False)).lower())")
+  OUTPUT_DIR=$(python3 -c "import json; d=json.load(open('$CONFIG_FILE')); print(d.get('output_dir','research'))")
+  DEFAULT_DEPTH=$(python3 -c "import json; d=json.load(open('$CONFIG_FILE')); print(d.get('default_depth','standard'))")
+  LIVE_SEARCH_DEFAULT=$(python3 -c "import json; d=json.load(open('$CONFIG_FILE')); print(str(d.get('live_search_default',False)).lower())")
 fi
 
 if [[ -f "$LOCAL_CONFIG_FILE" ]]; then
-  OUTPUT_DIR=$(python3 -c "import json; s=json.load(open('$LOCAL_CONFIG_FILE')); print(s.get('output_dir','$OUTPUT_DIR'))")
-  DEFAULT_DEPTH=$(python3 -c "import json; s=json.load(open('$LOCAL_CONFIG_FILE')); print(s.get('default_depth','$DEFAULT_DEPTH'))")
-  LIVE_SEARCH_DEFAULT=$(python3 -c "import json; s=json.load(open('$LOCAL_CONFIG_FILE')); print(str(s.get('live_search_default',$LIVE_SEARCH_DEFAULT)).lower())")
+  OUTPUT_DIR=$(python3 -c "import json; d=json.load(open('$LOCAL_CONFIG_FILE')); print(d.get('output_dir', '$OUTPUT_DIR'))")
+  DEFAULT_DEPTH=$(python3 -c "import json; d=json.load(open('$LOCAL_CONFIG_FILE')); print(d.get('default_depth', '$DEFAULT_DEPTH'))")
+  _live=$(python3 -c "import json; d=json.load(open('$LOCAL_CONFIG_FILE')); v=d.get('live_search_default'); print(str(v).lower() if v is not None else '$LIVE_SEARCH_DEFAULT')")
+  LIVE_SEARCH_DEFAULT="$_live"
 fi
 ```
 
@@ -43,10 +44,22 @@ fi
 
 ### Profession Companion Files
 
-Each companion file (`-persona.md`, `-blueprint.md`, `-checklists.md`) should:
-- Start with `# <Profession> — <Section Title>`
-- Include `> Generated: YYYY-MM-DD | Depth: standard|comprehensive | Live search: yes|no`
-- Be human-readable prose + lists, not raw JSON
+Each companion file should start with `# <Profession> — <Section Title>` and include the metadata line `> Generated: YYYY-MM-DD | Depth: standard|comprehensive | Live search: yes|no`. Use human-readable prose + lists, not raw JSON.
+
+**`<slug>-persona.md` sections:**
+1. `## The Archetype: <Archetype Name>` — mindset paragraph
+2. `## Character Traits` — bullet list of traits
+3. `## Daily Habits` — bullet list of concrete habits
+4. `## Mental Models` — bullet list with bold model name and description
+
+**`<slug>-blueprint.md` sections:**
+1. `## Career Phases` — one H3 per phase with description, goals list, and duration
+2. `## Key Inflection Points` — bullet list
+3. `## Common Failure Modes` — bullet list
+
+**`<slug>-checklists.md` sections:**
+1. `## Daily Excellence` — checkbox list (`- [ ]`) of habits
+2. One `## <Task Name>` section per entry in `common_tasks` — checkbox list of steps
 
 ### Research Report Companion
 

@@ -65,10 +65,19 @@ The profession profile is the central artifact of the `deep` plugin. All sub-ski
 
 ## Depth Modes
 
-| Mode | core_competencies | career_phases | persona.daily_habits | checklists.common_tasks |
-|---|---|---|---|---|
-| standard | 5-7 | 3-4 | 5-7 | 2-3 task types, 5-8 items each |
-| comprehensive | 8-12 | 5-6 | 8-12 | 4-6 task types, 8-12 items each |
+| Field | standard | comprehensive |
+|---|---|---|
+| `core_competencies` | 5-7 | 8-12 |
+| `knowledge_domains` | 5-10 | 10-15 |
+| `career_phases` | 3-4 | 5-6 |
+| `persona.traits` | 5-7 | 8-10 |
+| `persona.daily_habits` | 5-7 | 8-12 |
+| `persona.mental_models` | 4-6 | 6-8 |
+| `blueprint.phases` | 3-4 | 5-6 |
+| `blueprint.key_inflection_points` | 4-6 | 6-8 |
+| `blueprint.common_failure_modes` | 4-6 | 6-8 |
+| `checklists.daily_excellence` | 5-8 items | 8-12 items |
+| `checklists.common_tasks` | 2-3 task types, 5-8 items each | 4-6 task types, 8-12 items each |
 
 ## Slug Derivation
 
