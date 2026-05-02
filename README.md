@@ -22,3 +22,6 @@ Point Claude Code at the plugin's subdirectory:
 
 1. Create `plugins/<plugin-name>/` with `.claude-plugin/plugin.json` and components
 2. Add an entry to `.claude-plugin/marketplace.json`
+
+<!-- additional plugin entries -->
+- `docs-audit` — `plugins/docs-audit/` — Ralph-loop convergence audit of marketplace docs; flags drift / coverage / consistency issues and auto-fixes human-facing supporting docs.

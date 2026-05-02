@@ -232,3 +232,17 @@ runs in Claude Code, save `red.md` (no skill loaded) and `green.md`
 (skill body inlined), and amend the rationalization tables on observed
 folds. See `plans-workspace/discipline/README.md` for methodology and
 the current per-skill status.
+
+## Additional Skills
+
+| Command                              | Purpose                                                       |
+|--------------------------------------|---------------------------------------------------------------|
+| `/jira-workflow:jira-setup`          | Initialize or update jira-workflow configuration for a project |
+| `/jira-workflow:jira-cron`           | Schedule jira-workflow tasks on a recurring basis in-session  |
+| `/jira-workflow:jira-routine`        | Persistent cloud-based recurring Jira workflow agents         |
+## Agents
+
+The plugin ships two specialized subagents under `agents/`:
+
+- `jira-context-analyzer` — analyzes branch / commit / diff context to surface the most likely Jira issue association.
+- `jira-quality-checker` — evaluates a Jira issue against DoR / INVEST and reports gaps.
