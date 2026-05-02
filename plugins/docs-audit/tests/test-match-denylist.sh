@@ -78,6 +78,35 @@ else
 fi
 cd "$saved_pwd"
 
+echo "TEST: malformed extra_operational_paths — warns and falls back"
+tmp=$(mktemp -d); trap "rm -rf '$tmp'" EXIT
+saved_pwd="$PWD"
+cd "$tmp"
+
+# Case A: not-an-array value
+echo '{"extra_operational_paths":"oops-string-not-array"}' > .docs-audit.json
+err=$(bash "$MATCH" "secrets/foo.md" 2>&1 >/dev/null) && rc=0 || rc=$?
+if [[ "$rc" == "1" && "$err" == *"WARN"* ]]; then
+  echo "  PASS: malformed array type warns and exits 1 for non-base path"
+  PASS=$((PASS+1))
+else
+  echo "  FAIL: expected exit 1 + WARN; got rc=$rc err='$err'"
+  FAIL=$((FAIL+1))
+fi
+
+# Case B: malformed JSON
+echo '{not valid json' > .docs-audit.json
+err=$(bash "$MATCH" "secrets/foo.md" 2>&1 >/dev/null) && rc=0 || rc=$?
+if [[ "$rc" == "1" && "$err" == *"WARN"* ]]; then
+  echo "  PASS: malformed JSON warns and exits 1 for non-base path"
+  PASS=$((PASS+1))
+else
+  echo "  FAIL: expected exit 1 + WARN; got rc=$rc err='$err'"
+  FAIL=$((FAIL+1))
+fi
+
+cd "$saved_pwd"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]] || exit 1
