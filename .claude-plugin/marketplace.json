@@ -10,6 +10,12 @@
       "source": "./plugins/jira-workflow",
       "description": "Full Jira lifecycle management with Agile/Scrum best practices — issue discovery, quality gates, sprint management, and scrum master ceremonies.",
       "version": "0.1.3"
+    },
+    {
+      "name": "docs-audit",
+      "source": "./plugins/docs-audit",
+      "description": "Ralph-loop convergence audit of plugin marketplace docs — flags drift, coverage gaps, and consistency issues; auto-fixes human-facing supporting docs.",
+      "version": "0.1.0"
     }
   ]
 }
