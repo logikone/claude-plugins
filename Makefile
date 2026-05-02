@@ -16,7 +16,7 @@ MODEL ?= claude-opus-4-7
 MAX_ITERATIONS ?= 5
 
 .PHONY: help trigger-eval trigger-eval-list discipline-test discipline-test-list \
-        agent-test agent-test-list
+        agent-test agent-test-list docs-audit-test
 
 help:
 	@echo "Targets:"
@@ -31,6 +31,7 @@ help:
 	@echo "                                            templates for an operator to dispatch in Claude Code."
 	@echo "                                            e.g. make agent-test AGENT=jira-quality-checker"
 	@echo "  make agent-test-list                      List agents with contract test cases."
+	@echo "  make docs-audit-test                      Run docs-audit plugin unit + smoke tests."
 	@echo ""
 	@echo "Variables (trigger-eval only):"
 	@echo "  MODEL=$(MODEL)"
@@ -156,3 +157,6 @@ agent-test:
 	@echo ""
 	@echo "To dump the Agent prompt for a specific case:"
 	@echo "  bash $(AGENT_TESTS_DIR)/run-agent.sh prompt $(AGENT) <case-id>"
+
+docs-audit-test:
+	@bash plugins/docs-audit/tests/run-all.sh
