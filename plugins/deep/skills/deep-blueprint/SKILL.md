@@ -48,6 +48,8 @@ Conduct minimal research sufficient to build the blueprint:
 - What are the moments that separate good practitioners from great ones?
 - How do capable practitioners typically stall or plateau?
 
+`WebSearch` is a deferred tool — load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`) before the first call.
+
 If `--live` flag present, run 2 targeted WebSearch queries.
 
 ## Step 3 — Generate Blueprint

@@ -68,6 +68,8 @@ All of the above, plus:
 - Open questions: 4–6
 
 ### With --live
+`WebSearch` is a deferred tool — load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`) before the first call.
+
 Run 2–4 targeted WebSearch queries before synthesizing. Use searches to find:
 - Current state of the art (last 12–18 months)
 - Key practitioners, papers, or tools

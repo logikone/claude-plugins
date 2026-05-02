@@ -66,6 +66,8 @@ Conduct foundational research about this profession. This shared context informs
 5. **Career phases** following depth guidelines from the schema (3-4 for standard, 5-6 for comprehensive):
    - Each phase: `phase`, `years`, `focus`, `milestones` (concrete achievements)
 
+`WebSearch` is a deferred tool — load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`) before the first call.
+
 If `--live`: run 3-5 targeted WebSearch queries before synthesizing. Record sources in `sources[]`.
 
 ## Step 4 — Build and Write Base Profile

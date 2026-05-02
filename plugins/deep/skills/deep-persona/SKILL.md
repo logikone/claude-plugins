@@ -48,6 +48,8 @@ Conduct minimal profession research sufficient to build the persona:
 - What mindset and habits separate top practitioners?
 - What mental models are central to excellence in this field?
 
+`WebSearch` is a deferred tool — load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`) before the first call.
+
 If `--live` flag present, run 2 targeted WebSearch queries to enrich.
 
 ## Step 3 — Generate Persona

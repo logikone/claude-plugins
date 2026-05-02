@@ -49,6 +49,8 @@ For a full checklist run: research what daily excellence looks like and what com
 
 For `--task <task-name>`: research specifically what the best practitioners do in that task — preparation, execution, and review steps.
 
+`WebSearch` is a deferred tool — load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`) before the first call.
+
 If `--live` flag present, run 2 targeted WebSearch queries.
 
 ## Step 3 — Generate Checklists
