@@ -102,9 +102,7 @@ echo ""
 echo "context-monitor.sh:"
 
 PAYLOAD_SESS1='{"session_id":"sess-1","hook_event_name":"UserPromptSubmit","prompt":""}'
-PAYLOAD_SESS2='{"session_id":"sess-2","hook_event_name":"UserPromptSubmit","prompt":""}'
 SS_PAYLOAD_SESS1='{"session_id":"sess-1","hook_event_name":"SessionStart"}'
-SS_PAYLOAD_SESS2='{"session_id":"sess-2","hook_event_name":"SessionStart"}'
 
 scenario "context-monitor no-state-file: emits current state when no prior state exists"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -114,6 +112,8 @@ scenario "context-monitor no-state-file: emits current state when no prior state
   assert_exit 0
   assert_json_field '.hookSpecificOutput.hookEventName' "UserPromptSubmit"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-1234"
+  state_file="$proj/.git/jira-workflow/state-sess-1"
+  [ -f "$state_file" ] || fail "state file not written after first emission"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
 scenario "context-monitor no-change: silent exit when state unchanged since session-start"
