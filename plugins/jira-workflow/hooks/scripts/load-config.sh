@@ -59,4 +59,37 @@ jw_branch_excluded() {
   return 1
 }
 
+# Per-session state file paths.
+# Each session writes its own state file under <git-dir>/jira-workflow/ so
+# concurrent sessions in the same working tree do not stomp each other's
+# state-change detection. Git worktrees are already isolated because
+# `git rev-parse --git-dir` returns the linked worktree's gitdir.
+
+# Returns the state directory path. Does not create the directory; callers
+# that need to write must `mkdir -p` first.
+jw_state_dir() {
+  local base
+  base=$(git rev-parse --absolute-git-dir 2>/dev/null || echo "${TMPDIR:-/tmp}")
+  printf '%s/jira-workflow' "$base"
+}
+
+# Returns the per-session state file path. Accepts a session_id; falls back
+# to "pid-$$" when empty so a hook missing a session_id from its stdin
+# payload still functions (just without cross-session isolation).
+jw_state_file_path() {
+  local session_id="${1:-}"
+  [ -z "$session_id" ] && session_id="pid-$$"
+  printf '%s/state-%s' "$(jw_state_dir)" "$session_id"
+}
+
+# Removes state files older than $1 days (default 30) from the state dir.
+# No-op if the dir doesn't exist. Bounded by the file count in the dir.
+jw_cleanup_stale_state() {
+  local dir
+  dir=$(jw_state_dir)
+  local days="${1:-30}"
+  [ -d "$dir" ] || return 0
+  find "$dir" -maxdepth 1 -name 'state-*' -type f -mtime "+$days" -delete 2>/dev/null || true
+}
+
 _jw_load

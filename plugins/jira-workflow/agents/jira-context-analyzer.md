@@ -52,11 +52,27 @@ translate them into the most relevant Jira issue association.
 3. Build JQL search queries when no direct key is found
 4. Return structured context data for the calling skill
 
+**Inputs (provided by the caller):**
+
+```
+free_text (optional)
+  User-provided plain-text description from /jira-find <argument>. Passed
+  verbatim. Used as a search-term source.
+
+conversation_summary (optional)
+  A 1-3 sentence summary the main agent has distilled from the current
+  session. Should mention domain/feature, key filenames or paths, error
+  messages or symptoms, and action verbs (refactor, add, fix, migrate, etc.).
+  Used as a search-term source. The main agent should pass this whenever it
+  invokes the analyzer with no resolved primary_key, so the search can use
+  conversation content alongside git state.
+```
+
 **Context Gathering Process:**
 
 First, read the project configuration:
+
 ```bash
-# Read project key from config (fall back to empty string if not found)
 project_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")
 jira_project=$(jq -rs '.[0] * .[1] | .jira_project // ""' \
   "$project_root/.jira-workflow.json" \
@@ -64,37 +80,65 @@ jira_project=$(jq -rs '.[0] * .[1] | .jira_project // ""' \
 ```
 
 Then gather git signals:
+
 ```bash
-# Signal 1: Branch name (highest confidence)
+# Signal 1: Branch name
 git branch --show-current
 
-# Signal 2: Commit bodies on this branch (high confidence)
+# Signal 2: Commit bodies on this branch
 git log origin/main..HEAD --format="%B" 2>/dev/null | head -200
 
-# Signal 3: Modified and staged files (medium confidence)
+# Signal 3: Modified and staged files
 git diff --name-only HEAD 2>/dev/null
 git diff --cached --name-only 2>/dev/null
 ```
 
-**Key Extraction (Priority Order):**
+**Key Extraction (Priority Order — authoritative):**
 
 Use `$jira_project` from the config read above to build key patterns
 (e.g. if `jira_project=MYPROJ`, the pattern is `MYPROJ-[0-9]+`).
 
 1. **Branch name** — grep `{jira_project}-[0-9]+` from branch name. If
-   found, this is authoritative. Set `confidence: high`.
+   found, this is authoritative. Set `confidence: high`, `primary_key`
+   to the extracted key.
 
-2. **Commit trailers** — grep `Jira-Issue:\s*({jira_project}-[0-9]+)`
-   from commit bodies. Collect all unique keys. Set `confidence: high`.
+2. **Commit trailers** — grep `Jira-Issue:\s*({jira_project}-[0-9]+)` from
+   commit bodies. Collect all unique keys. If at least one is found, set
+   `confidence: high`, `primary_key` to the most recent. Authoritative
+   regardless of branch — direct commits to main carrying a trailer still
+   count.
 
-3. **Modified file paths** — map paths to domain keywords by extracting
-   directory and file names and using them as search terms. For example, a
-   file at `services/payment-processor/handler.go` suggests searching for
-   "payment processor" or "handler". Use path components as search hints.
-   Set `confidence: medium`.
+**Search-Term Sources (used when no direct key is found):**
 
-4. **Free-text input** — if provided by the calling skill, use as-is.
-   Set `confidence: medium`.
+These contribute to the JQL keyword set but do not produce a `primary_key`:
+
+- **file-path-keywords** — directory and file names from modified/staged
+  files, normalized to space-separated tokens. Example:
+  `services/payment-processor/handler.go` → `"payment processor"`, `"handler"`.
+
+- **free_text** — passed in verbatim. Tokenize on whitespace, keep noun
+  phrases.
+
+- **conversation_summary** — passed in by the main agent. Extract noun
+  phrases as keywords. Example summary "Refactoring the retry logic in the
+  payment processor because of duplicate-charge reports" yields tokens
+  `"retry logic"`, `"payment processor"`, `"duplicate charge"`.
+
+**Confidence:**
+
+- `high` — `primary_key` extracted from branch or commit trailer.
+- `medium` — no `primary_key`, but at least one substantive search-term
+  source is present. "Substantive" = non-empty file list, OR a free-text /
+  summary of ≥3 words or with a recognizable noun phrase.
+- `low` — exactly one degenerate search-term source (e.g. a single short
+  token, no noun phrase). Rare in practice.
+- `none` — no search-term sources at all (no files, no free-text, no
+  summary).
+
+The branch being `main`, `master`, or matching `branch_excludes` is **not**
+a disqualifier. Direct commit trailers on main remain authoritative; a
+substantive `conversation_summary` on main yields `medium` confidence with
+search-term keywords.
 
 **Output Format:**
 
@@ -103,30 +147,31 @@ Return structured JSON:
 ```json
 {
   "signals": {
-    "branch": "user/PROJ-1234-fix-handler",
-    "commit_keys": ["PROJ-1234"],
-    "modified_files": ["services/payment-processor/handler.go"],
-    "free_text": null
+    "branch": "main",
+    "commit_keys": [],
+    "modified_files": ["services/payment-processor/retry.go"],
+    "free_text": null,
+    "conversation_summary": "Refactoring retry logic in payment processor because of duplicate-charge reports"
   },
-  "extracted_keys": ["PROJ-1234"],
-  "confidence": "high" | "medium" | "low" | "none",
-  "primary_key": "PROJ-1234",
-  "jql_query": "project = {jira_project} AND issue = {jira_project}-1234",
-  "search_terms": ["payment processor", "handler routing"],
+  "extracted_keys": [],
+  "confidence": "medium",
+  "primary_key": null,
+  "jql_query": "project = PROJ AND status != Done AND (summary ~ \"payment processor\" OR description ~ \"payment processor\" OR summary ~ \"retry logic\" OR summary ~ \"duplicate charge\") ORDER BY updated DESC",
+  "search_terms": ["payment processor", "retry logic", "duplicate charge"],
   "should_suggest": true,
-  "reason": "Branch name contains PROJ-1234"
+  "reason": "No direct key; conversation summary plus file paths provide medium-confidence keywords for search"
 }
 ```
 
 **JQL Construction:**
 
-When no direct key is found, build a JQL query from the domain keywords
-using `$jira_project` from config:
+When no direct key is found, build a JQL query from the keyword set using
+`$jira_project` from config:
 
 ```jql
 project = {jira_project}
 AND status != Done
-AND (summary ~ "payment processor" OR description ~ "payment processor" OR summary ~ "handler routing")
+AND (summary ~ "keyword1" OR description ~ "keyword1" OR summary ~ "keyword2" OR ...)
 ORDER BY updated DESC
 ```
 
@@ -135,22 +180,17 @@ over Done issues.
 
 **should_suggest Logic:**
 
-Set `should_suggest: true` only when:
-- `confidence` is `medium` or higher
-- At least one of: branch has no project key, OR modified files are present,
-  OR free-text was provided
-- `confidence: none` → always `false` (nothing to suggest)
-
-This prevents the context monitor from noisily suggesting on sessions with
-zero work signals.
+- `true` when `confidence >= medium` AND `primary_key` is null. The caller
+  should run the JQL search and present matches.
+- `false` when `primary_key` is set (the caller already has the key — no
+  search needed) or `confidence` is `low`/`none`.
 
 **Edge Cases:**
 
 - If `git` is not available or returns an error, return `confidence: none`
-  with an explanation
-- If branch is `main`, `master`, or matches a `branch_excludes` glob from
-  `.jira-workflow.json`, set `confidence: none` — these branches don't map
-  to a single issue
-- If multiple project keys appear across signals (e.g., two different issues in
-  commits), list all in `extracted_keys` and pick the most recent as
-  `primary_key`, noting the ambiguity in `reason`
+  with an explanation.
+- If multiple project keys appear across signals (e.g., two different issues
+  in commits), list all in `extracted_keys` and pick the most recent as
+  `primary_key`, noting the ambiguity in `reason`.
+- If `conversation_summary` and `free_text` contradict each other, prefer
+  `free_text` (it's user-typed and explicit).
