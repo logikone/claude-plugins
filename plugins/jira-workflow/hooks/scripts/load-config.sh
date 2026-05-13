@@ -69,7 +69,7 @@ jw_branch_excluded() {
 # that need to write must `mkdir -p` first.
 jw_state_dir() {
   local base
-  base=$(git rev-parse --git-dir 2>/dev/null || echo "${TMPDIR:-/tmp}")
+  base=$(git rev-parse --absolute-git-dir 2>/dev/null || echo "${TMPDIR:-/tmp}")
   printf '%s/jira-workflow' "$base"
 }
 
