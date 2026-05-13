@@ -84,3 +84,24 @@ Use plain prose with markdown-style structure (`-` bullets, `**bold**`,
 correctly in Jira. This is the single source of truth — skills posting
 comments or descriptions (e.g. `jira-comment`, `jira-pr`, `jira-create`)
 should align with this rule.
+
+## Signal Hierarchy for Issue Association
+
+When deciding which Jira issue a session is associated with, signals are
+weighted in this order:
+
+1. **Branch key** — a project key embedded in the current branch name
+   (e.g. `feat/PROJ-1234-foo`). Authoritative when present.
+2. **Commit trailer keys** — `Jira-Issue: PROJ-XXXX` trailers on commits
+   on this branch. Authoritative when present. Counts regardless of branch
+   identity — direct commits to `main` carrying a trailer still associate.
+3. **File-path keywords + conversation summary** — when neither of the
+   above resolves a key, the analyzer builds a JQL search from path
+   tokens, any `free_text` the user typed, and a `conversation_summary`
+   the main agent distilled. Yields candidate issues to pick from, not a
+   single authoritative key.
+
+The `conversation_summary` is what the main model contributes when git
+signals alone cannot identify the work scope. It should be a 1–3 sentence
+distillation of what's been discussed: domain, files involved, errors,
+and action verbs.

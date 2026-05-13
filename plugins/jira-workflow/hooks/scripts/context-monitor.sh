@@ -51,8 +51,9 @@ Branch: ${branch:-none} | ${JIRA_PROJECT} ${jira_status}
 
 State changed since session start. If a ${JIRA_PROJECT} key is now detected and
 wasn't before, note it passively after addressing the user's request.
-If no key is detected and meaningful work appears in progress, apply the same
-judgment as the session-start prompt — offer to help only if it seems genuinely useful.
+If no key is detected and meaningful work appears in progress, /jira-find
+can take a short summary of recent conversation to suggest matching issues
+— pass that summary as the free-text argument.
 EOF
 )
 

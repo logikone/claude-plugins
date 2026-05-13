@@ -64,7 +64,19 @@ git diff --cached --name-only
 Map file paths to likely issue domains by extracting directory and file name
 components as search terms. Build a JQL query from those path keywords.
 
-### 4. Free-Text Argument (user-provided)
+### 4. Conversation Summary (when no direct key resolved)
+
+If the session has discussed work that isn't yet reflected in git — files
+mentioned but not modified, errors discussed, a feature being designed —
+distill the discussion into a 1–3 sentence summary mentioning domain,
+filenames, errors, and action verbs. Include the summary's noun phrases in
+the JQL keyword set alongside file-path keywords and free-text. This is the
+input the analyzer expects as `conversation_summary` when invoked.
+
+Skip this step if a project key was already resolved from branch or commit
+trailers — they are authoritative.
+
+### 5. Free-Text Argument (user-provided)
 
 If the user provided a plain-text argument, use it directly as the search
 term alongside the other context signals.

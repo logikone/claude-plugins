@@ -51,6 +51,9 @@ with these options:
   - Skip for now (write to \$TMPDIR/jira-skip-session)
   + Other / free-text (automatic — user types a description to search by)
 If a ${JIRA_PROJECT} key is already known, note it passively and do not ask again.
+When you offer /jira-find here, include a brief description of what's been
+discussed in this session so the search uses conversation content, not just
+git state.
 EOF
 )
 
