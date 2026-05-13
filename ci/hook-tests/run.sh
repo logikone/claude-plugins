@@ -101,20 +101,26 @@ scenario "session-start stale-state-file: overwrites pre-existing snapshot from 
 echo ""
 echo "context-monitor.sh:"
 
-scenario "context-monitor no-state-file: silent exit 0 when session-start hasn't run"
+PAYLOAD_SESS1='{"session_id":"sess-1","hook_event_name":"UserPromptSubmit","prompt":""}'
+PAYLOAD_SESS2='{"session_id":"sess-2","hook_event_name":"UserPromptSubmit","prompt":""}'
+SS_PAYLOAD_SESS1='{"session_id":"sess-1","hook_event_name":"SessionStart"}'
+SS_PAYLOAD_SESS2='{"session_id":"sess-2","hook_event_name":"SessionStart"}'
+
+scenario "context-monitor no-state-file: emits current state when no prior state exists"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
-  # Note: do NOT run session-start.sh
-  run_hook context-monitor.sh "$proj"
+  # Note: do NOT run session-start.sh — there is no prior state for this session_id
+  run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
   assert_exit 0
-  assert_empty_stdout
+  assert_json_field '.hookSpecificOutput.hookEventName' "UserPromptSubmit"
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-1234"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
 scenario "context-monitor no-change: silent exit when state unchanged since session-start"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
-  run_hook session-start.sh "$proj"  # seed state file
-  run_hook context-monitor.sh "$proj"
+  run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
+  run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
   assert_exit 0
   assert_empty_stdout
   [ "$TESTS_FAILED" -eq 0 ] && pass
@@ -122,9 +128,9 @@ scenario "context-monitor no-change: silent exit when state unchanged since sess
 scenario "context-monitor state-changed: emits additionalContext on branch switch"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
-  run_hook session-start.sh "$proj"
+  run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
   checkout_branch "$proj" "feat/PROJ-9999-bar"
-  run_hook context-monitor.sh "$proj"
+  run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
   assert_exit 0
   assert_json_field '.continue' "true"
   assert_json_field '.suppressOutput' "true"
@@ -136,12 +142,10 @@ scenario "context-monitor state-changed: emits additionalContext on branch switc
 scenario "context-monitor regression-960: never emits systemMessage (uses additionalContext)"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
-  run_hook session-start.sh "$proj"
+  run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
   checkout_branch "$proj" "feat/PROJ-9999-bar"
-  run_hook context-monitor.sh "$proj"
+  run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
   assert_exit 0
-  # The fix was: route updates through hookSpecificOutput.additionalContext,
-  # never via top-level systemMessage which produces visible UI noise.
   assert_stdout_not_contains '"systemMessage"'
   assert_stdout_contains '"additionalContext"'
   [ "$TESTS_FAILED" -eq 0 ] && pass
@@ -169,7 +173,7 @@ scenario "context-monitor regression-963a: source still wraps git log in timeout
 scenario "context-monitor regression-963b: functional — fast stub git completes well under budget"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
-  run_hook session-start.sh "$proj"
+  run_hook session-start.sh "$proj" '{"session_id":"sess-963","hook_event_name":"SessionStart"}'
   checkout_branch "$proj" "feat/PROJ-9999-bar"
   stub_dir=$(mktemp -d)
   TMP_DIRS+=("$stub_dir")
@@ -183,7 +187,7 @@ exec /usr/bin/env -u PATH PATH="/usr/local/bin:/usr/bin:/bin" git "$@"
 STUB
   chmod +x "$stub_dir/git"
   PATH_ORIG="$PATH"
-  TIME_THIS_HOOK=1 PATH="$stub_dir:$PATH" run_hook context-monitor.sh "$proj"
+  TIME_THIS_HOOK=1 PATH="$stub_dir:$PATH" run_hook context-monitor.sh "$proj" '{"session_id":"sess-963","hook_event_name":"UserPromptSubmit"}'
   PATH="$PATH_ORIG"
   # With sleep 0.1 inside `timeout 5`, the hook should comfortably finish
   # under 1.5s. If it takes longer, the timeout wrapper isn't engaged.
@@ -198,7 +202,7 @@ if [ "${SLOW:-0}" = "1" ]; then
   scenario "context-monitor regression-963c (SLOW): integration with 30s-stub git"
     proj=$(make_fake_project "$CONFIG_BASIC")
     checkout_branch "$proj" "feat/PROJ-1234-foo"
-    run_hook session-start.sh "$proj"
+    run_hook session-start.sh "$proj" '{"session_id":"sess-963","hook_event_name":"SessionStart"}'
     checkout_branch "$proj" "feat/PROJ-9999-bar"
     stub_dir=$(mktemp -d)
     TMP_DIRS+=("$stub_dir")
@@ -212,7 +216,7 @@ exec /usr/bin/env -u PATH PATH="/usr/local/bin:/usr/bin:/bin" git "$@"
 STUB
     chmod +x "$stub_dir/git"
     PATH_ORIG="$PATH"
-    TIME_THIS_HOOK=1 PATH="$stub_dir:$PATH" run_hook context-monitor.sh "$proj"
+    TIME_THIS_HOOK=1 PATH="$stub_dir:$PATH" run_hook context-monitor.sh "$proj" '{"session_id":"sess-963","hook_event_name":"UserPromptSubmit"}'
     PATH="$PATH_ORIG"
     if [ "${HOOK_WALL_MS:-0}" -gt 8000 ]; then
       fail "context-monitor hung past timeout: ${HOOK_WALL_MS}ms (expected ≤ 8000ms)"
@@ -223,12 +227,12 @@ fi
 scenario "context-monitor skip-flag: TMPDIR/jira-skip-session suppresses output"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
-  run_hook session-start.sh "$proj"
+  run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
   checkout_branch "$proj" "feat/PROJ-9999-bar"
   flag="${TMPDIR:-/tmp}/jira-skip-session"
   touch "$flag"
   TMP_DIRS+=("$flag")
-  run_hook context-monitor.sh "$proj"
+  run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
   rm -f "$flag"
   assert_exit 0
   assert_empty_stdout
@@ -237,8 +241,9 @@ scenario "context-monitor skip-flag: TMPDIR/jira-skip-session suppresses output"
 scenario "context-monitor excluded-branch: main exits 0 silently"
   proj=$(make_fake_project "$CONFIG_BASIC")
   # State file from session-start happens to exist (e.g. user moved to main mid-session)
-  echo "feat/PROJ-1234-foo|PROJ-1234|" > "$proj/.git/jira-ctx"
-  run_hook context-monitor.sh "$proj"
+  mkdir -p "$proj/.git/jira-workflow"
+  echo "feat/PROJ-1234-foo|PROJ-1234|" > "$proj/.git/jira-workflow/state-sess-excl"
+  run_hook context-monitor.sh "$proj" '{"session_id":"sess-excl","hook_event_name":"UserPromptSubmit"}'
   assert_exit 0
   assert_empty_stdout
   [ "$TESTS_FAILED" -eq 0 ] && pass
