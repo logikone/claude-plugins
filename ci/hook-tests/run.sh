@@ -99,6 +99,27 @@ scenario "session-start stale-state-file: overwrites pre-existing snapshot from 
   fi
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
+scenario "session-start cleanup: removes state files older than 30 days"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  state_dir="$proj/.git/jira-workflow"
+  mkdir -p "$state_dir"
+  old_file="$state_dir/state-old-session"
+  recent_file="$state_dir/state-recent-session"
+  echo "main||" > "$old_file"
+  echo "main||" > "$recent_file"
+  # Backdate the old file 60 days
+  touch -t "$(date -v -60d +%Y%m%d%H%M 2>/dev/null || date -d '-60 days' +%Y%m%d%H%M)" "$old_file"
+
+  run_hook session-start.sh "$proj" '{"session_id":"sess-cleanup","hook_event_name":"SessionStart"}'
+
+  if [ -f "$old_file" ]; then
+    fail "expected old state file $old_file to be removed by cleanup"
+  fi
+  if [ ! -f "$recent_file" ]; then
+    fail "recent state file $recent_file should NOT have been removed"
+  fi
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
 # ──────────────────────────────────────────────────────────────────────
 # context-monitor.sh
 # ──────────────────────────────────────────────────────────────────────
