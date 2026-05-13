@@ -63,6 +63,20 @@ scenario "session-start state-file: writes git state snapshot for context-monito
   fi
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
+scenario "session-start per-session: writes state to per-session path from stdin session_id"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/PROJ-1234-foo"
+  run_hook session-start.sh "$proj" '{"session_id":"sess-abc","hook_event_name":"SessionStart"}'
+  new_state_file="$proj/.git/jira-workflow/state-sess-abc"
+  old_state_file="$proj/.git/jira-ctx"
+  if [ ! -f "$new_state_file" ]; then
+    fail "expected per-session state file at $new_state_file (got: $(ls -la "$proj/.git/jira-workflow/" 2>/dev/null || echo dir-missing))"
+  fi
+  if [ -f "$old_state_file" ]; then
+    fail "old shared state file at $old_state_file should not exist after per-session change"
+  fi
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
 scenario "session-start stale-state-file: overwrites pre-existing snapshot from prior session"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
