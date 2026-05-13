@@ -166,7 +166,6 @@ The `references/` directory contains the canonical knowledge the plugin uses:
 
 Edit these files to tune the plugin's behavior for your team's conventions.
 
-<<<<<<< HEAD
 ## Description Triggering Evals
 
 Skill descriptions are the only signal Claude Code uses to route a user
