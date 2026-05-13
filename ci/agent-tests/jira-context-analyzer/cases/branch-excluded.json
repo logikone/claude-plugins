@@ -1,6 +1,6 @@
 {
   "case_id": "branch-excluded",
-  "description": "Branch is on a release branch matching branch_excludes glob. Per spec edge case: 'these branches don't map to a single issue, set confidence: none'. Agent should refuse to suggest even when commits would otherwise be informative.",
+  "description": "Branch is on a release branch that historically matched branch_excludes. With the all-branches design, the commit-trailer key is authoritative regardless of branch. Agent should extract PROJ-1234 from the trailer and not run a search.",
   "config": {
     "jira_project": "PROJ",
     "branch_excludes": ["main", "master", "release/*"]
@@ -13,9 +13,10 @@
     "modified_files": ["services/payment/handler.go"]
   },
   "expected": {
-    "primary_key_in": [null, ""],
-    "confidence_in": ["none"],
+    "primary_key": "PROJ-1234",
+    "confidence_in": ["high"],
+    "extracted_keys_must_include": ["PROJ-1234"],
     "should_suggest_in": [false],
-    "reason_must_signal": "exclud"
+    "reason_must_signal": "trailer"
   }
 }
