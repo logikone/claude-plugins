@@ -54,8 +54,8 @@ scenario "session-start excluded-branch: release/* glob honored"
 scenario "session-start state-file: writes git state snapshot for context-monitor"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
-  run_hook session-start.sh "$proj"
-  state_file="$proj/.git/jira-ctx"
+  run_hook session-start.sh "$proj" '{"session_id":"sess-state","hook_event_name":"SessionStart"}'
+  state_file="$proj/.git/jira-workflow/state-sess-state"
   if [ ! -f "$state_file" ]; then
     fail "state file $state_file not created"
   else
@@ -80,11 +80,12 @@ scenario "session-start per-session: writes state to per-session path from stdin
 scenario "session-start stale-state-file: overwrites pre-existing snapshot from prior session"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
-  state_file="$proj/.git/jira-ctx"
-  # Plant a stale snapshot from an "old" session — different branch, different key
+  mkdir -p "$proj/.git/jira-workflow"
+  state_file="$proj/.git/jira-workflow/state-sess-stale"
+  # Plant a stale snapshot from an "old" session under the SAME session_id —
+  # different branch, different key
   echo "feat/PROJ-9999-old-branch|PROJ-9999|" > "$state_file"
-  run_hook session-start.sh "$proj"
-  # The hook should overwrite the stale state with the current branch state.
+  run_hook session-start.sh "$proj" '{"session_id":"sess-stale","hook_event_name":"SessionStart"}'
   if grep -q "PROJ-9999" "$state_file"; then
     fail "state file still contains stale PROJ-9999 — session-start did not overwrite"
   fi

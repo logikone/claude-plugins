@@ -6,6 +6,10 @@ set -euo pipefail
 # shellcheck source=load-config.sh
 source "$(dirname "$0")/load-config.sh" || exit 0
 
+# Read session_id from JSON payload on stdin. Falls back silently if absent.
+payload=$(cat 2>/dev/null || echo '')
+session_id=$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null || true)
+
 branch=$(git branch --show-current 2>/dev/null || echo "")
 jw_branch_excluded "$branch" && exit 0
 
@@ -21,7 +25,10 @@ commit_keys=$(
   || echo ""
 )
 
-state_file="$(git rev-parse --git-dir 2>/dev/null || echo "${TMPDIR:-/tmp}")/jira-ctx"
+state_dir=$(jw_state_dir)
+mkdir -p "$state_dir"
+state_file=$(jw_state_file_path "$session_id")
+jw_cleanup_stale_state 30
 printf '%s|%s|%s\n' "$branch" "$issue_in_branch" "$commit_keys" > "$state_file"
 
 if [ -n "$issue_in_branch" ]; then
