@@ -35,20 +35,25 @@ scenario "session-start no-key: branch without project key still emits additiona
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "No PROJ key detected"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
-scenario "session-start excluded-branch: main exits 0 silently"
+scenario "session-start on-main: emits additionalContext (no longer excluded)"
   proj=$(make_fake_project "$CONFIG_BASIC")
   # main is the default branch
-  run_hook session-start.sh "$proj"
+  run_hook session-start.sh "$proj" '{"session_id":"sess-main","hook_event_name":"SessionStart"}'
   assert_exit 0
-  assert_empty_stdout
+  assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "Branch: main"
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "No PROJ key detected"
+  state_file="$proj/.git/jira-workflow/state-sess-main"
+  [ -f "$state_file" ] || fail "state file $state_file should be written on main"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
-scenario "session-start excluded-branch: release/* glob honored"
+scenario "session-start on-release-branch: emits additionalContext (no longer excluded)"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "release/2026-q2"
-  run_hook session-start.sh "$proj"
+  run_hook session-start.sh "$proj" '{"session_id":"sess-release","hook_event_name":"SessionStart"}'
   assert_exit 0
-  assert_empty_stdout
+  assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "release/2026-q2"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
 scenario "session-start state-file: writes git state snapshot for context-monitor"
@@ -136,6 +141,42 @@ scenario "context-monitor state-changed: emits additionalContext on branch switc
   assert_json_field '.suppressOutput' "true"
   assert_json_field '.hookSpecificOutput.hookEventName' "UserPromptSubmit"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-9999"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "context-monitor on-main-then-switch: emits when branch goes main → feat"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  # session-start runs on main (no longer excluded), seeds state with branch=main
+  run_hook session-start.sh "$proj" '{"session_id":"sess-mts","hook_event_name":"SessionStart"}'
+  # User then creates and switches to a feature branch mid-session
+  checkout_branch "$proj" "feat/PROJ-7777-mid-session"
+  run_hook context-monitor.sh "$proj" '{"session_id":"sess-mts","hook_event_name":"UserPromptSubmit","prompt":""}'
+  assert_exit 0
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-7777"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "context-monitor on-main: silent when nothing has changed since session-start"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  run_hook session-start.sh "$proj" '{"session_id":"sess-stillmain","hook_event_name":"SessionStart"}'
+  # No branch switch, no commits — state should not have changed
+  run_hook context-monitor.sh "$proj" '{"session_id":"sess-stillmain","hook_event_name":"UserPromptSubmit","prompt":""}'
+  assert_exit 0
+  assert_empty_stdout
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "context-monitor concurrent-sessions: two sessions maintain independent state"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  # Both sessions start on main
+  run_hook session-start.sh "$proj" '{"session_id":"sess-A","hook_event_name":"SessionStart"}'
+  run_hook session-start.sh "$proj" '{"session_id":"sess-B","hook_event_name":"SessionStart"}'
+  # Working tree switches to a feature branch
+  checkout_branch "$proj" "feat/PROJ-4242-shared"
+  # Both sessions independently observe the change on their next prompt
+  run_hook context-monitor.sh "$proj" '{"session_id":"sess-A","hook_event_name":"UserPromptSubmit","prompt":""}'
+  a_stdout="$HOOK_STDOUT"
+  run_hook context-monitor.sh "$proj" '{"session_id":"sess-B","hook_event_name":"UserPromptSubmit","prompt":""}'
+  b_stdout="$HOOK_STDOUT"
+  printf '%s' "$a_stdout" | grep -q "PROJ-4242" || fail "session A did not emit context for branch switch"
+  printf '%s' "$b_stdout" | grep -q "PROJ-4242" || fail "session B did not emit context for branch switch"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
 # REGRESSION: memory 960 — context-monitor must not use systemMessage
@@ -238,15 +279,6 @@ scenario "context-monitor skip-flag: TMPDIR/jira-skip-session suppresses output"
   assert_empty_stdout
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
-scenario "context-monitor excluded-branch: main exits 0 silently"
-  proj=$(make_fake_project "$CONFIG_BASIC")
-  # State file from session-start happens to exist (e.g. user moved to main mid-session)
-  mkdir -p "$proj/.git/jira-workflow"
-  echo "feat/PROJ-1234-foo|PROJ-1234|" > "$proj/.git/jira-workflow/state-sess-excl"
-  run_hook context-monitor.sh "$proj" '{"session_id":"sess-excl","hook_event_name":"UserPromptSubmit"}'
-  assert_exit 0
-  assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
 
 # ──────────────────────────────────────────────────────────────────────
 # branch-detector.sh

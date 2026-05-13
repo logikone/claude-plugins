@@ -17,7 +17,6 @@ mkdir -p "$state_dir"
 state_file=$(jw_state_file_path "$session_id")
 
 branch=$(git branch --show-current 2>/dev/null || echo "")
-jw_branch_excluded "$branch" && exit 0
 
 key_pattern="${JIRA_PROJECT}-[0-9]+"
 issue_in_branch=$(echo "$branch" | grep -oE "$key_pattern" | head -1 || echo "")
