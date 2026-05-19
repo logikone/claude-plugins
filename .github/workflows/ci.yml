@@ -30,3 +30,15 @@ jobs:
         env:
           STRICT_MODE: ${{ github.ref == 'refs/heads/main' || github.event_name == 'pull_request' }}
         run: bash ci/check-version-bumps.sh
+
+      - name: Run CI script self-tests
+        run: |
+          bash ci/test/lint-skills-test.sh
+          bash ci/test/validate-test.sh
+          bash ci/test/version-bump-test.sh
+
+      - name: Run docs-audit plugin tests
+        run: bash plugins/docs-audit/tests/run-all.sh
+
+      - name: Run deep plugin tests
+        run: bash plugins/deep/tests/validate.sh
