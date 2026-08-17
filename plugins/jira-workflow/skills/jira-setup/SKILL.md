@@ -36,6 +36,30 @@ Report findings to the user:
 If a file exists, read its current values with the Read tool. Use those values as
 pre-selected defaults in all pickers.
 
+### Legacy Config Migration
+
+If the shared config has `jira_project` (a single string) but no `jira_projects` (the
+new list field), it predates multi-project support. Offer to migrate:
+
+```
+Found a single-project config (jira_project: "[value]").
+Multi-project support needs jira_projects (a list) and default_project.
+
+[1] Migrate now — jira_projects: ["[value]"], default_project: "[value]"
+[2] Migrate and add more projects now
+[3] Skip (keep using the legacy field for now)
+```
+
+- **[1]:** set `jira_projects` to a single-entry list containing the old value, and
+  `default_project` to that same value. Drop `jira_project` when you write the file.
+- **[2]:** same as [1], then immediately run the `jira_projects` picker from Step 3 below
+  so the user can add more projects before moving on.
+- **[3]:** skip migration entirely. Do not write `jira_projects` or `default_project` —
+  leave `jira_project` as the only project field. Every later step in this skill must
+  still work against a `jira_project`-only file (treat it as an implicit single-entry
+  `jira_projects` list wherever this skill reads project config for its own logic, e.g.
+  the cache seed pass in Step 5).
+
 ## Step 2 — Choose Configuration Mode
 
 Present this picker:
@@ -58,14 +82,31 @@ Walk through each field in order. Show a short explanation, then the current val
 
 ---
 
-**`jira_project`** (required)
+**`jira_projects`** (required)
 
-> Your Jira project key — the uppercase prefix on all your issues (e.g. `MYPROJ`, `ACME`,
-> `PLAT`).
+> The Jira project keys this repo tracks — the uppercase prefix on each project's issues
+> (e.g. `WEB`, `API`, `MOBILE`). Most repos need just one; list more if this repo tracks
+> work across multiple Jira projects.
 >
-> Current value: `[value, or none if new]`
+> Current value: `[comma-separated list, or none if new]`
 
-Accept free-text input. Re-prompt if the user leaves this required field empty.
+Accept free-text input, comma-separated (e.g. `WEB, API`). Re-prompt if the user leaves
+this required field empty. Normalize to uppercase and strip whitespace around each entry.
+
+---
+
+**`default_project`** (required)
+
+> Which configured project to use when a skill needs one and none is given explicitly
+> (creating an issue, searching, grooming the backlog, sprint planning). Must be one of
+> the `jira_projects` you just set.
+>
+> Current value: `[value, or the first entry in jira_projects if new]`
+>
+> `[1] [project 1]  [2] [project 2]  ...` (one option per entry in `jira_projects`)
+
+If only one project is configured, skip this picker and set `default_project` to that
+project automatically — report this in the confirmation summary.
 
 ---
 
@@ -157,7 +198,8 @@ After all fields are collected, show a confirmation before writing:
 ```
 Ready to write .jira-workflow.json:
 
-  jira_project:    [value]
+  jira_projects:   [comma-separated list]
+  default_project: [value]
   agile_stance:    [value]
   points_scale:    [value]
   sprint_auto_add: [value]
@@ -174,7 +216,8 @@ Read the current file values (or use defaults). Show a table:
 ```
 Field            Current/Default    Description
 ──────────────────────────────────────────────────────────────────────
-jira_project     [value]            Jira project key (required)
+jira_projects    [value]            Jira project keys this repo tracks (required)
+default_project  [value]            Default project when none is given (required)
 agile_stance     pragmatic          Quality gate behavior
 points_scale     tshirt             Story point scale
 sprint_auto_add  false              Auto-add to sprint on jira-start
@@ -313,61 +356,75 @@ Found an existing .jira-workflow.cache.json with cached data.
 If [1]: skip the rest of this step. If [2]: overwrite with the `{}` scaffold, then
 continue below.
 
-### Seed transitions (best-effort)
+### Discover the Atlassian cloud ID (once)
+
+If `cloud_id` isn't already cached, call
+`mcp__claude_ai_Atlassian__getAccessibleAtlassianResources` and cache the returned site's
+`id` as `cloud_id` at the top level of `.jira-workflow.cache.json`. If more than one site
+is returned, ask the user which one this repo's Jira projects live on before caching —
+this plugin assumes one Atlassian cloud instance per repo config.
+
+### Seed transitions and fields, per configured project (best-effort)
 
 This only seeds statuses that already have at least one existing issue. Anything else
 fills in lazily later, the first time a skill hits a cache miss — that self-heal logic
-lives in the other skills, not here.
+lives in the other skills, not here. Repeat this whole subsection for every project in
+`jira_projects` (or the single implicit project if the config wasn't migrated).
 
-1. Find the distinct issue types in `jira_project`: call
+For each `{project}` in `jira_projects`:
+
+1. Find the distinct issue types in `{project}`: call
    `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
-   `project = {jira_project} ORDER BY issuetype` and read the `issuetype` field off the
+   `project = {project} ORDER BY issuetype` and read the `issuetype` field off the
    returned issues.
 2. For each issue type, sample issues across distinct statuses: call
    `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
-   `project = {jira_project} AND issuetype = "{type}" ORDER BY status`. One issue per
+   `project = {project} AND issuetype = "{type}" ORDER BY status`. One issue per
    distinct status is enough — skip statuses you already have a sample for.
 3. For each sampled issue, call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
-   Merge the result into `transitions.{issueType}.{fromStatus}`, mapping each returned
-   transition's target status name to its transition ID.
+   Merge the result into `transitions.{project}.{issueType}.{fromStatus}`, mapping each
+   returned transition's target status name to its transition ID.
+4. For each issue type found in step 1, discover the story-points field:
+   1. Call `mcp__claude_ai_Atlassian__getJiraIssueTypeMetaWithFields`.
+   2. Scan the field list for name matches (case-insensitive): "Story Points", "Story
+      point estimate", "T-Shirt Size", "Size", "Estimate".
+   3. If exactly one field matches, cache it under
+      `story_points_field.{project}.{issueType}`:
+      - Numeric schema field → `{ "field_id": ..., "field_name": ..., "type": "number" }`.
+      - Select-list schema field → `{ "field_id": ..., "field_name": ..., "type":
+        "option", "values": [...] }`. Build `values` from the field's `allowedValues`,
+        one entry per option: `{ "id": "<option id>", "value": "<option label>" }`.
+        Cache the option IDs, not just the labels — writing the field later requires
+        the ID.
+   4. If more than one field matches, or none do, do not guess. Show the candidates as
+      a picker:
 
-### Discover the story-points field
+      ```
+      Multiple possible story-points fields found for {project}/{issueType}:
 
-For each issue type found above:
+      [1] Story Points (customfield_10016)
+      [2] Story point estimate (customfield_10024)
+      [3] Enter a field ID manually
+      [4] Skip this issue type
+      ```
 
-1. Call `mcp__claude_ai_Atlassian__getJiraIssueTypeMetaWithFields`.
-2. Scan the field list for name matches (case-insensitive): "Story Points", "Story
-   point estimate", "T-Shirt Size", "Size", "Estimate".
-3. If exactly one field matches, cache it under `story_points_field.{issueType}`:
-   - Numeric schema field → `{ "field_id": ..., "field_name": ..., "type": "number" }`.
-   - Select-list schema field → `{ "field_id": ..., "field_name": ..., "type": "option",
-     "values": [...] }`. Build `values` from the field's `allowedValues`, one entry per
-     option: `{ "id": "<option id>", "value": "<option label>" }`. Cache the option IDs,
-     not just the labels — writing the field later requires the ID.
-4. If more than one field matches, or none do, do not guess. Show the candidates as a
-   picker:
-
-   ```
-   Multiple possible story-points fields found for {issueType}:
-
-   [1] Story Points (customfield_10016)
-   [2] Story point estimate (customfield_10024)
-   [3] Enter a field ID manually
-   [4] Skip this issue type
-   ```
-
-   Cache whichever the user picks. If the user types a field ID manually, ask them
-   whether it is numeric or a select list and cache it accordingly.
+      Cache whichever the user picks. If the user types a field ID manually, ask them
+      whether it is numeric or a select list and cache it accordingly.
 
 ### Write and report
 
 Write the merged result to `.jira-workflow.cache.json` with `cached_at` set to the
-current ISO timestamp. Report:
+current ISO timestamp. Report per project:
 
 ```
-Seeded transitions for N status(es) across M issue type(s). Story-points field cached
-for M issue type(s):
-  {issueType}: {field_name} ({field_id})
+Cloud ID cached: {cloud_id}
+
+WEB: seeded transitions for N status(es) across M issue type(s). Story-points field
+  cached for M issue type(s):
+    {issueType}: {field_name} ({field_id})
+API: seeded transitions for N status(es) across M issue type(s). Story-points field
+  cached for M issue type(s):
+    {issueType}: {field_name} ({field_id})
 ```
 
 ## Step 6 — Gitignore Check
