@@ -1,9 +1,10 @@
 # Project Conventions
 
-All project-specific values (project key, branch prefix, etc.) come from
+All project-specific values (project keys, branch prefix, etc.) come from
 `.jira-workflow.json` at the repo root. `.jira-workflow.local.json` can
-override them. Substitute `{jira_project}` and `{user_prefix}` below from
-those config files.
+override them. Substitute `{jira_project}` and `{user_prefix}` below with one of the
+configured `jira_projects` (or `default_project` when a skill doesn't take one
+explicitly) and your `user_prefix`.
 
 | File                        | Purpose                                                | Committed?      |
 | --------------------------- | ------------------------------------------------------ | --------------- |

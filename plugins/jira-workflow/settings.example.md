@@ -20,7 +20,9 @@ individual developer preferences.
 ## Quick Start
 
 1. Copy `jira-workflow.example.json` to your project root as `.jira-workflow.json`.
-2. Set `jira_project` to your Jira project key (e.g. `"MYPROJ"`).
+2. Set `jira_projects` to your Jira project key(s) (e.g. `["MYPROJ"]`) and
+   `default_project` to which one to use when a skill needs a project and none is
+   given (e.g. `"MYPROJ"`).
 3. Optionally copy `jira-workflow.local.example.json` as
    `.jira-workflow.local.json` and set your `user_prefix`.
 
@@ -28,9 +30,15 @@ individual developer preferences.
 
 ## Shared Config (`.jira-workflow.json`)
 
+Existing single-project configs (`jira_project` instead of `jira_projects`/`default_project`)
+keep working unmigrated — every skill and hook falls back to treating `jira_project` as a
+single-entry project list. Run `/jira-workflow:jira-setup` to migrate to the new fields
+when ready.
+
 ```json
 {
-  "jira_project": "MYPROJ",
+  "jira_projects": ["MYPROJ"],
+  "default_project": "MYPROJ",
   "agile_stance": "pragmatic",
   "points_scale": "tshirt",
   "sprint_auto_add": false,
@@ -47,14 +55,15 @@ individual developer preferences.
 
 ### Options
 
-| Key               | Required | Default             | Description                                                          |
-| ----------------- | -------- | ------------------- | -------------------------------------------------------------------- |
-| `jira_project`    | Yes      | —                   | Jira project key (e.g. `MYPROJ`, `ACME`)                             |
-| `agile_stance`    | No       | `pragmatic`         | Quality gate behavior (see below)                                    |
-| `points_scale`    | No       | `tshirt`            | Story point scale (`tshirt`, `fibonacci`, `linear`, `none`)          |
-| `sprint_auto_add` | No       | `false`             | Silently add issues to active sprint on `jira-start`                 |
-| `branch_excludes` | No       | `["main","master"]` | Branch names/globs that skip all hook checks                         |
-| `github_repo`     | No       | —                   | GitHub repository URL; used by `jira-routine` for remote git context |
+| Key               | Required | Default             | Description                                                               |
+| ----------------- | -------- | ------------------- | ------------------------------------------------------------------------- |
+| `jira_projects`   | Yes      | —                   | Jira project key(s) this repo tracks (e.g. `["MYPROJ"]`, `["WEB","API"]`) |
+| `default_project` | Yes      | —                   | Which configured project to use when a skill needs one and none is given  |
+| `agile_stance`    | No       | `pragmatic`         | Quality gate behavior (see below)                                         |
+| `points_scale`    | No       | `tshirt`            | Story point scale (`tshirt`, `fibonacci`, `linear`, `none`)               |
+| `sprint_auto_add` | No       | `false`             | Silently add issues to active sprint on `jira-start`                      |
+| `branch_excludes` | No       | `["main","master"]` | Branch names/globs that skip all hook checks                              |
+| `github_repo`     | No       | —                   | GitHub repository URL; used by `jira-routine` for remote git context      |
 
 ### `branch_excludes`
 
@@ -121,16 +130,26 @@ time.
 
 ```json
 {
+  "cloud_id": "abc123-...",
   "transitions": {
-    "Story": { "In Progress": { "Done": "31" } }
+    "MYPROJ": {
+      "Story": { "In Progress": { "Done": "31" } }
+    }
   },
   "story_points_field": {
-    "Story": { "field_id": "customfield_10016", "field_name": "Story Points", "type": "number" }
+    "MYPROJ": {
+      "Story": { "field_id": "customfield_10016", "field_name": "Story Points", "type": "number" }
+    }
   },
   "cached_at": "2026-08-17T00:00:00Z"
 }
 ```
 
-- `transitions` — issue type → current status → target status → transition ID.
-- `story_points_field` — issue type → the custom field used for story points, plus its
-  type (`number` or `option`) and, for `option` fields, the Jira option IDs.
+- `cloud_id` — the Atlassian site ID, discovered once via
+  `getAccessibleAtlassianResources`. Every MCP Atlassian call needs it.
+- `transitions` — project → issue type → current status → target status → transition
+  ID. Re-keyed by project because Jira scopes workflows per project, not just per
+  issue type.
+- `story_points_field` — project → issue type → the custom field used for story
+  points, plus its type (`number` or `option`) and, for `option` fields, the Jira
+  option IDs. Also project-scoped for the same reason.
