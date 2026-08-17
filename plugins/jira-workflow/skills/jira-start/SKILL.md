@@ -53,8 +53,8 @@ Read the agile stance from `.jira-workflow.json` (merged with
 
 ### Step 3 — Check the Sprint
 
-The issue key's prefix is its project (e.g. `API-42` → project `API`). Query the
-active sprint via:
+Derive the project from the issue key's prefix (e.g. `API-42` → project `API`).
+Query the active sprint:
 ```
 GET /rest/agile/1.0/board?projectKeyOrId={project}
 ```

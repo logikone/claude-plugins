@@ -79,12 +79,14 @@ DEFAULT_PROJECT=$(echo "$MERGED" | jq -r '.default_project // .jira_project // (
 GITHUB_REPO=$(echo "$MERGED" | jq -r '.github_repo // empty')
 ```
 
-- Resolve the target project: if a project key was given as an argument, use it —
-  reject with an error if it isn't in `jira_projects`. Otherwise use `default_project`.
-  If the resolved `default_project` isn't in `jira_projects`, reject the same way.
-  If neither `jira_projects`/`default_project` nor the legacy `jira_project` is set,
-  fail with: "Set `jira_projects` and `default_project` in `.jira-workflow.json`
-  before creating a routine."
+- Resolve the target project:
+  - If a project key argument was given, use it. Reject it with an error if it isn't
+    in `jira_projects`.
+  - Otherwise use `default_project`. If `default_project` isn't in `jira_projects`,
+    reject the same way.
+  - If none of `jira_projects`, `default_project`, or the legacy `jira_project` is
+    set, fail with: "Set `jira_projects` and `default_project` in
+    `.jira-workflow.json` before creating a routine."
 - `github_repo`: optional. If absent and the skill needs git context (commit
   history, branch names), ask the user:
   "What is your GitHub repo URL? (e.g. `https://github.com/org/repo`)

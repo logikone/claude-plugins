@@ -38,10 +38,10 @@ or should those be closed first?"
 
 ### Step 2 — Fetch Backlog
 
-Resolve the target project: use a project key argument if one was given (reject if it
-isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
-(merged with `.jira-workflow.local.json` if present). If the resolved `default_project`
-isn't in `jira_projects`, reject the same way.
+Resolve the target project. If the user gave a project key argument, use it. Reject it
+if it isn't in `jira_projects`. Otherwise use `default_project` from
+`.jira-workflow.json` (merged with `.jira-workflow.local.json` if present). If
+`default_project` isn't in `jira_projects`, reject the same way.
 ```jql
 project = {project}
 AND status = Backlog
@@ -52,14 +52,14 @@ ORDER BY priority DESC, updated DESC
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
-**Resolving story points:** read `.jira-workflow.cache.json` (project
-root), if it exists, and look up `story_points_field[<project>][<issue type>]` per
+**Resolving story points:** if `.jira-workflow.cache.json` (project root)
+exists, look up `story_points_field[<project>][<issue type>]` for each
 issue's type — a sprint can mix issue types with different fields. On a
-cache hit, read `field_id` directly (map the id/value in `values` back to
-the T-shirt label if `type: "option"`). On a cache miss, fall back to
-checking `customfield_10016`, `customfield_10028`, or `story_points`.
-This skill is read-only — it does not write newly-discovered fields back
-to the cache; that self-heal happens in jira-quality or jira-create.
+cache hit, read `field_id` directly. Map the id/value in `values` back to
+the T-shirt label if `type: "option"`. On a cache miss, fall back to
+`customfield_10016`, `customfield_10028`, or `story_points`. This skill is
+read-only. It does not write newly-discovered fields back to the cache —
+that self-heal happens in jira-quality or jira-create.
 
 ### Step 3 — Filter by DoR
 
