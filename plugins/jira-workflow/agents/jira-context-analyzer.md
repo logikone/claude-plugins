@@ -74,9 +74,12 @@ First, read the project configuration:
 
 ```bash
 project_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")
-jira_project=$(jq -rs '.[0] * .[1] | .jira_project // ""' \
-  "$project_root/.jira-workflow.json" \
-  "${project_root}/.jira-workflow.local.json" 2>/dev/null || echo "")
+jira_projects=$(jq -rs '
+  .[0] * .[1] |
+  if (.jira_projects | type == "array" and length > 0) then .jira_projects | join("|")
+  elif (.jira_project | type == "string" and length > 0) then .jira_project
+  else "" end
+' "$project_root/.jira-workflow.json" "${project_root}/.jira-workflow.local.json" 2>/dev/null || echo "")
 ```
 
 Then gather git signals:
@@ -95,14 +98,15 @@ git diff --cached --name-only 2>/dev/null
 
 **Key Extraction (Priority Order — authoritative):**
 
-Use `$jira_project` from the config read above to build key patterns
-(e.g. if `jira_project=MYPROJ`, the pattern is `MYPROJ-[0-9]+`).
+Use `$jira_projects` from the config read above to build the key pattern — an
+alternation of every configured project (e.g. if `jira_projects=WEB|API`, the pattern
+is `(WEB|API)-[0-9]+`).
 
-1. **Branch name** — grep `{jira_project}-[0-9]+` from the branch name. If
+1. **Branch name** — grep `({jira_projects})-[0-9]+` from the branch name. If
    found, this is authoritative. Set `confidence: high` and `primary_key`
    to the extracted key.
 
-2. **Commit trailers** — grep `Jira-Issue:\s*({jira_project}-[0-9]+)` from
+2. **Commit trailers** — grep `Jira-Issue:\s*(({jira_projects})-[0-9]+)` from
    commit bodies. Collect all unique keys. If at least one is found, set
    `confidence: high` and `primary_key` to the most recent. Authoritative
    regardless of branch — direct commits to main carrying a trailer still
@@ -163,11 +167,11 @@ Return structured JSON:
 
 **JQL Construction:**
 
-When no direct key is found, build a JQL query from the keyword set using
-`$jira_project` from config:
+When no direct key is found, build a JQL query from the keyword set. If exactly one
+project is configured, use it. If multiple are configured, search across all of them:
 
 ```jql
-project = {jira_project}
+project in ({jira_projects_comma_separated})
 AND status != Done
 AND (summary ~ "keyword1" OR description ~ "keyword1" OR summary ~ "keyword2" OR ...)
 ORDER BY updated DESC
