@@ -54,11 +54,11 @@ Multi-project support needs jira_projects (a list) and default_project.
   `default_project` to that same value. Drop `jira_project` when you write the file.
 - **[2]:** same as [1], then immediately run the `jira_projects` picker from Step 3 below
   so the user can add more projects before moving on.
-- **[3]:** skip migration entirely. Do not write `jira_projects` or `default_project` —
-  leave `jira_project` as the only project field. Every later step in this skill must
-  still work against a `jira_project`-only file (treat it as an implicit single-entry
-  `jira_projects` list wherever this skill reads project config for its own logic, e.g.
-  the cache seed pass in Step 5).
+- **[3]:** skip migration. Do not write `jira_projects` or `default_project`. Leave
+  `jira_project` as the only project field. Every later step in this skill must still
+  work with a `jira_project`-only file. Treat it as an implicit single-entry
+  `jira_projects` list wherever this skill reads project config for its own logic (for
+  example, the cache seed pass in Step 5).
 
 ## Step 2 — Choose Configuration Mode
 
@@ -197,9 +197,9 @@ Accept free-text input (URL) or empty to skip.
 ---
 
 After all fields are collected, show a confirmation before writing. If the user chose
-[3] Skip in Legacy Config Migration above, show `jira_project` (its existing value,
-unchanged) in place of the `jira_projects`/`default_project` rows below — nothing about
-the project field changes for that user:
+[3] Skip in Legacy Config Migration, show `jira_project` (its existing value, unchanged)
+instead of the `jira_projects`/`default_project` rows below. Nothing about the project
+field changes for that user:
 
 ```
 Ready to write .jira-workflow.json:
@@ -218,9 +218,9 @@ Ready to write .jira-workflow.json:
 ### Table Mode
 
 Read the current file values (or use defaults). Show a table. If the user chose [3]
-Skip in Legacy Config Migration above, show a single `jira_project` row (its existing
-value, unchanged) in place of the `jira_projects`/`default_project` rows below —
-nothing about the project field changes for that user:
+Skip in Legacy Config Migration, show a single `jira_project` row (its existing value,
+unchanged) instead of the `jira_projects`/`default_project` rows below. Nothing about
+the project field changes for that user:
 
 ```
 Field            Current/Default    Description
@@ -338,7 +338,7 @@ Write `.jira-workflow.local.json` with the Write tool. Report what was set.
 
 Populate `.jira-workflow.cache.json` (local, gitignored) so other skills can look up
 transition IDs and the story-points field without repeated live Jira calls. Every skill
-that reads this cache self-heals a cache miss on its own — this step only seeds what it
+that reads this cache self-heals a cache miss on its own. This step only seeds what it
 can find up front.
 
 ### Ensure the file exists
@@ -362,25 +362,26 @@ Found an existing .jira-workflow.cache.json with cached data.
 [1] Keep existing cache   [2] Clear and reseed
 ```
 
-If [1]: skip the transitions/story-points seed pass below, but still run cloud ID
-discovery next if `cloud_id` isn't already cached. If [2]: overwrite with the `{}`
-scaffold, then continue below (this also clears `cloud_id`, so cloud ID discovery
-below will re-fetch it).
+If [1]: skip the transitions/story-points seed pass below. Still run cloud ID
+discovery next, if `cloud_id` isn't already cached.
+
+If [2]: overwrite the file with the `{}` scaffold, then continue below. This also
+clears `cloud_id`, so cloud ID discovery below re-fetches it.
 
 ### Discover the Atlassian cloud ID (once)
 
 If `cloud_id` isn't already cached, call
-`mcp__claude_ai_Atlassian__getAccessibleAtlassianResources` and cache the returned site's
-`id` as `cloud_id` at the top level of `.jira-workflow.cache.json`. If more than one site
-is returned, ask the user which one this repo's Jira projects live on before caching —
-this plugin assumes one Atlassian cloud instance per repo config.
+`mcp__claude_ai_Atlassian__getAccessibleAtlassianResources`. Cache the returned site's
+`id` as `cloud_id`, at the top level of `.jira-workflow.cache.json`. If the call returns
+more than one site, ask the user which one this repo's Jira projects live on before
+caching. This plugin assumes one Atlassian cloud instance per repo config.
 
 ### Seed transitions and fields, per configured project (best-effort)
 
 This only seeds statuses that already have at least one existing issue. Anything else
-fills in lazily later, the first time a skill hits a cache miss — that self-heal logic
-lives in the other skills, not here. Repeat this whole subsection for every project in
-`jira_projects` (or the single implicit project if the config wasn't migrated).
+fills in later, the first time a skill hits a cache miss. That self-heal logic lives in
+the other skills, not here. Repeat this whole subsection for every project in
+`jira_projects` (or the single implicit project, if the config wasn't migrated).
 
 For each `{project}` in `jira_projects`:
 
@@ -405,7 +406,7 @@ For each `{project}` in `jira_projects`:
       - Select-list schema field → `{ "field_id": ..., "field_name": ..., "type":
         "option", "values": [...] }`. Build `values` from the field's `allowedValues`,
         one entry per option: `{ "id": "<option id>", "value": "<option label>" }`.
-        Cache the option IDs, not just the labels — writing the field later requires
+        Cache the option IDs, not just the labels. Writing the field later requires
         the ID.
    4. If more than one field matches, or none do, do not guess. Show the candidates as
       a picker:
