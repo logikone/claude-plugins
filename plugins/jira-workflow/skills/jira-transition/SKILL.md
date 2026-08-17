@@ -28,16 +28,16 @@ as a picker.
 
 ### Step 1 — Get Available Transitions
 
-If a target state was given, look up the transition ID first in
-`.jira-workflow.cache.json`:
-`transitions[<issue type>][<current status>][<target status>]`.
+The issue key's prefix is its project (e.g. `API-42` → project `API`). If a target
+state was given, look up the transition ID first in `.jira-workflow.cache.json`:
+`transitions[<project>][<issue type>][<current status>][<target status>]`.
 
 - **Cache hit:** use the cached transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Cache miss** (file missing, or the issue type, status, or target isn't
+- **Cache miss** (file missing, or the project, issue type, status, or target isn't
   cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
   Find the matching transition (case-insensitive). If there is no match,
-  show the picker. Write the newly-discovered issueType/fromStatus →
+  show the picker. Write the newly-discovered project/issueType/fromStatus →
   toStatus:id mapping into `.jira-workflow.cache.json` (merge into
   existing content, don't clobber other cached entries; create the file
   if it doesn't exist) and update `cached_at`.
@@ -46,7 +46,7 @@ If no target state was given, call
 `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` directly — a cache
 lookup can't help when the target is unknown. Show the current status and
 available next states as the picker. Write every transition learned
-(the full issueType/fromStatus → toStatus:id set) into
+(the full project/issueType/fromStatus → toStatus:id set) into
 `.jira-workflow.cache.json` the same way, so a later targeted call for
 this combo hits the cache.
 

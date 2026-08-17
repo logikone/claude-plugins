@@ -40,15 +40,16 @@ writes.
 
 ### Step 2 — Transition to In Review
 
-Look up the transition ID first in `.jira-workflow.cache.json`:
-`transitions[<issue type>][<current status>]["In Review"]`.
+The issue key's prefix is its project (e.g. `API-42` → project `API`). Look up the
+transition ID first in `.jira-workflow.cache.json`:
+`transitions[<project>][<issue type>][<current status>]["In Review"]`.
 
 - **Cache hit:** use the cached transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Cache miss** (file missing, or the issue type, status, or target isn't
+- **Cache miss** (file missing, or the project, issue type, status, or target isn't
   cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
   list valid transitions. Select the transition matching "In Review".
-  Write the newly-discovered issueType/fromStatus/toStatus → transition ID
+  Write the newly-discovered project/issueType/fromStatus/toStatus → transition ID
   mapping into `.jira-workflow.cache.json` (merge into existing content,
   don't clobber other cached entries; create the file if it doesn't exist)
   and update `cached_at`.

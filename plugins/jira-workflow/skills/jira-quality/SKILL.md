@@ -32,8 +32,9 @@ If no issue key is given, extract it from the current branch name.
 
 Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
 - `summary`, `description`, `assignee`, `status`
-- Story points: resolve the field via `.jira-workflow.cache.json` (project
-  root). Look up `story_points_field[<issue type>]`.
+- Story points: the issue key's prefix is its project (e.g. `API-42` → project
+  `API`). Resolve the field via `.jira-workflow.cache.json` (project root). Look up
+  `story_points_field[<project>][<issue type>]`.
   - **Cache hit:** read the value at `field_id` directly. If
     `type: "option"`, match the returned id/value against `values` to get
     the T-shirt label.
@@ -41,7 +42,7 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
     `customfield_10028`, and `story_points` (field name varies by Jira
     setup — check all three). Once one succeeds, write
     `{field_id, field_name, type, values}` into
-    `.jira-workflow.cache.json` under `story_points_field[<issue type>]`
+    `.jira-workflow.cache.json` under `story_points_field[<project>][<issue type>]`
     (read-modify-write merge, update `cached_at`) so future checks skip
     the guess.
 - Epic link: `customfield_10014`, `customfield_10008`, or `parent`
