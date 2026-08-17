@@ -6,7 +6,7 @@ description: >
   "create a story for X", "I need a Jira issue for this work", or
   "write up a ticket".
 version: 0.1.0
-argument-hint: "[description] [--type Story|Bug|Task] [--epic PROJ-KEY]"
+argument-hint: "[project-key] [description] [--type Story|Bug|Task] [--epic PROJ-KEY]"
 allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
@@ -57,7 +57,7 @@ Apply the correct template from
 **Story draft example:**
 ```
 Type: Story
-Project: {jira_project}
+Project: {project}
 Summary: Fix payment processor routing for incoming events
 
 Description:
@@ -108,7 +108,8 @@ If "Edit description first", accept free-text input and update the draft.
 ### Step 5 — Resolve the Story Points Field
 
 Read `.jira-workflow.cache.json` at the project root, if it exists. Look up
-`story_points_field[<issue type>]` for the issue type chosen in Step 1.
+`story_points_field[<project>][<issue type>]` for the project resolved in Step 6 and
+the issue type chosen in Step 1.
 
 **Cache hit:** use `field_id` to write story points later in Step 6.
 - `type: "number"`: write the Fibonacci value directly.
@@ -120,17 +121,18 @@ Read `.jira-workflow.cache.json` at the project root, if it exists. Look up
 `getJiraIssueTypeMetaWithFields` if available). Once you find the field
 that succeeds, write `{field_id, field_name, type, values}` (omit `values`
 for a `number` field) into `.jira-workflow.cache.json` under
-`story_points_field[<issue type>]`. Read-modify-write: merge with any
+`story_points_field[<project>][<issue type>]`. Read-modify-write: merge with any
 existing content, don't clobber other issue types or keys already cached,
 and update `cached_at`. This makes the guess a one-time cost per issue
 type per project.
 
 ### Step 6 — Write to Jira
 
-Read `jira_project` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present). Call
+Resolve the target project: if a project key was given as an argument, use it —
+reject with an error if it isn't in `jira_projects`. Otherwise use `default_project`
+from `.jira-workflow.json` (merged with `.jira-workflow.local.json` if present). Call
 `mcp__claude_ai_Atlassian__createJiraIssue` with:
-- `project.key`: `jira_project` from config
+- `project.key`: the resolved project
 - `issuetype.name`: Story / Bug / Task / Epic
 - `summary`: from draft
 - `description`: markdown-style prose body (per the formatting rules above)

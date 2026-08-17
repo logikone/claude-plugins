@@ -6,7 +6,7 @@ description: >
   tickets need AC", "backlog health check", "find issues without story
   points", "prepare the backlog for sprint planning", or "audit issues".
 version: 0.1.0
-argument-hint: "[--epic PROJ-KEY] [--missing points|description|ac|assignee|epic] [--all]"
+argument-hint: "[project-key] [--epic PROJ-KEY] [--missing points|description|ac|assignee|epic] [--all]"
 allowed-tools: ["Read", "Write", "Edit"]
 ---
 
@@ -33,10 +33,11 @@ Arguments:
 
 ### Step 1 — Fetch Issues
 
-Read `jira_project` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present). Default query:
+Resolve the target project: use a project key argument if one was given (reject if it
+isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
+(merged with `.jira-workflow.local.json` if present). Default query:
 ```jql
-project = {jira_project}
+project = {project}
 AND status in (Backlog, "In Progress")
 AND sprint is EMPTY
 ORDER BY priority DESC, created DESC
@@ -52,11 +53,11 @@ For each issue, check all DoR criteria and INVEST flags.
 - Description is not empty
 - Acceptance criteria section present
 - Story points set — resolve the field via `.jira-workflow.cache.json`
-  (project root): look up `story_points_field[<issue type>]`. On a cache
-  hit, check `field_id` directly. On a cache miss, fall back to
-  `customfield_10016`, `customfield_10028`, or `story_points`, and once
-  one succeeds, write `{field_id, field_name, type, values}` into
-  `.jira-workflow.cache.json` under `story_points_field[<issue type>]`
+  (project root): look up `story_points_field[<project>][<issue type>]` for the
+  project resolved above. On a cache hit, check `field_id` directly. On a cache
+  miss, fall back to `customfield_10016`, `customfield_10028`, or `story_points`,
+  and once one succeeds, write `{field_id, field_name, type, values}` into
+  `.jira-workflow.cache.json` under `story_points_field[<project>][<issue type>]`
   (read-modify-write merge, update `cached_at`).
 - Epic linked
 - Assignee set

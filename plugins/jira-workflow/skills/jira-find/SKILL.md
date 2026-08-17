@@ -8,7 +8,7 @@ description: >
   ticket. Also activates when the context monitor hook detects work in
   progress without a Jira issue association.
 version: 0.1.0
-argument-hint: "[search text | PROJ-KEY]"
+argument-hint: "[project-key] [search text | PROJ-KEY]"
 allowed-tools: ["Bash", "Read"]
 ---
 
@@ -39,10 +39,10 @@ Gather context in this priority order.
 git branch --show-current
 ```
 
-Read `jira_project` from `.jira-workflow.json` at the project root, merged
-with `.jira-workflow.local.json` if present. Use it to build the key
-pattern (e.g. `MYPROJ-[0-9]+`) and extract a project key. If found, fetch
-the issue directly and skip the JQL search — the branch name is authoritative.
+Read `jira_projects` from `.jira-workflow.json` at the project root, merged
+with `.jira-workflow.local.json` if present. Build a key pattern matching any
+configured project (e.g. `(WEB|API)-[0-9]+`) and extract a project key. If found,
+fetch the issue directly and skip the JQL search — the branch name is authoritative.
 
 ### 2. Commit Trailers (high confidence)
 
@@ -50,8 +50,9 @@ the issue directly and skip the JQL search — the branch name is authoritative.
 git log origin/main..HEAD --format="%B"
 ```
 
-Grep for `Jira-Issue: {jira_project}-[0-9]+` in full commit bodies. Do not
-use `--oneline` — the trailer lives in the body. Collect all unique keys found.
+Grep for a `Jira-Issue:` trailer matching any configured project's key pattern in full
+commit bodies. Do not use `--oneline` — the trailer lives in the body. Collect all
+unique keys found.
 
 ### 3. Modified Files (medium confidence)
 
@@ -82,11 +83,12 @@ alongside the other context signals.
 
 ## Search
 
-Build a JQL query combining the signals. Read `jira_project` from
-`.jira-workflow.json` and substitute below:
+Build a JQL query combining the signals. Resolve the target project: use a project key
+argument if one was given (reject if it isn't in `jira_projects`), otherwise use
+`default_project` from `.jira-workflow.json`. Substitute below:
 
 ```
-project = {jira_project}
+project = {project}
 AND status != Done
 AND (
   summary ~ "delta processor"
