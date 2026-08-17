@@ -6,7 +6,7 @@ description: >
   the sprint", "sprint planning", "groom the sprint backlog",
   or "what issues should we pull in next sprint".
 version: 0.1.0
-argument-hint: "[--capacity N] [--sprint-name name]"
+argument-hint: "[project-key] [--capacity N] [--sprint-name name]"
 allowed-tools: ["Read"]
 ---
 
@@ -38,10 +38,11 @@ or should those be closed first?"
 
 ### Step 2 — Fetch Backlog
 
-Read `jira_project` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present):
+Resolve the target project: use a project key argument if one was given (reject if it
+isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
+(merged with `.jira-workflow.local.json` if present):
 ```jql
-project = {jira_project}
+project = {project}
 AND status = Backlog
 AND sprint is EMPTY
 ORDER BY priority DESC, updated DESC
@@ -51,7 +52,7 @@ Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
 **Resolving story points:** read `.jira-workflow.cache.json` (project
-root), if it exists, and look up `story_points_field[<issue type>]` per
+root), if it exists, and look up `story_points_field[<project>][<issue type>]` per
 issue's type — a sprint can mix issue types with different fields. On a
 cache hit, read `field_id` directly (map the id/value in `values` back to
 the T-shirt label if `type: "option"`). On a cache miss, fall back to
@@ -80,7 +81,7 @@ Apply `agile_stance`:
 
 If `--capacity` is not provided, use the 3-sprint rolling velocity:
 ```jql
-project = {jira_project} AND sprint in closedSprints() ORDER BY sprint DESC
+project = {project} AND sprint in closedSprints() ORDER BY sprint DESC
 ```
 Average the story points completed across the last 3 sprints. Apply an
 85% capacity buffer: `recommended_capacity = avg_velocity × 0.85`.

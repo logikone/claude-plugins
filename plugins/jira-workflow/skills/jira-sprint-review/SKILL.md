@@ -6,7 +6,7 @@ description: >
   this sprint", "sprint velocity", "summarize the current sprint", "what
   carried over", or "end of sprint report".
 version: 0.1.0
-argument-hint: "[--sprint N | --last]"
+argument-hint: "[project-key] [--sprint N | --last]"
 allowed-tools: ["Read"]
 ---
 
@@ -32,17 +32,19 @@ Arguments:
 
 ### Step 1 — Fetch Sprint Issues
 
-Identify the target sprint. Read `jira_project` from `.jira-workflow.json`
-(merged with `.jira-workflow.local.json` if present). Fetch all issues:
+Identify the target sprint. Resolve the target project: use a project key argument if
+one was given (reject if it isn't in `jira_projects`), otherwise use `default_project`
+from `.jira-workflow.json` (merged with `.jira-workflow.local.json` if present). Fetch
+all issues:
 ```jql
-project = {jira_project} AND sprint = "Sprint 12"
+project = {project} AND sprint = "Sprint 12"
 ORDER BY status, priority
 ```
 
 For each issue, collect: status, story points, assignee, type.
 
 **Resolving story points:** read `.jira-workflow.cache.json` (project
-root), if it exists, and look up `story_points_field[<issue type>]` per
+root), if it exists, and look up `story_points_field[<project>][<issue type>]` per
 issue's type — a sprint can mix issue types with different fields. On a
 cache hit, read `field_id` directly (map the id/value in `values` back to
 the T-shirt label if `type: "option"`). On a cache miss, fall back to

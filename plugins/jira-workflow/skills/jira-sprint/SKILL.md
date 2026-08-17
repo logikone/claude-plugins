@@ -6,7 +6,7 @@ description: >
   "put this ticket in the current sprint", "what sprint is PROJ-XXXX in",
   or "check sprint membership".
 version: 0.1.0
-argument-hint: "[PROJ-KEY] [--remove]"
+argument-hint: "[project-key] [PROJ-KEY] [--remove]"
 allowed-tools: ["Read"]
 ---
 
@@ -26,10 +26,11 @@ and show the active sprint before writing.
 
 ### Step 1 — Find the Active Sprint
 
-Read `jira_project` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present). Fetch the board:
+Resolve the target project: use a project key argument if one was given (reject if it
+isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
+(merged with `.jira-workflow.local.json` if present). Fetch the board:
 ```
-GET /rest/agile/1.0/board?projectKeyOrId={jira_project}
+GET /rest/agile/1.0/board?projectKeyOrId={project}
 ```
 
 Then fetch the active sprint:
@@ -77,7 +78,7 @@ the sprint and sum story points. If the total exceeds
 X points."
 
 **Resolving story points:** read `.jira-workflow.cache.json` (project
-root), if it exists, and look up `story_points_field[<issue type>]` per
+root), if it exists, and look up `story_points_field[<project>][<issue type>]` per
 issue's type — a sprint can mix issue types with different fields. On a
 cache hit, read `field_id` directly (map the id/value in `values` back to
 the T-shirt label if `type: "option"`). On a cache miss, fall back to
