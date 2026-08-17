@@ -51,13 +51,13 @@ See `settings.example.md` for full documentation of all config options.
 
 ### Workflow
 
-| Command                                      | Purpose                                                  |
-| -------------------------------------------- | -------------------------------------------------------- |
-| `/jira-workflow:jira-start [PROJ-KEY]`       | All-in-one kickoff: quality check, sprint, → In Progress |
-| `/jira-workflow:jira-find [text]`            | Find the Jira issue for current work context             |
-| `/jira-workflow:jira-create [description]`   | Create a well-structured issue from a prompt             |
-| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]` | Transition → In Review + post PR comment                 |
-| `/jira-workflow:jira-done [PROJ-KEY]`        | Verify DoD and transition → Done                         |
+| Command                                                  | Purpose                                                  |
+| -------------------------------------------------------- | -------------------------------------------------------- |
+| `/jira-workflow:jira-start [PROJ-KEY]`                   | All-in-one kickoff: quality check, sprint, → In Progress |
+| `/jira-workflow:jira-find [project-key] [text]`          | Find the Jira issue for current work context             |
+| `/jira-workflow:jira-create [project-key] [description]` | Create a well-structured issue from a prompt             |
+| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]`             | Transition → In Review + post PR comment                 |
+| `/jira-workflow:jira-done [PROJ-KEY]`                    | Verify DoD and transition → Done                         |
 
 ### Individual Controls
 
@@ -67,15 +67,15 @@ See `settings.example.md` for full documentation of all config options.
 | `/jira-workflow:jira-sprint [PROJ-KEY]`             | Add or remove from active sprint                      |
 | `/jira-workflow:jira-transition [PROJ-KEY] [state]` | Manual state transition                               |
 | `/jira-workflow:jira-comment [PROJ-KEY] [text]`     | Post a comment on an issue                            |
-| `/jira-workflow:jira-standup`                       | Generate standup recap (Yesterday / Today / Blockers) |
+| `/jira-workflow:jira-standup [project-key]`         | Generate standup recap (Yesterday / Today / Blockers) |
 
 ### Scrum Master Ceremonies
 
-| Command                             | Purpose                                                 |
-| ----------------------------------- | ------------------------------------------------------- |
-| `/jira-workflow:jira-sprint-plan`   | Sprint planning: backlog review, capacity, draft sprint |
-| `/jira-workflow:jira-sprint-review` | Sprint review: velocity, carryover, retro signals       |
-| `/jira-workflow:jira-groom`         | Backlog grooming: find and fix quality gaps in bulk     |
+| Command                                           | Purpose                                                 |
+| ------------------------------------------------- | ------------------------------------------------------- |
+| `/jira-workflow:jira-sprint-plan [project-key]`   | Sprint planning: backlog review, capacity, draft sprint |
+| `/jira-workflow:jira-sprint-review [project-key]` | Sprint review: velocity, carryover, retro signals       |
+| `/jira-workflow:jira-groom [project-key]`         | Backlog grooming: find and fix quality gaps in bulk     |
 
 ### Additional Skills
 
@@ -85,8 +85,13 @@ See `settings.example.md` for full documentation of all config options.
 | `/jira-workflow:jira-cron`    | Schedule jira-workflow tasks on a recurring basis in-session   |
 | `/jira-workflow:jira-routine` | Persistent cloud-based recurring Jira workflow agents          |
 
-All commands accept an optional `[PROJ-KEY]` argument. If you omit it, they
-fall back to the key in the current branch name.
+Commands that act on one issue accept an optional `[PROJ-KEY]` argument. If you
+omit it, they fall back to the key in the current branch name.
+
+Commands that don't yet have an issue (`jira-find`, `jira-create`, `jira-groom`,
+`jira-standup`, `jira-sprint-plan`, `jira-sprint-review`) accept an optional
+`[project-key]` argument instead. If you omit it, they fall back to
+`default_project` from `.jira-workflow.json`.
 
 ## Automatic Hooks
 

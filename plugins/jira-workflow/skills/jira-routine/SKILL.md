@@ -219,4 +219,3 @@ Remind the user:
 - To delete a routine: `https://claude.ai/code/routines`
 - To run it now: `/jira-workflow:jira-routine --run {name}`
 - Routines persist indefinitely (no 7-day expiry, unlike `jira-cron`)
-</content>
