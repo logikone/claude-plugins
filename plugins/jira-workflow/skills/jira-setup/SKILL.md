@@ -364,8 +364,8 @@ Found an existing .jira-workflow.cache.json with cached data.
 
 If [1]: skip the transitions/story-points seed pass below, but still run cloud ID
 discovery next if `cloud_id` isn't already cached. If [2]: overwrite with the `{}`
-scaffold, then continue below (this re-runs cloud ID discovery too, which is a no-op
-if it's already cached).
+scaffold, then continue below (this also clears `cloud_id`, so cloud ID discovery
+below will re-fetch it).
 
 ### Discover the Atlassian cloud ID (once)
 
