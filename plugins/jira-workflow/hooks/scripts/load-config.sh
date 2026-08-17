@@ -26,7 +26,32 @@ _jw_load() {
   [ -f "$local_file" ] && local_json=$(cat "$local_file")
 
   # Project-wide settings — local config cannot override these
-  JIRA_PROJECT=$(printf '%s' "$shared_json"    | jq -r '.jira_project    // "MYPROJ"')
+  # jira_projects (new schema) wins if present; jira_project (legacy, single
+  # project) is the fallback so existing configs keep working unmigrated.
+  JIRA_PROJECTS=$(
+    printf '%s' "$shared_json" | jq -r '
+      if ((.jira_projects // []) | length) > 0 then
+        .jira_projects | join(" ")
+      elif ((.jira_project // "") | length) > 0 then
+        .jira_project
+      else
+        "MYPROJ"
+      end
+    '
+  )
+  JIRA_DEFAULT_PROJECT=$(
+    printf '%s' "$shared_json" | jq -r '
+      if ((.default_project // "") | length) > 0 then
+        .default_project
+      elif ((.jira_project // "") | length) > 0 then
+        .jira_project
+      elif ((.jira_projects // []) | length) > 0 then
+        .jira_projects[0]
+      else
+        "MYPROJ"
+      end
+    '
+  )
   JIRA_STANCE=$(printf '%s' "$shared_json"     | jq -r '.agile_stance    // "pragmatic"')
   JIRA_POINTS=$(printf '%s' "$shared_json"     | jq -r '.points_scale    // "tshirt"')
   JIRA_SPRINT_AUTO=$(printf '%s' "$shared_json"| jq -r '.sprint_auto_add // false')
@@ -42,7 +67,7 @@ _jw_load() {
       '($s.branch_excludes // ["main","master"]) + ($l.branch_excludes // []) | unique | .[]'
   )
 
-  export JIRA_PROJECT JIRA_STANCE JIRA_POINTS JIRA_SPRINT_AUTO JIRA_USER_PREFIX JIRA_BRANCH_EXCLUDES
+  export JIRA_PROJECTS JIRA_DEFAULT_PROJECT JIRA_STANCE JIRA_POINTS JIRA_SPRINT_AUTO JIRA_USER_PREFIX JIRA_BRANCH_EXCLUDES
 }
 
 # Returns 0 (true) if the given branch matches any configured exclude glob
@@ -57,6 +82,15 @@ jw_branch_excluded() {
     esac
   done <<< "$JIRA_BRANCH_EXCLUDES"
   return 1
+}
+
+# Returns a regex alternation of all configured project keys, e.g.
+# "(WEB|API|MOBILE)-[0-9]+". Used by hooks to detect any configured
+# project's issue key in a branch name or commit trailer.
+jw_key_pattern() {
+  local alternation
+  alternation=$(echo "$JIRA_PROJECTS" | tr ' ' '|')
+  printf '(%s)-[0-9]+' "$alternation"
 }
 
 # Per-session state file paths.
