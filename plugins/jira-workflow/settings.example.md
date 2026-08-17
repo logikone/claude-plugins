@@ -1,26 +1,28 @@
 # Jira Workflow Plugin — Configuration
 
-Configuration uses two JSON files at your **project root** (the directory
-where you run Claude Code):
+jira-workflow uses three JSON files at your **project root** (the directory
+where you run Claude Code): two you configure, one it generates.
 
-| File | Purpose | Committed? |
-|------|---------|------------|
-| `.jira-workflow.json` | Shared project settings | Yes |
-| `.jira-workflow.local.json` | Per-developer overrides | No (gitignored) |
+| File                        | Purpose                                                | Committed?      |
+| --------------------------- | ------------------------------------------------------ | --------------- |
+| `.jira-workflow.json`       | Shared project settings                                | Yes             |
+| `.jira-workflow.local.json` | Per-developer overrides                                | No (gitignored) |
+| `.jira-workflow.cache.json` | Cached Jira metadata (transitions, story-points field) | No (gitignored) |
 
-For **skills** (slash commands), local values always win over shared values — a full merge
-is performed. For **hooks** (background scripts), only `user_prefix` and `branch_excludes`
-are read from the local file; project-wide settings are locked to the shared file so that
-team-wide quality gates stay consistent regardless of individual developer preferences.
+**Skills** (slash commands) perform a full merge: local values always win
+over shared values. **Hooks** (background scripts) read only `user_prefix`
+and `branch_excludes` from the local file. Project-wide settings are locked
+to the shared file so team-wide quality gates stay consistent regardless of
+individual developer preferences.
 
 ---
 
 ## Quick Start
 
-1. Copy `jira-workflow.example.json` to your project root as `.jira-workflow.json`
-2. Set `jira_project` to your Jira project key (e.g. `"MYPROJ"`)
-3. Optionally copy `jira-workflow.local.example.json` as `.jira-workflow.local.json`
-   and set your `user_prefix`
+1. Copy `jira-workflow.example.json` to your project root as `.jira-workflow.json`.
+2. Set `jira_project` to your Jira project key (e.g. `"MYPROJ"`).
+3. Optionally copy `jira-workflow.local.example.json` as
+   `.jira-workflow.local.json` and set your `user_prefix`.
 
 ---
 
@@ -45,20 +47,20 @@ team-wide quality gates stay consistent regardless of individual developer prefe
 
 ### Options
 
-| Key | Required | Default | Description |
-|-----|----------|---------|-------------|
-| `jira_project` | Yes | — | Jira project key (e.g. `MYPROJ`, `ACME`) |
-| `agile_stance` | No | `pragmatic` | Quality gate behavior (see below) |
-| `points_scale` | No | `tshirt` | Story point scale (`tshirt`, `fibonacci`, `linear`, `none`) |
-| `sprint_auto_add` | No | `false` | Silently add issues to active sprint on `jira-start` |
-| `branch_excludes` | No | `["main","master"]` | Branch names/globs that skip all hook checks |
-| `github_repo` | No | — | GitHub repository URL; used by `jira-routine` for remote git context |
+| Key               | Required | Default             | Description                                                          |
+| ----------------- | -------- | ------------------- | -------------------------------------------------------------------- |
+| `jira_project`    | Yes      | —                   | Jira project key (e.g. `MYPROJ`, `ACME`)                             |
+| `agile_stance`    | No       | `pragmatic`         | Quality gate behavior (see below)                                    |
+| `points_scale`    | No       | `tshirt`            | Story point scale (`tshirt`, `fibonacci`, `linear`, `none`)          |
+| `sprint_auto_add` | No       | `false`             | Silently add issues to active sprint on `jira-start`                 |
+| `branch_excludes` | No       | `["main","master"]` | Branch names/globs that skip all hook checks                         |
+| `github_repo`     | No       | —                   | GitHub repository URL; used by `jira-routine` for remote git context |
 
 ### `branch_excludes`
 
-Branches matching any of these patterns are ignored by all hooks
-(commit trailer check, branch detector, context monitor). Standard
-glob syntax: `*` matches any characters, `?` matches one character.
+Branches matching any of these patterns are ignored by all hooks (commit
+trailer check, branch detector, context monitor). Use standard glob
+syntax: `*` matches any characters, `?` matches one character.
 
 ```json
 "branch_excludes": ["main", "master", "develop", "release/*", "chore/*"]
@@ -66,11 +68,11 @@ glob syntax: `*` matches any characters, `?` matches one character.
 
 ### `agile_stance`
 
-| Value | Behavior |
-|-------|---------|
-| `textbook` | Enforces DoR, DoD, INVEST; blocks on gaps |
-| `pragmatic` | Surfaces gaps as warnings; never blocks (default) |
-| `structural` | Enforces issue format only; relaxed about process |
+| Value        | Behavior                                             |
+| ------------ | ---------------------------------------------------- |
+| `textbook`   | Enforces DoR, DoD, INVEST. Blocks on gaps.           |
+| `pragmatic`  | Surfaces gaps as warnings. Never blocks. *(default)* |
+| `structural` | Enforces issue format only. Relaxed about process.   |
 
 ---
 
@@ -89,17 +91,46 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 
 ### Options
 
-| Key | Description |
-|-----|-------------|
-| `user_prefix` | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`) |
-| `branch_excludes` | Additional branches to skip, merged with (never replacing) the project list |
-| `agile_stance` | Personal override for quality gate behavior (skills only — see note below) |
-| `points_scale` | Personal override for story point scale (skills only — see note below) |
-| `sprint_auto_add` | Personal override for sprint auto-add behavior (skills only — see note below) |
+| Key               | Description                                                                    |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `user_prefix`     | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`) |
+| `branch_excludes` | Additional branches to skip. Merged with, not replacing, the project list      |
+| `agile_stance`    | Personal override for quality gate behavior (skills only — see note below)     |
+| `points_scale`    | Personal override for story point scale (skills only — see note below)         |
+| `sprint_auto_add` | Personal override for sprint auto-add behavior (skills only — see note below)  |
 
-> **Hook vs. skill behavior:** Background hooks (`commit-validator`, `branch-detector`,
-> `context-monitor`) only read `user_prefix` and `branch_excludes` from the local file.
-> Project-wide settings (`agile_stance`, `points_scale`, `sprint_auto_add`) are always
-> taken from the shared file when hooks run, keeping team quality gates consistent.
-> Slash-command skills perform a full merge, so local overrides of any key take effect
+> **Hook vs. skill behavior:** Background hooks (`commit-validator`,
+> `branch-detector`, `context-monitor`) read only `user_prefix` and
+> `branch_excludes` from the local file. When hooks run, project-wide
+> settings (`agile_stance`, `points_scale`, `sprint_auto_add`) always come
+> from the shared file, keeping team quality gates consistent. Slash-command
+> skills perform a full merge, so local overrides of any key take effect
 > when you run `/jira-workflow:jira-start` and similar commands.
+
+---
+
+## Cache File (`.jira-workflow.cache.json`)
+
+Per-developer, gitignored, and fully machine-generated — don't hand-edit it. It stores
+Jira metadata that would otherwise mean a live API call every time a skill needs it:
+valid workflow transitions and the story-points custom field.
+
+`jira-setup` creates and seeds this file. Other skills read it before falling back to a
+live Jira lookup, and write back anything they discover, so the cache fills in over
+time.
+
+```json
+{
+  "transitions": {
+    "Story": { "In Progress": { "Done": "31" } }
+  },
+  "story_points_field": {
+    "Story": { "field_id": "customfield_10016", "field_name": "Story Points", "type": "number" }
+  },
+  "cached_at": "2026-08-17T00:00:00Z"
+}
+```
+
+- `transitions` — issue type → current status → target status → transition ID.
+- `story_points_field` — issue type → the custom field used for story points, plus its
+  type (`number` or `option`) and, for `option` fields, the Jira option IDs.

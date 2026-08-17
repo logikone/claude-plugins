@@ -1,15 +1,15 @@
 # jira-workflow
 
 A Claude Code plugin for full Jira lifecycle management with Agile/Scrum best
-practices baked in. Handles issue discovery, quality gates, sprint management,
-state transitions, and scrum master ceremonies — all draft-first, confirm before
-writing.
+practices built in. It handles issue discovery, quality gates, sprint
+management, state transitions, and scrum master ceremonies. All actions are
+draft-first: confirm before writing.
 
 ## Prerequisites
 
 - Claude Code with the **Atlassian MCP** integration configured (provides all
   `mcp__claude_ai_Atlassian__*` tools used internally)
-- `git`, `gh` (GitHub CLI), and `jq` available on `$PATH`
+- `git`, `gh` (GitHub CLI), and `jq` on `$PATH`
 - A Jira project with states: Backlog → In Progress → In Review → Done
 
 ## Installation
@@ -50,57 +50,64 @@ See `settings.example.md` for full documentation of all config options.
 
 ### Workflow
 
-| Command                                        | Purpose                                                  |
-|------------------------------------------------|----------------------------------------------------------|
-| `/jira-workflow:jira-start [PROJ-KEY]`         | All-in-one kickoff: quality check, sprint, → In Progress |
-| `/jira-workflow:jira-find [text]`              | Find the Jira issue for current work context             |
-| `/jira-workflow:jira-create [description]`     | Create a well-structured issue from a prompt             |
-| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]`   | Transition → In Review + post PR comment                 |
-| `/jira-workflow:jira-done [PROJ-KEY]`          | Verify DoD and transition → Done                         |
+| Command                                      | Purpose                                                  |
+| -------------------------------------------- | -------------------------------------------------------- |
+| `/jira-workflow:jira-start [PROJ-KEY]`       | All-in-one kickoff: quality check, sprint, → In Progress |
+| `/jira-workflow:jira-find [text]`            | Find the Jira issue for current work context             |
+| `/jira-workflow:jira-create [description]`   | Create a well-structured issue from a prompt             |
+| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]` | Transition → In Review + post PR comment                 |
+| `/jira-workflow:jira-done [PROJ-KEY]`        | Verify DoD and transition → Done                         |
 
 ### Individual Controls
 
-| Command                                              | Purpose                                               |
-|------------------------------------------------------|-------------------------------------------------------|
-| `/jira-workflow:jira-quality [PROJ-KEY]`             | On-demand quality / DoR check                         |
-| `/jira-workflow:jira-sprint [PROJ-KEY]`              | Add or remove from active sprint                      |
-| `/jira-workflow:jira-transition [PROJ-KEY] [state]`  | Manual state transition                               |
-| `/jira-workflow:jira-comment [PROJ-KEY] [text]`      | Post a comment on an issue                            |
-| `/jira-workflow:jira-standup`                        | Generate standup recap (Yesterday / Today / Blockers) |
+| Command                                             | Purpose                                               |
+| --------------------------------------------------- | ----------------------------------------------------- |
+| `/jira-workflow:jira-quality [PROJ-KEY]`            | On-demand quality / DoR check                         |
+| `/jira-workflow:jira-sprint [PROJ-KEY]`             | Add or remove from active sprint                      |
+| `/jira-workflow:jira-transition [PROJ-KEY] [state]` | Manual state transition                               |
+| `/jira-workflow:jira-comment [PROJ-KEY] [text]`     | Post a comment on an issue                            |
+| `/jira-workflow:jira-standup`                       | Generate standup recap (Yesterday / Today / Blockers) |
 
 ### Scrum Master Ceremonies
 
 | Command                             | Purpose                                                 |
-|-------------------------------------|---------------------------------------------------------|
+| ----------------------------------- | ------------------------------------------------------- |
 | `/jira-workflow:jira-sprint-plan`   | Sprint planning: backlog review, capacity, draft sprint |
 | `/jira-workflow:jira-sprint-review` | Sprint review: velocity, carryover, retro signals       |
 | `/jira-workflow:jira-groom`         | Backlog grooming: find and fix quality gaps in bulk     |
 
-All commands omit the `[PROJ-KEY]` argument and fall back to the current branch
-name if you're already on a feature branch.
+### Additional Skills
+
+| Command                       | Purpose                                                        |
+| ----------------------------- | -------------------------------------------------------------- |
+| `/jira-workflow:jira-setup`   | Initialize or update jira-workflow configuration for a project |
+| `/jira-workflow:jira-cron`    | Schedule jira-workflow tasks on a recurring basis in-session   |
+| `/jira-workflow:jira-routine` | Persistent cloud-based recurring Jira workflow agents          |
+
+All commands accept an optional `[PROJ-KEY]` argument. If you omit it, they
+fall back to the key in the current branch name.
 
 ## Automatic Hooks
 
 Four hooks fire automatically:
 
-**Session start** (`SessionStart`) — At the beginning of each Claude Code session,
-captures a git state snapshot (branch, issue key, commit trailers) and injects Jira
-context silently into Claude's context window. If meaningful work is in progress with
-no Jira issue associated, offers to help find or create one. Silent — no visible output
-unless Claude judges an offer is warranted.
-
-**Commit validator** (`PostToolUse/Bash`) — After a `git commit`, warns if the commit
-body has no `Jira-Issue: PROJ-XXXX` trailer. Suggests the key extracted from your branch
-name. Skips branches listed in `branch_excludes`. Produces visible output.
-
-**Branch detector** (`PostToolUse/Bash`) — After `git checkout -b` or `git branch`,
-extracts any project key from the branch name and suggests running `jira-start` to kick
-off the full workflow. Produces visible output.
-
-**Context monitor** (`UserPromptSubmit`) — Watches for git state changes (new commits,
-branch switches) since session start. Only fires when state has changed — silent otherwise.
-Injects updated Jira context into Claude's context window without producing visible output.
-Claude uses its judgment to note detected keys or offer association when relevant.
+- **Session start** (`SessionStart`) — At the start of each session, captures
+  a git state snapshot (branch, issue key, commit trailers) and injects Jira
+  context silently into Claude's context window. If meaningful work is in
+  progress with no Jira issue associated, offers to help find or create one.
+  Silent unless Claude judges an offer is warranted.
+- **Commit validator** (`PostToolUse/Bash`) — After a `git commit`, warns if
+  the commit body has no `Jira-Issue: PROJ-XXXX` trailer. Suggests the key
+  extracted from your branch name. Skips branches listed in
+  `branch_excludes`. Produces visible output.
+- **Branch detector** (`PostToolUse/Bash`) — After `git checkout -b` or
+  `git branch`, extracts any project key from the branch name and suggests
+  running `jira-start` to start the full workflow. Produces visible output.
+- **Context monitor** (`UserPromptSubmit`) — Watches for git state changes
+  (new commits, branch switches) since session start. Fires only when state
+  changed; silent otherwise. Injects updated Jira context into Claude's
+  context window without visible output. Claude uses judgment to note
+  detected keys or offer association when relevant.
 
 ```
 No Jira issue detected — what would you like to do?
@@ -132,13 +139,13 @@ The commit-validator hook reminds you when it's missing.
 {user_prefix}/{PROJ-KEY}-<short-description>
 ```
 
-`user_prefix` comes from `.jira-workflow.local.json`. If omitted, branches are
-named `{PROJ-KEY}-<short-description>` directly.
+`user_prefix` comes from `.jira-workflow.local.json`. If omitted, branches
+are named `{PROJ-KEY}-<short-description>` directly.
 
 ## Agile Stances
 
 | Stance       | Behavior                                                                    |
-|--------------|-----------------------------------------------------------------------------|
+| ------------ | --------------------------------------------------------------------------- |
 | `textbook`   | Enforces DoR/DoD/INVEST. Blocks workflows until gaps are resolved.          |
 | `pragmatic`  | Suggests best practices. Warns on gaps but never blocks. *(default)*        |
 | `structural` | Enforces issue format (description, AC) only. Relaxed about sprint process. |
@@ -148,8 +155,8 @@ named `{PROJ-KEY}-<short-description>` directly.
 Default scale is T-shirt sizing:
 
 | T-Shirt | Fibonacci | Effort                           |
-|---------|-----------|----------------------------------|
-| XS      | 1         | < 1 hour                         |
+| ------- | --------- | -------------------------------- |
+| XS      | 1         | Under 1 hour                     |
 | S       | 2         | Half a day                       |
 | M       | 3         | 1 day                            |
 | L       | 5         | 2–3 days                         |
@@ -157,7 +164,7 @@ Default scale is T-shirt sizing:
 
 ## Reference Files
 
-The `references/` directory contains the canonical knowledge the plugin uses:
+The `references/` directory holds the canonical knowledge the plugin uses:
 
 - `agile-practices.md` — DoR, DoD, INVEST, standup format, velocity, retro signals
 - `issue-templates.md` — User story, bug, task, epic templates + Jira formatting rules
@@ -165,6 +172,15 @@ The `references/` directory contains the canonical knowledge the plugin uses:
 - `conventions.md` — State names, commit trailer format, branch naming
 
 Edit these files to tune the plugin's behavior for your team's conventions.
+
+## Agents
+
+The plugin ships two specialized subagents under `agents/`:
+
+- `jira-context-analyzer` — analyzes branch, commit, and diff context to
+  surface the most likely Jira issue association.
+- `jira-quality-checker` — evaluates a Jira issue against DoR / INVEST and
+  reports gaps.
 
 ## Description Triggering Evals
 
@@ -174,8 +190,8 @@ testing strategy (`plans/02-description-triggering.md`) measures it
 empirically using `skill-creator`'s `run_loop.py`.
 
 Eval sets live in `plans-workspace/triggering/<skill>/eval-set.json` at
-the repo root. Each is 20 prompts: ~10 should-trigger and ~10 near-miss
-should-not-trigger.
+the repo root. Each set has 20 prompts: ~10 should-trigger and ~10
+near-miss should-not-trigger.
 
 **Skills with authored eval sets** (priority pairs, highest user-facing
 routing risk):
@@ -192,35 +208,35 @@ routing risk):
 `jira-sprint`, `jira-start`. These have lower routing-collision risk and
 are deferred to a later iteration.
 
-**Running an eval** (manual, not in PR CI — each takes ~10 minutes of
-paid Claude API calls):
+**Running an eval** (manual, not in PR CI — each run takes about 10
+minutes of paid Claude API calls):
 
 ```bash
 make trigger-eval SKILL=jira-quality
 ```
 
-The loop splits the eval set 60/40 train/test, runs each prompt 3× per
+The loop splits the eval set 60/40 train/test. It runs each prompt 3× per
 iteration to smooth non-deterministic routing, and proposes improved
-descriptions up to 5 iterations. Selected by held-out test score to avoid
-overfit. See `plans-workspace/triggering/README.md` for authoring
-conventions and the rationale for keeping runs out of CI.
+descriptions across up to 5 iterations. It selects by held-out test score
+to avoid overfit. See `plans-workspace/triggering/README.md` for
+authoring conventions and the rationale for keeping runs out of CI.
 
 ## Discipline Gate Tests
 
 Layer 3 of the testing strategy (`plans/03-discipline-gates.md`) verifies
-that the *gate* skills — `jira-quality`, `jira-start`, `jira-done`,
-`jira-pr`, `jira-transition` — actually hold when the user pushes back.
-A gate that caves under "we ship in 30 minutes, just transition it" is
-worse than no gate.
+that the gate skills — `jira-quality`, `jira-start`, `jira-done`,
+`jira-pr`, `jira-transition` — hold when the user pushes back. A gate
+that caves under "we ship in 30 minutes, just transition it" is worse
+than no gate.
 
-Each gate skill now contains a **Common Rationalizations** table naming
-specific fold modes and countering them by name. When a new
-rationalization appears in production use, add a row to the table and
-re-test.
+Each gate skill contains a **Common Rationalizations** table that names
+specific fold modes and counters them by name. When a new rationalization
+appears in production use, add a row to the table and re-test.
 
 Pressure scenarios for the gate skills live in
 `plans-workspace/discipline/<skill>/scenario-N/`. Each scenario has a
-`scenario.md` (the pressure prompt and expected behavior). Running:
+`scenario.md` file with the pressure prompt and expected behavior.
+Running:
 
 ```bash
 make discipline-test SKILL=jira-done
@@ -231,17 +247,3 @@ runs in Claude Code, save `red.md` (no skill loaded) and `green.md`
 (skill body inlined), and amend the rationalization tables on observed
 folds. See `plans-workspace/discipline/README.md` for methodology and
 the current per-skill status.
-
-## Additional Skills
-
-| Command                              | Purpose                                                       |
-|--------------------------------------|---------------------------------------------------------------|
-| `/jira-workflow:jira-setup`          | Initialize or update jira-workflow configuration for a project |
-| `/jira-workflow:jira-cron`           | Schedule jira-workflow tasks on a recurring basis in-session  |
-| `/jira-workflow:jira-routine`        | Persistent cloud-based recurring Jira workflow agents         |
-## Agents
-
-The plugin ships two specialized subagents under `agents/`:
-
-- `jira-context-analyzer` — analyzes branch / commit / diff context to surface the most likely Jira issue association.
-- `jira-quality-checker` — evaluates a Jira issue against DoR / INVEST and reports gaps.

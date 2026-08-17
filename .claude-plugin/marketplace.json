@@ -9,7 +9,7 @@
       "name": "jira-workflow",
       "source": "./plugins/jira-workflow",
       "description": "Full Jira lifecycle management with Agile/Scrum best practices — issue discovery, quality gates, sprint management, and scrum master ceremonies.",
-      "version": "0.1.5"
+      "version": "0.1.6"
     },
     {
       "name": "docs-audit",

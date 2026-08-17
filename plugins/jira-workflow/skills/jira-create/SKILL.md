@@ -7,14 +7,15 @@ description: >
   "write up a ticket".
 version: 0.1.0
 argument-hint: "[description] [--type Story|Bug|Task] [--epic PROJ-KEY]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
 # Jira Create Issue
 
-Creates a well-structured Jira issue from a user prompt. Selects the
-appropriate template (Story, Bug, Task, Epic), fills in all required fields,
-drafts the issue for review, and writes to Jira only after the user confirms.
+Creates a well-structured Jira issue from a user prompt.
+Selects the correct template (Story, Bug, Task, Epic), fills in all
+required fields, and drafts the issue for review.
+Writes to Jira only after the user confirms.
 
 ## Invocation
 
@@ -33,17 +34,17 @@ Arguments:
 
 ### Step 1 — Determine Issue Type
 
-If `--type` is provided, use it. Otherwise infer from context:
-- Keywords like "fix", "broken", "nil pointer", "error" → Bug
-- Keywords like "investigate", "research", "spike" → Task
-- Keywords like "feature", "add", "implement", "support" → Story
-- Keywords like "initiative", "phase", "milestone" → Epic
+Use `--type` if given. Otherwise infer from keywords:
+- "fix", "broken", "nil pointer", "error" → Bug
+- "investigate", "research", "spike" → Task
+- "feature", "add", "implement", "support" → Story
+- "initiative", "phase", "milestone" → Epic
 
-If ambiguous, ask via picker before proceeding.
+If the type is unclear, ask via picker before proceeding.
 
 ### Step 2 — Gather Context
 
-Collect all available context to pre-fill the template:
+Collect context to pre-fill the template:
 - Current branch name and any project key in it
 - Modified files (`git diff --name-only HEAD`)
 - Recent commit messages on the branch
@@ -83,11 +84,12 @@ Apply Jira formatting: use plain prose with markdown-style structure
 (`-` bullets, `**bold**`, `[text](url)` links, fenced code blocks). The
 Atlassian MCP renders this correctly in Jira.
 
-**Keep the draft tight.** Target a total body under 2000 characters. Cap
-Acceptance Criteria at 3–5 items; pick the criteria that gate the work, not
-every conceivable edge case. Additional edges belong in a grooming follow-up
-or a sub-issue, not in the initial draft. The same brevity rule applies to
-Notes — one short paragraph or a few bullets, not a discussion.
+Keep the draft tight:
+- Target a body under 2000 characters total.
+- Cap Acceptance Criteria at 3–5 items. Pick only the criteria that gate the
+  work, not every edge case. Put extra edge cases in a grooming follow-up
+  or a sub-issue.
+- Keep Notes to one short paragraph or a few bullets, not a discussion.
 
 ### Step 4 — Confirm
 
@@ -103,7 +105,27 @@ Display the full draft and ask:
 
 If "Edit description first", accept free-text input and update the draft.
 
-### Step 5 — Write to Jira
+### Step 5 — Resolve the Story Points Field
+
+Read `.jira-workflow.cache.json` at the project root, if it exists. Look up
+`story_points_field[<issue type>]` for the issue type chosen in Step 1.
+
+**Cache hit:** use `field_id` to write story points later in Step 6.
+- `type: "number"`: write the Fibonacci value directly.
+- `type: "option"`: map the T-shirt label to the matching entry in `values`
+  and write that entry's `id`, not the label.
+
+**Cache miss:** fall back to guessing. Try `customfield_10016`,
+`customfield_10028`, or `story_points` (confirm with
+`getJiraIssueTypeMetaWithFields` if available). Once you find the field
+that succeeds, write `{field_id, field_name, type, values}` (omit `values`
+for a `number` field) into `.jira-workflow.cache.json` under
+`story_points_field[<issue type>]`. Read-modify-write: merge with any
+existing content, don't clobber other issue types or keys already cached,
+and update `cached_at`. This makes the guess a one-time cost per issue
+type per project.
+
+### Step 6 — Write to Jira
 
 Read `jira_project` from `.jira-workflow.json` (merged with
 `.jira-workflow.local.json` if present). Call
@@ -112,19 +134,18 @@ Read `jira_project` from `.jira-workflow.json` (merged with
 - `issuetype.name`: Story / Bug / Task / Epic
 - `summary`: from draft
 - `description`: markdown-style prose body (per the formatting rules above)
-- The project's story-points custom field (commonly `customfield_10016`,
-  but project-specific — confirm with `getJiraIssueTypeMetaWithFields` if
-  unknown): story points (T-shirt → Fibonacci map)
+- The story-points field resolved in Step 5: story points (T-shirt →
+  Fibonacci map, or the mapped option id for a `type: "option"` field)
 - `parent` or the project's epic-link custom field (commonly
   `customfield_10014`, but project-specific — confirm with
   `getJiraIssueTypeMetaWithFields` if unknown): epic link if provided
 
-### Step 6 — Post-Creation
+### Step 7 — Post-Creation
 
 After the issue is created:
 
 1. Print the new issue key and URL.
-2. Offer to run `jira-start PROJ-XXXX` to begin work immediately.
+2. Offer to run `jira-start PROJ-XXXX` to begin work now.
 3. If no epic was linked and `agile_stance: textbook`, warn that the issue
    needs an epic before it can enter a sprint.
 
@@ -133,12 +154,12 @@ After the issue is created:
 When writing story points to Jira, convert:
 
 | T-Shirt | Fibonacci |
-|---------|-----------|
-| XS | 1 |
-| S | 2 |
-| M | 3 |
-| L | 5 |
-| XL | 8 |
+| ------- | --------- |
+| XS      | 1         |
+| S       | 2         |
+| M       | 3         |
+| L       | 5         |
+| XL      | 8         |
 
 ## Reference Files
 
@@ -149,3 +170,5 @@ When writing story points to Jira, convert:
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Issue hierarchy,
   Jira formatting rules
+- **`.jira-workflow.cache.json`** (project root) — cached story-points
+  field per issue type; read in Step 5, written on a cache miss

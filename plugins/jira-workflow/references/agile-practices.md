@@ -11,9 +11,9 @@ An issue is ready to enter a sprint only when ALL of the following are true:
 - [ ] Assignee is set
 - [ ] Dependencies are identified and linked
 
-All six are part of DoR; the first five are auto-evaluable by the jira-quality-checker agent. Dependencies is verified manually because reliable detection requires cross-issue link inspection that is expensive at audit scale.
+All six items are part of DoR. The jira-quality-checker agent auto-evaluates the first five. Check dependencies manually — automatic detection needs cross-issue link inspection, which is too costly at audit scale.
 
-If any DoR item is missing, flag it and offer to fix it before pulling the issue into a sprint.
+If a DoR item is missing, flag it. Offer to fix it before you pull the issue into a sprint.
 
 ## Definition of Done (DoD)
 
@@ -30,42 +30,42 @@ An issue is done only when ALL of the following are true:
 
 Good issues are:
 
-- **I**ndependent — can be developed without blocking/blocked-by chains where avoidable
-- **N**egotiable — scope can be refined; not a rigid contract
+- **I**ndependent — avoid blocking/blocked-by chains where possible
+- **N**egotiable — scope can change; not a rigid contract
 - **V**aluable — delivers value to the user or system
-- **E**stimable — team can assign story points with reasonable confidence
-- **S**mall — completable within one sprint (≤ L/8 points); split if larger
-- **T**estable — acceptance criteria can be verified objectively
+- **E**stimable — the team can assign story points with confidence
+- **S**mall — completes within one sprint (≤ L/8 points); split if larger
+- **T**estable — you can verify acceptance criteria objectively
 
 ## Sprint Hygiene
 
-- **WIP limit**: Aim for no more than 2 in-progress issues per person at once
-- **Sprint goal**: Every sprint should have a single unifying goal
-- **Capacity**: Don't load a sprint above 80% of team velocity
-- **Carryover**: Issues not completed roll back to backlog with a carryover label; don't silently re-add to next sprint without re-estimating
-- **Overloading**: Flag if total sprint points exceed (team_velocity × 0.85)
+- **WIP limit**: no more than 2 in-progress issues per person at once
+- **Sprint goal**: every sprint has one unifying goal
+- **Capacity**: don't load a sprint above 80% of team velocity
+- **Carryover**: roll unfinished issues back to backlog with a carryover label. Re-estimate before you re-add them to a sprint
+- **Overloading**: flag the sprint if total points exceed (team_velocity × 0.85)
 
 ## Standup Format
 
-Each update covers exactly three items — keep each under 30 seconds:
+Each update covers exactly three items. Keep each under 30 seconds.
 
 1. **Yesterday**: What did you complete? Reference issue keys.
 2. **Today**: What will you work on? Reference issue keys.
-3. **Blockers**: Anything preventing progress? Be specific.
+3. **Blockers**: What is blocking you? Be specific.
 
-Do NOT use standup to problem-solve. Surface blockers only; resolve them in separate conversations.
+Do not use standup to solve problems. Surface blockers only. Resolve them in separate conversations.
 
 ## Velocity
 
 - Velocity = sum of story points completed (reached Done) in a sprint
-- Use rolling 3-sprint average for capacity planning
-- Count only issues that fully met DoD; partial credit skews planning
+- Use a rolling 3-sprint average for capacity planning
+- Count only issues that fully met DoD. Partial credit skews planning
 
 ## Retrospective Signals (for sprint review skill)
 
 Flag these patterns automatically:
 
 - More than 2 issues carried over → capacity overloaded or stories too large
-- Velocity dropped >20% from 3-sprint average → investigate blockers
-- Issues transitioned backward (Done → In Progress) → DoD not enforced
-- Issues with no commits in sprint → may have been pulled in prematurely
+- Velocity dropped more than 20% from the 3-sprint average → investigate blockers
+- Issues moved backward (Done → In Progress) → DoD not enforced
+- Issues with no commits in the sprint → may have been pulled in prematurely

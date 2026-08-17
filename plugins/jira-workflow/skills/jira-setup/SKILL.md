@@ -4,7 +4,7 @@ description: >
   Use when the user wants to set up or update jira-workflow configuration for the current
   project. Triggers on: "set up jira-workflow", "configure jira plugin", "create jira config",
   "update jira settings", "init jira-workflow", or "make sure local config is gitignored".
-version: 0.1.0
+version: 0.1.1
 argument-hint: ""
 allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
@@ -12,8 +12,10 @@ allowed-tools: ["Bash", "Read", "Write", "Edit"]
 # Jira Setup
 
 Configure the jira-workflow plugin for the current project. Creates or updates
-`.jira-workflow.json` (shared, committed) and `.jira-workflow.local.json` (personal,
-gitignored). Run anytime — handles both first-time setup and updates to existing config.
+`.jira-workflow.json` (shared, committed), `.jira-workflow.local.json` (personal,
+gitignored), and `.jira-workflow.cache.json` (personal, gitignored, machine-generated
+Jira metadata cache). Run this anytime — it handles both first-time setup and updates to
+existing config.
 
 ## Step 1 — Detect Project Root and Existing Config
 
@@ -31,8 +33,8 @@ Report findings to the user:
 - "No config files found — starting fresh."
 - "Found both config files."
 
-If a file exists, read its current values using the Read tool. Use those values as
-pre-selected defaults throughout all pickers.
+If a file exists, read its current values with the Read tool. Use those values as
+pre-selected defaults in all pickers.
 
 ## Step 2 — Choose Configuration Mode
 
@@ -51,32 +53,32 @@ Remember the chosen mode. Apply it to both shared and local config. Do not ask a
 
 ### Interactive Mode
 
-Walk through each field in order. Always show the explanation paragraph before the
-picker line. Show the current value (from the file if it exists) or the default.
+Walk through each field in order. Show a short explanation, then the current value
+(from the file, or the default), then the picker.
 
 ---
 
 **`jira_project`** (required)
 
-> What is your Jira project key? This is the uppercase prefix that appears on all your
-> issues (e.g. `MYPROJ`, `ACME`, `PLAT`).
+> Your Jira project key — the uppercase prefix on all your issues (e.g. `MYPROJ`, `ACME`,
+> `PLAT`).
 >
 > Current value: `[value, or none if new]`
 
-Accept free-text input. Re-prompt if the user enters nothing for a required field.
+Accept free-text input. Re-prompt if the user leaves this required field empty.
 
 ---
 
 **`agile_stance`**
 
-> `agile_stance` controls how strictly jira-workflow enforces Jira hygiene when you
-> start or complete issues:
-> - **pragmatic** — surfaces gaps (missing description, no story points, etc.) as
->   warnings but never blocks you. Good default for most teams.
-> - **textbook** — enforces Definition of Ready and Definition of Done; blocks
->   workflows until gaps are fixed. Best for teams that want strict process.
-> - **structural** — only enforces issue formatting (title, description structure);
->   relaxed about sprint and process gaps. Good for lightweight process.
+> Controls how strictly jira-workflow enforces Jira hygiene when you start or complete
+> issues:
+> - **pragmatic** — warns on gaps (missing description, no story points, etc.) but never
+>   blocks you. Default for most teams.
+> - **textbook** — enforces Definition of Ready and Definition of Done; blocks workflows
+>   until gaps are fixed. For teams that want strict process.
+> - **structural** — enforces issue formatting only (title, description structure);
+>   relaxed on sprint and process gaps. For lightweight process.
 >
 > Current value: `[value, or pragmatic]`
 >
@@ -86,12 +88,11 @@ Accept free-text input. Re-prompt if the user enters nothing for a required fiel
 
 **`points_scale`**
 
-> `points_scale` sets the story point scale used when estimating issues:
-> - **tshirt** — XS / S / M / L / XL. Good for relative sizing without numeric pressure.
-> - **fibonacci** — 1 / 2 / 3 / 5 / 8 / 13 / 21. Classic agile scale emphasising
->   exponential uncertainty.
+> Sets the story point scale used to estimate issues:
+> - **tshirt** — XS / S / M / L / XL. Relative sizing without numeric pressure.
+> - **fibonacci** — 1 / 2 / 3 / 5 / 8 / 13 / 21. Classic agile scale for uncertainty.
 > - **linear** — 1 through 10. Simple numeric scale.
-> - **none** — no story points tracking.
+> - **none** — no story point tracking.
 >
 > Current value: `[value, or tshirt]`
 >
@@ -101,10 +102,10 @@ Accept free-text input. Re-prompt if the user enters nothing for a required fiel
 
 **`sprint_auto_add`**
 
-> `sprint_auto_add` controls what happens when you run `jira-start` on an issue that
-> is not yet in the active sprint:
+> Controls what happens when you run `jira-start` on an issue not yet in the active
+> sprint:
 > - **false** — ask before adding the issue to the sprint (safe default).
-> - **true** — silently add the issue to the active sprint without prompting.
+> - **true** — add the issue to the active sprint without asking.
 >
 > Current value: `[value, or false]`
 >
@@ -116,10 +117,10 @@ Accept free-text input. Re-prompt if the user enters nothing for a required fiel
 
 Show the current list (or the defaults `["main", "master"]` if no file exists):
 
-> `branch_excludes` lists branch names and glob patterns that are completely ignored by
-> all jira-workflow hooks — commit validation, branch detection, and the context monitor.
-> Branches matching any pattern skip all checks. Standard glob syntax applies
-> (`*` matches anything, `?` matches one character).
+> Branch names and glob patterns that all jira-workflow hooks ignore — commit
+> validation, branch detection, and the context monitor. Branches matching any pattern
+> skip all checks. Standard glob syntax applies (`*` matches anything, `?` matches one
+> character).
 >
 > Current list:
 > ```
@@ -128,8 +129,8 @@ Show the current list (or the defaults `["main", "master"]` if no file exists):
 >
 > `[1] Keep as-is  [2] Reset to defaults (main, master)  [3] Edit manually`
 
-If [3]: ask the user to describe changes in free-text (e.g. "add develop, remove master").
-Apply the changes and show the result:
+If [3]: ask the user to describe the changes in free text (e.g. "add develop, remove
+master"). Apply the changes and show the result:
 
 > Updated list:
 > ```
@@ -142,8 +143,8 @@ Apply the changes and show the result:
 
 **`github_repo`** (optional)
 
-> `github_repo` is the URL of this project's GitHub repository. Used by `jira-routine` for
-> remote agent git context. Leave blank to skip.
+> URL of this project's GitHub repository. Used by `jira-routine` for remote agent git
+> context. Leave blank to skip.
 >
 > Current value: `[value, or none]`
 
@@ -168,7 +169,7 @@ Ready to write .jira-workflow.json:
 
 ### Table Mode
 
-Read the current file values (or use defaults). Display a table:
+Read the current file values (or use defaults). Show a table:
 
 ```
 Field            Current/Default    Description
@@ -193,16 +194,17 @@ Repeat until [2].
 
 ### Write
 
-Write `.jira-workflow.json` using the Write tool. Report which fields changed vs stayed
-the same. On first run, report all fields as newly set.
+Write `.jira-workflow.json` with the Write tool. Report which fields changed and which
+stayed the same. On first run, report all fields as newly set.
 
 ## Step 4 — Configure Local Config (`.jira-workflow.local.json`)
 
-Use the same mode chosen in Step 2. Do not ask again.
+Use the mode chosen in Step 2. Do not ask again.
 
 ### If `.jira-workflow.local.json` does not exist
 
-Go straight into the config flow below (same as a new file). Do not ask whether to create it.
+Go straight into the config flow below, same as for a new file. Do not ask whether to
+create it.
 
 ### If `.jira-workflow.local.json` exists
 
@@ -222,8 +224,8 @@ If [2]: skip to Step 5.
 
 **`user_prefix`**
 
-> `user_prefix` is your personal prefix for branch names. When you run `jira-start`,
-> branches are named `<user_prefix>/PROJ-123-short-desc`. Leave blank for no prefix.
+> Your personal prefix for branch names. When you run `jira-start`, branches are named
+> `<user_prefix>/PROJ-123-short-desc`. Leave blank for no prefix.
 >
 > Current value: `[value, or none]`
 
@@ -233,14 +235,13 @@ Accept free-text input or empty to skip.
 
 **Override a shared setting?**
 
-> You can override any shared `.jira-workflow.json` value in your local file. Local
-> values always win. Useful if you prefer a stricter or looser `agile_stance` than your
-> team default, for example.
+> You can override any shared `.jira-workflow.json` value here. Local values always win.
+> Useful if you want a stricter or looser `agile_stance` than your team default.
 >
 > `[1] No overrides  [2] Override agile_stance  [3] Override points_scale  [4] Override sprint_auto_add`
 
-If an override is chosen, present the same picker and explanation from Step 3 for that
-field.
+If the user picks an override, show the same picker and explanation used in Step 3 for
+that field.
 
 ---
 
@@ -257,7 +258,7 @@ Ready to write .jira-workflow.local.json:
 
 ### Table Mode
 
-Show current local file values (or empty defaults) with one-line descriptions:
+Show the current local file values (or empty defaults) with one-line descriptions:
 
 ```
 Field            Current/Default    Description
@@ -274,13 +275,102 @@ Then:
 [1] Make changes   [2] Looks good, save it
 ```
 
-Accept free-text changes, apply, show the updated table, confirm before writing.
+Accept free-text changes, apply them, show the updated table, and confirm before
+writing.
 
 ### Write
 
-Write `.jira-workflow.local.json` using the Write tool. Report what was set.
+Write `.jira-workflow.local.json` with the Write tool. Report what was set.
 
-## Step 5 — Gitignore Check
+## Step 5 — Transition & Field Cache
+
+Populate `.jira-workflow.cache.json` (local, gitignored) so other skills can look up
+transition IDs and the story-points field without repeated live Jira calls. Every skill
+that reads this cache self-heals a cache miss on its own — this step only seeds what it
+can find up front.
+
+### Ensure the file exists
+
+Run:
+
+```bash
+root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+[ -f "$root/.jira-workflow.cache.json" ] && echo "cache:exists" || echo "cache:missing"
+```
+
+If missing, create it with the Write tool using the `{}` scaffold before continuing.
+
+### If the cache already has content
+
+Read the file. If `transitions` or `story_points_field` already holds entries, ask:
+
+```
+Found an existing .jira-workflow.cache.json with cached data.
+
+[1] Keep existing cache   [2] Clear and reseed
+```
+
+If [1]: skip the rest of this step. If [2]: overwrite with the `{}` scaffold, then
+continue below.
+
+### Seed transitions (best-effort)
+
+This only seeds statuses that already have at least one existing issue. Anything else
+fills in lazily later, the first time a skill hits a cache miss — that self-heal logic
+lives in the other skills, not here.
+
+1. Find the distinct issue types in `jira_project`: call
+   `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
+   `project = {jira_project} ORDER BY issuetype` and read the `issuetype` field off the
+   returned issues.
+2. For each issue type, sample issues across distinct statuses: call
+   `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
+   `project = {jira_project} AND issuetype = "{type}" ORDER BY status`. One issue per
+   distinct status is enough — skip statuses you already have a sample for.
+3. For each sampled issue, call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
+   Merge the result into `transitions.{issueType}.{fromStatus}`, mapping each returned
+   transition's target status name to its transition ID.
+
+### Discover the story-points field
+
+For each issue type found above:
+
+1. Call `mcp__claude_ai_Atlassian__getJiraIssueTypeMetaWithFields`.
+2. Scan the field list for name matches (case-insensitive): "Story Points", "Story
+   point estimate", "T-Shirt Size", "Size", "Estimate".
+3. If exactly one field matches, cache it under `story_points_field.{issueType}`:
+   - Numeric schema field → `{ "field_id": ..., "field_name": ..., "type": "number" }`.
+   - Select-list schema field → `{ "field_id": ..., "field_name": ..., "type": "option",
+     "values": [...] }`. Build `values` from the field's `allowedValues`, one entry per
+     option: `{ "id": "<option id>", "value": "<option label>" }`. Cache the option IDs,
+     not just the labels — writing the field later requires the ID.
+4. If more than one field matches, or none do, do not guess. Show the candidates as a
+   picker:
+
+   ```
+   Multiple possible story-points fields found for {issueType}:
+
+   [1] Story Points (customfield_10016)
+   [2] Story point estimate (customfield_10024)
+   [3] Enter a field ID manually
+   [4] Skip this issue type
+   ```
+
+   Cache whichever the user picks. If the user types a field ID manually, ask them
+   whether it is numeric or a select list and cache it accordingly.
+
+### Write and report
+
+Write the merged result to `.jira-workflow.cache.json` with `cached_at` set to the
+current ISO timestamp. Report:
+
+```
+Seeded transitions for N status(es) across M issue type(s). Story-points field cached
+for M issue type(s):
+  {issueType}: {field_name} ({field_id})
+```
+
+## Step 6 — Gitignore Check
 
 Run:
 
@@ -288,45 +378,57 @@ Run:
 root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 [ -f "$root/.gitignore" ] && echo "gitignore:exists" || echo "gitignore:missing"
 grep -q "\.jira-workflow\.local\.json" "$root/.gitignore" 2>/dev/null \
-  && echo "covered:yes" || echo "covered:no"
+  && echo "local:covered" || echo "local:missing"
+grep -q "\.jira-workflow\.cache\.json" "$root/.gitignore" 2>/dev/null \
+  && echo "cache:covered" || echo "cache:missing"
 ```
 
-**Case 1 — Already covered:** Report "`.jira-workflow.local.json` is already in your `.gitignore`." No action needed.
+**Case 1 — Both entries present:** Report "`.jira-workflow.local.json` and
+`.jira-workflow.cache.json` are already in your `.gitignore`." No action needed.
 
-**Case 2 — `.gitignore` exists but entry is missing:**
+**Case 2 — `.gitignore` exists, but one or both entries are missing:** Name the
+specific missing file(s) in the report. For example, if only the cache entry is
+missing:
 
 ```
-.jira-workflow.local.json is not in your .gitignore.
-This file contains personal settings and should not be committed.
+.jira-workflow.cache.json is not in your .gitignore.
+This file holds machine-generated cache data and should not be committed.
 
 [1] Add it to .gitignore   [2] Skip
 ```
 
-If [1]: append to `.gitignore` using the Edit tool, adding after the last line:
+If [1]: append to `.gitignore` with the Edit tool, adding after the last line only the
+entries that are missing:
 
 ```
 
 # jira-workflow personal config
 .jira-workflow.local.json
+
+# jira-workflow cache (transitions, custom fields)
+.jira-workflow.cache.json
 ```
 
 **Case 3 — No `.gitignore` at project root:**
 
 ```
 No .gitignore found at your project root.
-.jira-workflow.local.json should not be committed.
+.jira-workflow.local.json and .jira-workflow.cache.json should not be committed.
 
-[1] Create .gitignore with this entry   [2] Skip
+[1] Create .gitignore with these entries   [2] Skip
 ```
 
-If [1]: create `.gitignore` using the Write tool:
+If [1]: create `.gitignore` with the Write tool:
 
 ```
 # jira-workflow personal config
 .jira-workflow.local.json
+
+# jira-workflow cache (transitions, custom fields)
+.jira-workflow.cache.json
 ```
 
-## Step 6 — Final Summary
+## Step 7 — Final Summary
 
 Print a concise summary of everything that happened:
 
@@ -336,6 +438,7 @@ jira-workflow setup complete
 Files:
   .jira-workflow.json       [created | updated — N field(s) changed | unchanged]
   .jira-workflow.local.json [created | updated | skipped]
+  .jira-workflow.cache.json [created | reseeded | unchanged | skipped]
   .gitignore                [updated | created | already covered | skipped]
 
 Changed settings:

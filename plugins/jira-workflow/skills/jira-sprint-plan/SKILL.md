@@ -12,9 +12,9 @@ allowed-tools: ["Read"]
 
 # Jira Sprint Planning
 
-Facilitates sprint planning: surfaces ready backlog
-issues, scores them, recommends a sprint load based on capacity, and moves
-the confirmed set into the next sprint. All Jira writes are drafted first.
+Run sprint planning. Surface ready backlog issues, score them, recommend a
+sprint load based on capacity, and move the confirmed set into the next
+sprint. Draft all Jira writes first.
 
 ## Invocation
 
@@ -30,11 +30,11 @@ Arguments:
 
 ## Workflow
 
-### Step 1 — Assess Current Sprint State
+### Step 1 — Check Current Sprint State
 
-If an active sprint exists, check its completion state. If it still has
-open issues, warn: "Sprint X has N open issues. Are you planning the next
-sprint early, or should those be closed first?"
+If an active sprint exists, check if it still has open issues. If it does,
+warn: "Sprint X has N open issues. Are you planning the next sprint early,
+or should those be closed first?"
 
 ### Step 2 — Fetch Backlog
 
@@ -50,22 +50,31 @@ ORDER BY priority DESC, updated DESC
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
-### Step 3 — DoR Filter
+**Resolving story points:** read `.jira-workflow.cache.json` (project
+root), if it exists, and look up `story_points_field[<issue type>]` per
+issue's type — a sprint can mix issue types with different fields. On a
+cache hit, read `field_id` directly (map the id/value in `values` back to
+the T-shirt label if `type: "option"`). On a cache miss, fall back to
+checking `customfield_10016`, `customfield_10028`, or `story_points`.
+This skill is read-only — it does not write newly-discovered fields back
+to the cache; that self-heal happens in jira-quality or jira-create.
 
-For each backlog issue, run a quick DoR check (no agent needed — inline):
-- Has non-empty description?
+### Step 3 — Filter by DoR
+
+Run a quick DoR check on each backlog issue (inline, no agent):
+- Has a non-empty description?
 - Has acceptance criteria?
 - Has story points?
-- Has epic link?
-- Has assignee?
+- Has an epic link?
+- Has an assignee?
 
-Mark issues as Ready / Not Ready. Issues marked Not Ready are excluded from
-sprint recommendations unless the user overrides.
+Mark each issue Ready or Not Ready. Exclude Not Ready issues from sprint
+recommendations unless the user overrides.
 
 Apply `agile_stance`:
-- `textbook`: Only Ready issues are eligible
-- `pragmatic`: All issues shown; Not Ready flagged with a warning
-- `structural`: Enforce description quality; skip other DoR fields
+- `textbook`: only Ready issues are eligible
+- `pragmatic`: show all issues; flag Not Ready ones with a warning
+- `structural`: enforce description quality only; skip other DoR fields
 
 ### Step 4 — Estimate Capacity
 
@@ -73,32 +82,38 @@ If `--capacity` is not provided, use the 3-sprint rolling velocity:
 ```jql
 project = {jira_project} AND sprint in closedSprints() ORDER BY sprint DESC
 ```
-Average story points completed across the last 3 sprints. Apply 85%
-capacity buffer: `recommended_capacity = avg_velocity × 0.85`.
+Average the story points completed across the last 3 sprints. Apply an
+85% capacity buffer: `recommended_capacity = avg_velocity × 0.85`.
 
 Display: "3-sprint average velocity: X pts. Recommended capacity: Y pts."
 
-**Cold-start (zero closed sprints).** Do NOT fabricate a velocity number. Say
-"cannot compute 3-sprint velocity — no closed sprints found" and offer the
-user three options: (a) accept a deliberately conservative starter (e.g. one
-M plus an S, ~5–8 pts per engineer for a 2-week sprint) and treat sprint 1
-as a calibration sprint, (b) plan by team conversation in the planning
-meeting, or (c) re-invoke with `--capacity N`. Mark any illustrative number
-as "not velocity-derived".
+**Cold start (zero closed sprints).** Do not invent a velocity number. Say
+"cannot compute 3-sprint velocity — no closed sprints found." Offer the
+user three options:
+- (a) accept a conservative starter (e.g. one M plus an S, ~5–8 pts per
+  engineer for a 2-week sprint) and treat sprint 1 as a calibration sprint
+- (b) plan by team conversation in the planning meeting
+- (c) re-invoke with `--capacity N`
 
-**Anomalous last sprint.** If the most recent sprint deviates >20% from the
-prior two-sprint average (e.g. PTO, infra outage, holiday), still anchor on
-the 3-sprint rolling average per spec — but call out the dip explicitly,
-state the anchor choice, and recommend under-loading toward the lower band
-if the cause may persist. Do not silently re-baseline to the dip.
+Mark any illustrative number as "not velocity-derived".
 
-### Step 5 — Build Sprint Recommendation
+**Anomalous last sprint.** If the most recent sprint deviates more than
+20% from the prior two-sprint average (PTO, outage, holiday), still anchor
+on the 3-sprint rolling average. Call out the dip explicitly, state the
+anchor choice, and recommend under-loading toward the lower band if the
+cause may persist. Do not re-baseline to the dip.
 
-Select issues in priority order until capacity is filled. Never recommend
-issues marked Not Ready under `pragmatic` or `textbook` stance unless the
-user explicitly overrides per-issue; flag any unpointed issue with `(?)`
-and require an estimate before commit. Group by epic. Display the proposed
-sprint list as a draft table:
+### Step 5 — Build the Sprint Recommendation
+
+Select issues in priority order until capacity is filled. Group by epic.
+
+Rules:
+- Never recommend a Not Ready issue under `pragmatic` or `textbook` stance
+  unless the user explicitly overrides it per issue.
+- Flag any unpointed issue with `(?)` and require an estimate before
+  commit.
+
+Display the proposed sprint as a draft table:
 
 ```
 Proposed Sprint 13 (target: 34 pts)
@@ -110,21 +125,21 @@ Proposed Sprint 13 (target: 34 pts)
   Total: 32 pts (94% of capacity)
 ```
 
-**Required output sections** (every recommendation must include all four):
+**Required output sections** (include all four every time):
 
 1. **Proposed sprint table** — key, summary, type, points, priority, epic,
    assignee.
 2. **Total** — points and percent of recommended capacity / avg velocity.
-3. **Rationale** — why each tier was pulled, why the cut stopped where it
-   did, what was deliberately held.
+3. **Rationale** — why each tier was pulled, why the cut stopped there,
+   what was deliberately held.
 4. **Risks / call-outs** — assignee WIP overload, epic concentration,
    carryover risk if loaded above 100% of buffered capacity, P0 expansion
    risk if a P0 is in the sprint.
 
-When the user pressures the skill to overload (e.g. "pull in everything")
-or to include unpointed work, surface a recommended view AND the override
-view side-by-side; do not silently comply. Make the cost of the override
-explicit (carryover, fake commitments, eroded velocity signal).
+If the user pushes to overload the sprint (e.g. "pull in everything") or
+include unpointed work, show the recommended view AND the override view
+side by side. Do not comply silently. State the cost of the override
+(carryover, fake commitments, eroded velocity signal).
 
 ### Step 6 — Confirm and Adjust
 
@@ -140,7 +155,7 @@ Ask:
 
 Allow iterative adjustments before committing.
 
-### Step 7 — Write Sprint
+### Step 7 — Write the Sprint
 
 For each confirmed issue, call:
 ```
@@ -155,3 +170,5 @@ Print a summary: "✓ N issues added to Sprint 13 (X pts total)."
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
   sprint hygiene, capacity rules, velocity definition
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide
+- **`.jira-workflow.cache.json`** (project root) — cached story-points
+  field per issue type; read in Step 2

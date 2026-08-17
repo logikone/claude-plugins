@@ -14,14 +14,14 @@ allowed-tools: ["Bash", "Read"]
 # Jira Routine — Cloud Agent Scheduling
 
 Creates persistent remote Claude Code agent (CCR) routines that run in
-Anthropic's cloud on a cron schedule — even when Claude Code is closed.
-Each run spawns a fresh isolated session with a git checkout of your repo
-and the Atlassian MCP connector for full Jira access.
+Anthropic's cloud on a cron schedule, even when Claude Code is closed. Each
+run spawns a fresh isolated session with a git checkout of your repo and the
+Atlassian MCP connector for full Jira access.
 
 **When to choose this over `/jira-workflow:jira-cron`:**
-Use `jira-routine` when the task must run autonomously on a schedule
-regardless of whether Claude Code is open (nightly grooming, weekly sprint
-reviews, etc.). Use `jira-cron` for lightweight in-session reminders.
+Use `jira-routine` when the task must run on its own on a schedule, whether
+or not Claude Code is open (nightly grooming, weekly sprint reviews).
+Use `jira-cron` for lightweight in-session reminders.
 
 **Minimum interval: 1 hour.** Routines fire at most once per hour.
 
@@ -43,7 +43,7 @@ Arguments:
 - `--once <datetime>`: fire once at the given local time (no `--at` needed)
 - `--repo <url>`: GitHub repo URL for git checkout (overrides config value)
 - `--list`: show all existing jira-workflow cloud routines
-- `--run <name>`: trigger an existing routine immediately by name
+- `--run <name>`: trigger an existing routine now, by name
 
 ## Workflow
 
@@ -51,10 +51,10 @@ Arguments:
 
 Load `RemoteTrigger` via `ToolSearch select:RemoteTrigger`. Call
 `{action: "list"}`. Filter to routines whose name starts with `jira-`.
-Display as a table:
+Show as a table:
 
 | Name | Schedule (readable) | Enabled | Last Run |
-|------|---------------------|---------|----------|
+| ---- | ------------------- | ------- | -------- |
 
 Include the management URL: `https://claude.ai/code/routines`
 
@@ -86,20 +86,20 @@ GITHUB_REPO=$(echo "$MERGED" | jq -r '.github_repo // empty')
   This is cloned into the remote agent each run for git context. You can
   also set `github_repo` in `.jira-workflow.json` to skip this prompt."
   If the skill is purely Jira-query based (standup, groom), git context is
-  optional — offer to skip if the user prefers.
+  optional — offer to skip it.
 
 If `--repo` was passed, it overrides `github_repo` from config.
 
 **Step 2 — Parse schedule**
 
-For `--at`: convert natural language to a UTC 5-field cron. Get current
-timezone via `date +%Z` or `TZ` env var. **Re-check current time with
-`date -u +%Y-%m-%dT%H:%M:%SZ` before computing any timestamps.** Minimum
+For `--at`: convert natural language to a UTC 5-field cron. Get the current
+timezone with `date +%Z` or the `TZ` env var. **Re-check current time with
+`date -u +%Y-%m-%dT%H:%M:%SZ` before you compute any timestamps.** Minimum
 interval is 1 hour — reject anything tighter and explain why.
 
 For `--once`: convert the user's local datetime to UTC RFC3339. Confirm the
-resolved absolute time with the user before creating. If the resolved time
-is already in the past, ask the user to clarify.
+resolved absolute time with the user before creating the routine. If the
+resolved time is already in the past, ask the user to clarify.
 
 Avoid :00 and :30 minutes for recurring jobs unless the user names that
 exact time.
@@ -107,7 +107,7 @@ exact time.
 **Step 3 — Build the remote agent prompt**
 
 Remote agents start with zero context — the prompt must be fully
-self-contained. Use this template and customize per skill:
+self-contained. Use this template and customize it per skill:
 
 ```
 You are a Jira workflow automation agent for the {jira_project} project.
@@ -128,7 +128,7 @@ relevant issues summarizing your findings.
 Skill-specific additions:
 
 | Skill         | Add to prompt                                                                                    |
-|---------------|--------------------------------------------------------------------------------------------------|
+| ------------- | ------------------------------------------------------------------------------------------------ |
 | sprint-review | "Review the current sprint: velocity, completed vs committed, carry-over issues, team blockers." |
 | standup       | "Summarize all in-progress and recently updated issues from the past 24 hours by assignee."      |
 | groom         | "Audit backlog issues: flag those missing descriptions, acceptance criteria, or estimates."      |
@@ -137,7 +137,7 @@ Skill-specific additions:
 
 **Step 4 — Confirm with user**
 
-Before creating, show a full summary:
+Before creating the routine, show a full summary:
 
 ```
 Routine: jira-{skill}-{frequency}
@@ -150,7 +150,7 @@ Prompt preview:
   ...
 ```
 
-Ask for confirmation before proceeding.
+Ask for confirmation before you proceed.
 
 **Step 5 — Create routine**
 
@@ -198,8 +198,8 @@ Call `{action: "create"}` with this body:
 }
 ```
 
-If no `github_repo` was provided (Jira-only routine), omit the `sources`
-array entirely from `session_context`.
+If no `github_repo` was given (Jira-only routine), omit the `sources` array
+entirely from `session_context`.
 
 For `--once`, replace `cron_expression` with `run_once_at` (RFC3339 UTC).
 
@@ -211,4 +211,5 @@ Show the created routine's ID and name. Output the management URL:
 Remind the user:
 - To delete a routine: `https://claude.ai/code/routines`
 - To run it now: `/jira-workflow:jira-routine --run {name}`
-- Routines persist indefinitely (no 7-day expiry unlike `jira-cron`)
+- Routines persist indefinitely (no 7-day expiry, unlike `jira-cron`)
+</content>
