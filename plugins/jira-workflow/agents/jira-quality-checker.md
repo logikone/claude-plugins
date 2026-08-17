@@ -76,10 +76,18 @@ Check each criterion in order:
    - PASS if any of those patterns are present.
 
 3. **Story Points**
-   - Check `customfield_10016`, `customfield_10028`, `story_points`, and
-     `points` fields for a non-null, non-zero value.
-   - FAIL if all are null or zero.
-   - PASS if any has a valid value.
+   - Read `.jira-workflow.cache.json` at the project root, if it exists,
+     and look up `story_points_field[<issue type>]`.
+   - **Cache hit:** check only the cached `field_id` for a non-null value
+     (non-zero if `type: "number"`; any matched entry in `values` if
+     `type: "option"`).
+   - **Cache miss** (or no cache file — you have Read-only tools, so you
+     never write it): fall back to checking `customfield_10016`,
+     `customfield_10028`, `story_points`, and `points` fields for a
+     non-null, non-zero value.
+   - FAIL if the resolved field (or all fallback candidates) are null or
+     zero.
+   - PASS if a valid value is found.
 
 4. **Epic Link**
    - Check `customfield_10014`, `customfield_10008`, `parent`, and `epic`
@@ -136,8 +144,11 @@ what to block.
 
 - If the issue is already Done, note it but still evaluate and return the
   report. The calling skill decides whether to proceed.
-- If the story points field name is unclear, check all four known field
-  names and report which one was found (or that none were found).
+- If `.jira-workflow.cache.json` has no entry for the issue's type, or
+  doesn't exist, check all four known fallback field names and report
+  which one was found (or that none were found). This agent is read-only
+  and never writes the cache — the calling skill (e.g. jira-quality,
+  jira-create) self-heals it on a cache miss.
 - If the description is an Atlassian Document Format (ADF) JSON object
   rather than plain text, extract the text content before evaluating
   length and AC patterns.

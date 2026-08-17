@@ -6,7 +6,7 @@ description: >
   "set PROJ-XXXX to In Progress", or "manually update the Jira status".
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [state]"
-allowed-tools: ["Read"]
+allowed-tools: ["Read", "Write"]
 ---
 
 # Jira Manual Transition
@@ -28,11 +28,27 @@ as a picker.
 
 ### Step 1 — Get Available Transitions
 
-Call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`. Show the
-current status and available next states.
+If a target state was given, look up the transition ID first in
+`.jira-workflow.cache.json`:
+`transitions[<issue type>][<current status>][<target status>]`.
 
-If a target state was given, find the matching transition
-(case-insensitive). If there is no match, show the picker.
+- **Cache hit:** use the cached transition ID. Skip
+  `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
+- **Cache miss** (file missing, or the issue type, status, or target isn't
+  cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
+  Find the matching transition (case-insensitive). If there is no match,
+  show the picker. Write the newly-discovered issueType/fromStatus →
+  toStatus:id mapping into `.jira-workflow.cache.json` (merge into
+  existing content, don't clobber other cached entries; create the file
+  if it doesn't exist) and update `cached_at`.
+
+If no target state was given, call
+`mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` directly — a cache
+lookup can't help when the target is unknown. Show the current status and
+available next states as the picker. Write every transition learned
+(the full issueType/fromStatus → toStatus:id set) into
+`.jira-workflow.cache.json` the same way, so a later targeted call for
+this combo hits the cache.
 
 ### Step 2 — Confirm
 
@@ -41,7 +57,8 @@ Confirm before writing.
 
 ### Step 3 — Transition
 
-Call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the transition ID.
+Call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the resolved
+transition ID (from cache or freshly fetched).
 
 ### Step 4 — Show Summary
 
@@ -81,3 +98,6 @@ transition is an escape hatch, not a default.
 
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names and
   expected transitions
+- **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
+  issue type/status; source of truth for targeted transition lookups
+  before falling back to a live Jira call

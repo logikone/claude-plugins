@@ -6,7 +6,7 @@ description: >
   Review", "I opened a PR for PROJ-XXXX", or "post the PR link to Jira".
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [PR-URL]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "Write"]
 ---
 
 # Jira PR Opened
@@ -40,14 +40,25 @@ writes.
 
 ### Step 2 — Transition to In Review
 
-Call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to list valid
-transitions. Select the transition matching "In Review".
+Look up the transition ID first in `.jira-workflow.cache.json`:
+`transitions[<issue type>][<current status>]["In Review"]`.
+
+- **Cache hit:** use the cached transition ID. Skip
+  `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
+- **Cache miss** (file missing, or the issue type, status, or target isn't
+  cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
+  list valid transitions. Select the transition matching "In Review".
+  Write the newly-discovered issueType/fromStatus/toStatus → transition ID
+  mapping into `.jira-workflow.cache.json` (merge into existing content,
+  don't clobber other cached entries; create the file if it doesn't exist)
+  and update `cached_at`.
 
 If the issue is already In Review or Done, show the current status and ask
 whether to proceed.
 
 Show the draft: "Will transition PROJ-1234: In Progress → In Review."
-Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue`.
+Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue` with
+the resolved transition ID.
 
 ### Step 3 — Post PR Comment
 
@@ -100,4 +111,7 @@ origin <branch>`, or ask the user to paste the actual URL.
 
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
   Jira comment formatting rules
+- **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
+  issue type/status; source of truth for transition lookups before falling
+  back to a live Jira call
 </content>

@@ -6,7 +6,7 @@ description: >
   "set up my branch for this ticket".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "Write"]
 ---
 
 # Jira Start Work
@@ -75,12 +75,23 @@ it is not:
 
 ### Step 4 — Transition to In Progress
 
-Call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to get valid
-transitions. Select the transition whose name matches "In Progress"
-(case-insensitive).
+Look up the transition ID first in `.jira-workflow.cache.json`:
+`transitions[<issue type>][<current status>]["In Progress"]`.
+
+- **Cache hit:** use the cached transition ID. Skip
+  `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
+- **Cache miss** (file missing, or the issue type, status, or target isn't
+  cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
+  get valid transitions. Select the transition whose name matches
+  "In Progress" (case-insensitive). Write the newly-discovered
+  issueType/fromStatus/toStatus → transition ID mapping into
+  `.jira-workflow.cache.json` (merge into existing content, don't clobber
+  other cached entries; create the file if it doesn't exist) and update
+  `cached_at`.
 
 Show a one-line draft: "Will transition PROJ-1234 → In Progress."
-Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue`.
+Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue` with
+the resolved transition ID.
 
 ### Step 5 — Name the Branch
 
@@ -146,3 +157,6 @@ curt refusal without an unblock offer is bad UX.
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
   branch naming convention, commit trailer format
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing rules
+- **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
+  issue type/status; source of truth for transition lookups before falling
+  back to a live Jira call

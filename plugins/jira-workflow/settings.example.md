@@ -1,12 +1,13 @@
 # Jira Workflow Plugin — Configuration
 
-Configuration uses two JSON files at your **project root** (the directory
-where you run Claude Code):
+jira-workflow uses three JSON files at your **project root** (the directory
+where you run Claude Code): two you configure, one it generates.
 
-| File                        | Purpose                 | Committed?      |
-| --------------------------- | ----------------------- | --------------- |
-| `.jira-workflow.json`       | Shared project settings | Yes             |
-| `.jira-workflow.local.json` | Per-developer overrides | No (gitignored) |
+| File                        | Purpose                                                | Committed?      |
+| --------------------------- | ------------------------------------------------------ | --------------- |
+| `.jira-workflow.json`       | Shared project settings                                | Yes             |
+| `.jira-workflow.local.json` | Per-developer overrides                                | No (gitignored) |
+| `.jira-workflow.cache.json` | Cached Jira metadata (transitions, story-points field) | No (gitignored) |
 
 **Skills** (slash commands) perform a full merge: local values always win
 over shared values. **Hooks** (background scripts) read only `user_prefix`
@@ -105,3 +106,31 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 > from the shared file, keeping team quality gates consistent. Slash-command
 > skills perform a full merge, so local overrides of any key take effect
 > when you run `/jira-workflow:jira-start` and similar commands.
+
+---
+
+## Cache File (`.jira-workflow.cache.json`)
+
+Per-developer, gitignored, and fully machine-generated — don't hand-edit it. It stores
+Jira metadata that would otherwise mean a live API call every time a skill needs it:
+valid workflow transitions and the story-points custom field.
+
+`jira-setup` creates and seeds this file. Other skills read it before falling back to a
+live Jira lookup, and write back anything they discover, so the cache fills in over
+time.
+
+```json
+{
+  "transitions": {
+    "Story": { "In Progress": { "Done": "31" } }
+  },
+  "story_points_field": {
+    "Story": { "field_id": "customfield_10016", "field_name": "Story Points", "type": "number" }
+  },
+  "cached_at": "2026-08-17T00:00:00Z"
+}
+```
+
+- `transitions` — issue type → current status → target status → transition ID.
+- `story_points_field` — issue type → the custom field used for story points, plus its
+  type (`number` or `option`) and, for `option` fields, the Jira option IDs.

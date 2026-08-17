@@ -50,6 +50,15 @@ ORDER BY priority DESC, updated DESC
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
+**Resolving story points:** read `.jira-workflow.cache.json` (project
+root), if it exists, and look up `story_points_field[<issue type>]` per
+issue's type — a sprint can mix issue types with different fields. On a
+cache hit, read `field_id` directly (map the id/value in `values` back to
+the T-shirt label if `type: "option"`). On a cache miss, fall back to
+checking `customfield_10016`, `customfield_10028`, or `story_points`.
+This skill is read-only — it does not write newly-discovered fields back
+to the cache; that self-heal happens in jira-quality or jira-create.
+
 ### Step 3 — Filter by DoR
 
 Run a quick DoR check on each backlog issue (inline, no agent):
@@ -161,3 +170,5 @@ Print a summary: "✓ N issues added to Sprint 13 (X pts total)."
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
   sprint hygiene, capacity rules, velocity definition
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide
+- **`.jira-workflow.cache.json`** (project root) — cached story-points
+  field per issue type; read in Step 2

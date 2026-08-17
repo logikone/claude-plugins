@@ -6,7 +6,7 @@ description: >
   "PR merged — close the ticket", or "wrap up PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "Write"]
 ---
 
 # Jira Mark Done
@@ -59,9 +59,21 @@ If neither lookup returns a merged PR, the issue is not yet Done.
 
 ### Step 3 — Transition to Done
 
+Look up the transition ID first in `.jira-workflow.cache.json`:
+`transitions[<issue type>][<current status>]["Done"]`.
+
+- **Cache hit:** use the cached transition ID. Skip
+  `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
+- **Cache miss** (file missing, or the issue type, status, or target isn't
+  cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` and
+  select "Done". Write the newly-discovered issueType/fromStatus/toStatus →
+  transition ID mapping into `.jira-workflow.cache.json` (merge into
+  existing content, don't clobber other cached entries; create the file
+  if it doesn't exist) and update `cached_at`.
+
 Present draft: "Will transition PROJ-1234 → Done."
-Call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`, select "Done".
-Confirm, then call `mcp__claude_ai_Atlassian__transitionJiraIssue`.
+Confirm, then call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the
+resolved transition ID.
 
 ### Step 4 — Optional Closing Comment
 
@@ -119,3 +131,6 @@ amend the AC with the team in a comment. Do not fold the gate instead.
 
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoD checklist
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names
+- **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
+  issue type/status; source of truth for transition lookups before falling
+  back to a live Jira call

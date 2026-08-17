@@ -5,6 +5,16 @@ All project-specific values (project key, branch prefix, etc.) come from
 override them. Substitute `{jira_project}` and `{user_prefix}` below from
 those config files.
 
+| File                        | Purpose                                                | Committed?      |
+| --------------------------- | ------------------------------------------------------ | --------------- |
+| `.jira-workflow.json`       | Shared project settings                                | Yes             |
+| `.jira-workflow.local.json` | Per-developer overrides                                | No (gitignored) |
+| `.jira-workflow.cache.json` | Cached Jira metadata (transitions, story-points field) | No (gitignored) |
+
+Skills read transition IDs and the story-points field from this cache instead of
+calling Jira's transition/field-metadata APIs repeatedly. It self-heals: when a skill
+needs an entry that isn't cached yet, it looks it up live and writes the result back.
+
 ## Jira Workflow States
 
 | State       | Meaning                                    |

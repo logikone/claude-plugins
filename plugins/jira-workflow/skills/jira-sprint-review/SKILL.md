@@ -41,6 +41,15 @@ ORDER BY status, priority
 
 For each issue, collect: status, story points, assignee, type.
 
+**Resolving story points:** read `.jira-workflow.cache.json` (project
+root), if it exists, and look up `story_points_field[<issue type>]` per
+issue's type — a sprint can mix issue types with different fields. On a
+cache hit, read `field_id` directly (map the id/value in `values` back to
+the T-shirt label if `type: "option"`). On a cache miss, fall back to
+checking `customfield_10016`, `customfield_10028`, or `story_points`.
+This skill is read-only — it does not write newly-discovered fields back
+to the cache; that self-heal happens in jira-quality or jira-create.
+
 ### Step 2 — Calculate Metrics
 
 **Completed** (reached Done):
@@ -133,3 +142,5 @@ Sprint 12: 32 pts  ████████████████████�
 
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Velocity, DoD,
   retrospective signals, completion thresholds
+- **`.jira-workflow.cache.json`** (project root) — cached story-points
+  field per issue type; read in Step 1

@@ -76,7 +76,18 @@ the sprint and sum story points. If the total exceeds
 (team_velocity × 0.85), warn: "Sprint may be overloaded. Current total:
 X points."
 
+**Resolving story points:** read `.jira-workflow.cache.json` (project
+root), if it exists, and look up `story_points_field[<issue type>]` per
+issue's type — a sprint can mix issue types with different fields. On a
+cache hit, read `field_id` directly (map the id/value in `values` back to
+the T-shirt label if `type: "option"`). On a cache miss, fall back to
+checking `customfield_10016`, `customfield_10028`, or `story_points`.
+This skill is read-only — it does not write newly-discovered fields back
+to the cache; that self-heal happens in jira-quality or jira-create.
+
 ## Reference Files
 
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Sprint hygiene,
   WIP limits, capacity rules
+- **`.jira-workflow.cache.json`** (project root) — cached story-points
+  field per issue type; read in Step 5

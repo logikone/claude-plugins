@@ -7,7 +7,7 @@ description: >
   "write up a ticket".
 version: 0.1.0
 argument-hint: "[description] [--type Story|Bug|Task] [--epic PROJ-KEY]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
 # Jira Create Issue
@@ -105,7 +105,27 @@ Display the full draft and ask:
 
 If "Edit description first", accept free-text input and update the draft.
 
-### Step 5 — Write to Jira
+### Step 5 — Resolve the Story Points Field
+
+Read `.jira-workflow.cache.json` at the project root, if it exists. Look up
+`story_points_field[<issue type>]` for the issue type chosen in Step 1.
+
+**Cache hit:** use `field_id` to write story points later in Step 6.
+- `type: "number"`: write the Fibonacci value directly.
+- `type: "option"`: map the T-shirt label to the matching entry in `values`
+  and write that entry's `id`, not the label.
+
+**Cache miss:** fall back to guessing. Try `customfield_10016`,
+`customfield_10028`, or `story_points` (confirm with
+`getJiraIssueTypeMetaWithFields` if available). Once you find the field
+that succeeds, write `{field_id, field_name, type, values}` (omit `values`
+for a `number` field) into `.jira-workflow.cache.json` under
+`story_points_field[<issue type>]`. Read-modify-write: merge with any
+existing content, don't clobber other issue types or keys already cached,
+and update `cached_at`. This makes the guess a one-time cost per issue
+type per project.
+
+### Step 6 — Write to Jira
 
 Read `jira_project` from `.jira-workflow.json` (merged with
 `.jira-workflow.local.json` if present). Call
@@ -114,14 +134,13 @@ Read `jira_project` from `.jira-workflow.json` (merged with
 - `issuetype.name`: Story / Bug / Task / Epic
 - `summary`: from draft
 - `description`: markdown-style prose body (per the formatting rules above)
-- The project's story-points custom field (commonly `customfield_10016`,
-  but project-specific — confirm with `getJiraIssueTypeMetaWithFields` if
-  unknown): story points (T-shirt → Fibonacci map)
+- The story-points field resolved in Step 5: story points (T-shirt →
+  Fibonacci map, or the mapped option id for a `type: "option"` field)
 - `parent` or the project's epic-link custom field (commonly
   `customfield_10014`, but project-specific — confirm with
   `getJiraIssueTypeMetaWithFields` if unknown): epic link if provided
 
-### Step 6 — Post-Creation
+### Step 7 — Post-Creation
 
 After the issue is created:
 
@@ -151,3 +170,5 @@ When writing story points to Jira, convert:
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Issue hierarchy,
   Jira formatting rules
+- **`.jira-workflow.cache.json`** (project root) — cached story-points
+  field per issue type; read in Step 5, written on a cache miss

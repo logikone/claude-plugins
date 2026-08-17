@@ -7,7 +7,7 @@ description: >
   points", "prepare the backlog for sprint planning", or "audit issues".
 version: 0.1.0
 argument-hint: "[--epic PROJ-KEY] [--missing points|description|ac|assignee|epic] [--all]"
-allowed-tools: ["Read"]
+allowed-tools: ["Read", "Write", "Edit"]
 ---
 
 # Jira Backlog Grooming
@@ -51,7 +51,13 @@ For each issue, check all DoR criteria and INVEST flags.
 **DoR checks:**
 - Description is not empty
 - Acceptance criteria section present
-- Story points set
+- Story points set — resolve the field via `.jira-workflow.cache.json`
+  (project root): look up `story_points_field[<issue type>]`. On a cache
+  hit, check `field_id` directly. On a cache miss, fall back to
+  `customfield_10016`, `customfield_10028`, or `story_points`, and once
+  one succeeds, write `{field_id, field_name, type, values}` into
+  `.jira-workflow.cache.json` under `story_points_field[<issue type>]`
+  (read-modify-write merge, update `cached_at`).
 - Epic linked
 - Assignee set
 
@@ -96,7 +102,9 @@ the fix, confirm it, write to Jira, then move to the next issue.
 
 **Bulk points**: For each issue missing points, show the summary and ask for
 a T-shirt size. Collect all changes, show a summary, confirm once, then
-batch-write with `editJiraIssue`.
+batch-write with `editJiraIssue` using the story-points field resolved
+per issue type above (the mapped option `id` for a `type: "option"`
+field, the Fibonacci value for a `type: "number"` field).
 
 **Bulk AC**: For each issue missing AC, read the description. Draft
 acceptance criteria from the summary and description. Show the draft, allow
@@ -122,4 +130,6 @@ dedicated grooming session.
   format for drafting fixes
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing for
   bulk estimation
+- **`.jira-workflow.cache.json`** (project root) — cached story-points
+  field per issue type; read in Step 2, self-healed on a cache miss
 </content>

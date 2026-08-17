@@ -7,7 +7,7 @@ description: >
   or "what's missing from PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Read"]
+allowed-tools: ["Read", "Write", "Edit"]
 ---
 
 # Jira Issue Quality Check
@@ -32,8 +32,18 @@ If no issue key is given, extract it from the current branch name.
 
 Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
 - `summary`, `description`, `assignee`, `status`
-- Story points: `customfield_10016`, `customfield_10028`, or `story_points`
-  (field name varies by Jira setup — check all three)
+- Story points: resolve the field via `.jira-workflow.cache.json` (project
+  root). Look up `story_points_field[<issue type>]`.
+  - **Cache hit:** read the value at `field_id` directly. If
+    `type: "option"`, match the returned id/value against `values` to get
+    the T-shirt label.
+  - **Cache miss:** fall back to checking `customfield_10016`,
+    `customfield_10028`, and `story_points` (field name varies by Jira
+    setup — check all three). Once one succeeds, write
+    `{field_id, field_name, type, values}` into
+    `.jira-workflow.cache.json` under `story_points_field[<issue type>]`
+    (read-modify-write merge, update `cached_at`) so future checks skip
+    the guess.
 - Epic link: `customfield_10014`, `customfield_10008`, or `parent`
 
 ### Step 2 — Run Quality Agent
@@ -78,7 +88,10 @@ Show the T-shirt scale picker:
 ○ L (2–3 days)
 ○ XL (full sprint — consider splitting)
 ```
-Map the size to Fibonacci and call `editJiraIssue` with the points field.
+Map the size to Fibonacci. Write it with `editJiraIssue` using the
+story-points field resolved in Step 1: for a `type: "number"` field, write
+the Fibonacci value; for a `type: "option"` field, write the `id` of the
+matching entry in `values`, not the label.
 
 **Missing assignee:**
 Ask who to assign. Look up the account ID with
@@ -134,4 +147,6 @@ If a new rationalization appears in the wild, add it here and re-test under
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Full DoR checklist
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guidance
 - **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — AC format requirements
+- **`.jira-workflow.cache.json`** (project root) — cached story-points
+  field per issue type; read in Step 1, self-healed on a cache miss
 </content>
