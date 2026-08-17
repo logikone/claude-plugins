@@ -76,8 +76,9 @@ Check each criterion in order:
    - PASS if any of those patterns are present.
 
 3. **Story Points**
-   - Read `.jira-workflow.cache.json` at the project root, if it exists,
-     and look up `story_points_field[<issue type>]`.
+   - The issue key's prefix is its project (e.g. `API-42` → project `API`). Read
+     `.jira-workflow.cache.json` at the project root, if it exists, and look up
+     `story_points_field[<project>][<issue type>]`.
    - **Cache hit:** check only the cached `field_id` for a non-null value
      (non-zero if `type: "number"`; any matched entry in `values` if
      `type: "option"`).
@@ -144,7 +145,7 @@ what to block.
 
 - If the issue is already Done, note it but still evaluate and return the
   report. The calling skill decides whether to proceed.
-- If `.jira-workflow.cache.json` has no entry for the issue's type, or
+- If `.jira-workflow.cache.json` has no entry for the issue's project and type, or
   doesn't exist, check all four known fallback field names and report
   which one was found (or that none were found). This agent is read-only
   and never writes the cache — the calling skill (e.g. jira-quality,
