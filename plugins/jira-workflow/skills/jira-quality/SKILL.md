@@ -14,9 +14,10 @@ allowed-tools: ["Read", "Write", "Edit"]
 
 On-demand quality audit for a Jira issue. Evaluates the five auto-evaluable
 Definition of Ready (DoR) criteria and produces a gap report with fixes.
-(Dependencies is the 6th DoR criterion. It is not auto-evaluated — reliable
-detection needs cross-issue link lookups that are too expensive at audit
-scale. Verify it manually.)
+
+Dependencies is the 6th DoR criterion. It is not auto-evaluated. Detecting
+it needs cross-issue link lookups, which are too expensive at audit scale.
+Verify it manually.
 
 ## Invocation
 
@@ -99,7 +100,7 @@ Ask who to assign. Look up the account ID with
 `mcp__claude_ai_Atlassian__lookupJiraAccountId`, then call `editJiraIssue`.
 
 **Missing epic:**
-Ask which epic to link. Use the project resolved in Step 1 (the issue key's prefix).
+Ask which epic to link. Use the project from Step 1.
 Search with JQL: `project = {project} AND issuetype = Epic AND status != Done`.
 Show results as a picker.
 
@@ -149,5 +150,4 @@ If a new rationalization appears in the wild, add it here and re-test under
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guidance
 - **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — AC format requirements
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
-  field per issue type; read in Step 1, self-healed on a cache miss
-</content>
+  field per project/issue type; read in Step 1, self-healed on a cache miss

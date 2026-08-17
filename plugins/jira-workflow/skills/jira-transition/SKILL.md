@@ -42,13 +42,12 @@ state was given, look up the transition ID first in `.jira-workflow.cache.json`:
   existing content, don't clobber other cached entries; create the file
   if it doesn't exist) and update `cached_at`.
 
-If no target state was given, call
-`mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` directly — a cache
-lookup can't help when the target is unknown. Show the current status and
-available next states as the picker. Write every transition learned
-(the full project/issueType/fromStatus → toStatus:id set) into
-`.jira-workflow.cache.json` the same way, so a later targeted call for
-this combo hits the cache.
+If no target state was given, a cache lookup can't help. Call
+`mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` directly. Show the
+current status and available next states as the picker. Write every
+transition learned (the full project/issueType/fromStatus → toStatus:id
+set) into `.jira-workflow.cache.json` the same way. A later targeted call
+for this combo then hits the cache.
 
 ### Step 2 — Confirm
 
@@ -99,5 +98,5 @@ transition is an escape hatch, not a default.
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names and
   expected transitions
 - **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
-  issue type/status; source of truth for targeted transition lookups
-  before falling back to a live Jira call
+  project/issue type/status; source of truth for targeted transition
+  lookups before falling back to a live Jira call

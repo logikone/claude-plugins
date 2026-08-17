@@ -113,6 +113,5 @@ origin <branch>`, or ask the user to paste the actual URL.
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
   Jira comment formatting rules
 - **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
-  issue type/status; source of truth for transition lookups before falling
-  back to a live Jira call
-</content>
+  project/issue type/status; source of truth for transition lookups before
+  falling back to a live Jira call

@@ -133,5 +133,5 @@ amend the AC with the team in a comment. Do not fold the gate instead.
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoD checklist
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names
 - **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
-  issue type/status; source of truth for transition lookups before falling
-  back to a live Jira call
+  project/issue type/status; source of truth for transition lookups before
+  falling back to a live Jira call
