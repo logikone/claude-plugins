@@ -12,8 +12,8 @@ allowed-tools: ["Read"]
 
 # Jira Sprint Management
 
-Adds or removes a Jira issue from a sprint. Checks current sprint membership
-and presents the active sprint before writing.
+Add or remove a Jira issue from a sprint. Check current sprint membership
+and show the active sprint before writing.
 
 ## Invocation
 
@@ -24,7 +24,7 @@ and presents the active sprint before writing.
 
 ## Workflow
 
-### Step 1 — Find Active Sprint
+### Step 1 — Find the Active Sprint
 
 Read `jira_project` from `.jira-workflow.json` (merged with
 `.jira-workflow.local.json` if present). Fetch the board:
@@ -69,11 +69,12 @@ POST /rest/agile/1.0/backlog/issue
 ```
 This moves the issue back to the backlog without changing its status.
 
-### Step 5 — Sprint Capacity Check (textbook stance only)
+### Step 5 — Check Sprint Capacity (textbook stance only)
 
 If `agile_stance: textbook`, after adding the issue, fetch all issues in
-the sprint and sum story points. If total exceeds (team_velocity × 0.85),
-warn: "Sprint may be overloaded. Current total: X points."
+the sprint and sum story points. If the total exceeds
+(team_velocity × 0.85), warn: "Sprint may be overloaded. Current total:
+X points."
 
 ## Reference Files
 

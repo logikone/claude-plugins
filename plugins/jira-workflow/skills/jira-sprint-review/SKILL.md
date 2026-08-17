@@ -12,8 +12,8 @@ allowed-tools: ["Read"]
 
 # Jira Sprint Review
 
-Generates a sprint review: completed vs. planned issues, velocity calculation,
-carryover analysis, and retrospective signals. Read-only — no Jira writes.
+Generate a sprint review: completed vs. planned issues, velocity, carryover,
+and retrospective signals. Read-only. Makes no Jira writes.
 
 ## Invocation
 
@@ -58,8 +58,7 @@ planned_points = sum of all story points in sprint
 completion_rate = velocity / planned_points × 100
 ```
 
-**Carryover:**
-Issues not Done at sprint end → count and sum points.
+**Carryover:** issues not Done at sprint end. Count them and sum their points.
 
 Display:
 
@@ -75,15 +74,16 @@ Sprint 12 Review (2026-04-14 – 2026-04-28)
   Delta from avg: -3 pts (-9%)
 ```
 
-### Step 3 — Issue Breakdown
+### Step 3 — Break Down Issues
 
-List all sprint issues grouped by status. Issues whose `sprint_history`
-includes a prior sprint *and* the current one are **spillover** — they
-started in an earlier sprint and finished here. Spillover issues are
-Done in this sprint and credit this sprint's velocity, but the breakdown
-must annotate them so the data is not misread as fresh sprint work.
-Spillover is distinct from **carryover** (issues not Done at sprint end
-that roll forward to the next sprint).
+List all sprint issues grouped by status.
+
+An issue is **spillover** when its `sprint_history` includes a prior
+sprint and the current one — it started earlier and finished here.
+Spillover issues are Done in this sprint and count toward this sprint's
+velocity, but annotate them so the data is not read as fresh sprint work.
+Spillover differs from **carryover** (issues not Done at sprint end that
+roll to the next sprint).
 
 ```
 Done (6):
@@ -98,28 +98,28 @@ Carryover (2):
 ```
 
 Annotations:
-- `[spillover from Sprint N]` — Done issues whose `sprint_history` lists
+- `[spillover from Sprint N]` — Done issue whose `sprint_history` lists
   Sprint N before the current sprint.
-- `[no commits in sprint]` — Carryover issues with zero commits during
-  the sprint window.
-- `[partially complete]` — Carryover issues with non-zero commits but
-  not Done.
+- `[no commits in sprint]` — carryover issue with zero commits during the
+  sprint window.
+- `[partially complete]` — carryover issue with non-zero commits but not Done.
 
-### Step 4 — Retrospective Signals
+### Step 4 — Flag Retrospective Signals
 
-Evaluate patterns from
+Check for these patterns from
 `$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:
 
-- **Overloaded sprint**: > 2 carryover items OR completion < 75% → flag
-- **Velocity drop**: > 20% below 3-sprint average → flag
-- **Backward transitions**: any issue that went Done → In Progress → flag
-- **No-commit issues**: In Progress issues with zero commits → flag as
-  potential scope creep or blocking issue
-- **Oversized stories**: any XL issue that didn't complete → suggest splitting
+- **Overloaded sprint**: more than 2 carryover items, or completion below 75%
+- **Velocity drop**: more than 20% below the 3-sprint average
+- **Backward transitions**: any issue that went Done → In Progress
+- **No-commit issues**: In Progress issues with zero commits — flag as
+  possible scope creep or a blocking issue
+- **Oversized stories**: any XL issue that did not complete — suggest
+  splitting it
 
-Display flags as a bulleted list with specific issue keys.
+Show flags as a bulleted list with specific issue keys.
 
-### Step 5 — Velocity History
+### Step 5 — Show Velocity History
 
 If 3+ closed sprints exist, show a simple velocity table:
 

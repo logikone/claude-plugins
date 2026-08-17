@@ -11,9 +11,9 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Standup Recap
 
-Generates a standup update in Yesterday / Today / Blockers format. Sources
-data from recent Jira activity and git commits on active branches. Filterable
-by issue, sprint, or date range.
+Generate a standup update in Yesterday / Today / Blockers format. Use
+recent Jira activity and git commits on active branches. Filter by issue,
+sprint, or date range.
 
 ## Invocation
 
@@ -28,7 +28,7 @@ Arguments:
 - `--sprint N`: limit to a specific sprint
 - `PROJ-XXXX`: focus on a single issue
 - `--since <date>`: limit git log to commits after this date (default: yesterday)
-- `--all`: include all issues in the active sprint, not just assigned to me
+- `--all`: include all issues in the active sprint, not just those assigned to me
 
 ## Workflow
 
@@ -47,7 +47,7 @@ ORDER BY updated DESC
 Call `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql`.
 
 If `--all` is set, remove the `assignee` filter.
-If a specific issue key was provided, fetch only that issue.
+If a specific issue key was given, fetch only that issue.
 
 ### Step 2 — Gather Git Activity
 
@@ -65,9 +65,9 @@ git log --since="$SINCE" --format="%h %s%n%b" --all
 Grep for `Jira-Issue:` trailers to map commits to project keys. Group
 commits by issue.
 
-### Step 3 — Build Standup
+### Step 3 — Build the Standup
 
-Synthesize into the three-part format from
+Combine the data into the three-part format from
 `$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:
 
 **Yesterday:**
@@ -75,12 +75,12 @@ List issues with commits or Jira transitions from the previous working day.
 Format: `PROJ-XXXX — <summary>: <brief activity>`
 
 **Today:**
-List issues currently In Progress assigned to the user. If any are not
-yet In Progress but in the sprint, flag them as "planned to start."
+List issues currently In Progress and assigned to the user. Flag any issue
+in the sprint that is not yet In Progress as "planned to start."
 
 **Blockers:**
 Surface issues that:
-- Have been In Progress for > 2 days with no recent commits
+- Have been In Progress for more than 2 days with no recent commits
 - Have unresolved linked issues blocking them
 - Have comments mentioning "blocked", "waiting on", "need help"
 

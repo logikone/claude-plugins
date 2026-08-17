@@ -13,7 +13,8 @@ allowed-tools: ["Bash", "Read", "Write", "Edit"]
 
 Configure the jira-workflow plugin for the current project. Creates or updates
 `.jira-workflow.json` (shared, committed) and `.jira-workflow.local.json` (personal,
-gitignored). Run anytime — handles both first-time setup and updates to existing config.
+gitignored). Run this anytime — it handles both first-time setup and updates to existing
+config.
 
 ## Step 1 — Detect Project Root and Existing Config
 
@@ -31,8 +32,8 @@ Report findings to the user:
 - "No config files found — starting fresh."
 - "Found both config files."
 
-If a file exists, read its current values using the Read tool. Use those values as
-pre-selected defaults throughout all pickers.
+If a file exists, read its current values with the Read tool. Use those values as
+pre-selected defaults in all pickers.
 
 ## Step 2 — Choose Configuration Mode
 
@@ -51,32 +52,32 @@ Remember the chosen mode. Apply it to both shared and local config. Do not ask a
 
 ### Interactive Mode
 
-Walk through each field in order. Always show the explanation paragraph before the
-picker line. Show the current value (from the file if it exists) or the default.
+Walk through each field in order. Show a short explanation, then the current value
+(from the file, or the default), then the picker.
 
 ---
 
 **`jira_project`** (required)
 
-> What is your Jira project key? This is the uppercase prefix that appears on all your
-> issues (e.g. `MYPROJ`, `ACME`, `PLAT`).
+> Your Jira project key — the uppercase prefix on all your issues (e.g. `MYPROJ`, `ACME`,
+> `PLAT`).
 >
 > Current value: `[value, or none if new]`
 
-Accept free-text input. Re-prompt if the user enters nothing for a required field.
+Accept free-text input. Re-prompt if the user leaves this required field empty.
 
 ---
 
 **`agile_stance`**
 
-> `agile_stance` controls how strictly jira-workflow enforces Jira hygiene when you
-> start or complete issues:
-> - **pragmatic** — surfaces gaps (missing description, no story points, etc.) as
->   warnings but never blocks you. Good default for most teams.
-> - **textbook** — enforces Definition of Ready and Definition of Done; blocks
->   workflows until gaps are fixed. Best for teams that want strict process.
-> - **structural** — only enforces issue formatting (title, description structure);
->   relaxed about sprint and process gaps. Good for lightweight process.
+> Controls how strictly jira-workflow enforces Jira hygiene when you start or complete
+> issues:
+> - **pragmatic** — warns on gaps (missing description, no story points, etc.) but never
+>   blocks you. Default for most teams.
+> - **textbook** — enforces Definition of Ready and Definition of Done; blocks workflows
+>   until gaps are fixed. For teams that want strict process.
+> - **structural** — enforces issue formatting only (title, description structure);
+>   relaxed on sprint and process gaps. For lightweight process.
 >
 > Current value: `[value, or pragmatic]`
 >
@@ -86,12 +87,11 @@ Accept free-text input. Re-prompt if the user enters nothing for a required fiel
 
 **`points_scale`**
 
-> `points_scale` sets the story point scale used when estimating issues:
-> - **tshirt** — XS / S / M / L / XL. Good for relative sizing without numeric pressure.
-> - **fibonacci** — 1 / 2 / 3 / 5 / 8 / 13 / 21. Classic agile scale emphasising
->   exponential uncertainty.
+> Sets the story point scale used to estimate issues:
+> - **tshirt** — XS / S / M / L / XL. Relative sizing without numeric pressure.
+> - **fibonacci** — 1 / 2 / 3 / 5 / 8 / 13 / 21. Classic agile scale for uncertainty.
 > - **linear** — 1 through 10. Simple numeric scale.
-> - **none** — no story points tracking.
+> - **none** — no story point tracking.
 >
 > Current value: `[value, or tshirt]`
 >
@@ -101,10 +101,10 @@ Accept free-text input. Re-prompt if the user enters nothing for a required fiel
 
 **`sprint_auto_add`**
 
-> `sprint_auto_add` controls what happens when you run `jira-start` on an issue that
-> is not yet in the active sprint:
+> Controls what happens when you run `jira-start` on an issue not yet in the active
+> sprint:
 > - **false** — ask before adding the issue to the sprint (safe default).
-> - **true** — silently add the issue to the active sprint without prompting.
+> - **true** — add the issue to the active sprint without asking.
 >
 > Current value: `[value, or false]`
 >
@@ -116,10 +116,10 @@ Accept free-text input. Re-prompt if the user enters nothing for a required fiel
 
 Show the current list (or the defaults `["main", "master"]` if no file exists):
 
-> `branch_excludes` lists branch names and glob patterns that are completely ignored by
-> all jira-workflow hooks — commit validation, branch detection, and the context monitor.
-> Branches matching any pattern skip all checks. Standard glob syntax applies
-> (`*` matches anything, `?` matches one character).
+> Branch names and glob patterns that all jira-workflow hooks ignore — commit
+> validation, branch detection, and the context monitor. Branches matching any pattern
+> skip all checks. Standard glob syntax applies (`*` matches anything, `?` matches one
+> character).
 >
 > Current list:
 > ```
@@ -128,8 +128,8 @@ Show the current list (or the defaults `["main", "master"]` if no file exists):
 >
 > `[1] Keep as-is  [2] Reset to defaults (main, master)  [3] Edit manually`
 
-If [3]: ask the user to describe changes in free-text (e.g. "add develop, remove master").
-Apply the changes and show the result:
+If [3]: ask the user to describe the changes in free text (e.g. "add develop, remove
+master"). Apply the changes and show the result:
 
 > Updated list:
 > ```
@@ -142,8 +142,8 @@ Apply the changes and show the result:
 
 **`github_repo`** (optional)
 
-> `github_repo` is the URL of this project's GitHub repository. Used by `jira-routine` for
-> remote agent git context. Leave blank to skip.
+> URL of this project's GitHub repository. Used by `jira-routine` for remote agent git
+> context. Leave blank to skip.
 >
 > Current value: `[value, or none]`
 
@@ -168,7 +168,7 @@ Ready to write .jira-workflow.json:
 
 ### Table Mode
 
-Read the current file values (or use defaults). Display a table:
+Read the current file values (or use defaults). Show a table:
 
 ```
 Field            Current/Default    Description
@@ -193,16 +193,17 @@ Repeat until [2].
 
 ### Write
 
-Write `.jira-workflow.json` using the Write tool. Report which fields changed vs stayed
-the same. On first run, report all fields as newly set.
+Write `.jira-workflow.json` with the Write tool. Report which fields changed and which
+stayed the same. On first run, report all fields as newly set.
 
 ## Step 4 — Configure Local Config (`.jira-workflow.local.json`)
 
-Use the same mode chosen in Step 2. Do not ask again.
+Use the mode chosen in Step 2. Do not ask again.
 
 ### If `.jira-workflow.local.json` does not exist
 
-Go straight into the config flow below (same as a new file). Do not ask whether to create it.
+Go straight into the config flow below, same as for a new file. Do not ask whether to
+create it.
 
 ### If `.jira-workflow.local.json` exists
 
@@ -222,8 +223,8 @@ If [2]: skip to Step 5.
 
 **`user_prefix`**
 
-> `user_prefix` is your personal prefix for branch names. When you run `jira-start`,
-> branches are named `<user_prefix>/PROJ-123-short-desc`. Leave blank for no prefix.
+> Your personal prefix for branch names. When you run `jira-start`, branches are named
+> `<user_prefix>/PROJ-123-short-desc`. Leave blank for no prefix.
 >
 > Current value: `[value, or none]`
 
@@ -233,14 +234,13 @@ Accept free-text input or empty to skip.
 
 **Override a shared setting?**
 
-> You can override any shared `.jira-workflow.json` value in your local file. Local
-> values always win. Useful if you prefer a stricter or looser `agile_stance` than your
-> team default, for example.
+> You can override any shared `.jira-workflow.json` value here. Local values always win.
+> Useful if you want a stricter or looser `agile_stance` than your team default.
 >
 > `[1] No overrides  [2] Override agile_stance  [3] Override points_scale  [4] Override sprint_auto_add`
 
-If an override is chosen, present the same picker and explanation from Step 3 for that
-field.
+If the user picks an override, show the same picker and explanation used in Step 3 for
+that field.
 
 ---
 
@@ -257,7 +257,7 @@ Ready to write .jira-workflow.local.json:
 
 ### Table Mode
 
-Show current local file values (or empty defaults) with one-line descriptions:
+Show the current local file values (or empty defaults) with one-line descriptions:
 
 ```
 Field            Current/Default    Description
@@ -274,11 +274,12 @@ Then:
 [1] Make changes   [2] Looks good, save it
 ```
 
-Accept free-text changes, apply, show the updated table, confirm before writing.
+Accept free-text changes, apply them, show the updated table, and confirm before
+writing.
 
 ### Write
 
-Write `.jira-workflow.local.json` using the Write tool. Report what was set.
+Write `.jira-workflow.local.json` with the Write tool. Report what was set.
 
 ## Step 5 — Gitignore Check
 
@@ -291,9 +292,10 @@ grep -q "\.jira-workflow\.local\.json" "$root/.gitignore" 2>/dev/null \
   && echo "covered:yes" || echo "covered:no"
 ```
 
-**Case 1 — Already covered:** Report "`.jira-workflow.local.json` is already in your `.gitignore`." No action needed.
+**Case 1 — Already covered:** Report "`.jira-workflow.local.json` is already in your
+`.gitignore`." No action needed.
 
-**Case 2 — `.gitignore` exists but entry is missing:**
+**Case 2 — `.gitignore` exists but the entry is missing:**
 
 ```
 .jira-workflow.local.json is not in your .gitignore.
@@ -302,7 +304,7 @@ This file contains personal settings and should not be committed.
 [1] Add it to .gitignore   [2] Skip
 ```
 
-If [1]: append to `.gitignore` using the Edit tool, adding after the last line:
+If [1]: append to `.gitignore` with the Edit tool, adding after the last line:
 
 ```
 
@@ -319,7 +321,7 @@ No .gitignore found at your project root.
 [1] Create .gitignore with this entry   [2] Skip
 ```
 
-If [1]: create `.gitignore` using the Write tool:
+If [1]: create `.gitignore` with the Write tool:
 
 ```
 # jira-workflow personal config
@@ -342,3 +344,4 @@ Changed settings:
   [field]: [old] → [new]
   (omit this section if nothing changed)
 ```
+</content>

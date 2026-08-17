@@ -14,10 +14,10 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Find Issue
 
-Identifies the Jira issue most relevant to the current work context using
-all available signals: branch name, commit trailers, modified files, and
-optional free-text description. Presents matches with a picker; offers to
-create a new issue if nothing fits.
+Finds the Jira issue most relevant to the current work.
+Uses all available signals: branch name, commit trailers, modified files,
+and an optional free-text description.
+Shows matches in a picker, and offers to create a new issue if none fit.
 
 ## Invocation
 
@@ -26,12 +26,12 @@ create a new issue if nothing fits.
 /jira-workflow:jira-find "delta processor hardware replacement"
 ```
 
-An optional plain-text argument narrows the search. If omitted, all
-available context signals are used.
+An optional plain-text argument narrows the search. If omitted, use all
+available context signals.
 
 ## Context Gathering
 
-Gather context in priority order:
+Gather context in this priority order.
 
 ### 1. Branch Name (highest confidence)
 
@@ -39,11 +39,10 @@ Gather context in priority order:
 git branch --show-current
 ```
 
-Read `jira_project` from `.jira-workflow.json` at the project root (merged
-with `.jira-workflow.local.json` if present). Use it to build the key
-pattern (e.g. `MYPROJ-[0-9]+`). Extract a project key with that pattern. If
-found, fetch the issue directly and skip JQL search — the branch name is
-authoritative.
+Read `jira_project` from `.jira-workflow.json` at the project root, merged
+with `.jira-workflow.local.json` if present. Use it to build the key
+pattern (e.g. `MYPROJ-[0-9]+`) and extract a project key. If found, fetch
+the issue directly and skip the JQL search — the branch name is authoritative.
 
 ### 2. Commit Trailers (high confidence)
 
@@ -51,8 +50,8 @@ authoritative.
 git log origin/main..HEAD --format="%B"
 ```
 
-Grep for `Jira-Issue: {jira_project}-[0-9]+` in full commit bodies (not
-`--oneline` — the trailer lives in the body). Collect all unique keys found.
+Grep for `Jira-Issue: {jira_project}-[0-9]+` in full commit bodies. Do not
+use `--oneline` — the trailer lives in the body. Collect all unique keys found.
 
 ### 3. Modified Files (medium confidence)
 
@@ -61,25 +60,25 @@ git diff --name-only HEAD
 git diff --cached --name-only
 ```
 
-Map file paths to likely issue domains by extracting directory and file name
+Map file paths to likely issue domains. Extract directory and file name
 components as search terms. Build a JQL query from those path keywords.
 
 ### 4. Conversation Summary (when no direct key resolved)
 
-If the session has discussed work that isn't yet reflected in git — files
-mentioned but not modified, errors discussed, a feature being designed —
-distill the discussion into a 1–3 sentence summary mentioning domain,
-filenames, errors, and action verbs. Include the summary's noun phrases in
-the JQL keyword set alongside file-path keywords and free-text. This is the
-input the analyzer expects as `conversation_summary` when invoked.
+If the session discussed work not yet reflected in git — files mentioned
+but not modified, errors discussed, a feature being designed — write a
+1–3 sentence summary. Mention the domain, filenames, errors, and action
+verbs. Add the summary's noun phrases to the JQL keyword set alongside
+file-path keywords and free-text. This is the `conversation_summary` input
+the analyzer expects.
 
-Skip this step if a project key was already resolved from branch or commit
-trailers — they are authoritative.
+Skip this step if a project key was already resolved from the branch or
+commit trailers — they are authoritative.
 
 ### 5. Free-Text Argument (user-provided)
 
-If the user provided a plain-text argument, use it directly as the search
-term alongside the other context signals.
+If the user gave a plain-text argument, use it directly as a search term
+alongside the other context signals.
 
 ## Search
 
@@ -115,17 +114,17 @@ first call. Then use it to present up to 4 top matches:
 + Other: type a description to search again
 ```
 
-If only one strong match is found (branch key or single commit trailer),
-confirm rather than picker: "Found PROJ-1234 from branch name. Associate
-this issue? (yes / search instead)"
+If only one strong match is found (branch key or a single commit trailer),
+confirm instead of showing a picker: "Found PROJ-1234 from branch name.
+Associate this issue? (yes / search instead)"
 
 ## After Selection
 
 Once an issue is selected:
 
-1. Display a brief issue summary (key, summary, status, assignee, sprint).
-2. If the branch has no project key in its name, suggest renaming or note the
-   association for the session.
+1. Show a brief issue summary: key, summary, status, assignee, sprint.
+2. If the branch name has no project key, suggest renaming it or note the
+   association for this session.
 3. Offer to run `jira-start` if the issue is not yet In Progress.
 
 ## Skip Logic (Context Monitor)

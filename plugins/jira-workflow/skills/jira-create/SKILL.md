@@ -12,9 +12,10 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Create Issue
 
-Creates a well-structured Jira issue from a user prompt. Selects the
-appropriate template (Story, Bug, Task, Epic), fills in all required fields,
-drafts the issue for review, and writes to Jira only after the user confirms.
+Creates a well-structured Jira issue from a user prompt.
+Selects the correct template (Story, Bug, Task, Epic), fills in all
+required fields, and drafts the issue for review.
+Writes to Jira only after the user confirms.
 
 ## Invocation
 
@@ -33,17 +34,17 @@ Arguments:
 
 ### Step 1 — Determine Issue Type
 
-If `--type` is provided, use it. Otherwise infer from context:
-- Keywords like "fix", "broken", "nil pointer", "error" → Bug
-- Keywords like "investigate", "research", "spike" → Task
-- Keywords like "feature", "add", "implement", "support" → Story
-- Keywords like "initiative", "phase", "milestone" → Epic
+Use `--type` if given. Otherwise infer from keywords:
+- "fix", "broken", "nil pointer", "error" → Bug
+- "investigate", "research", "spike" → Task
+- "feature", "add", "implement", "support" → Story
+- "initiative", "phase", "milestone" → Epic
 
-If ambiguous, ask via picker before proceeding.
+If the type is unclear, ask via picker before proceeding.
 
 ### Step 2 — Gather Context
 
-Collect all available context to pre-fill the template:
+Collect context to pre-fill the template:
 - Current branch name and any project key in it
 - Modified files (`git diff --name-only HEAD`)
 - Recent commit messages on the branch
@@ -83,11 +84,12 @@ Apply Jira formatting: use plain prose with markdown-style structure
 (`-` bullets, `**bold**`, `[text](url)` links, fenced code blocks). The
 Atlassian MCP renders this correctly in Jira.
 
-**Keep the draft tight.** Target a total body under 2000 characters. Cap
-Acceptance Criteria at 3–5 items; pick the criteria that gate the work, not
-every conceivable edge case. Additional edges belong in a grooming follow-up
-or a sub-issue, not in the initial draft. The same brevity rule applies to
-Notes — one short paragraph or a few bullets, not a discussion.
+Keep the draft tight:
+- Target a body under 2000 characters total.
+- Cap Acceptance Criteria at 3–5 items. Pick only the criteria that gate the
+  work, not every edge case. Put extra edge cases in a grooming follow-up
+  or a sub-issue.
+- Keep Notes to one short paragraph or a few bullets, not a discussion.
 
 ### Step 4 — Confirm
 
@@ -124,7 +126,7 @@ Read `jira_project` from `.jira-workflow.json` (merged with
 After the issue is created:
 
 1. Print the new issue key and URL.
-2. Offer to run `jira-start PROJ-XXXX` to begin work immediately.
+2. Offer to run `jira-start PROJ-XXXX` to begin work now.
 3. If no epic was linked and `agile_stance: textbook`, warn that the issue
    needs an epic before it can enter a sprint.
 
@@ -133,12 +135,12 @@ After the issue is created:
 When writing story points to Jira, convert:
 
 | T-Shirt | Fibonacci |
-|---------|-----------|
-| XS | 1 |
-| S | 2 |
-| M | 3 |
-| L | 5 |
-| XL | 8 |
+| ------- | --------- |
+| XS      | 1         |
+| S       | 2         |
+| M       | 3         |
+| L       | 5         |
+| XL      | 8         |
 
 ## Reference Files
 

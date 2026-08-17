@@ -12,9 +12,8 @@ allowed-tools: ["Read"]
 
 # Jira Backlog Grooming
 
-Audits the backlog for quality gaps, surfaces issues that don't meet DoR
-or INVEST criteria, and offers bulk fixes. All edits are drafted and confirmed
-before writing.
+Audits the backlog for quality gaps. Surfaces issues that fail DoR or INVEST
+criteria. Offers bulk fixes. Draft all edits and confirm before writing.
 
 ## Invocation
 
@@ -43,29 +42,29 @@ AND sprint is EMPTY
 ORDER BY priority DESC, created DESC
 ```
 
-Fetch up to 100 issues. Apply epic filter if `--epic` is set.
+Fetch up to 100 issues. Apply the epic filter if `--epic` is set.
 
 ### Step 2 — Evaluate Each Issue
 
-For each issue, check all DoR criteria and INVEST flags:
+For each issue, check all DoR criteria and INVEST flags.
 
 **DoR checks:**
-- Non-empty description
+- Description is not empty
 - Acceptance criteria section present
 - Story points set
 - Epic linked
 - Assignee set
 
-Dependencies (the 6th DoR item) is checked manually — see jira-quality.
+Check dependencies (the 6th DoR item) manually — see jira-quality.
 
 **INVEST checks (textbook stance only):**
-- Too large: XL with no subtasks → suggest splitting
-- Not testable: no AC → flag
-- Not estimable: no points and description is vague → flag
+- Too large: XL with no subtasks. Suggest splitting.
+- Not testable: no AC. Flag it.
+- Not estimable: no points and a vague description. Flag it.
 
 ### Step 3 — Generate Gap Report
 
-Group issues by gap type. Display summary:
+Group issues by gap type. Show this summary:
 
 ```
 Backlog Grooming Report — 47 issues scanned
@@ -92,28 +91,28 @@ Ask:
 ○  Show me the full gap list first
 ```
 
-**Interactive mode**: Present one issue at a time with its current state.
-Draft the fix, confirm, write to Jira, move to next.
+**Interactive mode**: Show one issue at a time with its current state. Draft
+the fix, confirm it, write to Jira, then move to the next issue.
 
-**Bulk points**: For each issue missing points, display the summary and ask
-for a T-shirt size. Accumulate all changes, show a summary, confirm once,
-then batch-write via `editJiraIssue`.
+**Bulk points**: For each issue missing points, show the summary and ask for
+a T-shirt size. Collect all changes, show a summary, confirm once, then
+batch-write with `editJiraIssue`.
 
-**Bulk AC**: For each issue missing AC, read the description and draft
-acceptance criteria based on the summary and description context. Show the
-draft, allow editing, then confirm before writing.
+**Bulk AC**: For each issue missing AC, read the description. Draft
+acceptance criteria from the summary and description. Show the draft, allow
+edits, then confirm before writing.
 
 ### Step 5 — Re-evaluate
 
-After bulk fixes, re-run the DoR check and display an updated readiness
+After bulk fixes, re-run the DoR check. Show the updated readiness
 percentage.
 
 ## INVEST Evaluation (textbook stance)
 
 When `agile_stance: textbook`, apply full INVEST evaluation from
 `$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`. Flag any issue that
-fails more than two INVEST criteria as a "needs refinement" issue requiring
-a dedicated grooming session.
+fails more than two INVEST criteria as "needs refinement" — it needs a
+dedicated grooming session.
 
 ## Reference Files
 
@@ -123,3 +122,4 @@ a dedicated grooming session.
   format for drafting fixes
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing for
   bulk estimation
+</content>

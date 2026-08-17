@@ -13,20 +13,20 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Cron — In-Session Scheduling
 
-Schedules jira-workflow tasks to fire automatically on a repeating schedule
-within the active Claude Code session using `CronCreate`. Jobs fire when the
-REPL is idle. Use `--durable` to survive restarts (written to
+Schedules jira-workflow tasks to fire automatically on a repeating schedule,
+within the active Claude Code session, using `CronCreate`. Jobs fire only
+when the REPL is idle. Use `--durable` to survive restarts (writes to
 `.claude/scheduled_tasks.json`). All recurring jobs auto-expire after 7 days.
 
 > **Deferred tools.** `CronCreate`, `CronList`, and `CronDelete` are
-> deferred-only — their schemas must be loaded via `ToolSearch` before the
-> first call (e.g. `ToolSearch({query: "select:CronCreate,CronList,CronDelete"})`),
-> otherwise invocation fails with `InputValidationError`.
+> deferred-only. Load their schemas via `ToolSearch` before the first call
+> (e.g. `ToolSearch({query: "select:CronCreate,CronList,CronDelete"})`).
+> Otherwise the call fails with `InputValidationError`.
 
 **When to choose this over `/jira-workflow:jira-routine`:**
-Use `jira-cron` for lightweight in-session reminders where you'll be actively
-working in Claude Code. Use `jira-routine` for autonomous cloud agents that
-must run whether or not Claude Code is open.
+Use `jira-cron` for lightweight reminders while you actively work in
+Claude Code. Use `jira-routine` for cloud agents that must run whether or
+not Claude Code is open.
 
 ## Invocation
 
@@ -53,17 +53,17 @@ Arguments:
 ### --list
 
 Call `CronList`. Filter to jira-workflow jobs (prompt contains `jira-workflow`).
-Display as a table:
+Show a table:
 
-| ID | Skill | Schedule (readable) | Durable | Fires |
-|----|-------|---------------------|---------|-------|
+| ID  | Skill | Schedule (readable) | Durable | Fires |
+| --- | ----- | ------------------- | ------- | ----- |
 
-If no jira-workflow jobs exist, say so and suggest an example invocation.
+If no jira-workflow jobs exist, say so and show an example invocation.
 
 ### --cancel <id>
 
-Call `CronDelete` with the provided job ID. Confirm cancellation with the skill
-name (looked up from `CronList` before deleting).
+Call `CronDelete` with the job ID. Look up the skill name from `CronList`
+first, then confirm cancellation by name.
 
 ### Schedule a skill
 
@@ -80,20 +80,21 @@ echo "$CONFIG $LOCAL" | jq -s '.[0] * .[1]'
 
 **Step 2 — Parse the schedule**
 
-Convert the `--at` expression to a UTC 5-field cron. Determine the user's
-timezone via `date +%Z` or the `TZ` env var. Convert local time to UTC.
-Avoid :00 and :30 minutes unless the user names that exact time — nudge a
-few minutes to avoid thundering-herd effects.
+Convert the `--at` expression to a UTC 5-field cron.
+Get the user's timezone via `date +%Z` or the `TZ` env var.
+Convert local time to UTC.
+Avoid :00 and :30 minutes unless the user names that exact time. Nudge a
+few minutes off to avoid thundering-herd effects.
 
 Common conversions (MDT = UTC-6 example):
 
-| Expression           | UTC cron          |
-|----------------------|-------------------|
-| weekdays 9am         | `3 15 * * 1-5`    |
-| fridays 4pm          | `7 22 * * 5`      |
-| every 2 hours        | `0 */2 * * *`     |
-| daily noon           | `13 18 * * *`     |
-| mondays 8am          | `7 14 * * 1`      |
+| Expression    | UTC cron       |
+| ------------- | -------------- |
+| weekdays 9am  | `3 15 * * 1-5` |
+| fridays 4pm   | `7 22 * * 5`   |
+| every 2 hours | `0 */2 * * *`  |
+| daily noon    | `13 18 * * *`  |
+| mondays 8am   | `7 14 * * 1`   |
 
 Always confirm the UTC conversion with the user before creating.
 
@@ -102,22 +103,22 @@ Always confirm the UTC conversion with the user before creating.
 The prompt that fires at schedule time must be a complete invocation.
 Include the project key from config for skills that need it:
 
-| Skill          | Prompt template                                          |
-|----------------|----------------------------------------------------------|
-| standup        | `/jira-workflow:jira-standup --since yesterday`          |
-| groom          | `/jira-workflow:jira-groom`                              |
-| sprint         | `/jira-workflow:jira-sprint`                             |
-| sprint-review  | `/jira-workflow:jira-sprint-review`                      |
-| quality        | `/jira-workflow:jira-quality <issue-key-if-known>`       |
+| Skill         | Prompt template                                    |
+| ------------- | -------------------------------------------------- |
+| standup       | `/jira-workflow:jira-standup --since yesterday`    |
+| groom         | `/jira-workflow:jira-groom`                        |
+| sprint        | `/jira-workflow:jira-sprint`                       |
+| sprint-review | `/jira-workflow:jira-sprint-review`                |
+| quality       | `/jira-workflow:jira-quality <issue-key-if-known>` |
 
 If the user provided extra args, include them in the prompt.
 
 **Step 4 — Confirm with user**
 
 Before creating, show:
-- Skill that will run and its prompt
-- Human-readable schedule with UTC conversion confirmation
-- Session-only or durable
+- The skill that will run, and its prompt
+- The human-readable schedule with UTC conversion
+- Whether it is session-only or durable
 - Auto-expiry warning: "This recurring job will auto-expire after 7 days.
   Re-run this command (with `--durable`) to renew it, or use
   `/jira-workflow:jira-routine` for a permanent cloud schedule."
