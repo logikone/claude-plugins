@@ -18,7 +18,7 @@ state_file=$(jw_state_file_path "$session_id")
 
 branch=$(git branch --show-current 2>/dev/null || echo "")
 
-key_pattern="${JIRA_PROJECT}-[0-9]+"
+key_pattern="$(jw_key_pattern)"
 issue_in_branch=$(echo "$branch" | grep -oE "$key_pattern" | head -1 || echo "")
 commit_keys=$(
   timeout 5 git log origin/main..HEAD --format="%B" 2>/dev/null \
@@ -47,9 +47,9 @@ fi
 
 context=$(cat <<EOF
 [Jira context update — address the user's request first]
-Branch: ${branch:-none} | ${JIRA_PROJECT} ${jira_status}
+Branch: ${branch:-none} | ${jira_status}
 
-State changed since session start. If a ${JIRA_PROJECT} key is now detected and
+State changed since session start. If a Jira key is now detected and
 wasn't before, note it passively after addressing the user's request.
 If no key is detected and meaningful work appears in progress, /jira-find
 can take a short summary of recent conversation to suggest matching issues

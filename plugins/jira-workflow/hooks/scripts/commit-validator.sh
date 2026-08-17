@@ -26,13 +26,13 @@ commit_msg=$(git log -1 --format="%B" 2>/dev/null || echo "")
 
 echo "$commit_msg" | grep -q 'Jira-Issue:' && exit 0
 
-key_pattern="${JIRA_PROJECT}-[0-9]+"
+key_pattern="$(jw_key_pattern)"
 issue_key=$(echo "$branch" | grep -oE "$key_pattern" | head -1 || echo "")
 
 if [ -n "$issue_key" ]; then
   suggestion="Based on branch name, the trailer should be: Jira-Issue: ${issue_key}"
 else
-  suggestion="Add a Jira-Issue: ${JIRA_PROJECT}-XXXX trailer — run /jira-workflow:jira-find if you need to identify the issue."
+  suggestion="Add a Jira-Issue: ${JIRA_DEFAULT_PROJECT}-XXXX trailer — run /jira-workflow:jira-find if you need to identify the issue."
 fi
 
 msg="No Jira-Issue trailer found in commit $(git log -1 --format='%h' 2>/dev/null || echo '(unknown)'). ${suggestion}"

@@ -23,14 +23,14 @@ new_branch=$(git branch --show-current 2>/dev/null || echo "")
 # Skip excluded branches
 jw_branch_excluded "$new_branch" && exit 0
 
-# Extract project key from branch name using the configured project prefix
-key_pattern="${JIRA_PROJECT}-[0-9]+"
+# Extract a project key from the branch name using any configured project's prefix
+key_pattern="$(jw_key_pattern)"
 issue_key=$(echo "$new_branch" | grep -oE "$key_pattern" | head -1 || echo "")
 
 if [ -n "$issue_key" ]; then
   msg="Branch created: ${new_branch}. Jira issue ${issue_key} identified from branch name. Run /jira-workflow:jira-start ${issue_key} to verify quality, check sprint placement, and transition to In Progress."
 else
-  msg="Branch created: ${new_branch}. No ${JIRA_PROJECT} key found in branch name. Run /jira-workflow:jira-find to associate this work with a Jira issue, or rename the branch to include one (e.g. user/${JIRA_PROJECT}-1234-short-description)."
+  msg="Branch created: ${new_branch}. No Jira key found in branch name. Run /jira-workflow:jira-find to associate this work with a Jira issue, or rename the branch to include one (e.g. user/${JIRA_DEFAULT_PROJECT}-1234-short-description)."
 fi
 
 printf '{"continue": true, "suppressOutput": false, "systemMessage": %s}' \

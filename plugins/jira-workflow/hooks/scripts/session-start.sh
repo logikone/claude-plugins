@@ -12,7 +12,7 @@ session_id=$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null |
 
 branch=$(git branch --show-current 2>/dev/null || echo "")
 
-key_pattern="${JIRA_PROJECT}-[0-9]+"
+key_pattern="$(jw_key_pattern)"
 issue_in_branch=$(echo "$branch" | grep -oE "$key_pattern" | head -1 || echo "")
 commit_keys=$(
   git log origin/main..HEAD --format="%B" 2>/dev/null \
@@ -31,11 +31,11 @@ jw_cleanup_stale_state 30
 printf '%s|%s|%s\n' "$branch" "$issue_in_branch" "$commit_keys" > "$state_file"
 
 if [ -n "$issue_in_branch" ]; then
-  jira_status="${JIRA_PROJECT} key in branch: ${issue_in_branch}"
+  jira_status="Jira key in branch: ${issue_in_branch}"
 elif [ -n "$commit_keys" ]; then
-  jira_status="${JIRA_PROJECT} keys in commits: ${commit_keys}"
+  jira_status="Jira keys in commits: ${commit_keys}"
 else
-  jira_status="No ${JIRA_PROJECT} key detected"
+  jira_status="No Jira key detected"
 fi
 
 context=$(cat <<EOF
@@ -47,10 +47,10 @@ or very early exchange) AND no Jira issue is yet associated, offer to help
 after addressing the user's primary request. When you do, use AskUserQuestion
 with these options:
   - Find or create using current context
-  - I have the key (they type ${JIRA_PROJECT}-XXXX)
+  - I have the key (they type ${JIRA_DEFAULT_PROJECT}-XXXX)
   - Skip for now (write to \$TMPDIR/jira-skip-session)
   + Other / free-text (automatic — user types a description to search by)
-If a ${JIRA_PROJECT} key is already known, note it passively and do not ask again.
+If a Jira key is already known, note it passively and do not ask again.
 When you offer /jira-find here, include a brief description of what's been
 discussed in this session so the search uses conversation content, not just
 git state.
