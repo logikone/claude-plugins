@@ -118,20 +118,19 @@ the issue type chosen in Step 1.
 
 **Cache miss:** fall back to guessing. Try `customfield_10016`,
 `customfield_10028`, or `story_points` (confirm with
-`getJiraIssueTypeMetaWithFields` if available). Once you find the field
-that succeeds, write `{field_id, field_name, type, values}` (omit `values`
-for a `number` field) into `.jira-workflow.cache.json` under
-`story_points_field[<project>][<issue type>]`. Read-modify-write: merge with any
-existing content, don't clobber other issue types or keys already cached,
-and update `cached_at`. This makes the guess a one-time cost per issue
-type per project.
+`getJiraIssueTypeMetaWithFields` if available). Once a field succeeds, write
+`{field_id, field_name, type, values}` into `.jira-workflow.cache.json`
+under `story_points_field[<project>][<issue type>]` (omit `values` for a
+`number` field). Merge this write with any existing cache content. Do not
+clobber other issue types or keys already cached. Update `cached_at`. This
+makes the guess a one-time cost per issue type per project.
 
 ### Step 6 — Write to Jira
 
-Resolve the target project: if a project key was given as an argument, use it —
-reject with an error if it isn't in `jira_projects`. Otherwise use `default_project`
-from `.jira-workflow.json` (merged with `.jira-workflow.local.json` if present). If
-the resolved `default_project` isn't in `jira_projects`, reject the same way. Call
+Resolve the target project. Use the project-key argument if one was given.
+Otherwise, use `default_project` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present). Reject with an error any project
+that `jira_projects` does not list. Call
 `mcp__claude_ai_Atlassian__createJiraIssue` with:
 - `project.key`: the resolved project
 - `issuetype.name`: Story / Bug / Task / Epic

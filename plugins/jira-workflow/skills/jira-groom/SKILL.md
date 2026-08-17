@@ -33,10 +33,10 @@ Arguments:
 
 ### Step 1 — Fetch Issues
 
-Resolve the target project: use a project key argument if one was given (reject if it
-isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
-(merged with `.jira-workflow.local.json` if present). If the resolved `default_project`
-isn't in `jira_projects`, reject the same way. Default query:
+Resolve the target project. Use the project-key argument if one was given.
+Otherwise, use `default_project` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present). Reject with an error any project
+that `jira_projects` does not list. Default query:
 ```jql
 project = {project}
 AND status in (Backlog, "In Progress")
@@ -54,12 +54,14 @@ For each issue, check all DoR criteria and INVEST flags.
 - Description is not empty
 - Acceptance criteria section present
 - Story points set — resolve the field via `.jira-workflow.cache.json`
-  (project root): look up `story_points_field[<project>][<issue type>]` for the
-  project resolved above. On a cache hit, check `field_id` directly. On a cache
-  miss, fall back to `customfield_10016`, `customfield_10028`, or `story_points`,
-  and once one succeeds, write `{field_id, field_name, type, values}` into
-  `.jira-workflow.cache.json` under `story_points_field[<project>][<issue type>]`
-  (read-modify-write merge, update `cached_at`).
+  (project root). Look up `story_points_field[<project>][<issue type>]` for
+  the project resolved above.
+  - Cache hit: check `field_id` directly.
+  - Cache miss: fall back to `customfield_10016`, `customfield_10028`, or
+    `story_points`. Once one succeeds, write `{field_id, field_name, type,
+    values}` into `.jira-workflow.cache.json` under
+    `story_points_field[<project>][<issue type>]` (read-modify-write merge,
+    update `cached_at`).
 - Epic linked
 - Assignee set
 
@@ -134,4 +136,3 @@ dedicated grooming session.
   bulk estimation
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per issue type; read in Step 2, self-healed on a cache miss
-</content>

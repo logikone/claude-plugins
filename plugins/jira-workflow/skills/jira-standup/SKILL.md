@@ -34,10 +34,10 @@ Arguments:
 
 ### Step 1 — Gather Jira Activity
 
-Resolve the target project: use a project key argument if one was given (reject if it
-isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
-(merged with `.jira-workflow.local.json` if present). If the resolved `default_project`
-isn't in `jira_projects`, reject the same way. Fetch issues assigned to the current
+Resolve the target project. Use the project-key argument if one was given.
+Otherwise, use `default_project` from `.jira-workflow.json` (merged with
+`.jira-workflow.local.json` if present). Reject with an error any project
+that `jira_projects` does not list. Fetch issues assigned to the current
 user in the active sprint:
 ```jql
 project = {project}

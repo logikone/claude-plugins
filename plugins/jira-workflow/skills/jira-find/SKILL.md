@@ -40,9 +40,10 @@ git branch --show-current
 ```
 
 Read `jira_projects` from `.jira-workflow.json` at the project root, merged
-with `.jira-workflow.local.json` if present. Build a key pattern matching any
-configured project (e.g. `(WEB|API)-[0-9]+`) and extract a project key. If found,
-fetch the issue directly and skip the JQL search — the branch name is authoritative.
+with `.jira-workflow.local.json` if present. Build a key pattern that matches
+any configured project (e.g. `(WEB|API)-[0-9]+`). Extract a project key from
+the branch name. If found, fetch the issue directly and skip the JQL search.
+The branch name is authoritative.
 
 ### 2. Commit Trailers (high confidence)
 
@@ -50,9 +51,9 @@ fetch the issue directly and skip the JQL search — the branch name is authorit
 git log origin/main..HEAD --format="%B"
 ```
 
-Grep for a `Jira-Issue:` trailer matching any configured project's key pattern in full
-commit bodies. Do not use `--oneline` — the trailer lives in the body. Collect all
-unique keys found.
+Grep the full commit bodies for a `Jira-Issue:` trailer that matches any
+configured project's key pattern. Do not use `--oneline`. The trailer lives
+in the body. Collect all unique keys found.
 
 ### 3. Modified Files (medium confidence)
 
@@ -83,10 +84,11 @@ alongside the other context signals.
 
 ## Search
 
-Build a JQL query combining the signals. Resolve the target project: use a project key
-argument if one was given (reject if it isn't in `jira_projects`), otherwise use
-`default_project` from `.jira-workflow.json`. If the resolved `default_project` isn't
-in `jira_projects`, reject the same way. Substitute below:
+Build a JQL query combining the signals. Resolve the target project. Use the
+project-key argument if one was given. Otherwise, use `default_project` from
+`.jira-workflow.json` (merged with `.jira-workflow.local.json` if present).
+Reject with an error any project that `jira_projects` does not list.
+Substitute below:
 
 ```
 project = {project}
