@@ -344,4 +344,3 @@ Changed settings:
   [field]: [old] → [new]
   (omit this section if nothing changed)
 ```
-</content>
