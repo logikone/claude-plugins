@@ -32,7 +32,7 @@ scenario "session-start no-key: branch without project key still emits additiona
   run_hook session-start.sh "$proj"
   assert_exit 0
   assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
-  assert_json_field_contains '.hookSpecificOutput.additionalContext' "No PROJ key detected"
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "No Jira key detected"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
 scenario "session-start on-main: emits additionalContext (no longer excluded)"
@@ -42,7 +42,7 @@ scenario "session-start on-main: emits additionalContext (no longer excluded)"
   assert_exit 0
   assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "Branch: main"
-  assert_json_field_contains '.hookSpecificOutput.additionalContext' "No PROJ key detected"
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "No Jira key detected"
   state_file="$proj/.git/jira-workflow/state-sess-main"
   [ -f "$state_file" ] || fail "state file $state_file should be written on main"
   [ "$TESTS_FAILED" -eq 0 ] && pass

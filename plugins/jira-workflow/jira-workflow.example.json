@@ -1,5 +1,6 @@
 {
-  "jira_project": "MYPROJ",
+  "jira_projects": ["MYPROJ"],
+  "default_project": "MYPROJ",
   "github_repo": "https://github.com/your-org/your-repo",
   "agile_stance": "pragmatic",
   "points_scale": "tshirt",

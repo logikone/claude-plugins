@@ -23,11 +23,12 @@ Or copy to a project-local plugin directory to limit scope to one repo.
 ## Configuration
 
 Copy `jira-workflow.example.json` to your project root as `.jira-workflow.json`
-and set your project key:
+and set your project key(s):
 
 ```json
 {
-  "jira_project": "MYPROJ",
+  "jira_projects": ["MYPROJ"],
+  "default_project": "MYPROJ",
   "agile_stance": "pragmatic",
   "points_scale": "tshirt",
   "sprint_auto_add": false,
