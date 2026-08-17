@@ -82,7 +82,10 @@ Walk through each field in order. Show a short explanation, then the current val
 
 ---
 
-**`jira_projects`** (required)
+**`jira_projects`** (required, unless the user chose [3] Skip in Legacy Config
+Migration above — in that case skip this field and the `default_project` field
+below entirely; the file keeps its existing `jira_project` value untouched, and the
+write step later writes `jira_project` as before, not `jira_projects`/`default_project`)
 
 > The Jira project keys this repo tracks — the uppercase prefix on each project's issues
 > (e.g. `WEB`, `API`, `MOBILE`). Most repos need just one; list more if this repo tracks
@@ -193,7 +196,10 @@ Accept free-text input (URL) or empty to skip.
 
 ---
 
-After all fields are collected, show a confirmation before writing:
+After all fields are collected, show a confirmation before writing. If the user chose
+[3] Skip in Legacy Config Migration above, show `jira_project` (its existing value,
+unchanged) in place of the `jira_projects`/`default_project` rows below — nothing about
+the project field changes for that user:
 
 ```
 Ready to write .jira-workflow.json:
@@ -211,7 +217,10 @@ Ready to write .jira-workflow.json:
 
 ### Table Mode
 
-Read the current file values (or use defaults). Show a table:
+Read the current file values (or use defaults). Show a table. If the user chose [3]
+Skip in Legacy Config Migration above, show a single `jira_project` row (its existing
+value, unchanged) in place of the `jira_projects`/`default_project` rows below —
+nothing about the project field changes for that user:
 
 ```
 Field            Current/Default    Description
@@ -353,8 +362,10 @@ Found an existing .jira-workflow.cache.json with cached data.
 [1] Keep existing cache   [2] Clear and reseed
 ```
 
-If [1]: skip the rest of this step. If [2]: overwrite with the `{}` scaffold, then
-continue below.
+If [1]: skip the transitions/story-points seed pass below, but still run cloud ID
+discovery next if `cloud_id` isn't already cached. If [2]: overwrite with the `{}`
+scaffold, then continue below (this re-runs cloud ID discovery too, which is a no-op
+if it's already cached).
 
 ### Discover the Atlassian cloud ID (once)
 
