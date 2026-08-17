@@ -1,10 +1,12 @@
 # Project Conventions
 
-All project-specific values (project keys, branch prefix, etc.) come from
+All project-specific values (project keys, branch prefix) come from
 `.jira-workflow.json` at the repo root. `.jira-workflow.local.json` can
-override them. Substitute `{jira_project}` and `{user_prefix}` below with one of the
-configured `jira_projects` (or `default_project` when a skill doesn't take one
-explicitly) and your `user_prefix`.
+override them.
+
+Below, `{jira_project}` stands for one of the configured `jira_projects`. If a
+skill takes no explicit project, use `default_project` instead. `{user_prefix}`
+stands for your configured `user_prefix`.
 
 | File                        | Purpose                                                | Committed?      |
 | --------------------------- | ------------------------------------------------------ | --------------- |
@@ -47,8 +49,8 @@ Branches listed in `branch_excludes` in `.jira-workflow.json` are exempt.
 {user_prefix}/{jira_project}-KEY-<short-description>
 ```
 
-`user_prefix` is set in `.jira-workflow.local.json` (per-developer, not
-committed). If it is not set, use `{jira_project}-KEY-<short-description>`.
+Set `user_prefix` in `.jira-workflow.local.json`. If it is not set, omit it:
+use `{jira_project}-KEY-<short-description>`.
 
 Examples (with `jira_project: MYPROJ`, `user_prefix: jsmith`):
 - `jsmith/PROJ-1234-fix-handler`

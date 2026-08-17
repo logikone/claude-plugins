@@ -30,10 +30,9 @@ individual developer preferences.
 
 ## Shared Config (`.jira-workflow.json`)
 
-Existing single-project configs (`jira_project` instead of `jira_projects`/`default_project`)
-keep working unmigrated — every skill and hook falls back to treating `jira_project` as a
-single-entry project list. Run `/jira-workflow:jira-setup` to migrate to the new fields
-when ready.
+Existing single-project configs using `jira_project` (instead of `jira_projects`/`default_project`)
+keep working, unmigrated. Every skill and hook treats `jira_project` as a single-entry
+project list. Run `/jira-workflow:jira-setup` to migrate to the new fields when ready.
 
 ```json
 {
@@ -108,13 +107,10 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 | `points_scale`    | Personal override for story point scale (skills only — see note below)         |
 | `sprint_auto_add` | Personal override for sprint auto-add behavior (skills only — see note below)  |
 
-> **Hook vs. skill behavior:** Background hooks (`commit-validator`,
-> `branch-detector`, `context-monitor`) read only `user_prefix` and
-> `branch_excludes` from the local file. When hooks run, project-wide
-> settings (`agile_stance`, `points_scale`, `sprint_auto_add`) always come
-> from the shared file, keeping team quality gates consistent. Slash-command
-> skills perform a full merge, so local overrides of any key take effect
-> when you run `/jira-workflow:jira-start` and similar commands.
+> **Hooks vs. skills:** Same distinction as at the top of this doc. Hooks
+> (`commit-validator`, `branch-detector`, `context-monitor`) ignore local
+> overrides of `agile_stance`, `points_scale`, and `sprint_auto_add`, and
+> always use the shared file's values. Skills honor them.
 
 ---
 
@@ -147,9 +143,10 @@ time.
 
 - `cloud_id` — the Atlassian site ID, discovered once via
   `getAccessibleAtlassianResources`. Every MCP Atlassian call needs it.
-- `transitions` — project → issue type → current status → target status → transition
-  ID. Re-keyed by project because Jira scopes workflows per project, not just per
-  issue type.
-- `story_points_field` — project → issue type → the custom field used for story
-  points, plus its type (`number` or `option`) and, for `option` fields, the Jira
-  option IDs. Also project-scoped for the same reason.
+
+`transitions` and `story_points_field` are both keyed by project, then issue
+type. Jira scopes workflows and fields per project, not just per issue type.
+
+- `transitions` — current status → target status → transition ID.
+- `story_points_field` — the custom field used for story points, plus its
+  type (`number` or `option`) and, for `option` fields, the Jira option IDs.

@@ -103,9 +103,9 @@ git diff --cached --name-only 2>/dev/null
 
 **Key Extraction (Priority Order — authoritative):**
 
-Use `$jira_projects` from the config read above to build the key pattern — an
-alternation of every configured project (e.g. if `jira_projects=WEB|API`, the pattern
-is `(WEB|API)-[0-9]+`).
+Use `$jira_projects` from the config read above to build the key pattern. It
+is an alternation of every configured project (e.g. if `jira_projects=WEB|API`,
+the pattern is `(WEB|API)-[0-9]+`).
 
 1. **Branch name** — grep `({jira_projects})-[0-9]+` from the branch name. If
    found, this is authoritative. Set `confidence: high` and `primary_key`
@@ -172,12 +172,14 @@ Return structured JSON:
 
 **JQL Construction:**
 
-When no direct key is found, build a JQL query from the keyword set. If exactly one
-project is configured, use it. If multiple are configured, search across all of them.
-This discovery search intentionally scans every configured project, unlike the
-single-project constraint that action skills such as `jira-find` enforce — the
-analyzer is finding candidate issues, not taking an action, so there is no
-ambiguity to guard against here:
+When no direct key is found, build a JQL query from the keyword set. Use the
+single configured project if only one exists. If multiple are configured,
+search across all of them.
+
+This discovery search scans every configured project. Action skills such as
+`jira-find` limit search to one project, to avoid acting on the wrong issue.
+The analyzer only finds candidates and takes no action, so that limit does
+not apply here:
 
 ```jql
 project in ({jira_projects_comma_separated})
