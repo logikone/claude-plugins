@@ -69,8 +69,9 @@ first, then confirm cancellation by name.
 
 **Step 1 — Resolve config**
 
-Read `jira_project` from `.jira-workflow.json` merged with
-`.jira-workflow.local.json`:
+Read `jira_projects` and `default_project` from `.jira-workflow.json` merged with
+`.jira-workflow.local.json` (legacy `jira_project` still works as a single-project
+fallback):
 
 ```bash
 CONFIG=$(cat .jira-workflow.json 2>/dev/null || echo '{}')

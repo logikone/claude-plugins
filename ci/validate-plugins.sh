@@ -123,6 +123,18 @@ main() {
     bash "$SCRIPT_DIR/hook-tests/run.sh" || FAILED=$((FAILED+1))
   fi
 
+  # jira-workflow multi-project unit tests: load-config.sh's config-merge
+  # fallback chain and jw_key_pattern's multi-project alternation.
+  local jira_load_config_test="$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/load-config-test.sh"
+  if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$jira_load_config_test" ]]; then
+    bash "$jira_load_config_test" || FAILED=$((FAILED+1))
+  fi
+
+  local jira_key_pattern_test="$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/key-pattern-test.sh"
+  if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$jira_key_pattern_test" ]]; then
+    bash "$jira_key_pattern_test" || FAILED=$((FAILED+1))
+  fi
+
   [[ $FAILED -eq 0 ]] || exit 1
 }
 

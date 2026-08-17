@@ -35,7 +35,8 @@ Arguments:
 
 Resolve the target project: use a project key argument if one was given (reject if it
 isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
-(merged with `.jira-workflow.local.json` if present). Default query:
+(merged with `.jira-workflow.local.json` if present). If the resolved `default_project`
+isn't in `jira_projects`, reject the same way. Default query:
 ```jql
 project = {project}
 AND status in (Backlog, "In Progress")

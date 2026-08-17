@@ -40,7 +40,8 @@ or should those be closed first?"
 
 Resolve the target project: use a project key argument if one was given (reject if it
 isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
-(merged with `.jira-workflow.local.json` if present):
+(merged with `.jira-workflow.local.json` if present). If the resolved `default_project`
+isn't in `jira_projects`, reject the same way.
 ```jql
 project = {project}
 AND status = Backlog

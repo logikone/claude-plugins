@@ -5,7 +5,7 @@ description: >
   "what did I work on yesterday", "generate a standup", "what should I say
   at standup today", "summarize my sprint activity", or "standup".
 version: 0.1.0
-argument-hint: "[PROJ-KEY | --sprint N | --since date | --all]"
+argument-hint: "[project-key] [PROJ-KEY | --sprint N | --since date | --all]"
 allowed-tools: ["Bash", "Read"]
 ---
 
@@ -34,11 +34,13 @@ Arguments:
 
 ### Step 1 — Gather Jira Activity
 
-Read `jira_project` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present). Fetch issues assigned to the
-current user in the active sprint:
+Resolve the target project: use a project key argument if one was given (reject if it
+isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
+(merged with `.jira-workflow.local.json` if present). If the resolved `default_project`
+isn't in `jira_projects`, reject the same way. Fetch issues assigned to the current
+user in the active sprint:
 ```jql
-project = {jira_project}
+project = {project}
 AND assignee = currentUser()
 AND sprint in openSprints()
 ORDER BY updated DESC

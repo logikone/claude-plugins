@@ -53,9 +53,10 @@ Read the agile stance from `.jira-workflow.json` (merged with
 
 ### Step 3 — Check the Sprint
 
-Query the active sprint via:
+The issue key's prefix is its project (e.g. `API-42` → project `API`). Query the
+active sprint via:
 ```
-GET /rest/agile/1.0/board?projectKeyOrId={jira_project}
+GET /rest/agile/1.0/board?projectKeyOrId={project}
 ```
 then:
 ```
@@ -121,7 +122,7 @@ project root. Local values override shared ones.
 
 | Key               | Default     | Effect                                         |
 | ----------------- | ----------- | ---------------------------------------------- |
-| `jira_project`    | required    | Project key prefix (e.g. `MYPROJ`, `ACME`)     |
+| `jira_projects`   | required    | Project key(s) this repo tracks (e.g. `["MYPROJ"]`) |
 | `agile_stance`    | `pragmatic` | Controls quality gate strictness               |
 | `sprint_auto_add` | `false`     | Skip sprint-add confirmation when true         |
 | `user_prefix`     | `""`        | Branch name prefix (local only, e.g. `jsmith`) |

@@ -8,6 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
 CONFIG_BASIC='{"jira_project":"PROJ","branch_excludes":["main","master","release/*"]}'
+CONFIG_MULTI='{"jira_projects":["PROJ","OTHER"],"default_project":"PROJ","branch_excludes":["main","master","release/*"]}'
 
 # ──────────────────────────────────────────────────────────────────────
 # session-start.sh
@@ -45,6 +46,15 @@ scenario "session-start on-main: emits additionalContext (no longer excluded)"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "No Jira key detected"
   state_file="$proj/.git/jira-workflow/state-sess-main"
   [ -f "$state_file" ] || fail "state file $state_file should be written on main"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "session-start multi-project: detects a non-default project's issue key via CONFIG_MULTI"
+  proj=$(make_fake_project "$CONFIG_MULTI")
+  checkout_branch "$proj" "feat/OTHER-42-foo"
+  run_hook session-start.sh "$proj"
+  assert_exit 0
+  assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "OTHER-42"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
 scenario "session-start on-release-branch: emits additionalContext (no longer excluded)"

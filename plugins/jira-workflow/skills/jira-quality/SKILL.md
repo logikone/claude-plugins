@@ -99,8 +99,8 @@ Ask who to assign. Look up the account ID with
 `mcp__claude_ai_Atlassian__lookupJiraAccountId`, then call `editJiraIssue`.
 
 **Missing epic:**
-Ask which epic to link. Read `jira_project` from `.jira-workflow.json`.
-Search with JQL: `project = {jira_project} AND issuetype = Epic AND status != Done`.
+Ask which epic to link. Use the project resolved in Step 1 (the issue key's prefix).
+Search with JQL: `project = {project} AND issuetype = Epic AND status != Done`.
 Show results as a picker.
 
 ### Step 5 — Re-evaluate

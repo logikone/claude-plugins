@@ -74,12 +74,17 @@ First, read the project configuration:
 
 ```bash
 project_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")
-jira_projects=$(jq -rs '
-  .[0] * .[1] |
+shared_content=$(cat "$project_root/.jira-workflow.json" 2>/dev/null)
+[ -z "$shared_content" ] && shared_content='{}'
+local_content=$(cat "$project_root/.jira-workflow.local.json" 2>/dev/null)
+[ -z "$local_content" ] && local_content='{}'
+jira_projects=$(jq -rn --argjson shared "$shared_content" --argjson local "$local_content" '
+  ($shared // {}) * ($local // {}) |
   if (.jira_projects | type == "array" and length > 0) then .jira_projects | join("|")
   elif (.jira_project | type == "string" and length > 0) then .jira_project
-  else "" end
-' "$project_root/.jira-workflow.json" "${project_root}/.jira-workflow.local.json" 2>/dev/null || echo "")
+  else "MYPROJ" end
+' 2>/dev/null || echo "MYPROJ")
+jira_projects_comma_separated=$(echo "$jira_projects" | tr '|' ',')
 ```
 
 Then gather git signals:
@@ -168,7 +173,11 @@ Return structured JSON:
 **JQL Construction:**
 
 When no direct key is found, build a JQL query from the keyword set. If exactly one
-project is configured, use it. If multiple are configured, search across all of them:
+project is configured, use it. If multiple are configured, search across all of them.
+This discovery search intentionally scans every configured project, unlike the
+single-project constraint that action skills such as `jira-find` enforce — the
+analyzer is finding candidate issues, not taking an action, so there is no
+ambiguity to guard against here:
 
 ```jql
 project in ({jira_projects_comma_separated})

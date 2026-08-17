@@ -85,7 +85,8 @@ alongside the other context signals.
 
 Build a JQL query combining the signals. Resolve the target project: use a project key
 argument if one was given (reject if it isn't in `jira_projects`), otherwise use
-`default_project` from `.jira-workflow.json`. Substitute below:
+`default_project` from `.jira-workflow.json`. If the resolved `default_project` isn't
+in `jira_projects`, reject the same way. Substitute below:
 
 ```
 project = {project}

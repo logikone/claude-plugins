@@ -28,7 +28,8 @@ and show the active sprint before writing.
 
 Resolve the target project: use a project key argument if one was given (reject if it
 isn't in `jira_projects`), otherwise use `default_project` from `.jira-workflow.json`
-(merged with `.jira-workflow.local.json` if present). Fetch the board:
+(merged with `.jira-workflow.local.json` if present). If the resolved `default_project`
+isn't in `jira_projects`, reject the same way. Fetch the board:
 ```
 GET /rest/agile/1.0/board?projectKeyOrId={project}
 ```

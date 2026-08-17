@@ -66,7 +66,7 @@ Print: "✓ PROJ-1234: [old status] → [new status]"
 
 ## Valid States
 
-Read `jira_project` from `.jira-workflow.json`. The default workflow states:
+The default workflow states:
 
 | State       | Typical entry point              |
 | ----------- | -------------------------------- |

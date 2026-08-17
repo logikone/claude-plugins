@@ -130,7 +130,8 @@ type per project.
 
 Resolve the target project: if a project key was given as an argument, use it —
 reject with an error if it isn't in `jira_projects`. Otherwise use `default_project`
-from `.jira-workflow.json` (merged with `.jira-workflow.local.json` if present). Call
+from `.jira-workflow.json` (merged with `.jira-workflow.local.json` if present). If
+the resolved `default_project` isn't in `jira_projects`, reject the same way. Call
 `mcp__claude_ai_Atlassian__createJiraIssue` with:
 - `project.key`: the resolved project
 - `issuetype.name`: Story / Bug / Task / Epic

@@ -75,12 +75,13 @@ CONFIG=$(cat .jira-workflow.json 2>/dev/null || echo '{}')
 LOCAL=$(cat .jira-workflow.local.json 2>/dev/null || echo '{}')
 MERGED=$(echo "$CONFIG $LOCAL" | jq -s '.[0] * .[1]')
 JIRA_PROJECTS=$(echo "$MERGED" | jq -r 'if (.jira_projects | type == "array" and length > 0) then .jira_projects | join(",") elif (.jira_project | type == "string" and length > 0) then .jira_project else empty end')
-DEFAULT_PROJECT=$(echo "$MERGED" | jq -r '.default_project // .jira_project // empty')
+DEFAULT_PROJECT=$(echo "$MERGED" | jq -r '.default_project // .jira_project // (.jira_projects[0] // empty)')
 GITHUB_REPO=$(echo "$MERGED" | jq -r '.github_repo // empty')
 ```
 
 - Resolve the target project: if a project key was given as an argument, use it —
   reject with an error if it isn't in `jira_projects`. Otherwise use `default_project`.
+  If the resolved `default_project` isn't in `jira_projects`, reject the same way.
   If neither `jira_projects`/`default_project` nor the legacy `jira_project` is set,
   fail with: "Set `jira_projects` and `default_project` in `.jira-workflow.json`
   before creating a routine."
