@@ -3,10 +3,11 @@ name: jira-start
 description: >
   This skill should be used when the user asks to "start working on PROJ-XXXX",
   "kick off this issue", "begin work on a Jira issue", "start PROJ-XXXX", or
-  "set up my branch for this ticket".
+  "set up my branch for this ticket". It runs Jira kickoff and then
+  continues into planning and implementation unless you elect to stop.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write"]
+allowed-tools: ["Bash", "Read", "Write", "Agent"]
 ---
 
 # Jira Start Work
@@ -113,6 +114,25 @@ Print a completion summary:
 ✓ Status: Backlog → In Progress
 ✓ Branch: {user_prefix}/{PROJ-KEY}-short-description
 ```
+
+### Step 7 — Hand Off to Work
+
+Reached only when Step 2 passed. If the quality gate blocked, this step does not
+exist: there is no handoff, no planning, and no code.
+
+Continue into `/jira-workflow:jira-work` in this session. It already holds the
+issue fields from Step 1 and the quality report from Step 2, so it re-reads
+neither.
+
+`jira-work` opens with the depth election. That election includes a
+**Stop here** row. A user who wanted the Jira half only picks that row after
+seeing the read of the issue. A flag could not offer that read.
+
+If the issue is already in progress on a matching branch, skip the sprint,
+transition, and branch steps **only for the ones the issue's current state
+proves are done**. A branch can be created by hand without this skill ever
+running. Such a branch leaves the issue in Backlog and out of the sprint. Status
+is read at Step 1, so the check is free.
 
 ## Configuration
 

@@ -51,13 +51,14 @@ See `settings.example.md` for full documentation of all config options.
 
 ### Workflow
 
-| Command                                                  | Purpose                                                  |
-| -------------------------------------------------------- | -------------------------------------------------------- |
-| `/jira-workflow:jira-start [PROJ-KEY]`                   | All-in-one kickoff: quality check, sprint, → In Progress |
-| `/jira-workflow:jira-find [project-key] [text]`          | Find the Jira issue for current work context             |
-| `/jira-workflow:jira-create [project-key] [description]` | Create a well-structured issue from a prompt             |
-| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]`             | Transition → In Review + post PR comment                 |
-| `/jira-workflow:jira-done [PROJ-KEY]`                    | Verify DoD and transition → Done                         |
+| Command                                                  | Purpose                                                    |
+| -------------------------------------------------------- | ---------------------------------------------------------- |
+| `/jira-workflow:jira-start [PROJ-KEY]`                   | Kickoff: quality check, sprint, → In Progress, then work   |
+| `/jira-workflow:jira-work [PROJ-KEY]`                    | Elect depth, plan, implement, push; write findings to Jira |
+| `/jira-workflow:jira-find [project-key] [text]`          | Find the Jira issue for current work context               |
+| `/jira-workflow:jira-create [project-key] [description]` | Create a well-structured issue from a prompt               |
+| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]`             | Transition → In Review + post PR comment                   |
+| `/jira-workflow:jira-done [PROJ-KEY]`                    | Verify DoD and transition → Done                           |
 
 ### Individual Controls
 

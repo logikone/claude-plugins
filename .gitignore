@@ -12,3 +12,5 @@ plans-workspace/triggering/*/iteration-*/
 plans-workspace/triggering/*/report.html
 plans-workspace/triggering/*/best_description.json
 plans-workspace/triggering/*/run.log
+
+!CONTEXT.md
