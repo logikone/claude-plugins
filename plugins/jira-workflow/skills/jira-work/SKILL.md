@@ -18,7 +18,7 @@ hand it to another skill to redo.
 ## Boundary
 
 - No pull request. No status transition, forward or backward.
-- Work ends at a pushed branch, and recommends the next command.
+- Work ends at a pushed branch. This skill then recommends the next command.
 - Every Jira write is drafted, shown, and confirmed before it is sent.
 
 ## Step 7a — Depth election
@@ -116,8 +116,10 @@ repo. The issue key goes after the date so **Resume** can find it by glob.
 
 ## Step 7c — Jira write-back
 
-Two writes. Both are drafted, shown, and confirmed before they are sent. Neither
-is ever auto-applied, and no amount of "stop asking" changes that.
+Three kinds of write, and at most two in any one run. The plan comment and the
+spike findings comment are mutually exclusive, because a single election cannot
+produce both. Each write is drafted, shown, and confirmed before it is sent.
+None is ever auto-applied, and no amount of "stop asking" changes that.
 
 ### Plan comment
 
