@@ -36,7 +36,7 @@ description: >
   </commentary>
   </example>
 
-model: inherit
+model: claude-sonnet-5
 color: yellow
 tools: ["Read"]
 ---
