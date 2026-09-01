@@ -7,7 +7,7 @@ description: >
   points", "prepare the backlog for sprint planning", or "audit issues".
 version: 0.1.0
 argument-hint: "[project-key] [--epic PROJ-KEY] [--missing points|description|ac|assignee|epic] [--all]"
-allowed-tools: ["Read", "Write", "Edit"]
+allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
 # Jira Backlog Grooming
@@ -33,10 +33,14 @@ Arguments:
 
 ### Step 1 — Fetch Issues
 
-Resolve the target project. Use the project-key argument if one was given.
-Otherwise, use `default_project` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present). Reject with an error any project
-that `jira_projects` does not list. Default query:
+Resolve the target project — `resolve-project` returns the argument if one was
+given, otherwise `default_project`, and exits 2 if the project is not in
+`jira_projects`:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+```
+Default query:
 ```jql
 project = {project}
 AND status in (Backlog, "In Progress")
@@ -53,15 +57,16 @@ For each issue, check all DoR criteria and INVEST flags.
 **DoR checks:**
 - Description is not empty
 - Acceptance criteria section present
-- Story points set — resolve the field via `.jira-workflow.cache.json`
-  (project root). Look up `story_points_field[<project>][<issue type>]` for
-  the project resolved above.
-  - Cache hit: check `field_id` directly.
-  - Cache miss: fall back to `customfield_10016`, `customfield_10028`, or
-    `story_points`. Once one succeeds, write `{field_id, field_name, type,
-    values}` into `.jira-workflow.cache.json` under
-    `story_points_field[<project>][<issue type>]` (read-modify-write merge,
-    update `cached_at`).
+- Story points set — resolve the field from the cache:
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+  ```
+  - Exit 0: check the issue's value at the returned `field_id`.
+  - Exit 1: fall back to `customfield_10016`, `customfield_10028`, or
+    `story_points`. Once one succeeds, record it:
+    ```bash
+    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
+    ```
 - Epic linked
 - Assignee set
 
@@ -128,6 +133,8 @@ dedicated grooming session.
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+  and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
   INVEST criteria, sprint hygiene
 - **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — AC and description

@@ -177,8 +177,24 @@ The `references/` directory holds the canonical knowledge the plugin uses:
 - `issue-templates.md` — User story, bug, task, epic templates + Jira formatting rules
 - `point-scale.md` — T-shirt sizing guide and estimation principles
 - `conventions.md` — State names, commit trailer format, branch naming
+- `helper-scripts.md` — `jw-config.sh` / `jw-cache.sh` contracts for skill authors
 
 Edit these files to tune the plugin's behavior for your team's conventions.
+
+## Helper Scripts
+
+`scripts/` holds the shared shell helpers skills call instead of reading or
+writing the config and cache files by hand:
+
+- `jw-config.sh` — merges `.jira-workflow.json` with `.jira-workflow.local.json`
+  (local wins), resolves and validates a target project key, builds the
+  issue-key regex
+- `jw-cache.sh` — reads and merges `.jira-workflow.cache.json` entries for
+  transitions, the story-points field, and the Atlassian cloud ID
+
+These are distinct from `hooks/scripts/`, which hooks invoke and which
+deliberately ignores local overrides for project-wide settings. Unit tests live
+in `scripts/tests/` and run as part of `ci/validate-plugins.sh`.
 
 ## Agents
 

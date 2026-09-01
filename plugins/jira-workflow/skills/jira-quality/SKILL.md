@@ -7,7 +7,7 @@ description: >
   or "what's missing from PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Read", "Write", "Edit"]
+allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
 # Jira Issue Quality Check
@@ -33,19 +33,20 @@ If no issue key is given, extract it from the current branch name.
 
 Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
 - `summary`, `description`, `assignee`, `status`
-- Story points: the issue key's prefix is its project (e.g. `API-42` → project
-  `API`). Resolve the field via `.jira-workflow.cache.json` (project root). Look up
-  `story_points_field[<project>][<issue type>]`.
-  - **Cache hit:** read the value at `field_id` directly. If
-    `type: "option"`, match the returned id/value against `values` to get
-    the T-shirt label.
-  - **Cache miss:** fall back to checking `customfield_10016`,
-    `customfield_10028`, and `story_points` (field name varies by Jira
-    setup — check all three). Once one succeeds, write
-    `{field_id, field_name, type, values}` into
-    `.jira-workflow.cache.json` under `story_points_field[<project>][<issue type>]`
-    (read-modify-write merge, update `cached_at`) so future checks skip
-    the guess.
+- Story points: resolve the field from the cache.
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+  ```
+  - **Exit 0:** read the issue's value at the returned `field_id`. If `type`
+    is `option`, match the returned id/value against `values` to get the
+    T-shirt label.
+  - **Exit 1:** fall back to checking `customfield_10016`,
+    `customfield_10028`, and `story_points` (field name varies by Jira setup
+    — check all three). Once one succeeds, record it so future checks skip
+    the guess:
+    ```bash
+    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
+    ```
 - Epic link: `customfield_10014`, `customfield_10008`, or `parent`
 
 ### Step 2 — Run Quality Agent
@@ -146,6 +147,8 @@ If a new rationalization appears in the wild, add it here and re-test under
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+  and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Full DoR checklist
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guidance
 - **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — AC format requirements

@@ -124,6 +124,11 @@ valid workflow transitions and the story-points custom field.
 live Jira lookup, and write back anything they discover, so the cache fills in over
 time.
 
+Skills never read or write this file directly — they go through
+`scripts/jw-cache.sh`, which handles the read-modify-write merge, creates the
+file when absent, and refreshes `cached_at`. See
+`references/helper-scripts.md` for the contract.
+
 ```json
 {
   "cloud_id": "abc123-...",

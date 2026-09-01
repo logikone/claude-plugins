@@ -33,8 +33,12 @@ and ask the user whether to proceed.
 
 ### Step 2 — DoD Check (stance-dependent)
 
-Read `agile_stance` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present).
+Read the agile stance:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance
+```
+
 
 Run a lightweight DoD check against
 `$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:
@@ -59,18 +63,20 @@ If neither lookup returns a merged PR, the issue is not yet Done.
 
 ### Step 3 — Transition to Done
 
-The issue key's prefix is its project (e.g. `API-42` → project `API`). Look up the
-transition ID first in `.jira-workflow.cache.json`:
-`transitions[<project>][<issue type>][<current status>]["Done"]`.
+Look up the transition ID first:
 
-- **Cache hit:** use the cached transition ID. Skip
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> Done
+```
+
+- **Exit 0:** use the printed transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Cache miss** (file missing, or the project, issue type, status, or target isn't
-  cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` and
-  select "Done". Write the newly-discovered project/issueType/fromStatus/toStatus →
-  transition ID mapping into `.jira-workflow.cache.json` (merge into
-  existing content, don't clobber other cached entries; create the file
-  if it doesn't exist) and update `cached_at`.
+- **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`,
+  select "Done", then record it:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> Done <id>
+  ```
 
 Present draft: "Will transition PROJ-1234 → Done."
 Confirm, then call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the
@@ -130,6 +136,8 @@ amend the AC with the team in a comment. Do not fold the gate instead.
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+  and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoD checklist
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names
 - **`.jira-workflow.cache.json`** (project root) — cached transition IDs by

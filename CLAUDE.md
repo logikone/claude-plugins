@@ -18,6 +18,8 @@ plugins/
     hooks/
       hooks.json                 # Hook declarations referencing scripts via $CLAUDE_PLUGIN_ROOT
       scripts/                   # Shell scripts executed by hooks
+    scripts/                     # Shell helpers invoked by skills (not hooks)
+      tests/                     # Unit tests, run by ci/validate-plugins.sh
     skills/                      # Slash commands (<skill-name>/SKILL.md)
     references/                  # Reference documents loaded by skills/agents
     *.example.json               # Shared config template (to be copied to project root)
@@ -68,6 +70,11 @@ validation, branch detection), and `UserPromptSubmit` (ambient context monitor).
 to locate their scripts. Hooks only honor `user_prefix` and `branch_excludes` from the local config — project-wide
 settings (`agile_stance`, `points_scale`, `sprint_auto_add`, `jira_project`) are always read from the shared file
 so team-wide quality gates stay consistent. Skills perform a full merge and honor all local overrides.
+
+**Two config readers, on purpose**: `hooks/scripts/load-config.sh` implements the hook semantics above (shared file
+wins for project-wide settings); `scripts/jw-config.sh` implements the skill semantics (full merge, local wins).
+Skills call `jw-config.sh` and `scripts/jw-cache.sh` rather than reading `.jira-workflow*.json` directly — see
+`plugins/jira-workflow/references/helper-scripts.md`. Any skill calling them needs `Bash` in its `allowed-tools`.
 
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).

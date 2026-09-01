@@ -69,12 +69,11 @@ first, then confirm cancellation by name.
 
 **Step 1 — Resolve config**
 
-Read and merge `.jira-workflow.json` and `.jira-workflow.local.json`:
+Read the merged config. This resolves from the project root, so it works from
+any working directory:
 
 ```bash
-CONFIG=$(cat .jira-workflow.json 2>/dev/null || echo '{}')
-LOCAL=$(cat .jira-workflow.local.json 2>/dev/null || echo '{}')
-echo "$CONFIG $LOCAL" | jq -s '.[0] * .[1]'
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"
 ```
 
 **Step 2 — Parse the schedule**

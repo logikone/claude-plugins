@@ -34,10 +34,14 @@ Arguments:
 
 ### Step 1 — Gather Jira Activity
 
-Resolve the target project. Use the project-key argument if one was given.
-Otherwise, use `default_project` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present). Reject with an error any project
-that `jira_projects` does not list. Fetch issues assigned to the current
+Resolve the target project — `resolve-project` returns the argument if one was
+given, otherwise `default_project`, and exits 2 if the project is not in
+`jira_projects`:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+```
+Fetch issues assigned to the current
 user in the active sprint:
 ```jql
 project = {project}
@@ -117,6 +121,8 @@ writing each one.
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+  and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Standup format,
   velocity signals
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Commit trailer

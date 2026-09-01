@@ -40,19 +40,20 @@ writes.
 
 ### Step 2 — Transition to In Review
 
-The issue key's prefix is its project (e.g. `API-42` → project `API`). Look up the
-transition ID first in `.jira-workflow.cache.json`:
-`transitions[<project>][<issue type>][<current status>]["In Review"]`.
+Look up the transition ID first:
 
-- **Cache hit:** use the cached transition ID. Skip
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "In Review"
+```
+
+- **Exit 0:** use the printed transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Cache miss** (file missing, or the project, issue type, status, or target isn't
-  cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
-  list valid transitions. Select the transition matching "In Review".
-  Write the newly-discovered project/issueType/fromStatus/toStatus → transition ID
-  mapping into `.jira-workflow.cache.json` (merge into existing content,
-  don't clobber other cached entries; create the file if it doesn't exist)
-  and update `cached_at`.
+- **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
+  list valid transitions, select the one matching "In Review", then record it:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "In Review" <id>
+  ```
 
 If the issue is already In Review or Done, show the current status and ask
 whether to proceed.
@@ -112,6 +113,8 @@ origin <branch>`, or ask the user to paste the actual URL.
 
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
   Jira comment formatting rules
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
+  contract for transition lookups and write-back
 - **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
   project/issue type/status; source of truth for transition lookups before
   falling back to a live Jira call

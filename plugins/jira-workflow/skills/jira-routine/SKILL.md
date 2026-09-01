@@ -68,15 +68,15 @@ Include the management URL: `https://claude.ai/code/routines`
 
 **Step 1 — Resolve config**
 
-Read `.jira-workflow.json` merged with `.jira-workflow.local.json`:
+Read the merged config. `jw-config.sh` resolves from the project root (not the
+caller's working directory) and normalizes the legacy `jira_project` key into
+`jira_projects` + `default_project`:
 
 ```bash
-CONFIG=$(cat .jira-workflow.json 2>/dev/null || echo '{}')
-LOCAL=$(cat .jira-workflow.local.json 2>/dev/null || echo '{}')
-MERGED=$(echo "$CONFIG $LOCAL" | jq -s '.[0] * .[1]')
-JIRA_PROJECTS=$(echo "$MERGED" | jq -r 'if (.jira_projects | type == "array" and length > 0) then .jira_projects | join(",") elif (.jira_project | type == "string" and length > 0) then .jira_project else empty end')
-DEFAULT_PROJECT=$(echo "$MERGED" | jq -r '.default_project // .jira_project // (.jira_projects[0] // empty)')
-GITHUB_REPO=$(echo "$MERGED" | jq -r '.github_repo // empty')
+JW="${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"
+JIRA_PROJECTS=$(bash "$JW" get jira_projects | paste -sd, -)
+DEFAULT_PROJECT=$(bash "$JW" resolve-project)
+GITHUB_REPO=$(bash "$JW" get github_repo)
 ```
 
 - Resolve the target project:

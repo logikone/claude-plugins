@@ -22,9 +22,14 @@ confirm with the user before executing it.
 /jira-workflow:jira-start PROJ-1234
 ```
 
-If no issue key is given, extract it from the current branch name using
-`git branch --show-current`. If the branch has no project key, use the
-`jira-find` skill to locate or create the issue first.
+If no issue key is given, extract it from the current branch name:
+
+```bash
+git branch --show-current | grep -oE "$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern)"
+```
+
+If the branch has no project key, use the `jira-find` skill to locate or
+create the issue first.
 
 ## Workflow
 
@@ -36,25 +41,32 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key. Extract:
 summary, description, assignee, story points, epic link, current status,
 sprint field.
 
-For story points, the issue key's prefix is its project (e.g. `API-42` →
-project `API`). Resolve the field via `.jira-workflow.cache.json` at
-`story_points_field[<project>][<issue type>]`.
+Resolve the story-points field from the cache:
 
-- **Cache hit:** read the value at `field_id`.
-- **Cache miss:** fall back to checking `customfield_10016`,
-  `customfield_10028`, and `story_points` (the field name varies by Jira
-  setup — check all three). Once one succeeds, write
-  `{field_id, field_name, type, values}` back under
-  `story_points_field[<project>][<issue type>]` (read-modify-write merge,
-  update `cached_at`).
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+```
+
+- **Exit 0:** read the issue's value at the returned `field_id`.
+- **Exit 1:** fall back to checking `customfield_10016`, `customfield_10028`,
+  and `story_points` — the field name varies by Jira setup. Once one succeeds,
+  record it:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
+  ```
 
 ### Step 2 — Check Quality
 
 Invoke the `jira-quality-checker` agent with the issue data. The agent
 checks all five DoR criteria and returns a structured gap report.
 
-Read the agile stance from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present):
+Read the agile stance:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance
+```
+
 
 - `textbook`: block the workflow if any DoR gap is flagged. Offer to fix
   each gap before proceeding. Do not transition until all gaps are resolved.
@@ -79,7 +91,10 @@ using `mcp__claude_ai_Atlassian__fetch`.
 Check the issue's `sprint` field to see if it is in the active sprint. If
 it is not:
 
-1. Read `sprint_auto_add` from settings.
+1. Read the setting:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get sprint_auto_add
+   ```
 2. If `false` (default): ask the user whether to add the issue to the
    active sprint now.
 3. If `true`: add it silently via
@@ -88,20 +103,21 @@ it is not:
 
 ### Step 4 — Transition to In Progress
 
-The issue key's prefix is its project (e.g. `API-42` → project `API`). Look up
-the transition ID first in `.jira-workflow.cache.json`:
-`transitions[<project>][<issue type>][<current status>]["In Progress"]`.
+Look up the transition ID first:
 
-- **Cache hit:** use the cached transition ID. Skip
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "In Progress"
+```
+
+- **Exit 0:** use the printed transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Cache miss** (file missing, or the project, issue type, status, or target
-  isn't cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
+- **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
   get valid transitions. Select the transition whose name matches
-  "In Progress" (case-insensitive). Write the newly-discovered
-  project/issueType/fromStatus/toStatus → transition ID mapping into
-  `.jira-workflow.cache.json` (merge into existing content, don't clobber
-  other cached entries; create the file if it doesn't exist) and update
-  `cached_at`.
+  "In Progress" (case-insensitive), then record it:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "In Progress" <id>
+  ```
 
 Show a one-line draft: "Will transition PROJ-1234 → In Progress."
 Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue` with
@@ -113,9 +129,14 @@ If the user is not already on a branch for this issue, recommend:
 ```
 git checkout -b {user_prefix}/{PROJ-KEY}-<short-description>
 ```
-where `{user_prefix}` comes from `user_prefix` in
-`.jira-workflow.local.json` (omit the prefix segment if not set), and
-`<short-description>` is a 2–4 word kebab-case slug from the issue summary.
+where `{user_prefix}` comes from:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get user_prefix
+```
+
+Omit the prefix segment if it is empty. `<short-description>` is a 2–4 word
+kebab-case slug from the issue summary.
 
 ### Step 6 — Show Summary
 
@@ -148,9 +169,9 @@ is read at Step 1, so the check is free.
 
 ## Configuration
 
-Read from `.jira-workflow.json` (committed, shared) and
-`.jira-workflow.local.json` (gitignored, per-user overrides) at the
-project root. Local values override shared ones.
+Read every setting through `jw-config.sh`, which merges
+`.jira-workflow.json` (committed, shared) with `.jira-workflow.local.json`
+(gitignored, per-user overrides) and lets local values win.
 
 | Key               | Default     | Effect                                         |
 | ----------------- | ----------- | ---------------------------------------------- |
@@ -190,6 +211,5 @@ curt refusal without an unblock offer is bad UX.
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
   branch naming convention, commit trailer format
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing rules
-- **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
-  issue type/status; source of truth for transition lookups before falling
-  back to a live Jira call
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+  and `jw-cache.sh` contracts, including exit codes

@@ -107,30 +107,36 @@ If "Edit description first", accept free-text input and update the draft.
 
 ### Step 5 — Resolve the Story Points Field
 
-Read `.jira-workflow.cache.json` at the project root, if it exists. Look up
-`story_points_field[<project>][<issue type>]` for the project resolved in Step 6 and
-the issue type chosen in Step 1.
+Resolve the field for the project from Step 6 and the issue type from Step 1:
 
-**Cache hit:** use `field_id` to write story points later in Step 6.
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+```
+
+**Exit 0:** use the returned `field_id` to write story points in Step 6.
 - `type: "number"`: write the Fibonacci value directly.
 - `type: "option"`: map the T-shirt label to the matching entry in `values`
   and write that entry's `id`, not the label.
 
-**Cache miss:** fall back to guessing. Try `customfield_10016`,
+**Exit 1:** fall back to guessing. Try `customfield_10016`,
 `customfield_10028`, or `story_points` (confirm with
-`getJiraIssueTypeMetaWithFields` if available). Once a field succeeds, write
-`{field_id, field_name, type, values}` into `.jira-workflow.cache.json`
-under `story_points_field[<project>][<issue type>]` (omit `values` for a
-`number` field). Merge this write with any existing cache content. Do not
-clobber other issue types or keys already cached. Update `cached_at`. This
-makes the guess a one-time cost per issue type per project.
+`getJiraIssueTypeMetaWithFields` if available). Once a field succeeds, record
+it — omit `values` for a `number` field. This makes the guess a one-time cost
+per issue type per project.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
+```
 
 ### Step 6 — Write to Jira
 
-Resolve the target project. Use the project-key argument if one was given.
-Otherwise, use `default_project` from `.jira-workflow.json` (merged with
-`.jira-workflow.local.json` if present). Reject with an error any project
-that `jira_projects` does not list. Call
+Resolve the target project — `resolve-project` returns the argument if one was
+given, otherwise `default_project`, and exits 2 if the project is not in
+`jira_projects`:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+``` Call
 `mcp__claude_ai_Atlassian__createJiraIssue` with:
 - `project.key`: the resolved project
 - `issuetype.name`: Story / Bug / Task / Epic
@@ -165,6 +171,8 @@ When writing story points to Jira, convert:
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+  and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — Story, Bug, Task,
   Epic templates and Jira formatting rules
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,

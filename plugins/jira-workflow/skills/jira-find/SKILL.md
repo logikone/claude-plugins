@@ -39,10 +39,13 @@ Gather context in this priority order.
 git branch --show-current
 ```
 
-Read `jira_projects` from `.jira-workflow.json` at the project root, merged
-with `.jira-workflow.local.json` if present. Build a key pattern that matches
-any configured project (e.g. `(WEB|API)-[0-9]+`). Extract a project key from
-the branch name. If found, fetch the issue directly and skip the JQL search.
+Build a key pattern matching any configured project and extract a key from
+the branch name:
+
+```bash
+git branch --show-current | grep -oE "$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern)"
+```
+ If found, fetch the issue directly and skip the JQL search.
 The branch name is authoritative.
 
 ### 2. Commit Trailers (high confidence)
@@ -84,10 +87,16 @@ alongside the other context signals.
 
 ## Search
 
-Build a JQL query combining the signals. Resolve the target project. Use the
-project-key argument if one was given. Otherwise, use `default_project` from
-`.jira-workflow.json` (merged with `.jira-workflow.local.json` if present).
-Reject with an error any project that `jira_projects` does not list.
+Build a JQL query combining the signals.
+
+Resolve the target project — `resolve-project` returns the argument if one was
+given, otherwise `default_project`, and exits 2 if the project is not in
+`jira_projects`:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+```
+
 Substitute below:
 
 ```
@@ -139,5 +148,7 @@ is suppressed for the remainder of the session.
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+  and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Branch naming,
   commit trailer format, signal priority rules

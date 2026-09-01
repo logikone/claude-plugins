@@ -370,11 +370,22 @@ clears `cloud_id`, so cloud ID discovery below re-fetches it.
 
 ### Discover the Atlassian cloud ID (once)
 
-If `cloud_id` isn't already cached, call
-`mcp__claude_ai_Atlassian__getAccessibleAtlassianResources`. Cache the returned site's
-`id` as `cloud_id`, at the top level of `.jira-workflow.cache.json`. If the call returns
-more than one site, ask the user which one this repo's Jira projects live on before
-caching. This plugin assumes one Atlassian cloud instance per repo config.
+Check the cache first:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get
+```
+
+On exit 1, call `mcp__claude_ai_Atlassian__getAccessibleAtlassianResources` and
+cache the returned site's `id`:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id put <id>
+```
+
+If the call returns more than one site, ask the user which one this repo's Jira
+projects live on before caching. This plugin assumes one Atlassian cloud
+instance per repo config.
 
 ### Seed transitions and fields, per configured project (best-effort)
 
@@ -393,15 +404,22 @@ For each `{project}` in `jira_projects`:
    `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
    `project = {project} AND issuetype = "{type}" ORDER BY status`. One issue per
    distinct status is enough — skip statuses you already have a sample for.
-3. For each sampled issue, call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
-   Merge the result into `transitions.{project}.{issueType}.{fromStatus}`, mapping each
-   returned transition's target status name to its transition ID.
+3. For each sampled issue, call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`
+   and record every transition it returned, one `put` per target status:
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put {project} {issueType} {fromStatus} {toStatus} <id>
+   ```
 4. For each issue type found in step 1, discover the story-points field:
    1. Call `mcp__claude_ai_Atlassian__getJiraIssueTypeMetaWithFields`.
    2. Scan the field list for name matches (case-insensitive): "Story Points", "Story
       point estimate", "T-Shirt Size", "Size", "Estimate".
-   3. If exactly one field matches, cache it under
-      `story_points_field.{project}.{issueType}`:
+   3. If exactly one field matches, cache it:
+
+      ```bash
+      bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put {project} {issueType} '<json>'
+      ```
+
       - Numeric schema field → `{ "field_id": ..., "field_name": ..., "type": "number" }`.
       - Select-list schema field → `{ "field_id": ..., "field_name": ..., "type":
         "option", "values": [...] }`. Build `values` from the field's `allowedValues`,
@@ -425,8 +443,8 @@ For each `{project}` in `jira_projects`:
 
 ### Write and report
 
-Write the merged result to `.jira-workflow.cache.json` with `cached_at` set to the
-current ISO timestamp. Report per project:
+Each `put` above already merged into `.jira-workflow.cache.json` and refreshed
+`cached_at`, so there is nothing left to write. Report per project:
 
 ```
 Cloud ID cached: {cloud_id}

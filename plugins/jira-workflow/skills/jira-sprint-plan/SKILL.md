@@ -7,7 +7,7 @@ description: >
   or "what issues should we pull in next sprint".
 version: 0.1.0
 argument-hint: "[project-key] [--capacity N] [--sprint-name name]"
-allowed-tools: ["Read"]
+allowed-tools: ["Bash", "Read"]
 ---
 
 # Jira Sprint Planning
@@ -38,10 +38,13 @@ or should those be closed first?"
 
 ### Step 2 — Fetch Backlog
 
-Resolve the target project. If the user gave a project key argument, use it. Reject it
-if it isn't in `jira_projects`. Otherwise use `default_project` from
-`.jira-workflow.json` (merged with `.jira-workflow.local.json` if present). If
-`default_project` isn't in `jira_projects`, reject the same way.
+Resolve the target project — `resolve-project` returns the argument if one was
+given, otherwise `default_project`, and exits 2 if the project is not in
+`jira_projects`:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+```
 ```jql
 project = {project}
 AND status = Backlog
@@ -52,14 +55,19 @@ ORDER BY priority DESC, updated DESC
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
-**Resolving story points:** if `.jira-workflow.cache.json` (project root)
-exists, look up `story_points_field[<project>][<issue type>]` for each
-issue's type — a sprint can mix issue types with different fields. On a
-cache hit, read `field_id` directly. Map the id/value in `values` back to
-the T-shirt label if `type: "option"`. On a cache miss, fall back to
-`customfield_10016`, `customfield_10028`, or `story_points`. This skill is
-read-only. It does not write newly-discovered fields back to the cache —
-that self-heal happens in jira-quality or jira-create.
+**Resolving story points:** run this per issue type — a sprint can mix issue
+types with different fields:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+```
+
+On exit 0, read the issue's value at the returned `field_id`; if `type` is
+`option`, map the id/value against `values` to get the T-shirt label. On exit
+1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
+
+This skill is read-only, and `points-field get` never writes. The self-heal
+write belongs to jira-quality and jira-create.
 
 ### Step 3 — Filter by DoR
 
@@ -169,6 +177,8 @@ Print a summary: "✓ N issues added to Sprint 13 (X pts total)."
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+  and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
   sprint hygiene, capacity rules, velocity definition
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide

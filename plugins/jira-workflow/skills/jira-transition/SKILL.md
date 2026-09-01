@@ -6,7 +6,7 @@ description: >
   "set PROJ-XXXX to In Progress", or "manually update the Jira status".
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [state]"
-allowed-tools: ["Read", "Write"]
+allowed-tools: ["Bash", "Read", "Write"]
 ---
 
 # Jira Manual Transition
@@ -28,26 +28,27 @@ as a picker.
 
 ### Step 1 — Get Available Transitions
 
-The issue key's prefix is its project (e.g. `API-42` → project `API`). If a target
-state was given, look up the transition ID first in `.jira-workflow.cache.json`:
-`transitions[<project>][<issue type>][<current status>][<target status>]`.
+If a target state was given, look up the transition ID first:
 
-- **Cache hit:** use the cached transition ID. Skip
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> <target status>
+```
+
+- **Exit 0:** use the printed transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Cache miss** (file missing, or the project, issue type, status, or target isn't
-  cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
-  Find the matching transition (case-insensitive). If there is no match,
-  show the picker. Write the newly-discovered project/issueType/fromStatus →
-  toStatus:id mapping into `.jira-workflow.cache.json` (merge into
-  existing content, don't clobber other cached entries; create the file
-  if it doesn't exist) and update `cached_at`.
+- **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
+  Find the matching transition (case-insensitive); if there is no match, show
+  the picker. Record what you learned:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> <target status> <id>
+  ```
 
 If no target state was given, a cache lookup can't help. Call
-`mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` directly. Show the
-current status and available next states as the picker. Write every
-transition learned (the full project/issueType/fromStatus → toStatus:id
-set) into `.jira-workflow.cache.json` the same way. A later targeted call
-for this combo then hits the cache.
+`mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` directly and show the
+current status and available next states as the picker. Loop `transition put`
+over every transition the call returned — a later targeted call for this combo
+then hits the cache.
 
 ### Step 2 — Confirm
 
@@ -97,6 +98,5 @@ transition is an escape hatch, not a default.
 
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names and
   expected transitions
-- **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
-  project/issue type/status; source of truth for targeted transition
-  lookups before falling back to a live Jira call
+- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
+  contract for transition lookups and write-back
