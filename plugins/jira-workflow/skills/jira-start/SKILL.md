@@ -33,9 +33,20 @@ Run these steps in order. Pause to show a draft summary before any Jira write.
 ### Step 1 — Load the Issue
 
 Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key. Extract:
-summary, description, assignee, story points (customfield_10016 or
-customfield_10028 depending on project), epic link, current status,
+summary, description, assignee, story points, epic link, current status,
 sprint field.
+
+For story points, the issue key's prefix is its project (e.g. `API-42` →
+project `API`). Resolve the field via `.jira-workflow.cache.json` at
+`story_points_field[<project>][<issue type>]`.
+
+- **Cache hit:** read the value at `field_id`.
+- **Cache miss:** fall back to checking `customfield_10016`,
+  `customfield_10028`, and `story_points` (the field name varies by Jira
+  setup — check all three). Once one succeeds, write
+  `{field_id, field_name, type, values}` back under
+  `story_points_field[<project>][<issue type>]` (read-modify-write merge,
+  update `cached_at`).
 
 ### Step 2 — Check Quality
 
@@ -77,16 +88,17 @@ it is not:
 
 ### Step 4 — Transition to In Progress
 
-Look up the transition ID first in `.jira-workflow.cache.json`:
-`transitions[<issue type>][<current status>]["In Progress"]`.
+The issue key's prefix is its project (e.g. `API-42` → project `API`). Look up
+the transition ID first in `.jira-workflow.cache.json`:
+`transitions[<project>][<issue type>][<current status>]["In Progress"]`.
 
 - **Cache hit:** use the cached transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Cache miss** (file missing, or the issue type, status, or target isn't
-  cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
+- **Cache miss** (file missing, or the project, issue type, status, or target
+  isn't cached): call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
   get valid transitions. Select the transition whose name matches
   "In Progress" (case-insensitive). Write the newly-discovered
-  issueType/fromStatus/toStatus → transition ID mapping into
+  project/issueType/fromStatus/toStatus → transition ID mapping into
   `.jira-workflow.cache.json` (merge into existing content, don't clobber
   other cached entries; create the file if it doesn't exist) and update
   `cached_at`.
