@@ -79,15 +79,18 @@ validate_plugin() {
     fi
   fi
 
-  # Check 8: all .sh files have shebangs
-  if [[ -d "$plugin_dir/hooks/scripts" ]]; then
+  # Check 8: all .sh files have shebangs. Covers hooks/scripts (hook-invoked)
+  # and scripts/ (skill-invoked helpers).
+  local script_root
+  for script_root in "$plugin_dir/hooks/scripts" "$plugin_dir/scripts"; do
+    [[ -d "$script_root" ]] || continue
     while IFS= read -r script; do
       local first_line; first_line="$(head -1 "$script")"
       if [[ "$first_line" != "#!"* ]]; then
         fail "[$plugin_name] $(basename "$script") is missing shebang on line 1"
       fi
-    done < <(find "$plugin_dir/hooks/scripts" -name "*.sh" -type f)
-  fi
+    done < <(find "$script_root" -name "*.sh" -type f)
+  done
 
   if [[ $FAILED -eq $failed_before ]]; then
     pass "[$plugin_name] all checks passed"
@@ -134,6 +137,15 @@ main() {
   if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$jira_key_pattern_test" ]]; then
     bash "$jira_key_pattern_test" || FAILED=$((FAILED+1))
   fi
+
+  # jira-workflow shared skill helpers: jw-config.sh's local-override merge and
+  # jw-cache.sh's read-modify-write of .jira-workflow.cache.json.
+  local jira_helper_test
+  for jira_helper_test in "$PLUGINS_DIR"/jira-workflow/scripts/tests/*-test.sh; do
+    if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$jira_helper_test" ]]; then
+      bash "$jira_helper_test" || FAILED=$((FAILED+1))
+    fi
+  done
 
   [[ $FAILED -eq 0 ]] || exit 1
 }
