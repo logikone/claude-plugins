@@ -17,28 +17,18 @@ All outputs go under `<output_dir>` (default: `research`), relative to the proje
 
 ## Config Loading
 
-Read `deep.json` from project root. If absent, use defaults. Merge with `deep.local.json` if present (local overrides shared).
+Read every setting through `deep-config.sh`, which merges `deep.json` with
+`deep.local.json` (local wins) and resolves both from the project root. See
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md` for the full contract.
 
 ```bash
-CONFIG_FILE="deep.json"
-LOCAL_CONFIG_FILE="deep.local.json"
-OUTPUT_DIR="research"
-DEFAULT_DEPTH="standard"
-LIVE_SEARCH_DEFAULT="false"
-
-if [[ -f "$CONFIG_FILE" ]]; then
-  OUTPUT_DIR=$(python3 -c "import json; d=json.load(open('$CONFIG_FILE')); print(d.get('output_dir','research'))")
-  DEFAULT_DEPTH=$(python3 -c "import json; d=json.load(open('$CONFIG_FILE')); print(d.get('default_depth','standard'))")
-  LIVE_SEARCH_DEFAULT=$(python3 -c "import json; d=json.load(open('$CONFIG_FILE')); print(str(d.get('live_search_default',False)).lower())")
-fi
-
-if [[ -f "$LOCAL_CONFIG_FILE" ]]; then
-  OUTPUT_DIR=$(python3 -c "import json; d=json.load(open('$LOCAL_CONFIG_FILE')); print(d.get('output_dir', '$OUTPUT_DIR'))")
-  DEFAULT_DEPTH=$(python3 -c "import json; d=json.load(open('$LOCAL_CONFIG_FILE')); print(d.get('default_depth', '$DEFAULT_DEPTH'))")
-  _live=$(python3 -c "import json; d=json.load(open('$LOCAL_CONFIG_FILE')); v=d.get('live_search_default'); print(str(v).lower() if v is not None else '$LIVE_SEARCH_DEFAULT')")
-  LIVE_SEARCH_DEFAULT="$_live"
-fi
+OUTPUT_DIR=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh" output-dir)
+DEPTH=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh" resolve-depth "$DEPTH_FLAG")
+LIVE=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh" resolve-live "$LIVE_FLAG")
 ```
+
+Pass an empty string for a flag the user did not give. `resolve-depth` exits 2
+on a value other than `standard` or `comprehensive`.
 
 ## Companion Markdown Format
 
@@ -70,7 +60,15 @@ Each companion file should start with `# <Profession> — <Section Title>` and i
 
 ## Caching Behavior
 
-Before generating, check for an existing file at the target path. If found, offer:
+Before generating, check the target path:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh" check "$TARGET"
+```
+
+Exit 0 prints the artifact's `generated_at`; exit 1 is a miss. `check` never
+writes. On a hit, offer:
+
 ```
 Found existing <type> for "<name>" (generated YYYY-MM-DD).
 ○  Use cached

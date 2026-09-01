@@ -28,16 +28,26 @@ Arguments:
 
 ## Step 1 — Load Config and Resolve Input
 
-Load config from `deep.json` following `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`.
+Resolve settings and locate the profile:
+
+```bash
+DC="${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh"
+DA="${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh"
+DEPTH=$(bash "$DC" resolve-depth "$DEPTH_FLAG")
+LIVE=$(bash "$DC" resolve-live "$LIVE_FLAG")
+```
 
 If `--from` is provided:
+- Set `PROFILE` to that path verbatim — it may live outside `<output_dir>`
 - Read the profile JSON at that path
 - Extract `profession`, `slug`, `generated_at`
 - Set `REFRESH_MODE=true`
 
 Otherwise:
-- Derive slug from the profession argument
-- Check `<output_dir>/<slug>.json`
+- `SLUG=$(bash "$DA" slug "<profession>")`
+- `PROFILE=$(bash "$DA" path profile "$SLUG")`
+- Check it with `bash "$DA" check "$PROFILE"` — exit 0 prints `generated_at`,
+  exit 1 is a miss, and `check` never writes
   - If found: load it and set `REFRESH_MODE=true` (persona regeneration)
   - If not found: set `REFRESH_MODE=false` (new minimal profile)
 
@@ -50,7 +60,7 @@ Conduct minimal profession research sufficient to build the persona:
 
 `WebSearch` is a deferred tool — load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`) before the first call.
 
-If `--live` flag present, run 2 targeted WebSearch queries to enrich.
+If `LIVE` is `true`, run 2 targeted WebSearch queries to enrich.
 
 ## Step 3 — Generate Persona
 
@@ -71,16 +81,24 @@ Produce the `persona` block following the schema in `$CLAUDE_PLUGIN_ROOT/referen
 
 ## Step 4 — Update Profile and Write Companion
 
-If `REFRESH_MODE=true`:
-- Load the existing profile JSON
-- Replace only the `persona` block
-- Write the updated JSON back to `<output_dir>/<slug>.json`
+If `REFRESH_MODE=false`, create the profile first. `init` writes the minimal
+`profession` / `slug` / `generated_at` / `live_search_used` skeleton and
+creates `<output_dir>/`:
 
-If `REFRESH_MODE=false`:
-- Create a minimal profile with `profession`, `slug`, `generated_at`, `live_search_used`, and `persona`
-- Write to `<output_dir>/<slug>.json`
+```bash
+bash "$DA" init "$PROFILE" "<profession>" "$SLUG" "$LIVE"
+```
 
-In both cases, write `<output_dir>/<slug>-persona.md` following section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`:
+In both cases, land the block. `put-block` replaces only `persona` and
+preserves every sibling block, so a blueprint or checklists section written by
+another skill survives:
+
+```bash
+bash "$DA" put-block "$PROFILE" persona "$PERSONA_JSON"
+```
+
+Then write the companion at `$(bash "$DA" path persona "$SLUG")` following
+section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`:
 
 ```markdown
 # <Profession> — World-Class Persona

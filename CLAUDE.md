@@ -56,7 +56,7 @@ plugins/
 
 ## jira-workflow plugin
 
-The only current plugin. It provides Jira lifecycle management via agents, hooks, and references.
+It provides Jira lifecycle management via agents, hooks, and references.
 
 **Configuration** (placed in the *consuming* project's root, not this repo):
 
@@ -78,3 +78,21 @@ Skills call `jw-config.sh` and `scripts/jw-cache.sh` rather than reading `.jira-
 
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).
+
+## deep plugin
+
+Structured profession research and topic deep dives. Skills write profession
+profiles and research reports under `<output_dir>` (default `research/`).
+
+**Configuration** (in the *consuming* project's root): `deep.json` — shared,
+committed; `deep.local.json` — per-developer, gitignored. Full merge, local
+wins. Unlike jira-workflow there are no hooks, so there is one config reader,
+not two.
+
+**Helper scripts**: `scripts/deep-config.sh` resolves settings (including the
+flag > config > default precedence for `--depth` and `--live`);
+`scripts/deep-artifact.sh` owns slug derivation, artifact paths, and every
+profile write. `put-block` replaces one section of a profile and preserves the
+rest, which is what keeps `deep:persona` from clobbering `deep:blueprint`'s
+output. Skills call these rather than reading `deep.json` or hand-merging JSON
+— see `plugins/deep/references/helper-scripts.md`. Both require `jq`.

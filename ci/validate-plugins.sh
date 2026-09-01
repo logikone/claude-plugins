@@ -138,12 +138,12 @@ main() {
     bash "$jira_key_pattern_test" || FAILED=$((FAILED+1))
   fi
 
-  # jira-workflow shared skill helpers: jw-config.sh's local-override merge and
-  # jw-cache.sh's read-modify-write of .jira-workflow.cache.json.
-  local jira_helper_test
-  for jira_helper_test in "$PLUGINS_DIR"/jira-workflow/scripts/tests/*-test.sh; do
-    if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$jira_helper_test" ]]; then
-      bash "$jira_helper_test" || FAILED=$((FAILED+1))
+  # Shared skill-helper unit tests for every plugin that ships them: the
+  # config-merge and read-modify-write logic skills call instead of inlining.
+  local helper_test
+  for helper_test in "$PLUGINS_DIR"/*/scripts/tests/*-test.sh; do
+    if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$helper_test" ]]; then
+      bash "$helper_test" || FAILED=$((FAILED+1))
     fi
   done
 

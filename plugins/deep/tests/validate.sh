@@ -83,14 +83,25 @@ for skill in "${EXPECTED_SKILLS[@]}"; do
   fi
 done
 
-# Verify all 3 reference files exist
-EXPECTED_REFS=(profession-profile-schema.md research-report-schema.md output-formats.md)
+# Verify all reference files exist
+EXPECTED_REFS=(profession-profile-schema.md research-report-schema.md output-formats.md helper-scripts.md)
 for ref in "${EXPECTED_REFS[@]}"; do
   if [[ ! -f "$PLUGIN_ROOT/references/$ref" ]]; then
     echo "FAIL  references/$ref — file missing"
     ERRORS=$((ERRORS + 1))
   else
     echo "  OK  references/$ref"
+  fi
+done
+
+# Verify the helper scripts exist and are executable
+EXPECTED_SCRIPTS=(deep-config.sh deep-artifact.sh)
+for script in "${EXPECTED_SCRIPTS[@]}"; do
+  if [[ ! -x "$PLUGIN_ROOT/scripts/$script" ]]; then
+    echo "FAIL  scripts/$script — missing or not executable"
+    ERRORS=$((ERRORS + 1))
+  else
+    echo "  OK  scripts/$script"
   fi
 done
 

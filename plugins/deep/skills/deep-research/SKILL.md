@@ -29,17 +29,27 @@ Arguments:
 
 ## Step 1 — Load Config
 
-Read `deep.json` from project root following the procedure in `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`.
+Resolve settings. Pass an empty string for a flag the user did not give;
+`resolve-depth` exits 2 on anything but `standard` or `comprehensive`:
 
-Resolve flags:
-- `DEPTH` = `--depth` flag value, else `default_depth` from config, else `standard`
-- `LIVE` = `--live` flag present, else `live_search_default` from config, else `false`
+```bash
+DC="${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh"
+OUTPUT_DIR=$(bash "$DC" output-dir)
+DEPTH=$(bash "$DC" resolve-depth "$DEPTH_FLAG")
+LIVE=$(bash "$DC" resolve-live "$LIVE_FLAG")
+```
 
 ## Step 2 — Derive Slug and Check Cache
 
-Derive slug from topic: lowercase, spaces and non-alphanumeric → hyphens, collapse runs, trim edge hyphens.
+```bash
+DA="${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh"
+SLUG=$(bash "$DA" slug "<topic>")
+REPORT=$(bash "$DA" path report "$SLUG")
+bash "$DA" check "$REPORT"
+```
 
-Check `<output_dir>/research/<slug>.json`. If found, show:
+`check` exits 0 and prints `generated_at` on a hit, exits 1 on a miss, and
+never writes. On a hit, show:
 
 ```
 Found existing report for "<topic>" (generated YYYY-MM-DD).
@@ -81,11 +91,16 @@ Record each source in `sources[]` with title, url, and today's date as `accessed
 
 Follow the schema in `$CLAUDE_PLUGIN_ROOT/references/research-report-schema.md`.
 
-Create `<output_dir>/research/` if it does not exist.
+Write the report JSON — `write` creates `<output_dir>/research/` if it does
+not exist and writes atomically:
 
-Write `<output_dir>/research/<slug>.json` — the full report JSON.
+```bash
+bash "$DA" write "$REPORT" "$REPORT_JSON"
+```
 
-Write `<output_dir>/research/<slug>.md` — companion markdown following the format in `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`:
+Write the companion markdown to `$(bash "$DA" path report-md "$SLUG")` with
+the `Write` tool, following the format in
+`$CLAUDE_PLUGIN_ROOT/references/output-formats.md`:
 
 ```markdown
 # <Topic>

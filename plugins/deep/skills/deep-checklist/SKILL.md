@@ -30,16 +30,26 @@ Arguments:
 
 ## Step 1 — Load Config and Resolve Input
 
-Load config from `deep.json` following `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`.
+Resolve settings and locate the profile:
+
+```bash
+DC="${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh"
+DA="${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh"
+DEPTH=$(bash "$DC" resolve-depth "$DEPTH_FLAG")
+LIVE=$(bash "$DC" resolve-live "$LIVE_FLAG")
+```
 
 If `--from` is provided:
+- Set `PROFILE` to that path verbatim — it may live outside `<output_dir>`
 - Read the profile JSON at that path
 - Extract `profession`, `slug`, `generated_at`
 - Set `REFRESH_MODE=true`
 
 Otherwise:
-- Derive slug from the profession argument
-- Check `<output_dir>/<slug>.json`
+- `SLUG=$(bash "$DA" slug "<profession>")`
+- `PROFILE=$(bash "$DA" path profile "$SLUG")`
+- Check it with `bash "$DA" check "$PROFILE"` — exit 0 prints `generated_at`,
+  exit 1 is a miss, and `check` never writes
   - If found: load it and set `REFRESH_MODE=true`
   - If not found: set `REFRESH_MODE=false`
 
@@ -51,7 +61,7 @@ For `--task <task-name>`: research specifically what the best practitioners do i
 
 `WebSearch` is a deferred tool — load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`) before the first call.
 
-If `--live` flag present, run 2 targeted WebSearch queries.
+If `LIVE` is `true`, run 2 targeted WebSearch queries.
 
 ## Step 3 — Generate Checklists
 
@@ -84,19 +94,31 @@ Example for `--task "pre-op checklist"` in a surgeon profile:
 
 ## Step 4 — Update Profile and Write Companion
 
-If `REFRESH_MODE=true`:
-- Load the existing profile JSON
-- If `--task`: merge new task into `checklists.common_tasks` only
-- Otherwise: replace entire `checklists` block
-- Write updated JSON to `<output_dir>/<slug>.json`
+If `REFRESH_MODE=false`, create the profile first. `init` writes the minimal
+`profession` / `slug` / `generated_at` / `live_search_used` skeleton and
+creates `<output_dir>/`:
 
-If `REFRESH_MODE=false`:
-- Create minimal profile with `profession`, `slug`, `generated_at`, `live_search_used`, and `checklists`
-- If `--task` was specified: set `checklists` to `{ "daily_excellence": [], "common_tasks": { "<task-name>": [...] } }`
-- If no `--task`: set `checklists` to the full generated block (daily_excellence + all common_tasks)
-- Write to `<output_dir>/<slug>.json`
+```bash
+bash "$DA" init "$PROFILE" "<profession>" "$SLUG" "$LIVE"
+```
 
-In both cases, write `<output_dir>/<slug>-checklists.md` following section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`:
+With `--task`, land the single task. `put-task` merges one entry into
+`checklists.common_tasks` and leaves `daily_excellence` and the other tasks
+alone:
+
+```bash
+bash "$DA" put-task "$PROFILE" "<task-name>" "$TASK_STEPS_JSON"
+```
+
+Without `--task`, replace the whole block. `put-block` preserves every sibling
+block, so a persona or blueprint section written by another skill survives:
+
+```bash
+bash "$DA" put-block "$PROFILE" checklists "$CHECKLISTS_JSON"
+```
+
+Then write the companion at `$(bash "$DA" path checklists "$SLUG")` following
+section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`:
 
 ```markdown
 # <Profession> — Excellence Checklists

@@ -29,17 +29,27 @@ Arguments:
 
 ## Step 1 — Load Config
 
-Load config from `deep.json` following `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`.
+Resolve settings. Pass an empty string for a flag the user did not give;
+`resolve-depth` exits 2 on anything but `standard` or `comprehensive`:
 
-Resolve:
-- `DEPTH` = `--depth` flag, else `default_depth` from config, else `standard`
-- `LIVE` = `--live` flag present, else `live_search_default` from config, else `false`
+```bash
+DC="${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh"
+OUTPUT_DIR=$(bash "$DC" output-dir)
+DEPTH=$(bash "$DC" resolve-depth "$DEPTH_FLAG")
+LIVE=$(bash "$DC" resolve-live "$LIVE_FLAG")
+```
 
 ## Step 2 — Derive Slug and Check Cache
 
-Derive slug from profession name following slug derivation rules in `$CLAUDE_PLUGIN_ROOT/references/profession-profile-schema.md`.
+```bash
+DA="${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh"
+SLUG=$(bash "$DA" slug "<profession>")
+PROFILE=$(bash "$DA" path profile "$SLUG")
+bash "$DA" check "$PROFILE"
+```
 
-Check `<output_dir>/<slug>.json`. If found, read the `generated_at` field and show:
+`check` exits 0 and prints `generated_at` on a hit, exits 1 on a miss, and
+never writes. On a hit, show:
 
 ```
 Found existing profile for "<profession>" (generated YYYY-MM-DD).
@@ -74,13 +84,31 @@ If `--live`: run 3-5 targeted WebSearch queries before synthesizing. Record sour
 
 Construct the profile JSON following all field names in `$CLAUDE_PLUGIN_ROOT/references/profession-profile-schema.md`. Populate all top-level fields except `persona`, `blueprint`, and `checklists` (those are filled in Step 5).
 
-Write to `<output_dir>/<slug>.json`. Create `<output_dir>/` if it does not exist.
+Write it — `write` creates `<output_dir>/` if needed and writes atomically:
 
-If refreshing specific sections only: read the existing profile first and merge — preserve all existing blocks and only overwrite the foundational fields.
+```bash
+bash "$DA" write "$PROFILE" "$PROFILE_JSON"
+```
+
+If refreshing specific sections only, use `merge` instead. `write` replaces
+the whole file and would drop the very blocks the user chose to keep; `merge`
+overwrites just the foundational keys and leaves `persona`, `blueprint`, and
+`checklists` untouched:
+
+```bash
+bash "$DA" merge "$PROFILE" "$FOUNDATION_JSON"
+```
 
 ## Step 5 — Generate Sub-Skill Sections
 
-Run each sub-skill section in sequence. After each section is added to the profile, write the updated JSON back to `<output_dir>/<slug>.json` and print a progress line.
+Run each sub-skill section in sequence. `put-block` replaces one block and
+preserves every sibling, so each section lands without disturbing the others:
+
+```bash
+bash "$DA" put-block "$PROFILE" persona "$PERSONA_JSON"
+```
+
+Print a progress line after each.
 
 Skip any section the user chose not to refresh (from Step 2 "Refresh specific sections" flow).
 
@@ -89,8 +117,8 @@ Skip any section the user chose not to refresh (from Step 2 "Refresh specific se
 Follow the logic from `deep:persona` Step 3 (Generate Persona) and Step 4 (Update Profile and Write Companion):
 - Generate the `persona` block with archetype name, traits, mindset, daily_habits, mental_models
 - Apply depth guidelines from `$CLAUDE_PLUGIN_ROOT/references/profession-profile-schema.md`
-- Write the `persona` block into the profile JSON
-- Write `<output_dir>/<slug>-persona.md` with section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`
+- `bash "$DA" put-block "$PROFILE" persona "$PERSONA_JSON"`
+- Write the companion at `$(bash "$DA" path persona "$SLUG")` with section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`
 
 Print: `  ✓ Persona: The <Archetype Name>`
 
@@ -99,8 +127,8 @@ Print: `  ✓ Persona: The <Archetype Name>`
 Follow the logic from `deep:blueprint` Step 3 (Generate Blueprint) and Step 4 (Update Profile and Write Companion):
 - Generate the `blueprint` block with phases, key_inflection_points, common_failure_modes
 - Apply depth guidelines from the schema
-- Write the `blueprint` block into the profile JSON
-- Write `<output_dir>/<slug>-blueprint.md` with section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`
+- `bash "$DA" put-block "$PROFILE" blueprint "$BLUEPRINT_JSON"`
+- Write the companion at `$(bash "$DA" path blueprint "$SLUG")` with section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`
 
 Print: `  ✓ Blueprint: <N> phases, <N> inflection points`
 
@@ -109,8 +137,8 @@ Print: `  ✓ Blueprint: <N> phases, <N> inflection points`
 Follow the logic from `deep:checklist` Step 3 (Generate Checklists) and Step 4 (Update Profile and Write Companion):
 - Generate the `checklists` block with daily_excellence and common_tasks
 - Apply depth guidelines from the schema
-- Write the `checklists` block into the profile JSON
-- Write `<output_dir>/<slug>-checklists.md` with section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`
+- `bash "$DA" put-block "$PROFILE" checklists "$CHECKLISTS_JSON"`
+- Write the companion at `$(bash "$DA" path checklists "$SLUG")` with section structure from `$CLAUDE_PLUGIN_ROOT/references/output-formats.md`
 
 Print: `  ✓ Checklists: <N> daily habits, <N> task types`
 

@@ -7,7 +7,7 @@ The profession profile is the central artifact of the `deep` plugin. All sub-ski
 ```json
 {
   "profession": "string — canonical name of the profession (e.g., 'Cardiothoracic Surgeon')",
-  "slug": "string — URL-safe identifier (lowercase, hyphens). Derived: lowercase, spaces→hyphens, strip non-alphanumeric except hyphens.",
+  "slug": "string — URL-safe identifier. See Slug Derivation below; derive it with deep-artifact.sh, never by hand.",
   "generated_at": "string — ISO date YYYY-MM-DD",
   "live_search_used": "boolean — true if WebSearch was called during generation",
   "summary": "string — one paragraph describing the profession: what practitioners do, the domain, and why it matters",
@@ -82,7 +82,12 @@ The profession profile is the central artifact of the `deep` plugin. All sub-ski
 ## Slug Derivation
 
 ```bash
-slug=$(echo "$profession" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g' | sed 's/--*/-/g' | sed 's/^-//' | sed 's/-$//')
+slug=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh" slug "$profession")
 ```
 
-Example: "Cardiothoracic Surgeon" → `cardiothoracic-surgeon`
+Lowercase, non-alphanumeric runs collapsed to single hyphens, edge hyphens
+trimmed. Example: "Cardiothoracic Surgeon" → `cardiothoracic-surgeon`.
+
+Derive it here and nowhere else — a second implementation drifts, and a
+profile whose slug does not match its filename is unfindable by every other
+skill.
