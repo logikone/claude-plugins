@@ -76,6 +76,19 @@ These files are loaded by Claude Code at runtime; mistakes here change behavior.
 
 The audit creates `.docs-audit/state/run-<timestamp>/` for per-run state. The skill adds `.docs-audit/` and `.docs-audit.local.json` to your repo's `.gitignore` on first run. State is cleaned up automatically after a successful run; failed/interrupted runs leave state on disk for debugging.
 
+## Helper scripts
+
+Everything the skill and the audit prompt would otherwise inline lives in
+`scripts/`: `load-config.sh` (merged settings), `match-denylist.sh` (the
+operational read-only gate), `iterate.sh` (loop state, auto-fix application,
+convergence), and the two `gh` wrappers `ensure-label.sh` and
+`create-issue-fallback.sh`. All of them resolve the consuming repo's root
+themselves, so an audit started from a subdirectory reads the same config and
+writes the same state as one started from the root. `jq` is required; the two
+GitHub scripts also need `gh`.
+
+`references/helper-scripts.md` is the contract — read it before changing a caller.
+
 ## Tests
 
 ```
@@ -90,4 +103,4 @@ make docs-audit-test
 
 ## Spec
 
-See `docs/specs/2026-05-01-docs-audit-design.md` for the full design.
+See `docs/superpowers/specs/2026-05-01-docs-audit-design.md` for the full design.

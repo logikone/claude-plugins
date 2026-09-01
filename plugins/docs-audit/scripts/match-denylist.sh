@@ -3,10 +3,15 @@
 # Operational denylist = base patterns from references/operational-paths.md
 #                       + extra_operational_paths from .docs-audit.json (if present).
 # Usage: match-denylist.sh <path>
-# Reads config from current working directory (the consuming repo's root).
+# <path> is repo-relative. Config is read from the repo root, not the cwd.
 set -euo pipefail
 
+# shellcheck source=./repo-root.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/repo-root.sh"
+
 PATH_ARG="${1:?usage: match-denylist.sh <path>}"
+
+cd "$(docs_audit_repo_root)"
 
 # Base patterns — keep in sync with references/operational-paths.md.
 # Note: bash globstar `**` in `[[ ]]` requires at least one path segment, so we

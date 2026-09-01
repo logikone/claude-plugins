@@ -273,6 +273,118 @@ JSONL
 echo "TEST: failed patch leaves no .orig or .rej artifacts"
 test_failed_patch_no_artifacts
 
+# Scenario 9: merge-findings must not fuse two findings when a sub-agent's file
+# lacks a trailing newline — plain `cat` silently destroys both.
+test_merge_findings() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  cd "$repo"
+  bash "$ITERATE" start >/dev/null
+  local run_dir; run_dir=$(ls -d .docs-audit/state/run-* | head -1)
+  local iter_dir="$run_dir/iteration-1"
+  # drift.jsonl deliberately ends without a newline.
+  printf '%s' '{"category":"drift","severity":"low","files":["README.md"],"description":"a","recommendation":"a","fix_class":"flag-only"}' > "$iter_dir/drift.jsonl"
+  printf '%s\n' '{"category":"coverage","severity":"low","files":["README.md"],"description":"b","recommendation":"b","fix_class":"flag-only"}' > "$iter_dir/coverage.jsonl"
+  local total; total=$(bash "$ITERATE" merge-findings "$run_dir" 1)
+  assert_eq "merge_findings: both findings survive a missing trailing newline" "2" "$total"
+  local parsed; parsed=$(jq -s 'length' "$iter_dir/findings.jsonl" 2>/dev/null || echo "PARSE-ERROR")
+  assert_eq "merge_findings: merged file is valid JSONL" "2" "$parsed"
+  # Re-merging must be idempotent — findings.jsonl must not fold into itself.
+  total=$(bash "$ITERATE" merge-findings "$run_dir" 1)
+  assert_eq "merge_findings: re-merge does not double-count" "2" "$total"
+  cd "$saved_pwd"
+  rm -rf "$repo"
+}
+echo "TEST: merge-findings survives a missing trailing newline"
+test_merge_findings
+
+# Scenario 10: counts are of well-formed findings, not lines. A blank line or a
+# stray line of sub-agent prose must not inflate the count and stall convergence.
+test_count_findings() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  cd "$repo"
+  bash "$ITERATE" start >/dev/null
+  local run_dir; run_dir=$(ls -d .docs-audit/state/run-* | head -1)
+  local iter_dir="$run_dir/iteration-1"
+  cat > "$iter_dir/findings.jsonl" <<'JSONL'
+{"category":"drift","severity":"low","files":["README.md"],"description":"a","recommendation":"a","fix_class":"flag-only"}
+
+Here is some prose the sub-agent should not have emitted.
+JSONL
+  local total; total=$(bash "$ITERATE" count-findings "$run_dir" 1)
+  assert_eq "count_findings: blank lines and prose are not findings" "1" "$total"
+  # An absent findings file is zero, not an error.
+  rm -f "$iter_dir/findings.jsonl"
+  total=$(bash "$ITERATE" count-findings "$run_dir" 1)
+  assert_eq "count_findings: missing findings file counts as 0" "0" "$total"
+  cd "$saved_pwd"
+  rm -rf "$repo"
+}
+echo "TEST: count-findings counts objects, not lines"
+test_count_findings
+
+# Scenario 11: summarize writes the summary the convergence check reads.
+test_summarize() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  cd "$repo"
+  bash "$ITERATE" start >/dev/null
+  local run_dir; run_dir=$(ls -d .docs-audit/state/run-* | head -1)
+  local iter_dir="$run_dir/iteration-1"
+  printf '%s\n' '{"category":"drift","severity":"low","files":["README.md"],"description":"a","recommendation":"a","fix_class":"flag-only"}' > "$iter_dir/findings.jsonl"
+  bash "$ITERATE" summarize "$run_dir" 1 3 >/dev/null
+  assert_eq "summarize: findings_count from the findings file" "1" "$(jq -r .findings_count "$iter_dir/summary.json")"
+  assert_eq "summarize: auto_fixed_count from the argument" "3" "$(jq -r .auto_fixed_count "$iter_dir/summary.json")"
+  # check-convergence must be able to consume what summarize wrote.
+  local status; status=$(bash "$ITERATE" check-convergence "$run_dir" 1 10)
+  assert_eq "summarize: output feeds check-convergence" "CONTINUE" "$status"
+  # A non-numeric applied count is a caller error, not a silently bad summary.
+  if bash "$ITERATE" summarize "$run_dir" 1 "not-a-number" >/dev/null 2>&1; then
+    echo "  FAIL: summarize: accepted a non-numeric applied count"; FAIL=$((FAIL+1))
+  else
+    echo "  PASS: summarize: rejected a non-numeric applied count"; PASS=$((PASS+1))
+  fi
+  # Zero findings with zero fixes is the convergence signal.
+  : > "$iter_dir/findings.jsonl"
+  bash "$ITERATE" summarize "$run_dir" 1 0 >/dev/null
+  assert_eq "summarize: empty findings file is 0" "0" "$(jq -r .findings_count "$iter_dir/summary.json")"
+  cd "$saved_pwd"
+  rm -rf "$repo"
+}
+echo "TEST: summarize writes summary.json from the findings file"
+test_summarize
+
+# Scenario 12: every subcommand works from a subdirectory. The ralph-loop re-feed
+# has no guarantee about the cwd it lands in.
+test_runs_from_subdirectory() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  cd "$repo"
+  mkdir -p nested/deeper
+  local out; out=$(cd nested/deeper && bash "$ITERATE" start)
+  local run_dir; run_dir=$(echo "$out" | grep '^RUN_DIR=' | cut -d= -f2)
+  # RUN_DIR must resolve from the *caller's* cwd, not only from the repo root —
+  # the model evaluates it in a shell that never moved.
+  if (cd nested/deeper && [[ -d "$run_dir/iteration-1" ]]); then
+    echo "  PASS: runs_from_subdirectory: RUN_DIR resolves from the caller's cwd"; PASS=$((PASS+1))
+  else
+    echo "  FAIL: runs_from_subdirectory: RUN_DIR is not caller-resolvable (RUN_DIR=$run_dir)"; FAIL=$((FAIL+1))
+  fi
+  printf '%s\n' '{"category":"coverage","severity":"low","files":["plugins/foo/README.md"],"description":"missing","recommendation":"add","fix_class":"auto","auto_fix":{"operation":"append","path":"plugins/foo/README.md","diff":"\n- bar\n"}}' > "$run_dir/iteration-1/findings.jsonl"
+  local applied; applied=$(cd nested/deeper && bash "$ITERATE" apply-fixes "$run_dir" 1)
+  assert_eq "runs_from_subdirectory: apply-fixes applied=1" "1" "$applied"
+  if grep -q -- "- bar" plugins/foo/README.md; then
+    echo "  PASS: runs_from_subdirectory: fix landed on the root-relative path"; PASS=$((PASS+1))
+  else
+    echo "  FAIL: runs_from_subdirectory: fix did not land"; FAIL=$((FAIL+1))
+  fi
+  cd "$saved_pwd"
+  rm -rf "$repo"
+}
+echo "TEST: subcommands work from a subdirectory"
+test_runs_from_subdirectory
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]] || exit 1

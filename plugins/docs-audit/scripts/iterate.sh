@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 # iterate.sh — state machine for the docs-audit convergence loop.
-# Subcommands: start | apply-fixes | check-convergence
+# Subcommands: start | merge-findings | apply-fixes | count-findings
+#              | summarize | check-convergence
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MATCH_DENYLIST="$SCRIPT_DIR/match-denylist.sh"
+
+# shellcheck source=./repo-root.sh
+. "$SCRIPT_DIR/repo-root.sh"
+
+# State, findings paths, and the `git add` of fixed files are all repo-relative,
+# so every subcommand runs from the repo root regardless of the caller's cwd.
+cd "$(docs_audit_repo_root)"
 
 cmd_start() {
   mkdir -p .docs-audit/state
@@ -33,7 +41,12 @@ cmd_start() {
     cat > "$run_dir/run-meta.json" <<JSON
 {"start_time":"$ts","repo_sha":"$sha","converged_streak":0}
 JSON
-    echo "RUN_DIR=$run_dir"
+    # Absolute, because the caller `eval`s this in a shell that has not moved to
+    # the repo root. A relative RUN_DIR would have the model's sub-agents writing
+    # findings under the caller's cwd while the scripts read them from the root —
+    # the loop would then converge on an empty findings set and `rm -rf` the wrong
+    # directory. %q so a repo path containing spaces survives the eval.
+    printf 'RUN_DIR=%q\n' "$PWD/$run_dir"
     echo "ITERATION=1"
     return 0
   fi
@@ -46,7 +59,7 @@ JSON
   done
   local next=$((last + 1))
   mkdir -p "$existing/iteration-$next"
-  echo "RUN_DIR=$existing"
+  printf 'RUN_DIR=%q\n' "$PWD/$existing"
   echo "ITERATION=$next"
 }
 
@@ -122,6 +135,65 @@ cmd_apply_fixes() {
   echo "$applied"
 }
 
+# Concatenating the per-category .jsonl files with `cat` fuses the last line of
+# one file with the first line of the next whenever a sub-agent omits the trailing
+# newline, silently destroying two findings. `awk 1` re-emits every record with a
+# newline terminator, so the merge can't produce a malformed line.
+cmd_merge_findings() {
+  local run_dir="${1:?usage: merge-findings <run-dir> <iteration>}"
+  local iter="${2:?usage: merge-findings <run-dir> <iteration>}"
+  local dir="$run_dir/iteration-$iter"
+  [[ -d "$dir" ]] || { echo "ERROR: missing $dir" >&2; return 1; }
+  local out="$dir/findings.jsonl"
+  local f
+  : > "$out.tmp"
+  for f in "$dir"/*.jsonl; do
+    [[ -f "$f" ]] || continue
+    [[ "$(basename "$f")" == "findings.jsonl" ]] && continue
+    awk 1 "$f" >> "$out.tmp"
+  done
+  mv "$out.tmp" "$out"
+  cmd_count_findings "$run_dir" "$iter"
+}
+
+# Counts well-formed findings, not lines: a blank line or a sub-agent's stray
+# prose would inflate a `wc -l` count and stop the loop from ever converging.
+cmd_count_findings() {
+  local run_dir="${1:?usage: count-findings <run-dir> <iteration>}"
+  local iter="${2:?usage: count-findings <run-dir> <iteration>}"
+  local findings="$run_dir/iteration-$iter/findings.jsonl"
+  if [[ ! -f "$findings" ]]; then
+    echo 0
+    return 0
+  fi
+  # Count line by line rather than with `jq -n '[inputs]'`: a single unparseable
+  # line aborts the whole slurp, which would report zero findings for a file full
+  # of them — and zero findings is the convergence signal.
+  local count=0 line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "${line//[[:space:]]/}" ]] && continue
+    printf '%s' "$line" | jq -e 'type=="object"' >/dev/null 2>&1 && count=$((count + 1))
+  done < "$findings"
+  echo "$count"
+}
+
+cmd_summarize() {
+  local run_dir="${1:?usage: summarize <run-dir> <iteration> <applied-count>}"
+  local iter="${2:?usage: summarize <run-dir> <iteration> <applied-count>}"
+  local applied="${3:?usage: summarize <run-dir> <iteration> <applied-count>}"
+  if [[ ! "$applied" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: applied count '$applied' is not a number" >&2
+    return 1
+  fi
+  local dir="$run_dir/iteration-$iter"
+  [[ -d "$dir" ]] || { echo "ERROR: missing $dir" >&2; return 1; }
+  local total; total=$(cmd_count_findings "$run_dir" "$iter")
+  jq -n --argjson f "$total" --argjson a "$applied" \
+    '{findings_count: $f, auto_fixed_count: $a}' > "$dir/summary.json.tmp"
+  mv "$dir/summary.json.tmp" "$dir/summary.json"
+  echo "$total"
+}
+
 cmd_check_convergence() {
   local run_dir="${1:?usage: check-convergence <run-dir> <iteration> <max>}"
   local iter="${2:?...}"
@@ -151,9 +223,12 @@ cmd_check_convergence() {
   fi
 }
 
-case "${1:?usage: iterate.sh start|apply-fixes|check-convergence}" in
+case "${1:?usage: iterate.sh start|merge-findings|apply-fixes|count-findings|summarize|check-convergence}" in
   start) cmd_start ;;
+  merge-findings) shift; cmd_merge_findings "$@" ;;
   apply-fixes) shift; cmd_apply_fixes "$@" ;;
+  count-findings) shift; cmd_count_findings "$@" ;;
+  summarize) shift; cmd_summarize "$@" ;;
   check-convergence) shift; cmd_check_convergence "$@" ;;
   *) echo "ERROR: unknown subcommand $1" >&2; exit 1 ;;
 esac

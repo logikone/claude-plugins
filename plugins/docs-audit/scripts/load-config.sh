@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # load-config.sh — merge .docs-audit.json + .docs-audit.local.json with defaults
-# Reads from current working directory (the consuming repo's root).
+# Reads from the consuming repo's root, not the caller's working directory.
 # Writes merged config as JSON to stdout. Exits non-zero on invalid JSON.
 set -euo pipefail
+
+# shellcheck source=./repo-root.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/repo-root.sh"
 
 DEFAULTS='{
   "label": "doc-audit",
@@ -13,8 +16,17 @@ DEFAULTS='{
   "custom_linter": null
 }'
 
-SHARED="${SHARED_CONFIG:-.docs-audit.json}"
-LOCAL="${LOCAL_CONFIG:-.docs-audit.local.json}"
+# Resolve the env overrides against the caller's cwd *before* moving to the repo
+# root, so `SHARED_CONFIG=./fixture.json` keeps meaning what the caller meant.
+SHARED="${SHARED_CONFIG:-}"
+LOCAL="${LOCAL_CONFIG:-}"
+[[ -n "$SHARED" && "$SHARED" != /* ]] && SHARED="$PWD/$SHARED"
+[[ -n "$LOCAL" && "$LOCAL" != /* ]] && LOCAL="$PWD/$LOCAL"
+
+cd "$(docs_audit_repo_root)"
+
+SHARED="${SHARED:-.docs-audit.json}"
+LOCAL="${LOCAL:-.docs-audit.local.json}"
 
 shared_json='{}'
 local_json='{}'

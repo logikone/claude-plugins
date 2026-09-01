@@ -107,6 +107,24 @@ fi
 
 cd "$saved_pwd"
 
+echo "TEST: extras resolve from the repo root, not the cwd"
+tmp=$(mktemp -d); trap "rm -rf '$tmp'" EXIT
+saved_pwd="$PWD"
+cd "$tmp"
+git init -q .
+cat > .docs-audit.json <<'JSON'
+{"extra_operational_paths":["secret/**"]}
+JSON
+mkdir -p nested/deeper
+if (cd nested/deeper && bash "$MATCH" "secret/foo.md" >/dev/null 2>&1); then
+  echo "  PASS: extras still apply when invoked from a subdirectory"
+  PASS=$((PASS+1))
+else
+  echo "  FAIL: extras were lost when invoked from a subdirectory"
+  FAIL=$((FAIL+1))
+fi
+cd "$saved_pwd"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]] || exit 1

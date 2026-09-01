@@ -37,8 +37,7 @@ cat > "$RUN_DIR/iteration-$ITERATION/findings.jsonl" <<'JSONL'
 {"category":"drift","severity":"low","files":["plugins/foo/skills/bar/SKILL.md"],"description":"stale","recommendation":"update","fix_class":"auto","auto_fix":{"operation":"append","path":"plugins/foo/skills/bar/SKILL.md","diff":"\n# extra content\n"}}
 JSONL
 APPLIED=$(bash "$ITERATE" apply-fixes "$RUN_DIR" "$ITERATION")
-TOTAL=$(wc -l < "$RUN_DIR/iteration-$ITERATION/findings.jsonl")
-echo "{\"findings_count\":$TOTAL,\"auto_fixed_count\":$APPLIED}" > "$RUN_DIR/iteration-$ITERATION/summary.json"
+bash "$ITERATE" summarize "$RUN_DIR" "$ITERATION" "$APPLIED" >/dev/null
 STATUS=$(bash "$ITERATE" check-convergence "$RUN_DIR" "$ITERATION" 10)
 
 # Verify exactly one fix applied (the SKILL.md one was filtered)
@@ -67,7 +66,7 @@ fi
 eval "$(bash "$ITERATE" start)"
 : > "$RUN_DIR/iteration-$ITERATION/findings.jsonl"
 APPLIED=$(bash "$ITERATE" apply-fixes "$RUN_DIR" "$ITERATION")
-echo "{\"findings_count\":0,\"auto_fixed_count\":0}" > "$RUN_DIR/iteration-$ITERATION/summary.json"
+bash "$ITERATE" summarize "$RUN_DIR" "$ITERATION" "$APPLIED" >/dev/null
 STATUS=$(bash "$ITERATE" check-convergence "$RUN_DIR" "$ITERATION" 10)
 if [[ "$STATUS" == "CONTINUE" ]]; then
   echo "  PASS: iter2 first zero → CONTINUE"; PASS=$((PASS+1))
@@ -79,7 +78,7 @@ fi
 eval "$(bash "$ITERATE" start)"
 : > "$RUN_DIR/iteration-$ITERATION/findings.jsonl"
 APPLIED=$(bash "$ITERATE" apply-fixes "$RUN_DIR" "$ITERATION")
-echo "{\"findings_count\":0,\"auto_fixed_count\":0}" > "$RUN_DIR/iteration-$ITERATION/summary.json"
+bash "$ITERATE" summarize "$RUN_DIR" "$ITERATION" "$APPLIED" >/dev/null
 STATUS=$(bash "$ITERATE" check-convergence "$RUN_DIR" "$ITERATION" 10)
 if [[ "$STATUS" == "DONE" ]]; then
   echo "  PASS: iter3 second zero → DONE"; PASS=$((PASS+1))

@@ -15,7 +15,7 @@
       "name": "docs-audit",
       "source": "./plugins/docs-audit",
       "description": "Ralph-loop convergence audit of plugin marketplace docs — flags drift, coverage gaps, and consistency issues; auto-fixes human-facing supporting docs.",
-      "version": "0.1.0"
+      "version": "0.2.0"
     },
     {
       "name": "deep",

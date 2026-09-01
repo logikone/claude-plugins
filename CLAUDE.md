@@ -79,6 +79,42 @@ Skills call `jw-config.sh` and `scripts/jw-cache.sh` rather than reading `.jira-
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).
 
+## docs-audit plugin
+
+A convergence audit of a plugin marketplace repo's docs. Five detection sub-agents
+run per iteration, auto-fixes land only in human-facing files, and the run ends
+with one GitHub issue.
+
+**Configuration** (in the *consuming* repo's root): `.docs-audit.json` — shared,
+committed; `.docs-audit.local.json` — gitignored. Local wins, arrays replace.
+Unlike deep and jira-workflow, invalid JSON or a non-object config is fatal rather
+than a fall-back-to-defaults — the audit commits and opens issues, so it should
+not run under a config nobody wrote.
+
+**Helper scripts**: `scripts/load-config.sh` (merged settings),
+`scripts/match-denylist.sh` (the operational read-only gate — note the inverted
+exit convention, 0 means *denied*), `scripts/iterate.sh` (run state, auto-fix
+application, convergence), plus the `gh` wrappers `ensure-label.sh` and
+`create-issue-fallback.sh`. All three of the first group source
+`scripts/repo-root.sh` and `cd` to the repo root, so config, `.docs-audit/state/`,
+and the repo-relative paths in `findings.jsonl` share one anchor. See
+`plugins/docs-audit/references/helper-scripts.md`.
+
+**`match-denylist.sh` reads config directly** rather than through
+`load-config.sh`, on purpose: it union-merges `extra_operational_paths` across the
+shared and local files where `load-config.sh` replaces. For a denylist, a local
+override must be able to add protection and never strip it.
+
+**`references/audit-prompt.md` is a template**, not a document to run as-is. It
+carries `__DOCS_AUDIT_SCRIPTS__` / `__DOCS_AUDIT_REFS__` placeholders that SKILL.md
+Step 5 substitutes with absolute paths before dispatch. Ralph-loop's Stop hook
+re-feeds the body outside the skill's context, where neither `CLAUDE_PLUGIN_ROOT`
+nor a marketplace-relative path resolves.
+
+**Tests** live in `plugins/docs-audit/tests/` and run via `tests/run-all.sh` —
+wired into `.github/workflows/ci.yml` directly, not through
+`ci/validate-plugins.sh`'s `*/scripts/tests/*-test.sh` discovery glob.
+
 ## deep plugin
 
 Structured profession research and topic deep dives. Skills write profession

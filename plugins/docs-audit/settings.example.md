@@ -21,6 +21,16 @@ Same schema as the shared file. Any field overrides the shared file. Common uses
 - Force `inline` mode locally for faster iteration
 - Reduce `max_iterations` while debugging
 
+## Validation
+
+Both files must be JSON objects. Invalid JSON, or a top-level value that is not an
+object, is a hard error that stops the audit rather than a silent fall back to
+defaults: the audit writes commits and opens issues, so it should never run under
+a config the team did not actually write.
+
+Both are resolved from the repo root, so it does not matter which directory you
+start the audit from.
+
 ## Repo example
 
 For this marketplace, the shared file would be:

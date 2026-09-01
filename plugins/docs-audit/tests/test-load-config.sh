@@ -147,6 +147,46 @@ test_scalar_shared() {
 echo "TEST: JSON scalar (not object) in shared"
 with_tmpdir test_scalar_shared
 
+# Scenario 9: config lives at the repo root, not the caller's cwd. Reading it
+# cwd-relative meant a skill invoked from a subdirectory silently got defaults.
+test_root_not_cwd() {
+  git init -q .
+  cat > .docs-audit.json <<'JSON'
+{"label":"from-root","max_iterations":7}
+JSON
+  mkdir -p nested/deeper
+  local out; out=$(cd nested/deeper && bash "$LOAD")
+  assert_eq "root_not_cwd: label read from repo root" "from-root" "$(echo "$out" | jq -r .label)"
+  assert_eq "root_not_cwd: max_iterations read from repo root" "7" "$(echo "$out" | jq -r .max_iterations)"
+}
+echo "TEST: config resolves from the repo root, not the cwd"
+with_tmpdir test_root_not_cwd
+
+# Scenario 10: CLAUDE_PROJECT_DIR wins over the git root.
+test_project_dir_env() {
+  local other; other=$(mktemp -d)
+  echo '{"label":"from-env"}' > "$other/.docs-audit.json"
+  echo '{"label":"from-cwd"}' > .docs-audit.json
+  local out; out=$(CLAUDE_PROJECT_DIR="$other" bash "$LOAD")
+  assert_eq "project_dir_env: CLAUDE_PROJECT_DIR wins" "from-env" "$(echo "$out" | jq -r .label)"
+  rm -rf "$other"
+}
+echo "TEST: CLAUDE_PROJECT_DIR overrides the git root"
+with_tmpdir test_project_dir_env
+
+# Scenario 11: SHARED_CONFIG/LOCAL_CONFIG still resolve against the caller's cwd,
+# not the repo root — a relative fixture path must keep meaning what it meant.
+test_env_override_relative() {
+  git init -q .
+  echo '{"label":"root-file"}' > .docs-audit.json
+  mkdir -p fixtures
+  echo '{"label":"fixture-file"}' > fixtures/alt.json
+  local out; out=$(cd fixtures && SHARED_CONFIG=alt.json bash "$LOAD")
+  assert_eq "env_override_relative: relative SHARED_CONFIG is cwd-relative" "fixture-file" "$(echo "$out" | jq -r .label)"
+}
+echo "TEST: relative SHARED_CONFIG resolves against the caller's cwd"
+with_tmpdir test_env_override_relative
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]] || exit 1

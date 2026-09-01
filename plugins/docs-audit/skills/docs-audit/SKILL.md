@@ -20,10 +20,15 @@ fi
 
 ## Step 2 — Load config
 
-Use the helper script:
+Use the helper script — see `${CLAUDE_PLUGIN_ROOT}/references/helper-scripts.md` for the full contract:
 
 ```bash
-CONFIG=$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/load-config.sh)
+DA="${CLAUDE_PLUGIN_ROOT}/scripts"
+if [[ ! -f "$DA/load-config.sh" ]]; then
+  echo "ERROR: CLAUDE_PLUGIN_ROOT does not resolve to the docs-audit plugin (\$DA=$DA)"
+  exit 1
+fi
+CONFIG=$(bash "$DA/load-config.sh")
 LOOP_MODE=$(echo "$CONFIG" | jq -r .loop_mode)
 MAX_ITER=$(echo "$CONFIG" | jq -r .max_iterations)
 ```
@@ -73,10 +78,25 @@ esac
 
 ## Step 5 — Dispatch
 
-Read the audit prompt body:
+Build the audit prompt body. `audit-prompt.md` is a template: substitute the two
+path placeholders with absolute paths here, once, before dispatch.
 
 ```bash
-PROMPT=$(cat ${CLAUDE_PLUGIN_ROOT}/references/audit-prompt.md)
+PROMPT=$(sed \
+  -e "s|__DOCS_AUDIT_SCRIPTS__|${CLAUDE_PLUGIN_ROOT}/scripts|g" \
+  -e "s|__DOCS_AUDIT_REFS__|${CLAUDE_PLUGIN_ROOT}/references|g" \
+  "${CLAUDE_PLUGIN_ROOT}/references/audit-prompt.md")
+```
+
+This substitution is not cosmetic. Ralph-loop's Stop hook re-feeds the prompt body
+on every subsequent iteration, outside this skill's context, where neither
+`${CLAUDE_PLUGIN_ROOT}` nor a marketplace-relative path resolves. Only absolute paths
+survive the hand-off.
+
+Verify no placeholder survived before dispatching:
+
+```bash
+case "$PROMPT" in *__DOCS_AUDIT_*) echo "ERROR: placeholder substitution failed"; exit 1 ;; esac
 ```
 
 If `EFFECTIVE_MODE == "ralph-loop"`, instruct the user (and yourself) to invoke the ralph-loop skill with the audit prompt as the body:
@@ -89,6 +109,6 @@ If `EFFECTIVE_MODE == "ralph-loop"`, instruct the user (and yourself) to invoke 
 >
 > Note: ralph-loop also recognizes the `<promise>DOCS-AUDIT-TIMEOUT</promise>` form as completion.
 
-If `EFFECTIVE_MODE == "inline"`, execute the audit prompt body directly in the current session: read `${CLAUDE_PLUGIN_ROOT}/references/audit-prompt.md` and follow its phases (0–4) iteratively, looping back to Phase 0 on `STATUS=CONTINUE` and breaking out on `DONE` or `TIMEOUT`. The completion-promise emission is omitted in inline mode (it is meaningful only to ralph-loop's Stop hook).
+If `EFFECTIVE_MODE == "inline"`, execute `$PROMPT` — the substituted body, not the template file — directly in the current session: follow its phases (0–4) iteratively, looping back to Phase 0 on `STATUS=CONTINUE` and breaking out on `DONE` or `TIMEOUT`. The completion-promise emission is omitted in inline mode (it is meaningful only to ralph-loop's Stop hook).
 
 In either mode, the skill is finished when the GitHub issue has been created and the `.docs-audit/state/run-*/` directory has been cleaned up.
