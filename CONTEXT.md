@@ -1,10 +1,12 @@
 # claude-plugins
 
 A personal Claude Code plugin marketplace. The vocabulary below is the language
-used when designing and reviewing plugins in this repo — chiefly `jira-workflow`,
-whose skills mediate between a Jira board and a working repo.
+used when designing and reviewing plugins in this repo. Terms are grouped by the
+plugin that owns them: `jira-workflow`, whose skills mediate between a Jira board
+and a working repo, and `deep`, whose skills research a subject and turn the
+result into a plugin component.
 
-## Language
+## Language — jira-workflow
 
 ### Skill kinds
 
@@ -76,6 +78,39 @@ A change `jira-work` makes to the Jira issue as a result of what planning
 revealed, always drafted and confirmed before sending.
 _Avoid_: sync, update, push
 
+## Language — deep
+
+**Run**:
+One `deep-workflow` invocation's whole effort — classification, plan, research,
+and generation — identified by a slug and recorded in a manifest.
+_Avoid_: session, workflow, job
+
+**Manifest**:
+The on-disk record of a run: its goal, its resolved settings, and its list of
+research artifacts with per-artifact status.
+_Avoid_: state file, run file, plan
+
+**Research artifact**:
+A profile JSON or report JSON that a research skill writes. Always qualified —
+bare "artifact" belongs to `jira-workflow`.
+_Avoid_: artifact (unqualified), output, result
+
+**Destination**:
+Where a generated component lands — a marketplace plugin, the repo's `.claude/`,
+the user's `~/.claude/`, or a named directory. A kind plus, for some kinds, a
+name.
+_Avoid_: target plugin, output location, install path
+
+**Primary source**:
+The one research artifact in a run that drives a generated component's name,
+description, and template choice.
+_Avoid_: main artifact, root artifact
+
+**Supporting source**:
+Any other `done` research artifact in the run, rendered into the generated
+component's Supporting Knowledge section.
+_Avoid_: secondary artifact, extra research
+
 ## Relationships
 
 - A **gate skill** performs a **handoff** to an **engine skill** only when its
@@ -90,6 +125,14 @@ _Avoid_: sync, update, push
   it only floors the **depth election**'s recommendation.
 - **Stop here** is an **election row**, not an absence of election — the
   election is always asked.
+- A **run** has exactly one **manifest**, and the **manifest** is the authority
+  on the run — not the conversation that produced it.
+- A **run** has one **primary source** and zero or more **supporting sources**,
+  both drawn from its `done` **research artifacts**.
+- A **research artifact** outlives the **run** that produced it, and can be used
+  by a later run or by a directly invoked skill.
+- A **run** records one **destination**, and a **destination** plus a component
+  type resolves to exactly one path — derived by script, never hand-written.
 
 ## Example dialogue
 
@@ -111,6 +154,11 @@ _Avoid_: sync, update, push
 - "gap" covered both criteria the checker can see and defects only the code
   reveals. Resolved: **inherited gap** vs. **discovered gap** — they have
   different consequences.
+- "artifact" meant two unrelated things: a depth election's durable record in
+  `jira-workflow`, and a research output in `deep` (a meaning baked into
+  `deep-artifact.sh`). Resolved: bare **artifact** stays `jira-workflow`'s;
+  `deep`'s is always **research artifact**. Qualify outside a plugin-scoped
+  discussion.
 - "handoff" was used both for the in-session gate→engine continuation and for
   standalone re-invocation of the engine. Resolved: **handoff** is any in-session
   continuation between the two, in either direction; standalone invocation is the

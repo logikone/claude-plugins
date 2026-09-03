@@ -5,50 +5,56 @@
 The `deep` plugin ships six skills that each do one thing well, and the user is
 left to be the orchestrator. `deep-profession` chains persona, blueprint, and
 checklists; `deep-research` produces one report; `deep-generate` turns exactly
-one saved artifact into exactly one plugin component. Both research skills end by
-offering to run `deep-generate`, so a hint of a pipeline exists — but only the
-degenerate one-artifact case.
+one saved research artifact into exactly one plugin component. Both research
+skills end by offering to run `deep-generate`, so a hint of a pipeline exists —
+but only for a single research artifact.
 
 Three costs follow:
 
 - **No routing.** The user must know in advance whether the subject is a
   profession or a topic, and therefore which of two skills to invoke. Guessing
   wrong means starting over under the other skill.
-- **No shared plan.** Real research rarely stops at one artifact. Profiling a
-  Software Architect usefully pulls in supporting reports on event-driven
-  tradeoffs or platform-team topologies. Today each of those is an unrelated
-  invocation, and nothing records that they belong to one effort.
+- **No shared plan.** Real research rarely stops at one research artifact.
+  Profiling a Software Architect usefully pulls in supporting reports on
+  event-driven tradeoffs or platform-team topologies. Today each of those is an
+  unrelated invocation, and nothing records that they belong to one effort.
 - **Generate sees one file.** `deep-generate --from` takes a single path. Even
-  when the user has produced five related artifacts, the component it scaffolds
-  is grounded in one of them.
+  when the user has produced five related research artifacts, the component it
+  scaffolds is grounded in one of them.
 
 ## Goals
 
 - One entry point. Classify the subject as profession or topic, confirm the
   classification, and route to the right research skill.
-- Ask the end goal — agent, skill, or reference, and which plugin — *before*
+- Ask the end goal — agent, skill, or reference, and where it lands — *before*
   research, so the research plan serves the component being built.
-- Plan multiple artifacts up front, and let the run grow: a review gate after
-  each artifact can append a follow-up topic and re-enter the loop.
-- Gate every stage. The user approves the plan, approves each artifact before it
-  is researched, and reviews each artifact on disk before the run advances.
+- Plan multiple research artifacts up front, and let the run grow: a review
+  gate after each research artifact can append a follow-up topic and re-enter
+  the loop.
+- Gate every stage. The user approves the plan, approves each research artifact
+  before it is researched, and reviews each research artifact on disk before
+  the run advances.
 - Survive a cleared session. Run state lives on disk and a run is resumable.
-- Feed *every* artifact of a run into `deep-generate`, so one component is
-  grounded in the whole body of research.
+- Feed *every* research artifact of a run into `deep-generate`, so one
+  component is grounded in the whole body of research.
 - Reuse the existing skills rather than duplicating their logic.
 
 ## Non-goals
 
-- **Mandatory generation.** The run is allowed to end at research. Generation is
-  offered at the final gate, not forced.
+- **Mandatory generation.** The run is allowed to end at research. Generation
+  is offered at the final gate, not forced.
 - **Replacing the sub-skills' standalone paths.** `deep-profession`,
-  `deep-research`, and `deep-generate` remain directly invocable and behave
-  exactly as they do today when invoked without the new flags.
+  `deep-research`, and `deep-generate` remain directly invocable. Invoked
+  without the new flags, `deep-profession` and `deep-research` behave exactly
+  as they do today. `deep-generate` is the one exception: its Step 3
+  destination prompt is replaced for *both* invocation paths, because "which
+  plugin?" is the wrong question in a repo that is not a plugin marketplace.
+  See Component destinations.
 - **New research capability.** This skill orchestrates; it does not introduce a
   new kind of research artifact or change either output schema.
 - **Config-driven behavior.** No new keys in `deep.json`. Depth and live search
-  keep their existing flag > config > default precedence; every other decision is
-  a per-run user election.
+  keep their existing flag > config > default precedence; every other decision
+  is a per-run user election.
 
 ## Decisions
 
@@ -57,76 +63,141 @@ Four forks were settled before design, and each is load-bearing:
 1. **Sub-skills are invoked, not inlined.** `deep-workflow` calls
    `deep-profession`, `deep-research`, and `deep-generate` through the `Skill`
    tool. `deep-profession` sets the opposite precedent — it inlines its
-   sub-skills by reference ("follow the logic from `deep:persona` Step 3") — and
-   this is a deliberate break from that pattern. Inlining a whole research
+   sub-skills by reference ("follow the logic from `deep:persona` Step 3") —
+   and this is a deliberate break from that pattern. Inlining a whole research
    orchestrator by reference would duplicate two multi-step skills in prose and
-   guarantee drift. The cost of invoking is that the sub-skill's own prompts fire
-   inside the run; **`--in-workflow`** (below) is the answer to that.
+   guarantee drift. The cost of invoking is that the sub-skill's own prompts
+   fire inside the run; **`--in-workflow`** (below) is the answer to that.
+
+   The `Skill` tool loads the sub-skill's instructions into the running context
+   rather than returning a value. Two things follow, and the design depends on
+   both. First, the research artifact path travels through the conversation,
+   not through a return value — which is why `--in-workflow` *printing* the
+   path is the data channel, not a convenience. Second, after a six-step
+   sub-skill the workflow's remaining stages can drift out of attention, so the
+   run has to be re-read from disk rather than remembered.
+
+   Precedent: `jira-workflow`'s `jira-work` already declares `Skill` and
+   invokes `superpowers:test-driven-development` this way. The break is with
+   `deep-profession`'s inlining, not with the repo.
 2. **Run state gets its own script.** `scripts/deep-workflow.sh`, not new
-   subcommands on `deep-artifact.sh`. `deep-artifact.sh` is about artifacts —
-   slugs, paths, and profile writes — and every skill in the plugin sources it.
-   Run state is a different concern with a different lifetime.
+   subcommands on `deep-artifact.sh`. `deep-artifact.sh` is about research
+   artifacts — slugs, paths, and profile writes — and every skill in the plugin
+   sources it. Run state is a different concern with a different lifetime.
 3. **Generate reads the manifest.** A new `--from-manifest <path>` flag, rather
-   than a repeatable `--from` or a generate-once-per-artifact loop. The manifest
-   already knows every artifact and the intended component type, so passing it
-   whole avoids marshalling the list twice.
+   than a repeatable `--from` or a loop that calls generate once per research
+   artifact. The manifest already knows every research artifact and the
+   intended component type, so passing it whole avoids marshalling the list
+   twice.
 4. **Manifests are files, not conversation.** Losing a half-finished multi-hour
-   research run to a cleared session is the failure this prevents.
+   research run to a cleared session is the failure this prevents. The manifest
+   earns its keep within a single session too: because an invoked sub-skill
+   returns no value and consumes a lot of attention, re-reading the manifest is
+   how the workflow recovers its own plan after each research artifact (see the
+   research loop's re-anchor step).
 
 ## Architecture
 
 ### Stage flow
 
-`/deep:deep-workflow "<subject>" [--live] [--depth standard|comprehensive] [--resume <slug>]`
+`/deep:deep-workflow "<subject>" [--live] [--depth standard|comprehensive]
+[--resume <slug>]`
+
+`--resume <slug>` and a positional subject are mutually exclusive: a resumed
+run takes its subject, kind, and goal from the manifest, so a subject argument
+would either be redundant or contradict the run being resumed. Given both, the
+skill reports the conflict and stops without writing.
 
 | Stage | What happens | Gate |
 |---|---|---|
 | 0 | `deep-config.sh` resolves `output_dir`, depth, live | — |
 | 1 | Resume check: `deep-workflow.sh list` surfaces `in_progress` runs | resume / start fresh |
 | 2 | Classify subject profession vs topic (inferred, shown) | confirm classification |
-| 3 | Ask end goal: agent / skill / reference / undecided, and target plugin | answer |
-| 4 | Propose artifact plan — 1 primary + 0-N supporting topic reports | approve / edit plan |
+| 3 | Ask end goal: agent / skill / reference / undecided, and the destination | answer |
+| 4 | Propose the research plan — 1 primary + 0-N supporting topic reports | approve / edit plan |
 | 5 | `deep-workflow.sh init` writes the manifest | — |
-| 6 | Research loop, per pending artifact | 2 gates per artifact (below) |
-| 7 | Synthesis: print the run summary and every artifact path (`deep-workflow.sh paths`) | continue / add more / stop |
+| 6 | Research loop, per pending research artifact | 2 gates per research artifact (below) |
+| 7 | Synthesis: print the run summary and every research artifact path (`deep-workflow.sh paths`) | continue / add more / stop |
+| 7a | `add more` calls `deep-workflow.sh add` and re-enters Stage 6 | — |
 | 8 | Offer `deep-generate --from-manifest` | generate / skip |
 | 9 | `deep-workflow.sh complete`, terminal summary | — |
 
 ### The research loop (Stage 6)
 
-For each artifact `deep-workflow.sh next` returns:
+For each research artifact `deep-workflow.sh next` returns:
 
-1. **Pre-gate.** Show the artifact's subject and kind. Check for an existing
-   artifact with `deep-artifact.sh check` first — the workflow owns the cache
-   decision, so a hit is surfaced here rather than inside the sub-skill. Options
-   on a miss: `Research it` / `Skip it` / `Edit its scope` / `Stop the run`. On a
-   hit, `Research it` splits into `Use the existing artifact` (records it `done`
+1. **Pre-gate.** Show the research artifact's subject and kind. Check for an
+   existing research artifact first — the workflow owns the cache decision, so
+   a hit is surfaced here rather than inside the sub-skill.
+
+   A hit is *not* simply `deep-artifact.sh check` exiting 0. `check` reports
+   that the JSON exists and parses, which for a report is the same as complete
+   (`deep-research` writes it in one `write`) but for a profile is not:
+   `deep-persona` invoked standalone leaves a valid profile carrying only a
+   `persona` block. Taking that as a hit would record a profile with no
+   blueprint and no checklists as `done`, and `deep-generate` would build a
+   component from it with no error anywhere. So the check is kind-aware:
+
+   ```bash
+   # report
+   bash "$DA" check "$REPORT"
+   # profession — file must exist AND carry all three blocks
+   bash "$DA" check "$PROFILE" \
+     && jq -e 'has("persona") and has("blueprint") and has("checklists")' \
+          "$PROFILE" >/dev/null
+   ```
+
+   A profile missing any of the three counts as a miss. The sub-skill then runs
+   and `put-block` fills only what is absent, which is `deep-profession`'s
+   existing behavior — nothing already on disk is lost. Options on a miss:
+   `Research it` / `Skip it` / `Edit its scope` / `Stop the run`. On a hit,
+   `Research it` splits into `Use the existing artifact` (records it `done`
    without invoking anything) and `Regenerate it` (invokes with `--refresh`).
-   `Skip` marks the artifact `skipped` and continues; `Stop` leaves the manifest
-   `in_progress` and exits with resume instructions.
-2. **Invoke.** `Skill` → `deep:deep-profession` or `deep:deep-research` with the
-   subject, the resolved `--depth`/`--live`, and `--in-workflow`. If the
+   `Skip` marks the research artifact `skipped` and continues; `Stop` leaves
+   the manifest `in_progress` and exits with resume instructions.
+2. **Invoke.** `Skill` → `deep:deep-profession` or `deep:deep-research` with
+   the subject, the resolved `--depth`/`--live`, and `--in-workflow`. If the
    pre-gate's cache decision was "regenerate", also pass `--refresh`.
-3. **Record.** `deep-workflow.sh mark <slug> <id> done <path>`.
-4. **Review gate.** Print the artifact path and a one-line summary. Options:
-   `Continue` / `Regenerate this artifact` / `Add a follow-up topic` /
+3. **Record.** `deep-workflow.sh mark <slug> <id> done <path>`. The path comes
+   from the line `--in-workflow` printed; there is no return value to read.
+4. **Re-anchor.** `deep-workflow.sh read <slug>`. Re-read the manifest before
+   deciding anything else. The sub-skill just spent a long stretch of context
+   on its own steps, and the manifest — not recall — is the authority on what
+   the run is, what is left, and what the goal was. One bash call per research
+   artifact.
+5. **Review gate.** Print the research artifact path and a one-line summary.
+   Options: `Continue` / `Regenerate this artifact` / `Add a follow-up topic` /
    `Stop the run`. `Add a follow-up topic` asks for the topic, calls
    `deep-workflow.sh add`, and re-enters the loop — this is the iterative
    mechanism, and it is the only way the plan grows after Stage 4.
 
-The loop ends when `next` exits 1 (no pending artifacts).
+   `Regenerate this artifact` re-invokes the sub-skill from the gate with
+   `--refresh` and re-runs steps 3 and 4, then returns to this gate. It does
+   not set the research artifact back to `pending` and does not go through
+   `next`: the gate already holds the research artifact's id, kind, and
+   subject, and re-entering through the pre-gate would find the research
+   artifact it just wrote in cache and ask the user the cache question they
+   answered by choosing to regenerate. So the loop has two invocation sites —
+   the pre-gate and this gate — and `artifacts[].status` never walks backwards
+   from `done`.
+
+The loop ends when `next` exits 1 (no pending research artifacts).
 
 ### Manifest
 
-Written to `<output_dir>/.deep-workflow/<run_id>.json`. `<output_dir>` comes from
-`deep-config.sh`, so the manifest lives beside the artifacts it tracks.
+Written to `<output_dir>/.deep-workflow/<run_id>.json`. `<output_dir>` comes
+from `deep-config.sh`, so the manifest lives beside the research artifacts it
+tracks.
 
 ```json
 {
   "run_id": "software-architect",
   "subject": "Software Architect",
   "kind": "profession",
-  "goal": { "type": "agent", "target_plugin": "deep" },
+  "goal": {
+    "type": "agent",
+    "destination": { "kind": "plugin", "name": "deep" }
+  },
   "depth": "standard",
   "live": false,
   "status": "in_progress",
@@ -159,19 +230,33 @@ Field semantics:
 
 - `run_id` — slug of the primary subject, derived via `deep-artifact.sh slug`.
   Also the manifest filename.
-- `kind` (run-level) — `profession` or `topic`. The classification from Stage 2.
-- `goal.type` — `agent`, `skill`, `reference`, or `undecided`. `undecided` means
-  Stage 8 asks; anything else is passed through to `deep-generate`.
-- `goal.target_plugin` — plugin name or `null`. When set, `deep-generate` skips
-  its own target-plugin prompt.
+- `kind` (run-level) — `profession` or `topic`. The classification from Stage
+  2.
+- `goal.type` — `agent`, `skill`, `reference`, or `undecided`. `undecided`
+  means Stage 8 asks; anything else is passed through to `deep-generate`.
+- `goal.destination.kind` — `plugin`, `project`, `user`, `path`, or `null`.
+  `null` means Stage 3 did not settle it and `deep-generate` asks.
+- `goal.destination.name` — the plugin name for `kind: plugin`, the literal
+  directory for `kind: path`, `null` for `project` and `user`. When `kind` is
+  set (and `name` where the kind needs one), `deep-generate` skips its own
+  destination prompt.
 - `status` (run-level) — `in_progress` or `complete`. Only `in_progress` runs
   appear in `list`.
 - `artifacts[].kind` — `profession` or `report`. Selects which sub-skill runs.
 - `artifacts[].status` — `pending`, `done`, or `skipped`.
-- `artifacts[].path` — repo-relative path to the artifact JSON, `null` until
-  `done`.
+- `artifacts[].path` — repo-relative path to the research artifact JSON, `null`
+  until `done`.
 
 Manifests are not deleted on completion; they are the run's audit record.
+`<output_dir>/.deep-workflow/<slug>.json` is always the *current* run for that
+subject. When a new run starts on a subject whose previous run is `complete`,
+`init` archives the old manifest to
+`<output_dir>/.deep-workflow/<slug>.<stamp>.json`, where `<stamp>` is the old
+manifest's `created_at` with its punctuation stripped (`2026-09-03T12:00:00Z` →
+`20260903T120000Z`). Archives are history only: `read`, `next`, `mark`, and
+`complete` address the current manifest by slug and never an archive, and
+`list` never shows them (an archive is `complete` by construction). If the
+archive name already exists, `init` exits 2 rather than clobber it.
 
 ### `scripts/deep-workflow.sh`
 
@@ -182,13 +267,13 @@ subdirectory. Requires `jq`. Every write is atomic (temp file + `mv`).
 | Subcommand | Behavior |
 |---|---|
 | `path <slug>` | print `<output_dir>/.deep-workflow/<slug>.json` |
-| `init <slug> <manifest-json>` | `mkdir -p` the directory, validate the JSON, write atomically |
+| `init <slug> <manifest-json>` | `mkdir -p` the directory, validate the JSON, archive a `complete` predecessor, write atomically |
 | `read <slug>` | print the manifest |
 | `list` | one line per `in_progress` run: `<slug>\t<subject>\t<done>/<total>` |
-| `add <slug> <artifact-json>` | append an artifact, auto-assign the next `aN` id, bump `updated_at`, print the assigned id |
-| `mark <slug> <id> <status> [path]` | set the artifact's `status` and `path`, bump `updated_at` |
-| `next <slug>` | print the first `pending` artifact as JSON |
-| `paths <slug>` | newline-list the `path` of every `done` artifact |
+| `add <slug> <artifact-json>` | append a research artifact, auto-assign the next `aN` id, bump `updated_at`, print the assigned id |
+| `mark <slug> <id> <status> [path] [note]` | set the research artifact's `status`, `path`, and `note`, bump `updated_at` |
+| `next <slug>` | print the first `pending` research artifact as JSON |
+| `paths <slug>` | newline-list the `path` of every `done` research artifact |
 | `complete <slug>` | set run `status` to `complete`, bump `updated_at` |
 
 Exit codes:
@@ -196,12 +281,48 @@ Exit codes:
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | manifest not found, or `next` found no pending artifact |
+| 1 | manifest not found, or `next` found no pending research artifact |
 | 2 | bad arguments, invalid JSON input, or unknown subcommand |
-| 3 | `init` on a slug whose manifest already exists |
+| 3 | `init` on a slug whose current manifest is `in_progress` |
 
-Exit 3 is what makes resume explicit: `deep-workflow` never silently overwrites a
-run in progress. On exit 3 the skill falls back to the Stage 1 resume prompt.
+Exit 3 means one thing and only one thing: **a run is in flight on this
+subject.** That is the one case where overwriting loses work the user cannot
+get back, so `init` refuses and the skill falls back to the Stage 1 resume
+prompt. A `complete` predecessor is not a conflict — `init` archives it and
+returns 0.
+
+## Component destinations
+
+A generated component does not only belong in a plugin. `deep` installs into
+any project, and the common homes for an agent or a skill are the marketplace
+plugin, the repo's own `.claude/` (committed, so the team gets it), the user's
+`~/.claude/` (personal, every project), or a directory the user names. So the
+question is a **destination**, not a target plugin.
+
+| Kind | Offered when | agent | skill | reference |
+|---|---|---|---|---|
+| `plugin` | the repo has `.claude-plugin/marketplace.json`; then list `plugins/*` | `plugins/<name>/agents/<slug>.md` | `plugins/<name>/skills/<slug>/SKILL.md` | `plugins/<name>/references/<slug>.md` |
+| `project` | always | `.claude/agents/<slug>.md` | `.claude/skills/<slug>/SKILL.md` | `.claude/references/<slug>.md` |
+| `user` | always | `~/.claude/agents/<slug>.md` | `~/.claude/skills/<slug>/SKILL.md` | `~/.claude/references/<slug>.md` |
+| `path` | always, free text | `<name>/<slug>.md` | `<name>/<slug>/SKILL.md` | `<name>/<slug>.md` |
+
+Three consequences worth stating outright:
+
+- **`deep-artifact.sh` owns the derivation.** A new subcommand `component-path
+  <kind> <type> <slug> [name]` prints the path for one row of that table,
+  exiting 2 on an unknown kind or type and on a missing `name` where the kind
+  requires one. It goes there rather than into `deep-workflow.sh` because
+  `deep-generate` needs it whether or not a workflow ran, and
+  `deep-artifact.sh` is already the repo's only slug-to-path authority. Two
+  prose copies of this table would drift; one script cannot.
+- **`.claude/references/` is not an auto-loaded path.** Agents and skills are
+  picked up from those directories; a reference document is not — it is inert
+  until a skill or agent points at it by path. Used anyway, so the rule is one
+  rule for all four kinds, and documented as inert so nobody expects otherwise.
+- **`user` and some `path` destinations write outside the repo.** Generate's
+  Step 5 confirmation prints the **absolute** path whenever the resolved
+  destination is not inside the repo, so a "yes" is never given to a relative
+  path whose root is ambiguous.
 
 ## Changes to existing components
 
@@ -209,35 +330,57 @@ run in progress. On exit 3 the skill falls back to the Stage 1 resume prompt.
 
 New flag `--from-manifest <path>`, mutually exclusive with `--from`.
 
-- Read the manifest. Collect every artifact with `status: done`.
+- Read the manifest. Collect every research artifact with `status: done`.
 - If none, error: research has produced nothing to generate from. Stop.
-- The artifact whose `note` is `primary` (else the first `done` artifact) is the
-  **primary source**. It drives the component's `name`, `description`, and the
-  template selection in the skill's existing Step 4 — so an agent generated from
-  a profession-primary run still uses the profession-agent template verbatim.
-- Every other `done` artifact becomes a **supporting source**, rendered as a
-  `## Supporting Knowledge` section: one `### <subject>` subsection per report,
-  carrying its `summary` and `key_findings`.
-- If `goal.type` is set and not `undecided`, use it and skip Step 2's prompt. If
-  `goal.target_plugin` is set, use it and skip Step 3's prompt.
+- The research artifact whose `note` is `primary` (else the first `done`
+  research artifact) is the **primary source**. It drives the component's
+  `name`, `description`, and the template selection in the skill's existing
+  Step 4 — so an agent generated from a profession-primary run still uses the
+  profession-agent template verbatim.
+- Every other `done` research artifact becomes a **supporting source**,
+  rendered as a `## Supporting Knowledge` section: one `### <subject>`
+  subsection per report, carrying its `summary` and `key_findings`.
+- If `goal.type` is set and not `undecided`, use it and skip Step 2's prompt.
+  If `goal.destination.kind` is set (with a `name` where the kind needs one),
+  use it and skip Step 3's prompt.
 - Step 5's show-and-confirm gate is unchanged and still runs. The workflow does
   not bypass generate's write confirmation.
 
-Existing `--from` behavior is untouched.
+Existing `--from` behavior is untouched except for Step 3, which both paths now
+share.
+
+**Step 3 becomes the destination prompt.** It replaces "list `plugins/` and ask
+which plugin" with the four destination kinds above, offering `plugin` only
+when `.claude-plugin/marketplace.json` is present. The chosen kind, type, and
+slug go to `deep-artifact.sh component-path`, and the returned path is what
+Step 5 confirms. This changes standalone `--from` behavior too — deliberately:
+the old prompt is unanswerable in a repo with no `plugins/` directory, which is
+most of them.
 
 ### `deep-profession` and `deep-research`
 
 New flag `--in-workflow` on both. It changes two things and nothing else:
 
 - **Step 2 cache prompt is suppressed.** The workflow's pre-gate already asked.
-  Under `--in-workflow`, a cache hit uses the cached artifact and prints one
-  line; `--refresh` (also new, and meaningful only with `--in-workflow`) forces
-  regeneration instead.
+  Under `--in-workflow`, a cache hit uses the cached research artifact and
+  prints one line; `--refresh` (also new, and meaningful only with
+  `--in-workflow`) forces regeneration instead.
 - **The terminal "want to scaffold a component?" offer is suppressed.** The
-  workflow owns that decision at Stage 8. Instead, print the artifact path so the
-  workflow can record it.
+  workflow owns that decision at Stage 8. Instead, print the research artifact
+  path so the workflow can record it.
 
 Neither skill gains a tool or a dependency. Both are doc-only changes.
+
+**Known limitation.** `deep-profession`'s standalone cache prompt offers four
+options; `--refresh` covers only "Refresh full profile". **"Refresh specific
+sections only" is unreachable from inside a workflow run** — the pre-gate is
+kind-agnostic and offers two choices, and adding a section list would mean a
+third flag, a list-parsing contract, and a pre-gate branch that fires for one
+research-artifact kind. Accepted for v1: a workflow run is the
+build-from-scratch case, section-level refresh is maintenance on a profile you
+already trust, and that path stays open by invoking `deep-profession` directly
+(non-goal 2). Inside a run, the review gate's `Regenerate this artifact` is the
+full-refresh escape hatch.
 
 ### `deep-workflow` skill frontmatter
 
@@ -254,12 +397,16 @@ Persona, blueprint, and checklist skills are unchanged.
 | Situation | Behavior |
 |---|---|
 | `jq` missing | `deep-workflow.sh` exits 2 with the same message the other scripts use |
-| `init` hits an existing manifest (exit 3) | fall back to the Stage 1 resume prompt for that slug |
+| `init` hits an `in_progress` manifest (exit 3) | fall back to the Stage 1 resume prompt for that slug |
+| `init` cannot archive a `complete` predecessor (exit 2) | report the archive path collision and stop; do not overwrite either file |
 | `--resume <slug>` with no manifest (exit 1) | report it, offer to start a fresh run for that subject |
-| Sub-skill invocation produces no artifact | `mark` the artifact `skipped` with a `note`, surface it at the review gate, continue the loop |
-| `mark` on an unknown artifact id | exit 2; the skill reports the manifest is inconsistent and stops without further writes |
-| Stage 8 reached with zero `done` artifacts | skip the generate offer, print the terminal summary, leave the run `in_progress` |
+| Sub-skill invocation produces no research artifact | `mark` the research artifact `skipped` with a `note`, surface it at the review gate, continue the loop |
+| `mark` on an unknown research artifact id | exit 2; the skill reports the manifest is inconsistent and stops without further writes |
+| Stage 8 reached with zero `done` research artifacts | skip the generate offer, print the terminal summary, leave the run `in_progress` |
 | User stops mid-run | manifest stays `in_progress`; print the exact `--resume` command |
+| Destination directory does not exist | `mkdir -p` it as part of the confirmed write; never before confirmation |
+| `kind: plugin` names a plugin with no `plugins/<name>/` directory | exit 2 from `component-path`; re-ask the destination |
+| A file already exists at the resolved destination | show the existing file's first lines alongside the new content at Step 5 and require an explicit overwrite confirmation |
 
 ## Testing
 
@@ -271,17 +418,30 @@ Coverage:
 
 - `path` output shape, and that it honors `output_dir` from a temp `deep.json`.
 - `init` creates the directory, writes valid JSON, and is atomic.
-- `init` on an existing manifest exits 3 and leaves the original bytes intact.
+- `init` on an `in_progress` manifest exits 3 and leaves the original bytes
+  intact.
+- `init` on a `complete` manifest exits 0, writes the new run to `<slug>.json`,
+  and leaves the predecessor's bytes intact at `<slug>.<stamp>.json`.
+- `list` and `read <slug>` ignore archive files.
 - `read` round-trips what `init` wrote; `read` on a missing slug exits 1.
 - `add` assigns sequential ids (`a3` after `a2`), appends rather than replaces,
   and bumps `updated_at`.
-- `mark` sets status and path, and exits 2 on an unknown id.
-- `next` returns artifacts in array order, skips `done` and `skipped`, and exits
-  1 when none are pending.
-- `paths` lists only `done` artifacts, in order.
+- `mark` sets status and path, exits 2 on an unknown id, and overwrites the
+  path of an already-`done` research artifact (the regenerate path).
+- `next` returns research artifacts in array order, skips `done` and `skipped`,
+  and exits 1 when none are pending.
+- `paths` lists only `done` research artifacts, in order.
 - `complete` sets run status and removes the run from `list`.
 - `list` shows only `in_progress` runs with correct done/total counts.
 - Every subcommand exits 2 on missing or extra arguments and on invalid JSON.
+
+`scripts/tests/deep-artifact-test.sh` additions, for `component-path`:
+
+- one case per cell of the destination table (four kinds x three types).
+- `user` resolves `~` to an absolute path.
+- exit 2 on an unknown kind, an unknown type, and a missing `name` for
+  `kind: plugin` and `kind: path`.
+- `project` and `user` ignore a `name` argument rather than failing.
 
 `tests/validate.sh` additions: `deep-workflow` in `EXPECTED_SKILLS`,
 `deep-workflow.sh` in `EXPECTED_SCRIPTS`.
@@ -293,9 +453,17 @@ Coverage:
   layout, and a note that `.deep-workflow/` is a reasonable `.gitignore` entry
   for anyone who does not want run state committed.
 - `plugins/deep/references/helper-scripts.md` — the full `deep-workflow.sh`
-  contract: every subcommand, its arguments, its output, and the exit-code table.
+  contract: every subcommand, its arguments, its output, and the exit-code
+  table. Plus `component-path` under `deep-artifact.sh`, with the destination
+  table and the note that a reference document is inert until something points
+  at it.
 - Root `CLAUDE.md`, deep plugin section — the third helper script, the manifest
-  location, and the `Skill`-invocation pattern break with its reason.
+  location, the `Skill`-invocation pattern break with its reason, and that
+  component destinations are resolved by `deep-artifact.sh component-path`,
+  never by a hand-written path in a skill.
+- Skill frontmatter `version` fields: `deep-generate` `0.1.0` → `0.2.0` (its
+  Step 3 changes for every caller), `deep-profession` and `deep-research`
+  `0.1.0` → `0.1.1` (additive flags only). `deep-workflow` ships at `0.1.0`.
 - `plugins/deep/.claude-plugin/plugin.json` — `0.2.0` → `0.3.0`.
 - `.claude-plugin/marketplace.json` — deep entry version synced to `0.3.0`.
 
@@ -306,7 +474,9 @@ Coverage:
 | `plugins/deep/skills/deep-workflow/SKILL.md` | new |
 | `plugins/deep/scripts/deep-workflow.sh` | new |
 | `plugins/deep/scripts/tests/deep-workflow-test.sh` | new |
-| `plugins/deep/skills/deep-generate/SKILL.md` | `--from-manifest` |
+| `plugins/deep/scripts/deep-artifact.sh` | `component-path` |
+| `plugins/deep/scripts/tests/deep-artifact-test.sh` | `component-path` cases |
+| `plugins/deep/skills/deep-generate/SKILL.md` | `--from-manifest`, destination prompt |
 | `plugins/deep/skills/deep-profession/SKILL.md` | `--in-workflow`, `--refresh` |
 | `plugins/deep/skills/deep-research/SKILL.md` | `--in-workflow`, `--refresh` |
 | `plugins/deep/tests/validate.sh` | expected skill + script |
