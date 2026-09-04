@@ -6,7 +6,7 @@ description: >
   great X", or "deep dive on the X career". Orchestrates persona, blueprint, and checklist
   generation to produce a complete profession profile.
 version: 0.1.0
-argument-hint: "<profession> [--live] [--depth standard|comprehensive]"
+argument-hint: "<profession> [--live] [--depth standard|comprehensive] [--in-workflow] [--refresh]"
 allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 ---
 
@@ -26,6 +26,12 @@ Arguments:
 - Required: profession name as free text
 - `--live` — augment with live web search
 - `--depth standard|comprehensive`
+- `--in-workflow` — this run is a stage of `deep:deep-workflow`. Suppresses the
+  cache prompt in Step 2 and the scaffold offer in Step 6, and prints the
+  artifact path as the final line so the workflow can record it. Not meant to be
+  passed by hand.
+- `--refresh` — regenerate even when a cached profile exists. Meaningful only
+  with `--in-workflow`; without it, Step 2's prompt already offers a refresh.
 
 ## Step 1 — Load Config
 
@@ -49,7 +55,19 @@ bash "$DA" check "$PROFILE"
 ```
 
 `check` exits 0 and prints `generated_at` on a hit, exits 1 on a miss, and
-never writes. On a hit, show:
+never writes.
+
+**Under `--in-workflow`, do not prompt.** The workflow's pre-gate already asked,
+and it checked more than existence — for a profession it also requires the
+profile to carry `persona`, `blueprint`, and `checklists`. So:
+
+- `--in-workflow`, no `--refresh`, cache hit → use the cached profile, print
+  `Using cached profile for "<profession>" (generated YYYY-MM-DD).`, and skip to
+  Step 6.
+- `--in-workflow` with `--refresh` → proceed normally, regenerating every
+  section.
+
+Without `--in-workflow`, show the standalone prompt on a hit:
 
 ```
 Found existing profile for "<profession>" (generated YYYY-MM-DD).
@@ -60,8 +78,14 @@ Found existing profile for "<profession>" (generated YYYY-MM-DD).
 ```
 
 If "Use cached": skip to Step 6 (terminal summary).
-If "Refresh specific sections": ask which sections to regenerate — persona / blueprint / checklists — then skip the others in Step 5.
+If "Refresh specific sections": ask which sections to regenerate — persona /
+blueprint / checklists — then skip the others in Step 5.
 If "Refresh full profile": proceed normally, overwriting all sections.
+
+"Refresh specific sections only" has no `--in-workflow` equivalent, by design:
+the workflow's pre-gate is kind-agnostic and offers two choices. Inside a run,
+the review gate's "Regenerate this artifact" is the full-refresh path; a user who
+wants section-level control invokes this skill directly.
 If "Cancel": stop.
 
 ## Step 3 — Research Foundation
@@ -159,10 +183,35 @@ Files written:
   <output_dir>/<slug>-persona.md
   <output_dir>/<slug>-blueprint.md
   <output_dir>/<slug>-checklists.md
+```
 
+**Under `--in-workflow`, stop here** — the workflow owns the scaffold decision at
+its own final gate. Print one more line, exactly this shape, as the last thing
+the skill outputs:
+
+```
+ARTIFACT: <path>
+```
+
+`<path>` is the **absolute** path `bash "$DA" path profile "$SLUG"` printed in
+Step 2 — not a `<output_dir>/...` string assembled by hand. `output_dir` may be
+configured relative or absolute, so a hand-built path is sometimes repo-relative
+and sometimes not, and the reader cannot tell which it got.
+
+The workflow reads that line to record the artifact, and `mark` relativizes it.
+Invoking a skill returns no value, so the path travels through the conversation.
+
+Without `--in-workflow`, offer the scaffold — and **fix the skill name while you
+are in here.** The existing text says `deep:generate`, which resolves to nothing:
+the skill directory is `deep-generate`, so the name is `deep:deep-generate`. A
+user who accepts this offer today gets a dead invocation.
+
+```
 Want to scaffold a plugin component from this profile?
-○  Run deep:generate --from <output_dir>/<slug>.json
+○  Run deep:deep-generate --from <path>
 ○  No thanks
 ```
 
-If the user selects the first option, invoke `deep:generate` with `--from <output_dir>/<slug>.json`.
+If the user selects the first option, invoke `deep:deep-generate` with
+`--from <path>`, where `<path>` is what `bash "$DA" path profile "$SLUG"`
+printed.

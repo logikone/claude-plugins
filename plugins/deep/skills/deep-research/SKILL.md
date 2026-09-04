@@ -6,7 +6,7 @@ description: >
   General-purpose research on any topic. Saves a structured JSON report and
   companion markdown to disk.
 version: 0.1.0
-argument-hint: "<topic> [--live] [--depth standard|comprehensive]"
+argument-hint: "<topic> [--live] [--depth standard|comprehensive] [--in-workflow] [--refresh]"
 allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 ---
 
@@ -26,6 +26,12 @@ Arguments:
 - Required: topic as free text
 - `--live` — augment with live web search (overrides config default)
 - `--depth standard|comprehensive` (overrides config default)
+- `--in-workflow` — this run is a stage of `deep:deep-workflow`. Suppresses the
+  cache prompt in Step 2 and the scaffold offer in Step 5, and prints the
+  artifact path as the final line so the workflow can record it. Not meant to be
+  passed by hand.
+- `--refresh` — regenerate even when a cached report exists. Meaningful only
+  with `--in-workflow`; without it, Step 2's prompt already offers a refresh.
 
 ## Step 1 — Load Config
 
@@ -49,7 +55,16 @@ bash "$DA" check "$REPORT"
 ```
 
 `check` exits 0 and prints `generated_at` on a hit, exits 1 on a miss, and
-never writes. On a hit, show:
+never writes.
+
+**Under `--in-workflow`, do not prompt.**
+
+- `--in-workflow`, no `--refresh`, cache hit → use the cached report, print
+  `Using cached report for "<topic>" (generated YYYY-MM-DD).`, and skip to
+  Step 5.
+- `--in-workflow` with `--refresh` → proceed normally, regenerating the report.
+
+Without `--in-workflow`, show the standalone prompt on a hit:
 
 ```
 Found existing report for "<topic>" (generated YYYY-MM-DD).
@@ -147,10 +162,35 @@ Research complete: <topic>
   Depth: <depth>  |  Live search: <yes|no>
   Key findings: N  |  Subtopics: N
   Saved to: <output_dir>/research/<slug>.json
+```
 
+**Under `--in-workflow`, stop here** — the workflow owns the scaffold decision at
+its own final gate. Print one more line, exactly this shape, as the last thing
+the skill outputs:
+
+```
+ARTIFACT: <path>
+```
+
+`<path>` is the **absolute** path `bash "$DA" path report "$SLUG"` printed in
+Step 2 — not a `<output_dir>/...` string assembled by hand. `output_dir` may be
+configured relative or absolute, so a hand-built path is sometimes repo-relative
+and sometimes not, and the reader cannot tell which it got.
+
+The workflow reads that line to record the artifact, and `mark` relativizes it.
+Invoking a skill returns no value, so the path travels through the conversation.
+
+Without `--in-workflow`, offer the scaffold — and **fix the skill name while you
+are in here.** The existing text says `deep:generate`, which resolves to nothing:
+the skill directory is `deep-generate`, so the name is `deep:deep-generate`. A
+user who accepts this offer today gets a dead invocation.
+
+```
 Want to use this report to scaffold a plugin component?
-○  Run deep:generate --from <output_dir>/research/<slug>.json
+○  Run deep:deep-generate --from <path>
 ○  No thanks
 ```
 
-If the user selects the first option, invoke `deep:generate` with `--from <output_dir>/research/<slug>.json`.
+If the user selects the first option, invoke `deep:deep-generate` with
+`--from <path>`, where `<path>` is what `bash "$DA" path report "$SLUG"`
+printed.
