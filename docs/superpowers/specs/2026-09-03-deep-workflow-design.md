@@ -108,10 +108,15 @@ out of reviewing the spec:
 `/deep:deep-workflow "<subject>" [--live] [--depth standard|comprehensive]
 [--resume <slug>]`
 
-`--resume <slug>` and a positional subject are mutually exclusive: a resumed
-run takes its subject, kind, and goal from the manifest, so a subject argument
-would either be redundant or contradict the run being resumed. Given both, the
-skill reports the conflict and stops without writing.
+`--resume <slug>` is mutually exclusive with a positional subject **and with
+`--depth` and `--live`**. A resumed run takes its subject, kind, goal, depth,
+and live setting from the manifest, so any of those arguments would either be
+redundant or contradict the run being resumed. One run has one depth: honoring
+a flag mid-run would leave the first artifacts researched at one depth and the
+rest at another, with the manifest recording only one of them. Given a
+conflicting argument, the skill reports it and stops without writing. Stage 0
+therefore resolves depth and live only for a fresh run; a resumed run reads
+both off the manifest.
 
 | Stage | What happens | Gate |
 |---|---|---|
@@ -281,6 +286,9 @@ Field semantics:
   home directory into a file the shared config invites you to commit.
   Normalizing on the way in also keeps `paths` output and `--from-manifest`
   resolution identical no matter how a sub-skill built the string it echoed.
+  Consumers get the absolute form back from `done` and `paths`, so no skill
+  ever concatenates a root itself — `deep-config.sh` exposes no `root`
+  subcommand, and `DEEP_ROOT` is only available by sourcing.
 - `artifacts[].note` — free text, and it carries two jobs. Exactly one
   artifact is noted `primary` (the one Stage 4 derived from the
   classification); the rest are `supporting`. `deep-generate --from-manifest`
@@ -294,7 +302,7 @@ subject. When a new run starts on a subject whose previous run is `complete`,
 `init` archives the old manifest to
 `<output_dir>/.deep-workflow/<slug>.<stamp>.json`, where `<stamp>` is the old
 manifest's `created_at` with its punctuation stripped (`2026-09-03T12:00:00Z` →
-`20260903T120000Z`). Archives are history only: `read`, `next`, `mark`, and
+`20260903T120000Z`). Archives are history only: `read`, `next`, `done`, `mark`, and
 `complete` address the current manifest by slug and never an archive, and
 `list` never shows them (an archive is `complete` by construction). If the
 archive name already exists, `init` exits 2 rather than clobber it.
@@ -314,7 +322,8 @@ subdirectory. Requires `jq`. Every write is atomic (temp file + `mv`).
 | `add <slug> <artifact-json>` | append a research artifact, auto-assign the next `aN` id, bump `updated_at`, print the assigned id |
 | `mark <slug> <id> <status> [path] [note]` | set the research artifact's `status`, `path`, and `note`, bump `updated_at` |
 | `next <slug>` | print the first `pending` research artifact as JSON |
-| `paths <slug>` | newline-list the `path` of every `done` research artifact |
+| `done <slug>` | print every `done` research artifact as a JSON array, each `path` absolutized against the project root |
+| `paths <slug>` | newline-list the absolute `path` of every `done` research artifact; derived from `done` |
 | `complete <slug>` | set run `status` to `complete`, bump `updated_at` |
 
 Exit codes:
@@ -389,7 +398,11 @@ Three consequences worth stating outright:
 
 New flag `--from-manifest <path>`, mutually exclusive with `--from`.
 
-- Read the manifest. Collect every research artifact with `status: done`.
+- Read the manifest for `run_id` and `goal`, then collect the completed
+  research artifacts with `deep-workflow.sh done <run_id>` — never by
+  filtering `.artifacts` directly, which would yield repo-relative paths this
+  skill cannot resolve. If `done` exits 1 the file is not a manifest in this
+  project's `.deep-workflow/`; report that and stop.
 - If none, error: research has produced nothing to generate from. Stop.
 - The research artifact whose `note` is `primary` (else the first `done`
   research artifact) is the **primary source**. It drives the component's
@@ -399,7 +412,7 @@ New flag `--from-manifest <path>`, mutually exclusive with `--from`.
 - Every other `done` research artifact becomes a **supporting source**,
   rendered as a `## Supporting Knowledge` section: one `### <subject>`
   subsection per report, carrying its `summary` and `key_findings`.
-- If `goal.type` is set and not `undecided`, use it and skip Step 2's prompt.
+- If `goal.type` is a non-null string, use it and skip Step 2's prompt. `null` is Stage 3's "not sure yet" and means ask.
   If `goal.destination.kind` is set (with a `name` where the kind needs one),
   use it and skip Step 3's prompt.
 - Step 5's show-and-confirm gate is unchanged and still runs. The workflow does
@@ -494,7 +507,11 @@ Coverage:
   path of an already-`done` research artifact (the regenerate path).
 - `next` returns research artifacts in array order, skips `done` and `skipped`,
   and exits 1 when none are pending.
-- `paths` lists only `done` research artifacts, in order.
+- `paths` lists only `done` research artifacts, in order, absolutized.
+- `done` returns whole research artifacts with absolute paths, leaves a `null`
+  path null, and `paths` omits an artifact that has none.
+- Every subcommand that reads a manifest exits 1 when it is absent, rather
+  than proceeding with an empty one.
 - `complete` sets run status and removes the run from `list`.
 - `list` shows only `in_progress` runs with correct done/total counts.
 - Every subcommand exits 2 on missing or extra arguments and on invalid JSON.

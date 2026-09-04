@@ -1484,14 +1484,21 @@ Arguments:
 - `--depth standard|comprehensive`
 - `--resume <slug>` — continue an in-progress run
 
-`--resume` and a subject are mutually exclusive. A resumed run takes its subject,
-classification, and goal from the manifest, so a subject argument would be either
-redundant or contradictory. Given both:
+`--resume` is mutually exclusive with a subject **and** with `--depth` and
+`--live`. A resumed run takes its subject, classification, goal, depth, and live
+setting from the manifest. One run has one depth: honoring a flag mid-run would
+research the first artifacts at one depth and the rest at another while the
+manifest recorded only one of them.
 
 ```
 ERROR: --resume takes its subject from the manifest. Drop the subject argument.
 ```
-Stop.
+
+```
+ERROR: --resume takes its depth and live setting from the manifest.
+Drop --depth / --live.
+```
+Stop, in either case, before writing anything.
 
 ## Step 0 — Load Config
 
@@ -1500,12 +1507,20 @@ DC="${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh"
 DA="${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh"
 DW="${CLAUDE_PLUGIN_ROOT}/scripts/deep-workflow.sh"
 OUTPUT_DIR=$(bash "$DC" output-dir)
+```
+
+**For a fresh run only**, resolve depth and live:
+
+```bash
 DEPTH=$(bash "$DC" resolve-depth "$DEPTH_FLAG")
 LIVE=$(bash "$DC" resolve-live "$LIVE_FLAG")
 ```
 
 Pass an empty string for a flag the user did not give. `resolve-depth` exits 2 on
 anything but `standard` or `comprehensive`.
+
+**Under `--resume`, do not resolve either one** — the manifest already holds
+them, and the flags are rejected above. Step 1 reads them off the run.
 
 Every `deep-workflow.sh` subcommand exits 2 if `jq` is missing. On exit 2 from
 Step 0 or Step 1, report the message and stop — nothing has been written yet.
@@ -1536,9 +1551,17 @@ Runs in progress:
 
 If `list` printed nothing, drop the middle block and the first option.
 
-On success, print the run's subject, goal, and artifact list, then **go straight
-to Step 6.** Stages 2 through 5 are already recorded in the manifest; re-asking
-them would either duplicate the questions or contradict the run.
+On success, take `DEPTH` and `LIVE` from the manifest:
+
+```bash
+MANIFEST=$(bash "$DW" read "$RUN_ID")
+DEPTH=$(printf '%s' "$MANIFEST" | jq -r '.depth')
+LIVE=$(printf '%s' "$MANIFEST" | jq -r '.live')
+```
+
+Print the run's subject, goal, depth, live setting, and artifact list, then **go
+straight to Step 6.** Stages 2 through 5 are already recorded in the manifest;
+re-asking them would either duplicate the questions or contradict the run.
 
 **Without `--resume`, if `list` printed any runs**, show them and ask:
 
@@ -1954,7 +1977,8 @@ reasonable `.gitignore` entry for anyone who does not want run state committed.
 |---|---|
 | `jq` missing (any script exits 2 with that message) | report it and stop; nothing has been written |
 | `init` exits 3 | a run is in flight on that slug — fall back to Step 1's resume prompt |
-| `--resume` with no manifest (`read` exits 1) | report it, offer a fresh run on that subject |
+| `--resume` with no manifest (`read` exits 1) | report it, list the runs that do exist, ask for a subject — a slug does not invert |
+| `--resume` with `--depth` or `--live` | report the conflict and stop; the manifest owns both |
 | Sub-skill produced no `ARTIFACT:` line | `mark` it `skipped` with the reason, surface it at 6.5, continue |
 | `mark` exits 2 | the manifest is inconsistent — report and stop without further writes |
 | Step 8 with zero `done` artifacts | skip the generate offer, print the summary, leave the run `in_progress` |
