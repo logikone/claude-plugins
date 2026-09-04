@@ -1158,22 +1158,31 @@ its own final gate. Print one more line, exactly this shape, as the last thing
 the skill outputs:
 
 ```
-ARTIFACT: <output_dir>/<slug>.json
+ARTIFACT: <path>
 ```
 
-The workflow reads that line to record the artifact. Invoking a skill returns no
-value, so the path travels through the conversation.
+`<path>` is the **absolute** path `bash "$DA" path profile "$SLUG"` printed in
+Step 2 — not a `<output_dir>/...` string assembled by hand. `output_dir` may be
+configured relative or absolute, so a hand-built path is sometimes repo-relative
+and sometimes not, and the reader cannot tell which it got.
 
-Without `--in-workflow`, offer the scaffold:
+The workflow reads that line to record the artifact, and `mark` relativizes it.
+Invoking a skill returns no value, so the path travels through the conversation.
+
+Without `--in-workflow`, offer the scaffold — and **fix the skill name while you
+are in here.** The existing text says `deep:generate`, which resolves to nothing:
+the skill directory is `deep-generate`, so the name is `deep:deep-generate`. A
+user who accepts this offer today gets a dead invocation.
 
 ```
 Want to scaffold a plugin component from this profile?
-○  Run deep:generate --from <output_dir>/<slug>.json
+○  Run deep:deep-generate --from <path>
 ○  No thanks
 ```
 
-If the user selects the first option, invoke `deep:generate` with
-`--from <output_dir>/<slug>.json`.
+If the user selects the first option, invoke `deep:deep-generate` with
+`--from <path>`, where `<path>` is what `bash "$DA" path profile "$SLUG"`
+printed.
 ````
 
 - [ ] **Step 4: Apply the same three edits to `deep-research`**
@@ -1190,8 +1199,12 @@ Identical changes in `plugins/deep/skills/deep-research/SKILL.md`, substituting 
   three-option prompt (`Use cached report` / `Refresh (overwrite)` / `Cancel`)
   verbatim. Do **not** add the section-level paragraph — a report is written in
   one `write`, so there is no partial-refresh capability to discuss.
+- Step 5: the same `deep:generate` → `deep:deep-generate` correction, in both
+  the `○` line and the sentence below it (`deep-research/SKILL.md:152` and
+  `:156`).
 - Step 5: under `--in-workflow`, drop the scaffold offer and end with
-  `ARTIFACT: <output_dir>/research/<slug>.json`.
+  `ARTIFACT: <path>`, where `<path>` is the absolute path
+  `bash "$DA" path report "$SLUG"` printed — same rule and same reason as above.
 
 - [ ] **Step 5: Verify every change landed**
 
@@ -1202,11 +1215,13 @@ for f in plugins/deep/skills/deep-profession/SKILL.md plugins/deep/skills/deep-r
   echo "refresh:     $(grep -c -- '--refresh' "$f")       # expect >= 3"
   echo "ARTIFACT:    $(grep -c '^ARTIFACT: ' "$f")        # expect 1"
   echo "version:     $(grep -c 'version: 0.1.1' "$f")     # expect 1"
+  echo "dead name:   $(grep -c 'deep:generate' "$f")        # expect 0"
 done
 bash plugins/deep/tests/validate.sh
 ```
 
-Expected: every count at or above its floor, and `All checks passed.`
+Expected: every count at or above its floor, `dead name` zero in both files, and
+`All checks passed.`
 
 - [ ] **Step 6: Commit**
 
@@ -1228,10 +1243,28 @@ through the Skill tool and therefore gets no return value."
 - Modify: `plugins/deep/skills/deep-generate/SKILL.md` (frontmatter, Invocation, Steps 1, 2, 3, 5)
 
 **Interfaces:**
-- Consumes: the manifest schema written by Task 1's `init` and maintained by Task 2's `mark`; `deep-artifact.sh component-path` from Task 4. It reads the manifest with `jq` directly rather than through `deep-workflow.sh paths`, because it needs each artifact's `subject` and `note`, not just its path.
+- Consumes: `deep-workflow.sh done` from Task 3, for the completed artifacts with absolute paths and their `subject`/`note` fields; the manifest itself with `jq` for `run_id` and `goal`; `deep-artifact.sh component-path` from Task 4. It reads whole artifacts through `done` rather than `paths` because it needs each one's `subject` and `note`, not just its path.
 - Produces: `--from-manifest <path>`, mutually exclusive with `--from`. Task 7's Stage 8 is the only automated caller; the flag is also usable by hand.
 
-- [ ] **Step 1: Update frontmatter and Invocation**
+- [ ] **Step 1: Fix the skill's own name, then update frontmatter and Invocation**
+
+`plugins/deep/skills/deep-generate/SKILL.md:13` titles the skill `# deep:generate`,
+which is not what it is called — the directory is `deep-generate`, and its own
+`## Invocation` block a few lines below already says `/deep:deep-generate`. Change
+the heading to:
+
+````markdown
+# deep:deep-generate
+````
+
+Then, when the task is done, confirm the name is gone from the whole plugin:
+
+```bash
+grep -rn 'deep:generate' plugins/deep/ || echo "clean"
+```
+
+Expected: `clean`. (Historical plans under `docs/superpowers/plans/` keep the old
+spelling; they are a record of what was written, not instructions.)
 
 Frontmatter:
 
@@ -1984,7 +2017,7 @@ Ready to build the <agent|skill|reference|component> from this research?
   Grounded in <n> artifacts: <primary subject> plus <n-1> supporting reports.
 
 ○  Generate it
-○  Not now — I'll run deep:generate later
+○  Not now — I'll run deep:deep-generate later
 ```
 
 On "Generate it", invoke `deep:deep-generate` through the `Skill` tool:
