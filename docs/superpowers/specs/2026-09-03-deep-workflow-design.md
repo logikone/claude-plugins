@@ -116,7 +116,7 @@ skill reports the conflict and stops without writing.
 | Stage | What happens | Gate |
 |---|---|---|
 | 0 | `deep-config.sh` resolves `output_dir`, depth, live | — |
-| 1 | Resume check: `deep-workflow.sh list` surfaces `in_progress` runs | resume / start fresh |
+| 1 | Resume check: `deep-workflow.sh list` surfaces `in_progress` runs; resuming enters Stage 6 directly | resume / start fresh |
 | 2 | Classify subject profession vs topic (inferred, shown) | confirm classification |
 | 3 | Ask end goal: agent / skill / reference / undecided, and the destination | answer |
 | 4 | Propose the research plan — 1 primary + 0-N supporting topic reports | approve / edit plan |
@@ -439,10 +439,13 @@ full-refresh escape hatch.
 ### `deep-workflow` skill frontmatter
 
 ```yaml
-allowed-tools: ["Bash", "Read", "Write", "Skill"]
+allowed-tools: ["Bash", "Read", "Write", "Skill", "WebSearch"]
 ```
 
-First skill in this plugin to carry `Skill`, per Decision 1.
+First skill in this plugin to carry `Skill`, per Decision 1. `WebSearch` is
+declared because `--live` is a first-class flag on the workflow: whether tool
+permissions are scoped to the invoking skill or the invoked one, declaring it
+removes the question at no cost.
 
 Persona, blueprint, and checklist skills are unchanged.
 
@@ -506,7 +509,8 @@ Coverage:
 ## Documentation and versioning
 
 - `plugins/deep/README.md` — skills table row, a quick-start example, the
-  `deep-workflow.sh` bullet in Helper Scripts, `.deep-workflow/` in the output
+  `deep-workflow.sh` bullet in Helper Scripts, `component-path` on the
+  `deep-artifact.sh` bullet, `.deep-workflow/` in the output
   layout, and a note that `.deep-workflow/` is a reasonable `.gitignore` entry
   for anyone who does not want run state committed.
 - `plugins/deep/references/helper-scripts.md` — the full `deep-workflow.sh`
@@ -518,6 +522,7 @@ Coverage:
   location, the `Skill`-invocation pattern break with its reason, and that
   component destinations are resolved by `deep-artifact.sh component-path`,
   never by a hand-written path in a skill.
+- `deep-generate`'s `argument-hint` — add `--from-manifest`.
 - Skill frontmatter `version` fields: `deep-generate` `0.1.0` → `0.2.0` (its
   Step 3 changes for every caller), `deep-profession` and `deep-research`
   `0.1.0` → `0.1.1` (additive flags only). `deep-workflow` ships at `0.1.0`.
