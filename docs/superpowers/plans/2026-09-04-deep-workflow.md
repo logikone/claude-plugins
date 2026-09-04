@@ -2245,7 +2245,10 @@ Every script path, subcommand, and flag the skill names must exist:
 ```bash
 f=plugins/deep/skills/deep-workflow/SKILL.md
 for sub in path init read list add mark next paths complete; do
-  grep -q "\"\$DW\" $sub" "$f" || echo "MISSING in skill: $sub"
+  # -F is required, not stylistic: BSD grep treats a `$` mid-pattern as an
+  # anchor, so the BRE `"$DW" path` can never match and every subcommand
+  # reports MISSING even when all of them are present.
+  grep -qF "\"\$DW\" $sub" "$f" || echo "MISSING in skill: $sub"
 done
 grep -q 'component-path' plugins/deep/scripts/deep-artifact.sh || echo "MISSING: component-path"
 grep -q -- '--in-workflow' plugins/deep/skills/deep-profession/SKILL.md || echo "MISSING: profession --in-workflow"
