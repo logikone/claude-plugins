@@ -145,12 +145,95 @@ _init() {
   _atomic_write "$file" "$(printf '%s' "$normalized" | jq '.')"
 }
 
+# Append one artifact, assigning the next aN id. Prints the id so the caller
+# can mark it later without re-reading the manifest.
+_add() {
+  local slug="$1" json="$2" file manifest next_id updated artifact
+  _require_object "$json"
+  file=$(_wf_path "$slug")
+  # `|| exit 1`, always: _wf_read's own `exit 1` fires inside the command
+  # substitution's subshell, which sets $? and nothing else. Without this the
+  # run continues with an empty manifest and writes garbage over it.
+  manifest=$(_wf_read "$slug") || exit 1
+
+  # Highest existing numeric suffix + 1, so ids stay unique even if an
+  # artifact is ever removed by hand.
+  next_id="a$(printf '%s' "$manifest" | jq '
+    [.artifacts[]?.id | ltrimstr("a") | tonumber?] | (max // 0) + 1')"
+
+  # Validate after the read, so a missing manifest is reported as a missing
+  # manifest (exit 1) rather than as a shape error.
+  artifact=$(_normalize_artifact "$json") || exit 2
+
+  updated=$(printf '%s' "$manifest" | jq \
+    --argjson a "$artifact" \
+    --arg id "$next_id" \
+    --arg now "$(_now)" \
+    '.artifacts += [$a + {id: $id}] | .updated_at = $now')
+  _atomic_write "$file" "$updated"
+  printf '%s\n' "$next_id"
+}
+
+# Repo-relative form for the manifest. Both producers of an artifact path
+# print absolute paths, and an absolute path in a committed manifest would
+# hard-code one machine's home directory.
+_relativize() {
+  local p="${1:-}"
+  case "$p" in
+    "")             printf '' ;;
+    "$DEEP_ROOT"/*) printf '%s' "${p#"$DEEP_ROOT"/}" ;;
+    *)              printf '%s' "$p" ;;
+  esac
+}
+
+_mark() {
+  local slug="$1" id="$2" status="$3" path="${4:-}" note="${5:-}"
+  case "$status" in
+    pending|done|skipped) ;;
+    *)
+      echo "deep-workflow: unknown status '$status' (expected pending, done, or skipped)" >&2
+      exit 2
+      ;;
+  esac
+
+  local file manifest updated
+  file=$(_wf_path "$slug")
+  manifest=$(_wf_read "$slug") || exit 1
+
+  if ! printf '%s' "$manifest" | jq -e --arg id "$id" \
+      'any(.artifacts[]?; .id == $id)' >/dev/null; then
+    echo "deep-workflow: no artifact '$id' in run '$slug'" >&2
+    exit 2
+  fi
+
+  local rel
+  rel=$(_relativize "$path")
+
+  updated=$(printf '%s' "$manifest" | jq \
+    --arg id "$id" \
+    --arg st "$status" \
+    --arg p "$rel" \
+    --arg n "$note" \
+    --arg now "$(_now)" \
+    '.artifacts |= map(
+       if .id == $id then
+         .status = $st
+         | (if ($p | length) > 0 then .path = $p else . end)
+         | (if ($n | length) > 0 then .note = $n else . end)
+       else . end)
+     | .updated_at = $now')
+  _atomic_write "$file" "$updated"
+}
+
 _usage() {
   cat >&2 <<'EOF'
 usage: deep-workflow.sh <command> [args]
   path <slug>                     print the manifest path
   init <slug> <manifest-json>     write a new run; exit 3 if one is in progress
   read <slug>                     print the manifest; exit 1 if absent
+  add <slug> <artifact-json>      append an artifact; prints the assigned id
+  mark <slug> <id> <status> [path] [note]
+                                  set status/path/note; exit 2 on unknown id
 EOF
   exit 2
 }
@@ -159,5 +242,7 @@ case "${1:-}" in
   path)  [ $# -eq 2 ] || _usage; _wf_path "$2" ;;
   init)  [ $# -eq 3 ] || _usage; _init "$2" "$3" ;;
   read)  [ $# -eq 2 ] || _usage; _wf_read "$2" ;;
+  add)   [ $# -eq 3 ] || _usage; _add "$2" "$3" ;;
+  mark)  [ $# -ge 4 ] && [ $# -le 6 ] || _usage; _mark "$2" "$3" "$4" "${5:-}" "${6:-}" ;;
   *)     _usage ;;
 esac

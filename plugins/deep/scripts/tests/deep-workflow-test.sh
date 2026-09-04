@@ -150,6 +150,95 @@ check "init defaults a missing status to pending" "pending" "$OUT"
 OUT=$(wf read software-architect | jq -r '.artifacts[0] | has("path")')
 check "init fills in a missing path as null" "true" "$OUT"
 
+# --- add --------------------------------------------------------------------
+
+new_root
+wf init software-architect "$(manifest_json)" >/dev/null
+
+OUT=$(wf add software-architect \
+  '{"kind":"report","subject":"event-driven architecture tradeoffs","slug":"event-driven-architecture-tradeoffs","status":"pending","path":null,"note":"supporting"}'); RC=$?
+check "add prints the id it assigned" "a2" "$OUT"
+
+OUT=$(wf read software-architect | jq -r '.artifacts | length')
+check "add appends rather than replaces" "2" "$OUT"
+
+OUT=$(wf read software-architect | jq -r '.artifacts[0].id')
+check "add left the first artifact alone" "a1" "$OUT"
+
+OUT=$(wf add software-architect \
+  '{"kind":"report","subject":"platform team topologies","slug":"platform-team-topologies","status":"pending","path":null,"note":"supporting"}'); RC=$?
+check "add assigns sequential ids" "a3" "$OUT"
+
+OUT=$(wf read software-architect | jq -r '.updated_at')
+check "add bumped updated_at" "changed" \
+  "$([[ "$OUT" != "2026-09-03T12:00:00Z" ]] && echo changed || echo unchanged)"
+
+OUT=$(wf add software-architect '{"not":'); RC=$?
+check "add rejects invalid JSON" "2" "$RC"
+
+# A missing manifest is reported before the artifact's shape is judged.
+OUT=$(wf add missing-run '{"kind":"report"}'); RC=$?
+check "add on a missing manifest exits 1" "1" "$RC"
+
+OUT=$(wf add software-architect '{"kind":"profile","subject":"x","slug":"x"}'); RC=$?
+check "add rejects an unknown kind" "2" "$RC"
+
+OUT=$(wf add software-architect '{"kind":"report","slug":"x"}'); RC=$?
+check "add rejects an artifact with no subject" "2" "$RC"
+
+OUT=$(wf add software-architect '{"kind":"report","subject":"x"}'); RC=$?
+check "add rejects an artifact with no slug" "2" "$RC"
+
+OUT=$(wf read software-architect | jq -r '.artifacts | length')
+check "a rejected artifact was not appended" "3" "$OUT"
+
+OUT=$(wf add software-architect '{"kind":"report","subject":"thin","slug":"thin"}'); RC=$?
+check "add accepts an artifact without status or path" "a4" "$OUT"
+OUT=$(wf read software-architect | jq -r '.artifacts[3].status')
+check "add defaults a missing status to pending" "pending" "$OUT"
+OUT=$(wf read software-architect | jq -r '.artifacts[3].path')
+check "add fills in a missing path as null" "null" "$OUT"
+
+OUT=$(wf add software-architect); RC=$?
+check "add with too few arguments is a usage error" "2" "$RC"
+
+# --- mark -------------------------------------------------------------------
+
+OUT=$(wf mark software-architect a1 done "$WORK/out/software-architect.json"); RC=$?
+check "mark succeeds" "0" "$RC"
+
+OUT=$(wf read software-architect | jq -r '.artifacts[0].status')
+check "mark set the status" "done" "$OUT"
+
+OUT=$(wf read software-architect | jq -r '.artifacts[0].path')
+check "mark normalized an absolute path to repo-relative" \
+  "out/software-architect.json" "$OUT"
+
+OUT=$(wf mark software-architect a2 done "out/research/event-driven.json"); RC=$?
+check "mark accepts an already-relative path" "0" "$RC"
+OUT=$(wf read software-architect | jq -r '.artifacts[1].path')
+check "mark left the relative path unchanged" "out/research/event-driven.json" "$OUT"
+
+# Regenerating overwrites the path of an artifact that is already done.
+OUT=$(wf mark software-architect a1 done "out/software-architect.json"); RC=$?
+check "mark overwrites the path of a done artifact" "0" "$RC"
+
+OUT=$(wf mark software-architect a3 skipped "" "no sources found"); RC=$?
+check "mark records a note with a skip" "0" "$RC"
+OUT=$(wf read software-architect | jq -r '.artifacts[2].note')
+check "the skip reason is on the artifact" "no sources found" "$OUT"
+OUT=$(wf read software-architect | jq -r '.artifacts[2].path')
+check "a skipped artifact keeps a null path" "null" "$OUT"
+
+OUT=$(wf mark software-architect a9 done); RC=$?
+check "mark on an unknown id is a usage error" "2" "$RC"
+
+OUT=$(wf mark software-architect a1 bogus); RC=$?
+check "mark rejects an unknown status" "2" "$RC"
+
+OUT=$(wf mark missing-run a1 done); RC=$?
+check "mark on a missing manifest exits 1" "1" "$RC"
+
 # --- dispatch ---------------------------------------------------------------
 
 OUT=$(wf); RC=$?
