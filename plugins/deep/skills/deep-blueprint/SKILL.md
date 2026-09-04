@@ -11,7 +11,7 @@ allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 
 # deep:blueprint
 
-Generates a structured blueprint for becoming world-class in a profession — career phases, key inflection points, and common failure modes. Writes to the profession profile JSON and a companion markdown file.
+Generate a structured blueprint for becoming world-class in a profession — career phases, key inflection points, and common failure modes. Write it to the profession profile JSON and a companion markdown file.
 
 ## Invocation
 
