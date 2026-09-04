@@ -497,8 +497,8 @@ inconsistent. Report it and stop **without further writes** — do not guess an 
 bash "$DW" read "$RUN_ID"
 ```
 
-Rule 2 from the top of this file: a six-step sub-skill just ran, and the
-manifest — not recall — is the authority on what remains.
+Re-read the manifest, per Rule 2 — it, not recall, is the authority on what
+this run is, what remains, and what the goal was.
 
 ### 6.5 Review gate
 

@@ -128,7 +128,7 @@ What would you like to generate from "<profession/topic>"?
 
 ## Step 3 — Determine Destination
 
-A component doesn't only belong in a plugin: `deep` installs into any project.
+A component does not only belong in a plugin: `deep` installs into any project.
 Common homes are a marketplace plugin, the repo's own `.claude/`
 (committed, so the team gets it), the user's `~/.claude/` (personal, available in
 every project), or a directory the user names.

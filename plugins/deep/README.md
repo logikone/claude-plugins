@@ -99,8 +99,8 @@ research/
 ```
 
 `.deep-workflow/` holds run state, not research. Add it to `.gitignore` if
-you'd rather not commit it — the research artifacts are unaffected either
-way.
+you would rather not commit it — the research artifacts are unaffected
+either way.
 
 ## Using Outputs to Build Plugin Components
 

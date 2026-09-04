@@ -1,6 +1,6 @@
 # Profession Profile Schema
 
-The profession profile is the `deep` plugin's central research artifact. Every sub-skill reads it and contributes to it, at `<output_dir>/<slug>.json`.
+The profession profile is the `deep` plugin's central research artifact. Every sub-skill reads it and contributes to it. It lives at `<output_dir>/<slug>.json`.
 
 ## Full Schema
 
@@ -89,5 +89,5 @@ Lowercase, non-alphanumeric runs collapsed to single hyphens, edge hyphens
 trimmed. Example: "Cardiothoracic Surgeon" → `cardiothoracic-surgeon`.
 
 Derive it here and nowhere else. A second implementation drifts, and a
-profile whose slug doesn't match its filename is unfindable by every other
+profile whose slug does not match its filename is unfindable by every other
 skill.
