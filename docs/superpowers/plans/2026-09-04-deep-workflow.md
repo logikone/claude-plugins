@@ -31,7 +31,7 @@
 
 | Path | Responsibility |
 |---|---|
-| `plugins/deep/scripts/deep-workflow.sh` | **New.** Run-manifest lifecycle only: paths, init/archive, read, add, mark, next, paths, complete, list. Knows nothing about research content. |
+| `plugins/deep/scripts/deep-workflow.sh` | **New.** Run-manifest lifecycle only: `path`, `init`/archive, `read`, `add`, `mark`, `next`, `done`, `paths`, `complete`, `list`. Knows nothing about research content. |
 | `plugins/deep/scripts/tests/deep-workflow-test.sh` | **New.** Unit tests for the above. Auto-discovered by CI's `*/scripts/tests/*-test.sh` glob. |
 | `plugins/deep/scripts/deep-artifact.sh` | **Modified.** One new subcommand, `component-path` — the only place a generated component's destination path is derived. |
 | `plugins/deep/scripts/tests/deep-artifact-test.sh` | **Modified.** `component-path` cases. |
@@ -585,7 +585,7 @@ print absolute paths and the manifest is a committable file."
 - Test: `plugins/deep/scripts/tests/deep-workflow-test.sh`
 
 **Interfaces:**
-- Consumes: `_wf_read`, `_wf_path`, `_wf_dir`, `_atomic_write`, `_now` from Task 1; the artifact shape `add`/`mark` write in Task 2.
+- Consumes: `_wf_read`, `_wf_path`, `_wf_dir`, `_atomic_write`, `_now` from Task 1; `_relativize` from Task 2 (`complete` uses it for the component path); the artifact shape `add`/`mark` write in Task 2.
 - Produces: `next <slug>` prints one artifact object as JSON, exit 1 when none pending — this is the research loop's iterator. `done <slug>` prints every `done` artifact as a JSON array with **absolute** paths. `paths <slug>` prints one absolute path per line. `complete <slug> [component-path]` writes silently, recording the generated component when given one. `list` prints `<slug>\t<subject>\t<done>/<total>` per in-progress run.
 
 `done` is the read side of the relative/absolute split. The manifest stores repo-relative paths because it is a committable file — an absolute path there would bake in one machine's home directory. But every *consumer* has to open the file. Rather than have `deep-generate` concatenate a root it cannot ask for (`deep-config.sh` exposes no `root` subcommand; `DEEP_ROOT` escapes only by sourcing), the conversion lives here, once.
@@ -1630,7 +1630,9 @@ bash "$DW" list
 
 One tab-separated line per in-progress run: slug, subject, done/total.
 
-**With `--resume <slug>`:** `bash "$DW" read <slug>`. On exit 1 there is no such
+**With `--resume <slug>`:** the slug *is* `RUN_ID` — Step 5 is the only other
+place it gets assigned, and a resumed run never reaches Step 5. Then
+`bash "$DW" read "$RUN_ID"`. On exit 1 there is no such
 run. There is also no subject to offer — `--resume` and a subject are mutually
 exclusive, and a slug does not reliably invert into the subject that produced
 it. So list what does exist and ask for a subject rather than guessing one:
@@ -1668,7 +1670,8 @@ You have research runs in progress:
   <slug>  —  <subject>  (<done>/<total> artifacts)
 
 ○  Resume <slug>
-○  Start a new run on "<subject>"
+○  Start a new run on "<subject>"     — or, with no subject argument,
+                                        "Start a new run — tell me the subject"
 ○  Cancel
 ```
 
@@ -2368,8 +2371,9 @@ from clobbering `deep:blueprint`'s output. Skills call these rather than reading
 plugin carrying `Skill` in `allowed-tools`, and it deliberately breaks
 `deep-profession`'s inline-by-reference precedent. `Skill` returns no value, so
 the artifact path arrives on an `ARTIFACT:` line printed by the sub-skill under
-`--in-workflow`, and the workflow re-reads its manifest after every sub-skill
-rather than relying on recall. See
+`--in-workflow`, `deep-generate` reports what it wrote on a `COMPONENT:` line,
+and the workflow re-reads its manifest after every sub-skill rather than relying
+on recall. See
 `docs/adr/0003-deep-workflow-invokes-sub-skills.md`.
 ````
 

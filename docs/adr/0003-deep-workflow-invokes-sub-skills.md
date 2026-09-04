@@ -42,7 +42,8 @@ of `deep-workflow`'s design:
 - **`Skill` returns no value.** It loads the sub-skill's instructions into the
   running context; the workflow then follows them and resumes. So the artifact
   path travels through the conversation — which is why `--in-workflow` *prints*
-  it — and the workflow's remaining stages can drift out of attention across a
+  it, and why `deep-generate` reports what it wrote on a `COMPONENT:` line
+  rather than the workflow inferring it — and the workflow's remaining stages can drift out of attention across a
   long sub-skill run. The run manifest is the answer to both: it is re-read from
   disk after every artifact rather than remembered.
 
