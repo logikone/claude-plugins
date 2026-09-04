@@ -16,7 +16,7 @@
 
 - **Portability: macOS/BSD userland.** No GNU-only flags. Specifically: no `realpath --relative-to`, no `sed -i` without a backup suffix, no `date -d`. Strip the repo-root prefix with bash parameter expansion (`${abs#"$DEEP_ROOT"/}`).
 - **Bash 3.2.** No associative arrays, no `${var^^}`, no `mapfile`.
-- **`shellcheck` must pass clean** on every new and modified script. `ci/validate-plugins.sh` runs it.
+- **`shellcheck` must pass clean** on every new and modified script. Run it yourself — **CI does not gate on it** (`grep -rn shellcheck ci/ .github/` finds only `# shellcheck source=` directives), so a warning nobody sees is a warning that ships. Every existing script in this plugin is clean; keep it that way.
 - **Every write is atomic**: `mktemp` in the target directory, write, `mv`. Copy `_atomic_write` from `deep-artifact.sh` — never leave a half-written manifest.
 - **Scripts anchor to the project root, not `pwd`.** Source `deep-config.sh` and use its `DEEP_ROOT` and `deep_output_dir`. Both print **absolute** paths.
 - **Exit-code contract for `deep-workflow.sh`:** `0` success · `1` manifest not found, or `next` found no pending artifact · `2` bad arguments, invalid JSON, unknown subcommand · `3` `init` against an `in_progress` manifest.
@@ -152,11 +152,13 @@ check "init rejects a non-object manifest" "2" "$RC"
 
 # --- init against an existing run -------------------------------------------
 
-OUT=$(wf init software-architect "$(manifest_json)"); RC=$?
+# The retry carries a different subject, so this check can actually fail if
+# init ever overwrites an in-progress run.
+OUT=$(wf init software-architect "$(manifest_json | jq '.subject = "Overwritten"')"); RC=$?
 check "init on an in_progress manifest exits 3" "3" "$RC"
 
-OUT=$(wf read software-architect | jq -r '.created_at'); RC=$?
-check "the refused init left the original bytes intact" "2026-09-03T12:00:00Z" "$OUT"
+OUT=$(wf read software-architect | jq -r '.subject'); RC=$?
+check "the refused init left the original manifest intact" "Software Architect" "$OUT"
 
 # Complete the run by hand, then re-init: the predecessor gets archived.
 COMPLETED=$(wf read software-architect | jq '.status = "complete"')
@@ -187,6 +189,14 @@ check "no subcommand is a usage error" "2" "$RC"
 
 OUT=$(wf bogus software-architect); RC=$?
 check "an unknown subcommand is a usage error" "2" "$RC"
+
+# A corrupt manifest is a hard error, not an in-progress run: treating it as
+# in_progress would make init exit 3 forever with no way to start over.
+printf 'not json' > "$WORK/out/.deep-workflow/corrupt.json"
+OUT=$(wf init corrupt "$(manifest_json corrupt)"); RC=$?
+check "init on a corrupt manifest is an error, not exit 3" "2" "$RC"
+OUT=$(wf read corrupt); RC=$?
+check "read on a corrupt manifest exits 1" "1" "$RC"
 
 rm -rf "$WORK"
 
@@ -277,7 +287,13 @@ _init() {
 
   if [ -f "$file" ]; then
     local status stamp archive
-    status=$(jq -r '.status // "in_progress"' "$file" 2>/dev/null || echo in_progress)
+    # A corrupt manifest must not read as in_progress: `read` exits 1 on it,
+    # so the skill would offer a fresh run, land back here, and exit 3 forever.
+    if ! jq -e '.' "$file" >/dev/null 2>&1; then
+      echo "deep-workflow: manifest at '$file' is not valid JSON — move it aside" >&2
+      exit 2
+    fi
+    status=$(jq -r '.status // "in_progress"' "$file")
     if [ "$status" != "complete" ]; then
       echo "deep-workflow: run '$slug' is still in progress — resume it or complete it" >&2
       exit 3
@@ -320,7 +336,7 @@ chmod +x plugins/deep/scripts/deep-workflow.sh
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 18 passed, 0 failed`.
+Expected: `Results: 20 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck**
 
@@ -434,7 +450,7 @@ check "mark on a missing manifest exits 1" "1" "$RC"
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: the 18 Task 1 cases still pass; the 20 new cases fail (`add` and `mark` fall through to `_usage`, so most report `2` where something else was expected).
+Expected: the 20 Task 1 cases still pass; the 20 new cases fail (`add` and `mark` fall through to `_usage`, so most report `2` where something else was expected).
 
 - [ ] **Step 3: Implement `add` and `mark`**
 
@@ -536,7 +552,7 @@ Extend the dispatch `case`:
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 38 passed, 0 failed`.
+Expected: `Results: 40 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck**
 
@@ -673,7 +689,7 @@ check "complete rejects a missing slug" "2" "$RC"
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: 38 pass, the 26 new cases fail.
+Expected: 40 pass, the 26 new cases fail.
 
 - [ ] **Step 3: Implement the four subcommands**
 
@@ -748,7 +764,7 @@ Extend the dispatch `case`:
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 64 passed, 0 failed`.
+Expected: `Results: 66 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck and the plugin validator**
 
@@ -2125,6 +2141,14 @@ bash ci/check-version-bumps.sh
 
 Expected: all pass. `ci/validate-plugins.sh` picks up the new test file on its
 own through the `*/scripts/tests/*-test.sh` glob — no CI wiring needed.
+
+Two notes on `check-version-bumps.sh`. Locally it compares `HEAD~1..HEAD`, so
+run it **after** this task's commit — that is the commit carrying the bump, and
+it should print `[deep] version bumped 0.2.0 → 0.3.0`. Run against any earlier
+task's commit it will instead say `files changed but version is still 0.2.0 —
+bump required`; that is a **warning**, not a failure, because `STRICT_MODE`
+defaults to `false`. Do not bump the version in Tasks 1–7 to silence it — one
+bump per feature is the convention here.
 
 - [ ] **Step 8: Commit**
 
