@@ -186,6 +186,80 @@ check "write stores the report body" "3" "$OUT"
 OUT=$(art write "$REPORT" '["not","an","object"]'); RC=$?
 check "write rejects a non-object artifact" "2" "$RC"
 
+# --- component-path ---------------------------------------------------------
+
+mkdir -p "$WORK/plugins/deep"
+
+OUT=$(art component-path plugin agent software-architect deep); RC=$?
+check "plugin agent path" "$WORK/plugins/deep/agents/software-architect.md" "$OUT"
+
+OUT=$(art component-path plugin skill software-architect deep); RC=$?
+check "plugin skill path" "$WORK/plugins/deep/skills/software-architect/SKILL.md" "$OUT"
+
+OUT=$(art component-path plugin reference software-architect deep); RC=$?
+check "plugin reference path" "$WORK/plugins/deep/references/software-architect.md" "$OUT"
+
+OUT=$(art component-path project agent software-architect); RC=$?
+check "project agent path" "$WORK/.claude/agents/software-architect.md" "$OUT"
+
+OUT=$(art component-path project skill software-architect); RC=$?
+check "project skill path" "$WORK/.claude/skills/software-architect/SKILL.md" "$OUT"
+
+OUT=$(art component-path project reference software-architect); RC=$?
+check "project reference path" "$WORK/.claude/references/software-architect.md" "$OUT"
+
+OUT=$(art component-path project agent software-architect ignored); RC=$?
+check "project ignores a name argument" "$WORK/.claude/agents/software-architect.md" "$OUT"
+
+OUT=$(art component-path user agent software-architect); RC=$?
+check "user agent path is absolute under HOME" \
+  "$HOME/.claude/agents/software-architect.md" "$OUT"
+
+OUT=$(art component-path user skill software-architect); RC=$?
+check "user skill path" "$HOME/.claude/skills/software-architect/SKILL.md" "$OUT"
+
+OUT=$(art component-path user reference software-architect); RC=$?
+check "user reference path" "$HOME/.claude/references/software-architect.md" "$OUT"
+
+OUT=$(art component-path path agent software-architect /tmp/deep-dest); RC=$?
+check "an absolute path destination is used as given" \
+  "/tmp/deep-dest/software-architect.md" "$OUT"
+
+OUT=$(art component-path path skill software-architect /tmp/deep-dest); RC=$?
+check "path skill nests a SKILL.md" \
+  "/tmp/deep-dest/software-architect/SKILL.md" "$OUT"
+
+OUT=$(art component-path path reference software-architect docs/research); RC=$?
+check "a relative path destination resolves against the project root" \
+  "$WORK/docs/research/software-architect.md" "$OUT"
+
+OUT=$(art component-path none agent software-architect); RC=$?
+check "kind none has no path to derive" "2" "$RC"
+
+OUT=$(art component-path none skill software-architect); RC=$?
+check "kind none is an error for every type" "2" "$RC"
+
+OUT=$(art component-path none reference software-architect); RC=$?
+check "kind none is an error for reference too" "2" "$RC"
+
+OUT=$(art component-path plugin agent software-architect); RC=$?
+check "plugin without a name is a usage error" "2" "$RC"
+
+OUT=$(art component-path plugin agent software-architect nonexistent); RC=$?
+check "plugin naming a missing directory is a usage error" "2" "$RC"
+
+OUT=$(art component-path path agent software-architect); RC=$?
+check "path without a directory is a usage error" "2" "$RC"
+
+OUT=$(art component-path bogus agent software-architect); RC=$?
+check "an unknown destination kind is a usage error" "2" "$RC"
+
+OUT=$(art component-path project bogus software-architect); RC=$?
+check "an unknown component type is a usage error" "2" "$RC"
+
+OUT=$(art component-path project agent); RC=$?
+check "component-path with too few arguments is a usage error" "2" "$RC"
+
 # --- hygiene ----------------------------------------------------------------
 
 OUT=$(jq -e '.' "$PROFILE" >/dev/null 2>&1 && echo valid || echo invalid)

@@ -51,6 +51,70 @@ _path() {
   esac
 }
 
+# Where a generated component lands. Four destinations write and one does
+# not: `none` is deep-generate's "display only" option, which has no path by
+# definition. Paths are absolute, matching `path`.
+_component_path() {
+  local kind="$1" type="$2" slug="$3" name="${4:-}" base
+  case "$kind" in
+    plugin)
+      if [ -z "$name" ]; then
+        echo "deep-artifact: destination 'plugin' needs a plugin name" >&2
+        exit 2
+      fi
+      base="$DEEP_ROOT/plugins/$name"
+      if [ ! -d "$base" ]; then
+        echo "deep-artifact: no plugin directory at '$base'" >&2
+        exit 2
+      fi
+      ;;
+    project) base="$DEEP_ROOT/.claude" ;;
+    user)    base="$HOME/.claude" ;;
+    path)
+      if [ -z "$name" ]; then
+        echo "deep-artifact: destination 'path' needs a directory" >&2
+        exit 2
+      fi
+      case "$name" in
+        /*) base="$name" ;;
+        *)  base="$DEEP_ROOT/$name" ;;
+      esac
+      ;;
+    none)
+      echo "deep-artifact: destination 'none' writes nothing — do not ask for a path" >&2
+      exit 2
+      ;;
+    *)
+      echo "deep-artifact: unknown destination kind '$kind'" >&2
+      exit 2
+      ;;
+  esac
+
+  # A named directory is the destination itself; the others have the
+  # conventional agents/ skills/ references/ layout underneath them.
+  if [ "$kind" = "path" ]; then
+    case "$type" in
+      agent|reference) printf '%s\n' "$base/$slug.md" ;;
+      skill)           printf '%s\n' "$base/$slug/SKILL.md" ;;
+      *)
+        echo "deep-artifact: unknown component type '$type'" >&2
+        exit 2
+        ;;
+    esac
+    return 0
+  fi
+
+  case "$type" in
+    agent)     printf '%s\n' "$base/agents/$slug.md" ;;
+    skill)     printf '%s\n' "$base/skills/$slug/SKILL.md" ;;
+    reference) printf '%s\n' "$base/references/$slug.md" ;;
+    *)
+      echo "deep-artifact: unknown component type '$type'" >&2
+      exit 2
+      ;;
+  esac
+}
+
 # Exit 0 and print generated_at when a usable artifact exists. A missing or
 # corrupt file is a miss, not an error — the caller regenerates either way.
 _check() {
@@ -158,6 +222,8 @@ _usage() {
 usage: deep-artifact.sh <command> [args]
   slug <text>                               derive the canonical slug
   path <kind> <slug>                        profile|persona|blueprint|checklists|report|report-md
+  component-path <kind> <type> <slug> [name]
+                                            plugin|project|user|path|none x agent|skill|reference
   check <file>                              print generated_at; exit 1 on miss
   init <file> <profession> <slug> [live]    write a minimal artifact; exit 1 if it exists
   put-block <file> <block> <json>           replace one block, keep the siblings
@@ -171,6 +237,7 @@ EOF
 case "${1:-}" in
   slug)       [ $# -eq 2 ] || _usage; _slug "$2" ;;
   path)       [ $# -eq 3 ] || _usage; _path "$2" "$3" ;;
+  component-path) [ $# -ge 4 ] && [ $# -le 5 ] || _usage; _component_path "$2" "$3" "$4" "${5:-}" ;;
   check)      [ $# -eq 2 ] || _usage; _check "$2" ;;
   init)       [ $# -ge 4 ] && [ $# -le 5 ] || _usage; _init "$2" "$3" "$4" "${5:-false}" ;;
   put-block)  [ $# -eq 4 ] || _usage; _put_block "$2" "$3" "$4" ;;
