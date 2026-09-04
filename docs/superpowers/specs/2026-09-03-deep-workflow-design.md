@@ -329,15 +329,24 @@ subdirectory. Requires `jq`. Every write is atomic (temp file + `mv`).
 | Subcommand | Behavior |
 |---|---|
 | `path <slug>` | print `<output_dir>/.deep-workflow/<slug>.json` |
-| `init <slug> <manifest-json>` | `mkdir -p` the directory, validate the JSON, archive a `complete` predecessor, write atomically |
+| `init <slug> <manifest-json>` | `mkdir -p` the directory, validate the JSON *and every entry in `artifacts[]`*, archive a `complete` predecessor, write atomically |
 | `read <slug>` | print the manifest |
 | `list` | one line per `in_progress` run: `<slug>\t<subject>\t<done>/<total>` |
-| `add <slug> <artifact-json>` | append a research artifact, auto-assign the next `aN` id, bump `updated_at`, print the assigned id |
+| `add <slug> <artifact-json>` | validate the research artifact, append it, auto-assign the next `aN` id, bump `updated_at`, print the assigned id |
 | `mark <slug> <id> <status> [path] [note]` | set the research artifact's `status`, `path`, and `note`, bump `updated_at` |
 | `next <slug>` | print the first `pending` research artifact as JSON |
 | `done <slug>` | print every `done` research artifact as a JSON array, each `path` absolutized against the project root |
 | `paths <slug>` | newline-list the absolute `path` of every `done` research artifact; derived from `done` |
 | `complete <slug> [component-path]` | set run `status` to `complete`, record the component when given one, bump `updated_at` |
+
+**What a research artifact is** is enforced, not assumed: `kind` is `profession`
+or `report`, `subject` and `slug` are non-empty, and `status` is one of the three
+known values, defaulting to `pending` as `path` defaults to `null`. `add` checks
+one; `init` checks every entry before it archives anything. The skill is the
+usual writer and always sends the full shape, but a manifest is hand-editable by
+design — `init` refuses to clobber a run in flight precisely so a human can go
+and look — and a research artifact with no slug reaches the pre-gate as a
+request to research nothing.
 
 Exit codes:
 
@@ -517,6 +526,10 @@ Coverage:
   and leaves the predecessor's bytes intact at `<slug>.<stamp>.json`.
 - `list` and `read <slug>` ignore archive files.
 - `read` round-trips what `init` wrote; `read` on a missing slug exits 1.
+- `add` and `init` reject a research artifact with an unknown `kind`, an empty
+  `subject` or `slug`, or an unknown `status`, and default a missing `status` to
+  `pending` and a missing `path` to `null`. A rejected `init` writes nothing and
+  archives nothing.
 - `add` assigns sequential ids (`a3` after `a2`), appends rather than replaces,
   and bumps `updated_at`.
 - `mark` normalizes an absolute path to repo-relative and leaves an

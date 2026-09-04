@@ -56,7 +56,7 @@ Task order matters: the script (1–3) before the subcommand that skills call (4
 
 **Interfaces:**
 - Consumes: `deep-config.sh`'s `DEEP_ROOT` and `deep_output_dir()` (both absolute), by sourcing.
-- Produces: `path <slug>`, `init <slug> <manifest-json>`, `read <slug>`. Later tasks add subcommands to the same `case` dispatch and reuse the private helpers `_wf_dir`, `_wf_path`, `_wf_read`, `_atomic_write`, `_now`, and `_require_object`.
+- Produces: `path <slug>`, `init <slug> <manifest-json>`, `read <slug>`. Later tasks add subcommands to the same `case` dispatch and reuse the private helpers `_wf_dir`, `_wf_path`, `_wf_read`, `_atomic_write`, `_now`, `_require_object`, `_normalize_artifact` (one artifact, validated, defaults applied), and `_normalize_manifest` (the same for every entry in `artifacts[]`).
 
 - [ ] **Step 1: Write the failing test file**
 
@@ -182,6 +182,33 @@ printf '%s\n' "$COMPLETED" > "$WORK/out/.deep-workflow/software-architect.json"
 OUT=$(wf init software-architect "$(manifest_json software-architect)"); RC=$?
 check "init refuses to clobber an existing archive" "2" "$RC"
 
+# --- init validates the plan it is given ------------------------------------
+
+# A manifest is hand-editable, so the shape is checked rather than assumed.
+new_root
+BAD=$(manifest_json | jq '.artifacts[0].kind = "profile"')
+OUT=$(wf init software-architect "$BAD"); RC=$?
+check "init rejects an artifact with an unknown kind" "2" "$RC"
+check "init wrote nothing on a rejected plan" "1" \
+  "$([ -f "$WORK/out/.deep-workflow/software-architect.json" ] && echo 0 || echo 1)"
+
+BAD=$(manifest_json | jq '.artifacts[0].slug = ""')
+OUT=$(wf init software-architect "$BAD"); RC=$?
+check "init rejects an artifact with no slug" "2" "$RC"
+
+BAD=$(manifest_json | jq '.artifacts[0].status = "researching"')
+OUT=$(wf init software-architect "$BAD"); RC=$?
+check "init rejects an artifact with an unknown status" "2" "$RC"
+
+# status and path each have one sensible starting value, so a caller may omit them.
+THIN=$(manifest_json | jq '.artifacts[0] |= del(.status, .path)')
+OUT=$(wf init software-architect "$THIN"); RC=$?
+check "init accepts an artifact without status or path" "0" "$RC"
+OUT=$(wf read software-architect | jq -r '.artifacts[0].status')
+check "init defaults a missing status to pending" "pending" "$OUT"
+OUT=$(wf read software-architect | jq -r '.artifacts[0] | has("path")')
+check "init fills in a missing path as null" "true" "$OUT"
+
 # --- dispatch ---------------------------------------------------------------
 
 OUT=$(wf); RC=$?
@@ -277,12 +304,59 @@ _require_object() {
   fi
 }
 
+# What an artifact is, as a jq predicate. The skill is the usual writer and
+# always sends the full shape, but a manifest is hand-editable by design —
+# `init` refuses to clobber a run in flight precisely so a human can go and
+# look — so the shape is checked rather than assumed. An artifact with no slug
+# reaches the pre-gate as `deep-artifact.sh path report null`, which asks the
+# user to research nothing.
+_ARTIFACT_PREDICATE='
+def bad_artifact:
+  ((.kind // "") != "profession" and (.kind // "") != "report")
+  or (((.subject // "") | tostring) == "")
+  or (((.slug // "") | tostring) == "")
+  or ((.status // "pending") as $s
+      | $s != "pending" and $s != "done" and $s != "skipped");
+'
+
+# Fill in the two fields with exactly one sensible starting value, so a caller
+# never has to send them.
+_ARTIFACT_DEFAULTS='.status = (.status // "pending") | .path = (.path // null)'
+
+# Validate one artifact and print it with defaults applied.
+_normalize_artifact() {
+  local json="$1"
+  _require_object "$json"
+  if printf '%s' "$json" | jq -e "$_ARTIFACT_PREDICATE bad_artifact" >/dev/null; then
+    echo "deep-workflow: invalid artifact — needs kind (profession|report), subject, slug; status must be pending, done, or skipped" >&2
+    exit 2
+  fi
+  printf '%s' "$json" | jq -c "$_ARTIFACT_DEFAULTS"
+}
+
+# Validate every artifact in a manifest and print it with defaults applied.
+_normalize_manifest() {
+  local json="$1" bad
+  bad=$(printf '%s' "$json" | jq -r "$_ARTIFACT_PREDICATE"'
+    [.artifacts[]? | select(bad_artifact) | (.id // .subject // "?")] | join(", ")')
+  if [ -n "$bad" ]; then
+    echo "deep-workflow: invalid artifact(s) in manifest: $bad — each needs kind (profession|report), subject, slug" >&2
+    exit 2
+  fi
+  printf '%s' "$json" | jq -c '.artifacts = [.artifacts[]? | '"$_ARTIFACT_DEFAULTS"']'
+}
+
 # init refuses only when a run is still in flight — that is the one case where
 # overwriting loses work. A completed predecessor is archived under its own
 # created_at so the slug stays the stable name for the current run.
 _init() {
-  local slug="$1" json="$2" file
+  local slug="$1" json="$2" file normalized
   _require_object "$json"
+  # Validate before touching disk: a rejected plan must not archive a
+  # predecessor. `|| exit 2` because _normalize_manifest's own exit fires in
+  # the command substitution's subshell — without it a rejected plan would
+  # write an empty manifest.
+  normalized=$(_normalize_manifest "$json") || exit 2
   file=$(_wf_path "$slug")
 
   if [ -f "$file" ]; then
@@ -308,7 +382,7 @@ _init() {
     mv "$file" "$archive"
   fi
 
-  _atomic_write "$file" "$(printf '%s' "$json" | jq '.')"
+  _atomic_write "$file" "$(printf '%s' "$normalized" | jq '.')"
 }
 
 _usage() {
@@ -336,7 +410,7 @@ chmod +x plugins/deep/scripts/deep-workflow.sh
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 20 passed, 0 failed`.
+Expected: `Results: 27 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck**
 
@@ -400,8 +474,28 @@ check "add bumped updated_at" "changed" \
 OUT=$(wf add software-architect '{"not":'); RC=$?
 check "add rejects invalid JSON" "2" "$RC"
 
+# A missing manifest is reported before the artifact's shape is judged.
 OUT=$(wf add missing-run '{"kind":"report"}'); RC=$?
 check "add on a missing manifest exits 1" "1" "$RC"
+
+OUT=$(wf add software-architect '{"kind":"profile","subject":"x","slug":"x"}'); RC=$?
+check "add rejects an unknown kind" "2" "$RC"
+
+OUT=$(wf add software-architect '{"kind":"report","slug":"x"}'); RC=$?
+check "add rejects an artifact with no subject" "2" "$RC"
+
+OUT=$(wf add software-architect '{"kind":"report","subject":"x"}'); RC=$?
+check "add rejects an artifact with no slug" "2" "$RC"
+
+OUT=$(wf read software-architect | jq -r '.artifacts | length')
+check "a rejected artifact was not appended" "3" "$OUT"
+
+OUT=$(wf add software-architect '{"kind":"report","subject":"thin","slug":"thin"}'); RC=$?
+check "add accepts an artifact without status or path" "a4" "$OUT"
+OUT=$(wf read software-architect | jq -r '.artifacts[3].status')
+check "add defaults a missing status to pending" "pending" "$OUT"
+OUT=$(wf read software-architect | jq -r '.artifacts[3].path')
+check "add fills in a missing path as null" "null" "$OUT"
 
 OUT=$(wf add software-architect); RC=$?
 check "add with too few arguments is a usage error" "2" "$RC"
@@ -450,7 +544,7 @@ check "mark on a missing manifest exits 1" "1" "$RC"
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: the 20 Task 1 cases still pass; the 20 new cases fail (`add` and `mark` fall through to `_usage`, so most report `2` where something else was expected).
+Expected: the 27 Task 1 cases still pass; the 27 new cases fail (`add` and `mark` fall through to `_usage`, so most report `2` where something else was expected).
 
 - [ ] **Step 3: Implement `add` and `mark`**
 
@@ -460,7 +554,7 @@ In `plugins/deep/scripts/deep-workflow.sh`, add these two functions after `_init
 # Append one artifact, assigning the next aN id. Prints the id so the caller
 # can mark it later without re-reading the manifest.
 _add() {
-  local slug="$1" json="$2" file manifest next_id updated
+  local slug="$1" json="$2" file manifest next_id updated artifact
   _require_object "$json"
   file=$(_wf_path "$slug")
   # `|| exit 1`, always: _wf_read's own `exit 1` fires inside the command
@@ -473,8 +567,12 @@ _add() {
   next_id="a$(printf '%s' "$manifest" | jq '
     [.artifacts[]?.id | ltrimstr("a") | tonumber?] | (max // 0) + 1')"
 
+  # Validate after the read, so a missing manifest is reported as a missing
+  # manifest (exit 1) rather than as a shape error.
+  artifact=$(_normalize_artifact "$json") || exit 2
+
   updated=$(printf '%s' "$manifest" | jq \
-    --argjson a "$json" \
+    --argjson a "$artifact" \
     --arg id "$next_id" \
     --arg now "$(_now)" \
     '.artifacts += [$a + {id: $id}] | .updated_at = $now')
@@ -555,7 +653,7 @@ Extend the dispatch `case`:
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 40 passed, 0 failed`.
+Expected: `Results: 54 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck**
 
@@ -738,7 +836,7 @@ check "complete rejects a fourth argument" "2" "$RC"
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: 40 pass, the 39 new cases fail.
+Expected: 54 pass, the 39 new cases fail.
 
 - [ ] **Step 3: Implement the four subcommands**
 
@@ -840,7 +938,7 @@ Extend the dispatch `case`:
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 79 passed, 0 failed`.
+Expected: `Results: 93 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck and the plugin validator**
 
@@ -2251,6 +2349,12 @@ research artifact with a status.
   `<slug>.<created_at>.json` (punctuation stripped) and `init` returns 0, so
   `<slug>.json` is always the current run and history is kept.
 - **`add`** — appends an artifact, assigns the next `aN` id, and prints it.
+  Validates the shape: `kind` must be `profession` or `report`, `subject` and
+  `slug` must be non-empty, and `status` — which defaults to `pending`, as
+  `path` defaults to `null` — must be a known one. `init` applies the same rules
+  to every entry in `artifacts[]`, before it archives anything. A manifest is
+  hand-editable, and an artifact with no slug reaches the workflow's pre-gate as
+  a request to research nothing.
 - **`mark`** — sets an artifact's status, path, and note. Exits 2 on an unknown
   id rather than silently doing nothing. Paths are normalized to repo-relative:
   both producers print absolute paths, and a manifest is a committable file.
