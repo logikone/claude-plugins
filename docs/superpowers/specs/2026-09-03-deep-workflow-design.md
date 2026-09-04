@@ -463,10 +463,28 @@ most of them.
 
 New flag `--in-workflow` on both. It changes two things and nothing else:
 
-- **Step 2 cache prompt is suppressed.** The workflow's pre-gate already asked.
-  Under `--in-workflow`, a cache hit uses the cached research artifact and
-  prints one line; `--refresh` (also new, and meaningful only with
-  `--in-workflow`) forces regeneration instead.
+- **Step 2's cache prompt is suppressed, and so is its cache short-circuit.**
+  Under `--in-workflow` the skill proceeds and generates regardless of what
+  `check` reported. The cache decision belongs to the workflow's pre-gate,
+  which already made it — and made it on more information: for a profession it
+  requires the profile to carry `persona`, `blueprint`, and `checklists`, where
+  `check` reports only that a file exists and parses.
+
+  A `check`-only short-circuit inside the sub-skill would defeat that guard
+  outright. A profile left by a standalone `deep:deep-persona` run satisfies
+  `check` while carrying one block of three. The pre-gate correctly calls that a
+  miss and invokes the sub-skill to fill it; a sub-skill that answered "using
+  cached profile" and skipped to its summary would print an `ARTIFACT:` line for
+  a gutted profile, the run would record it `done`, and Stage 8 would generate a
+  component from it — the exact failure the three-block check exists to prevent,
+  with no error anywhere.
+
+  When the workflow means "use what is on disk" it does not invoke the sub-skill
+  at all; it records the existing research artifact itself. So a cache hit
+  inside an invoked sub-skill is either irrelevant or a partial artifact that
+  must be filled. `--refresh` (also new) therefore documents intent rather than
+  changing behavior under `--in-workflow`, and still forces full regeneration on
+  the standalone path.
 - **The terminal "want to scaffold a component?" offer is suppressed.** The
   workflow owns that decision at Stage 8. Instead, print the research artifact
   path so the workflow can record it.

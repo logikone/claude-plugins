@@ -1237,15 +1237,25 @@ In `## Step 2 — Derive Slug and Check Cache`, keep the `bash` block as-is. Rep
 `check` exits 0 and prints `generated_at` on a hit, exits 1 on a miss, and
 never writes.
 
-**Under `--in-workflow`, do not prompt.** The workflow's pre-gate already asked,
-and it checked more than existence — for a profession it also requires the
-profile to carry `persona`, `blueprint`, and `checklists`. So:
+**Under `--in-workflow`, do not prompt, and do not short-circuit on the cache.**
+Proceed and generate, whether or not `check` exited 0, and whether or not
+`--refresh` was passed. `put-block` fills only what is absent, so nothing
+already on disk is lost.
 
-- `--in-workflow`, no `--refresh`, cache hit → use the cached profile, print
-  `Using cached profile for "<profession>" (generated YYYY-MM-DD).`, and skip to
-  Step 6.
-- `--in-workflow` with `--refresh` → proceed normally, regenerating every
-  section.
+The cache decision belongs entirely to the workflow, which asked before
+invoking this skill and checked more than existence: for a profession it also
+requires the profile to carry `persona`, `blueprint`, and `checklists`. A
+`check`-only short-circuit here would defeat that. `check` exits 0 on any file
+that exists and parses, so a profile left by a standalone `deep:deep-persona`
+run — persona, no blueprint, no checklists — would satisfy it. The workflow
+correctly calls that a **miss** and invokes this skill to fill the gaps; if this
+skill then answered "using cached profile" and skipped to Step 6, it would print
+an `ARTIFACT:` line for a gutted profile, the workflow would record it `done`,
+and a component would be generated from it with no error anywhere.
+
+When the workflow means "use what is on disk", it does not invoke this skill at
+all — it records the existing artifact itself. So a cache hit here is either
+irrelevant or a partial profile that must be filled.
 
 Without `--in-workflow`, show the standalone prompt on a hit:
 
@@ -1795,6 +1805,22 @@ You have research runs in progress:
 ○  Cancel
 ```
 
+**"Resume <slug>" enters the `--resume` path, in full.** Set `RUN_ID` to that
+slug, read the manifest, take `DEPTH` and `LIVE` from it, and go to Step 6 —
+exactly as if `--resume <slug>` had been passed. Step 0 resolved depth and live
+for what it assumed was a fresh run, and those values do not apply to a run that
+already recorded its own. If the user passed `--depth` or `--live` on this
+invocation, say so and drop them:
+
+```
+This run was created at <manifest depth> depth, live search <on|off>.
+Resuming keeps those; --depth / --live apply only to a new run.
+```
+
+One run has one depth. Honoring the flag here would research the remaining
+artifacts at a different depth from the ones already done, while the manifest
+recorded only one of them.
+
 If `list` printed nothing, continue to Step 2.
 
 ## Step 2 — Classify the Subject
@@ -1846,7 +1872,22 @@ Where should the component go?
 
 "Decide later" and "Not sure yet" both record `null`, and `deep-generate` asks at
 Stage 8. Everything else is recorded and passed through, so the user is not asked
-twice.
+twice — but only if it is recorded in the shape `deep-artifact.sh component-path`
+accepts. There are exactly five `kind` values, and `name` means something
+different in each:
+
+| Option shown | `kind` | `name` |
+|---|---|---|
+| Plugin | `plugin` | the plugin's directory name, e.g. `deep` |
+| This project | `project` | `null` |
+| Just me | `user` | `null` |
+| Another directory | `path` | **the directory itself**, absolute or repo-relative |
+| Display only | `none` | `null` |
+| Decide later | `null` | `null` |
+
+Record nothing else. A `kind` of `directory`, or a path stored under a key named
+`path` or `dir`, makes `component-path` exit 2 at Stage 8 — after every research
+pass has run — and the user gets asked the destination question a second time.
 
 ## Step 4 — Propose the Research Plan
 
@@ -1932,9 +1973,32 @@ Timestamps are `date -u +%Y-%m-%dT%H:%M:%SZ`. Slugs come from
 `bash "$DA" slug "<subject>"` — never hand-written. There is no `component`
 field yet; Stage 9 adds it if a component gets generated.
 
-**On exit 3**, a run is already in flight on this slug. Do not overwrite it: fall
-back to Step 1's resume prompt for that slug. On exit 2, report the message and
-stop.
+**On exit 3**, a run is already in flight on this slug. Do not overwrite it —
+and do **not** fall through to Step 1's generic prompt, whose "Start a new run"
+option would come straight back here and exit 3 again, forever. `init` archives
+only a `complete` predecessor; an `in_progress` one has no force path, by
+design. Offer the three things that actually resolve it:
+
+```
+A run is already in progress for "<subject>" (<done>/<total> artifacts).
+
+○  Resume it — pick up where it left off
+○  Discard it and start over — I'll move the manifest aside first
+○  Cancel
+```
+
+- **Resume it** — enter the `--resume` path for that slug, as Step 1 describes.
+- **Discard it and start over** — print the exact command and let the user run
+  it, then retry `init`:
+
+  ```
+  mv <manifest path> <manifest path>.abandoned
+  ```
+
+  Get `<manifest path>` from `bash "$DW" path "$RUN_ID"`. Do not move it
+  yourself: it is the only record of work the user may still want.
+
+On exit 2, report the message and stop.
 
 ## Step 6 — The Research Loop
 
@@ -1942,22 +2006,21 @@ One artifact per pass. This loop is **not** a shell loop — every pass contains
 user gates and a `Skill` invocation, neither of which can happen inside a
 subshell. Each pass is a fresh turn of the conversation.
 
-Start each pass by asking for the next artifact:
+Start each pass by asking for the next artifact — capture it once, in one
+invocation, and read the fields out of the variable:
 
 ```bash
-bash "$DW" next "$RUN_ID"
-```
-
-**Exit 1 means the plan is exhausted — go to Step 7.** Otherwise it printed one
-artifact object; take `id`, `kind`, `subject`, and `slug` from it:
-
-```bash
-ARTIFACT='<the JSON that next printed>'
+ARTIFACT=$(bash "$DW" next "$RUN_ID"); RC=$?
 ID=$(printf '%s' "$ARTIFACT" | jq -r '.id')
 KIND=$(printf '%s' "$ARTIFACT" | jq -r '.kind')
 SUBJECT=$(printf '%s' "$ARTIFACT" | jq -r '.subject')
 SLUG=$(printf '%s' "$ARTIFACT" | jq -r '.slug')
 ```
+
+**`RC` of 1 means the plan is exhausted — go to Step 7.** Do not run `next`
+twice, once to test and once to read, and do not paste its JSON back into a
+quoted assignment: a subject containing an apostrophe — "Children's Book
+Illustrator" — would break the quoting.
 
 ### 6.1 Pre-gate
 
@@ -1974,7 +2037,7 @@ with no error anywhere. So:
 ```bash
 if [ "$KIND" = "profession" ]; then
   TARGET=$(bash "$DA" path profile "$SLUG")
-  if bash "$DA" check "$TARGET" >/dev/null \
+  if GENERATED_AT=$(bash "$DA" check "$TARGET") \
      && jq -e 'has("persona") and has("blueprint") and has("checklists")' \
           "$TARGET" >/dev/null 2>&1; then
     HIT=yes
@@ -1983,12 +2046,17 @@ if [ "$KIND" = "profession" ]; then
   fi
 else
   TARGET=$(bash "$DA" path report "$SLUG")
-  if bash "$DA" check "$TARGET" >/dev/null; then HIT=yes; else HIT=no; fi
+  if GENERATED_AT=$(bash "$DA" check "$TARGET"); then HIT=yes; else HIT=no; fi
 fi
 ```
 
+Keep `check`'s output: it prints the artifact's `generated_at`, which the hit
+prompt below needs. Do not `stat` the file and never guess the date.
+
 A profile missing any of the three blocks is a miss. The sub-skill then runs and
-`put-block` fills only what is absent — nothing already on disk is lost.
+`put-block` fills only what is absent — nothing already on disk is lost. This
+holds because `deep-profession` under `--in-workflow` never short-circuits on
+its own cache check: the cache decision is made here, once.
 
 On a miss:
 
@@ -2005,7 +2073,7 @@ On a hit, replace "Research it" with two options:
 
 ```
 Next up (<n> of <total>): <subject>  —  <profession profile|research report>
-An artifact already exists (generated YYYY-MM-DD).
+An artifact already exists (generated <GENERATED_AT>).
 
 ○  Use the existing artifact
 ○  Regenerate it
@@ -2106,10 +2174,12 @@ Progress: <done>/<total> artifacts
 - **Add a follow-up topic** — ask for it, then:
 
   ```bash
-  NEW_ID=$(bash "$DW" add "$RUN_ID" "$ARTIFACT_JSON")
+  NEW_ID=$(bash "$DW" add "$RUN_ID" "$FOLLOWUP_JSON")
   ```
 
-  where `ARTIFACT_JSON` is `{"kind":"report","subject":"...","slug":"...","status":"pending","path":null,"note":"supporting"}`
+  where `FOLLOWUP_JSON` — named apart from this step's `ARTIFACT`, which holds
+  the artifact currently being worked — is
+  `{"kind":"report","subject":"...","slug":"...","status":"pending","path":null,"note":"supporting"}`
   with the slug from `bash "$DA" slug`. `add` assigns and prints the id. Then
   loop — `next` will reach it. This is the only way the plan grows after Step 4.
 - **Stop the run** — the stop path, below.
@@ -2150,6 +2220,11 @@ Research complete for "<subject>".
 
 "Add another topic" calls `add` exactly as 6.5 does and re-enters Step 6.
 
+"Stop here" takes the stop path from Step 6: the manifest stays `in_progress`
+and the exact `--resume` command gets printed. It does **not** fall through to
+Step 9 — the user declined to finish, and a run marked `complete` would drop out
+of `list`. A resumed run with nothing pending lands straight back at this gate.
+
 ## Step 8 — Offer Generation
 
 Skip this step entirely if no artifact is `done` — there is nothing to ground a
@@ -2164,13 +2239,18 @@ Ready to build the <agent|skill|reference|component> from this research?
 ○  Not now — I'll run deep:deep-generate later
 ```
 
-On "Generate it", invoke `deep:deep-generate` through the `Skill` tool:
+On "Generate it", get the manifest path from the script first — `output_dir` may
+be configured relative or absolute, so never assemble it by hand:
+
+```bash
+MANIFEST=$(bash "$DW" path "$RUN_ID")
+```
+
+Then invoke `deep:deep-generate` through the `Skill` tool:
 
 ```
-deep:deep-generate --from-manifest <output_dir>/.deep-workflow/<run_id>.json
-```
-
-Get the manifest path from `bash "$DW" path "$RUN_ID"`. `deep-generate` reads the
+deep:deep-generate --from-manifest <the path MANIFEST holds>
+``` `deep-generate` reads the
 run's `goal.type` and `goal.destination` and skips the questions Step 3 already
 answered — but its own show-and-confirm gate still runs. This skill does not
 bypass it.
