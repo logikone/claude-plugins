@@ -75,6 +75,13 @@ so this mapping is a correctness step, not a nicety.
 - `--type X` was given but X is not in the list → say so, show the list, and
   ask. Never silently substitute a different type for one the user named.
 
+**If the type list cannot be fetched** — no Atlassian connection, a
+permissions error, or an empty response — do not stall, and do not quietly
+assume the four common names are present. Fall back to the inferred name, say
+in the draft that the project's type set could not be verified, and let the
+user correct it at the Step 4 confirmation. A create Jira rejects is a
+recoverable error; a create silently filed under the wrong type is not.
+
 ### Step 2 — Gather Context
 
 Collect context to pre-fill the template:

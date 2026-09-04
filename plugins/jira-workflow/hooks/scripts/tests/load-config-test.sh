@@ -97,13 +97,20 @@ assert_eq "origin/main" "$out" "jw_default_branch prefers origin/main over origi
 out=$(run_default_branch 'true')
 assert_eq "HEAD" "$out" "jw_default_branch returns HEAD when the repo has no remote refs at all"
 
-# A symref pointing at a branch that no longer exists is stale, but it is
-# still what the remote reports; resolving it is the caller's problem, not
-# this function's. Documented so the behavior is deliberate.
+# A symref pointing at a branch that no longer exists is the master->main
+# rename case: origin/HEAD goes stale until `git remote set-head origin -a`
+# runs. Returning it unverified would reproduce the silent empty result this
+# helper exists to prevent, so it falls through to the ref chain instead.
+out=$(run_default_branch '
+  git update-ref refs/remotes/origin/main HEAD
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/gone
+')
+assert_eq "origin/main" "$out" "jw_default_branch skips a stale origin/HEAD symref and falls through to the ref chain"
+
 out=$(run_default_branch '
   git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/gone
 ')
-assert_eq "origin/gone" "$out" "jw_default_branch reports a stale origin/HEAD symref rather than second-guessing it"
+assert_eq "HEAD" "$out" "a stale symref with no usable ref behind it lands on the empty HEAD range, not a broken ref"
 
 echo
 echo "Results: $PASS passed, $FAIL failed"

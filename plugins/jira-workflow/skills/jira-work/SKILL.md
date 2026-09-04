@@ -269,7 +269,8 @@ git branch --show-current
 # The base branch is derived, never assumed. A repo whose default branch is
 # master, develop, or trunk makes an origin/main comparison fail into an empty
 # result, so the trailer search would silently find nothing.
-base=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
+base=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
+git rev-parse --verify --quiet "$base" >/dev/null 2>&1 || base=origin/main
 git log "$base..HEAD" --format="%B" | grep -oE "Jira-Issue:[[:space:]]*[A-Z][A-Z0-9]+-[0-9]+"
 ```
 

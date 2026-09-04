@@ -80,10 +80,18 @@ _jw_load() {
 # existing origin/main or origin/master, then HEAD. The HEAD fallback covers
 # a repo with no remote at all — `HEAD..HEAD` is empty, which is the honest
 # answer when there is nothing to compare against.
+#
+# The symref is verified before it is returned. A stale origin/HEAD is the
+# common case for exactly the repos this helper exists for: after a remote
+# renames master to main (or back), refs/remotes/origin/HEAD keeps pointing
+# at the old name until someone runs `git remote set-head origin -a`. An
+# unverified stale symref would reproduce the same silent-empty-result bug
+# one level down.
 jw_default_branch() {
   local ref
   if ref=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) \
-    && [ -n "$ref" ]; then
+    && [ -n "$ref" ] \
+    && git rev-parse --verify --quiet "$ref" >/dev/null 2>&1; then
     printf '%s' "$ref"
     return 0
   fi
