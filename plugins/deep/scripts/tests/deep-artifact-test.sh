@@ -146,7 +146,7 @@ OUT=$(art put-task "$PROFILE" "bad" '{"not":"an array"}'); RC=$?
 check "put-task rejects a non-array value" "2" "$RC"
 
 # `--task` on a brand-new profile: daily_excellence must exist as an empty
-# array, because the companion writer and deep:generate both read that key.
+# array, because the companion writer and deep:deep-generate both read that key.
 FRESH="$WORK/out/fresh-task.json"
 art init "$FRESH" "Fresh" fresh-task >/dev/null
 art put-task "$FRESH" "pre-shift briefing" '["check the board"]' >/dev/null
