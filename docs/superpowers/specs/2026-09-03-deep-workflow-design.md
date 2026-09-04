@@ -58,7 +58,8 @@ Three costs follow:
 
 ## Decisions
 
-Four forks were settled before design, and each is load-bearing:
+Five forks are load-bearing. Four were settled before design; the fifth came
+out of reviewing the spec:
 
 1. **Sub-skills are invoked, not inlined.** `deep-workflow` calls
    `deep-profession`, `deep-research`, and `deep-generate` through the `Skill`
@@ -95,6 +96,10 @@ Four forks were settled before design, and each is load-bearing:
    returns no value and consumes a lot of attention, re-reading the manifest is
    how the workflow recovers its own plan after each research artifact (see the
    research loop's re-anchor step).
+5. **A component has a destination, not a target plugin** — and
+   `deep-artifact.sh` derives its path. Settled during review of this spec, not
+   before it: asking "which plugin?" only makes sense in a marketplace repo,
+   and `deep` installs anywhere. See Component destinations.
 
 ## Architecture
 
@@ -121,6 +126,11 @@ skill reports the conflict and stops without writing.
 | 7a | `add more` calls `deep-workflow.sh add` and re-enters Stage 6 | — |
 | 8 | Offer `deep-generate --from-manifest` | generate / skip |
 | 9 | `deep-workflow.sh complete`, terminal summary | — |
+
+Stage 9 runs `complete` only when the run produced at least one `done` research
+artifact. A run that reached the end with nothing researched stays
+`in_progress`, so `list` still offers it and `--resume` still works — there is
+nothing to audit yet, and marking it complete would bury it.
 
 ### The research loop (Stage 6)
 
@@ -183,6 +193,25 @@ For each research artifact `deep-workflow.sh next` returns:
 
 The loop ends when `next` exits 1 (no pending research artifacts).
 
+### The research plan (Stage 4)
+
+The primary research artifact follows from Stage 2's classification: a
+profession gets a profile, a topic gets a report. Supporting reports are the
+model's proposal, derived from the subject *and* `goal.type` — an agent needs
+different supporting depth than a reference doc.
+
+**Propose at most three.** The proposal is where the skill earns its keep; a
+user who already knew the right five supporting topics would not need an
+orchestrator. But three is a proposal ceiling, not a limit: at the plan gate
+the user can delete, rewrite, or add beyond it, and nothing enforces a cap. A
+hard cap would only punish the legitimately long run, and the review gate's
+`Add a follow-up topic` already makes incremental growth the low-friction path
+— so the typical run stays small without being told to.
+
+Every supporting report costs a full research pass and two gates, and the
+manifest makes that durable, so Stage 4 is the expensive gate. Say the count
+out loud when proposing.
+
 ### Manifest
 
 Written to `<output_dir>/.deep-workflow/<run_id>.json`. `<output_dir>` comes
@@ -244,8 +273,19 @@ Field semantics:
   appear in `list`.
 - `artifacts[].kind` — `profession` or `report`. Selects which sub-skill runs.
 - `artifacts[].status` — `pending`, `done`, or `skipped`.
-- `artifacts[].path` — repo-relative path to the research artifact JSON, `null`
-  until `done`.
+- `artifacts[].path` — repo-relative path to the research artifact JSON,
+  `null` until `done`. `mark` normalizes whatever it is given to repo-relative
+  before writing, because the producers disagree: `deep-config.sh output-dir`
+  prints an absolute path while `deep-artifact.sh path` prints a relative one,
+  so what a sub-skill echoes under `--in-workflow` depends on how it built the
+  string. Normalizing in one place keeps `paths` output and `--from-manifest`
+  resolution identical for every caller.
+- `artifacts[].note` — free text, and it carries two jobs. Exactly one
+  artifact is noted `primary` (the one Stage 4 derived from the
+  classification); the rest are `supporting`. `deep-generate --from-manifest`
+  reads it to pick the primary source. `mark` may overwrite it with a reason
+  when an artifact is `skipped`, which is why a `skipped` artifact never
+  competes to be the primary source — only `done` artifacts are considered.
 
 Manifests are not deleted on completion; they are the run's audit record.
 `<output_dir>/.deep-workflow/<slug>.json` is always the *current* run for that
@@ -305,20 +345,34 @@ question is a **destination**, not a target plugin.
 | `project` | always | `.claude/agents/<slug>.md` | `.claude/skills/<slug>/SKILL.md` | `.claude/references/<slug>.md` |
 | `user` | always | `~/.claude/agents/<slug>.md` | `~/.claude/skills/<slug>/SKILL.md` | `~/.claude/references/<slug>.md` |
 | `path` | always, free text | `<name>/<slug>.md` | `<name>/<slug>/SKILL.md` | `<name>/<slug>.md` |
+| `none` | always — display only, write nothing | — | — | — |
+
+`kind: none` preserves `deep-generate` Step 3's existing "Display only — don't
+write to a plugin" option: the content is shown and the skill stops without
+writing. `component-path` exits 2 on `none` — there is no path to derive, so
+the caller must not ask. In a workflow run, `kind: none` means Stage 9's
+summary reports a component was generated but never written to disk.
 
 Three consequences worth stating outright:
 
 - **`deep-artifact.sh` owns the derivation.** A new subcommand `component-path
-  <kind> <type> <slug> [name]` prints the path for one row of that table,
-  exiting 2 on an unknown kind or type and on a missing `name` where the kind
-  requires one. It goes there rather than into `deep-workflow.sh` because
+  <kind> <type> <slug> [name]` prints the path for one row of that table. The
+  `<slug>` is the **primary source's** slug — the same slug its research
+  artifact was written under, which in a workflow run is `run_id`. That is what
+  `deep-generate`'s templates already assume: they name the component
+  `<slug>-expert`, `<slug>-analyst`, `<slug>-advisor`, or `<slug>-research`
+  while writing the file as `<slug>.md`. Step 5's existing "Write to a
+  different path" stays the override. `component-path` exits 2 on an unknown
+  kind or type and on a missing `name` where the kind requires one. It goes
+  there rather than into `deep-workflow.sh` because
   `deep-generate` needs it whether or not a workflow ran, and
   `deep-artifact.sh` is already the repo's only slug-to-path authority. Two
   prose copies of this table would drift; one script cannot.
 - **`.claude/references/` is not an auto-loaded path.** Agents and skills are
   picked up from those directories; a reference document is not — it is inert
   until a skill or agent points at it by path. Used anyway, so the rule is one
-  rule for all four kinds, and documented as inert so nobody expects otherwise.
+  rule for every writing kind, and documented as inert so nobody expects
+  otherwise.
 - **`user` and some `path` destinations write outside the repo.** Generate's
   Step 5 confirmation prints the **absolute** path whenever the resolved
   destination is not inside the repo, so a "yes" is never given to a relative
@@ -426,6 +480,8 @@ Coverage:
 - `read` round-trips what `init` wrote; `read` on a missing slug exits 1.
 - `add` assigns sequential ids (`a3` after `a2`), appends rather than replaces,
   and bumps `updated_at`.
+- `mark` normalizes an absolute path to repo-relative and leaves an
+  already-relative path unchanged.
 - `mark` sets status and path, exits 2 on an unknown id, and overwrites the
   path of an already-`done` research artifact (the regenerate path).
 - `next` returns research artifacts in array order, skips `done` and `skipped`,
@@ -437,7 +493,8 @@ Coverage:
 
 `scripts/tests/deep-artifact-test.sh` additions, for `component-path`:
 
-- one case per cell of the destination table (four kinds x three types).
+- one case per cell of the destination table (four writing kinds x three
+  types), plus exit 2 on `kind: none` for every type.
 - `user` resolves `~` to an absolute path.
 - exit 2 on an unknown kind, an unknown type, and a missing `name` for
   `kind: plugin` and `kind: path`.

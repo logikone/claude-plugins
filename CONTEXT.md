@@ -132,7 +132,7 @@ _Avoid_: secondary artifact, extra research
 - A **research artifact** outlives the **run** that produced it, and can be used
   by a later run or by a directly invoked skill.
 - A **run** records one **destination**, and a **destination** plus a component
-  type resolves to exactly one path — derived by script, never hand-written.
+  type resolves to exactly one path.
 
 ## Example dialogue
 
