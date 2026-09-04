@@ -200,6 +200,12 @@ BAD=$(manifest_json | jq '.artifacts[0].status = "researching"')
 OUT=$(wf init software-architect "$BAD"); RC=$?
 check "init rejects an artifact with an unknown status" "2" "$RC"
 
+# No id and an empty subject: the entry that a message built with `//` would
+# label as "" and let through.
+BAD=$(manifest_json | jq '.artifacts[0] |= (del(.id) | .subject = "")')
+OUT=$(wf init software-architect "$BAD"); RC=$?
+check "init rejects an unnameable artifact" "2" "$RC"
+
 # status and path each have one sensible starting value, so a caller may omit them.
 THIN=$(manifest_json | jq '.artifacts[0] |= del(.status, .path)')
 OUT=$(wf init software-architect "$THIN"); RC=$?
@@ -336,11 +342,19 @@ _normalize_artifact() {
 
 # Validate every artifact in a manifest and print it with defaults applied.
 _normalize_manifest() {
-  local json="$1" bad
-  bad=$(printf '%s' "$json" | jq -r "$_ARTIFACT_PREDICATE"'
-    [.artifacts[]? | select(bad_artifact) | (.id // .subject // "?")] | join(", ")')
-  if [ -n "$bad" ]; then
-    echo "deep-workflow: invalid artifact(s) in manifest: $bad — each needs kind (profession|report), subject, slug" >&2
+  local json="$1" count bad
+  # Count first, then name. An artifact with no `id` and an empty `subject`
+  # labels as "" — jq's `//` passes an empty string through — so a check on the
+  # joined string would let exactly the worst entry go by.
+  count=$(printf '%s' "$json" | jq "$_ARTIFACT_PREDICATE"'
+    [.artifacts[]? | select(bad_artifact)] | length')
+  if [ "$count" -gt 0 ]; then
+    bad=$(printf '%s' "$json" | jq -r "$_ARTIFACT_PREDICATE"'
+      [.artifacts[]? | select(bad_artifact)
+       | if ((.id // "") | tostring) != "" then .id
+         elif ((.subject // "") | tostring) != "" then .subject
+         else "(unnamed)" end] | join(", ")')
+    echo "deep-workflow: $count invalid artifact(s) in manifest: $bad — each needs kind (profession|report), subject, slug" >&2
     exit 2
   fi
   printf '%s' "$json" | jq -c '.artifacts = [.artifacts[]? | '"$_ARTIFACT_DEFAULTS"']'
@@ -410,7 +424,7 @@ chmod +x plugins/deep/scripts/deep-workflow.sh
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 27 passed, 0 failed`.
+Expected: `Results: 28 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck**
 
@@ -544,7 +558,7 @@ check "mark on a missing manifest exits 1" "1" "$RC"
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: the 27 Task 1 cases still pass; the 27 new cases fail (`add` and `mark` fall through to `_usage`, so most report `2` where something else was expected).
+Expected: the 28 Task 1 cases still pass; the 27 new cases fail (`add` and `mark` fall through to `_usage`, so most report `2` where something else was expected).
 
 - [ ] **Step 3: Implement `add` and `mark`**
 
@@ -653,7 +667,7 @@ Extend the dispatch `case`:
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 54 passed, 0 failed`.
+Expected: `Results: 55 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck**
 
@@ -836,7 +850,7 @@ check "complete rejects a fourth argument" "2" "$RC"
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: 54 pass, the 39 new cases fail.
+Expected: 55 pass, the 39 new cases fail.
 
 - [ ] **Step 3: Implement the four subcommands**
 
@@ -868,9 +882,14 @@ _done() {
                  end) ]'
 }
 
-# Derived from `done`, so the two can never disagree about a path.
+# Derived from `done`, so the two can never disagree about a path. Substitution
+# plus `|| exit 1` rather than a pipe: `_done`'s exit fires in a subshell either
+# way, and on the left of a pipe the status would depend on `pipefail` staying
+# set. Same rule as `_add`.
 _paths() {
-  _done "$1" | jq -r '.[].path // empty'
+  local artifacts
+  artifacts=$(_done "$1") || exit 1
+  printf '%s' "$artifacts" | jq -r '.[].path // empty'
 }
 
 # The optional component path is what deep-generate's COMPONENT: line reported.
@@ -938,7 +957,7 @@ Extend the dispatch `case`:
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 93 passed, 0 failed`.
+Expected: `Results: 94 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck and the plugin validator**
 
@@ -1620,7 +1639,7 @@ most of them, so this changes standalone --from behavior too."
 - Create: `plugins/deep/skills/deep-workflow/SKILL.md`
 
 **Interfaces:**
-- Consumes: `deep-config.sh` (`output-dir`, `resolve-depth`, `resolve-live`); every `deep-workflow.sh` subcommand from Tasks 1–3 (`path`, `init`, `read`, `add`, `mark`, `next`, `done`, `paths`, `complete`, `list`); `deep-artifact.sh slug`, `path`, and `check` from Task 4's file; the `--in-workflow`/`--refresh` flags and `ARTIFACT:` line from Task 5; `--from-manifest` from Task 6.
+- Consumes: `deep-config.sh` (`output-dir`, `resolve-depth`, `resolve-live`); `deep-workflow.sh` `path`, `init`, `read`, `list`, `add`, `mark`, `next`, `paths`, and `complete` from Tasks 1–3 — but **not** `done`, which only `deep-generate` calls; `deep-artifact.sh slug`, `path`, and `check` from Task 4's file; the `--in-workflow`/`--refresh` flags and `ARTIFACT:` line from Task 5; `--from-manifest` from Task 6.
 - Produces: the `/deep:deep-workflow` entry point. Nothing consumes it.
 
 This is the only file in the plugin that invokes other skills, so it is the only one carrying `Skill` in `allowed-tools`. See `docs/adr/0003-deep-workflow-invokes-sub-skills.md`.
@@ -2222,7 +2241,7 @@ Every script path, subcommand, and flag the skill names must exist:
 
 ```bash
 f=plugins/deep/skills/deep-workflow/SKILL.md
-for sub in path init read list add mark next done paths complete; do
+for sub in path init read list add mark next paths complete; do
   grep -q "\"\$DW\" $sub" "$f" || echo "MISSING in skill: $sub"
 done
 grep -q 'component-path' plugins/deep/scripts/deep-artifact.sh || echo "MISSING: component-path"
