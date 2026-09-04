@@ -57,15 +57,25 @@ bash "$DA" check "$PROFILE"
 `check` exits 0 and prints `generated_at` on a hit, exits 1 on a miss, and
 never writes.
 
-**Under `--in-workflow`, do not prompt.** The workflow's pre-gate already asked,
-and it checked more than existence — for a profession it also requires the
-profile to carry `persona`, `blueprint`, and `checklists`. So:
+**Under `--in-workflow`, do not prompt, and do not short-circuit on the cache.**
+Proceed and generate, whether or not `check` exited 0, and whether or not
+`--refresh` was passed. `put-block` fills only what is absent, so nothing
+already on disk is lost.
 
-- `--in-workflow`, no `--refresh`, cache hit → use the cached profile, print
-  `Using cached profile for "<profession>" (generated YYYY-MM-DD).`, and skip to
-  Step 6.
-- `--in-workflow` with `--refresh` → proceed normally, regenerating every
-  section.
+The cache decision belongs entirely to the workflow, which asked before
+invoking this skill and checked more than existence: for a profession it also
+requires the profile to carry `persona`, `blueprint`, and `checklists`. A
+`check`-only short-circuit here would defeat that. `check` exits 0 on any file
+that exists and parses, so a profile left by a standalone `deep:deep-persona`
+run — persona, no blueprint, no checklists — would satisfy it. The workflow
+correctly calls that a **miss** and invokes this skill to fill the gaps; if this
+skill then answered "using cached profile" and skipped to Step 6, it would print
+an `ARTIFACT:` line for a gutted profile, the workflow would record it `done`,
+and a component would be generated from it with no error anywhere.
+
+When the workflow means "use what is on disk", it does not invoke this skill at
+all — it records the existing artifact itself. So a cache hit here is either
+irrelevant or a partial profile that must be filled.
 
 Without `--in-workflow`, show the standalone prompt on a hit:
 
