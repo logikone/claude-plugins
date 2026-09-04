@@ -123,7 +123,7 @@ both off the manifest.
 | 0 | `deep-config.sh` resolves `output_dir`, depth, live | — |
 | 1 | Resume check: `deep-workflow.sh list` surfaces `in_progress` runs; resuming enters Stage 6 directly | resume / start fresh |
 | 2 | Classify subject profession vs topic (inferred, shown) | confirm classification |
-| 3 | Ask end goal: agent / skill / reference / undecided, and the destination | answer |
+| 3 | Ask end goal: agent / skill / reference / not sure yet (`null`), and the destination | answer |
 | 4 | Propose the research plan — 1 primary + 0-N supporting topic reports | approve / edit plan |
 | 5 | `deep-workflow.sh init` writes the manifest | — |
 | 6 | Research loop, per pending research artifact | 2 gates per research artifact (below) |
@@ -273,8 +273,11 @@ Field semantics:
   Also the manifest filename.
 - `kind` (run-level) — `profession` or `topic`. The classification from Stage
   2.
-- `goal.type` — `agent`, `skill`, `reference`, or `undecided`. `undecided`
-  means Stage 8 asks; anything else is passed through to `deep-generate`.
+- `goal.type` — `agent`, `skill`, or `reference`, or `null` when Stage 3's
+  answer was "not sure yet". `null` means `deep-generate` asks at Stage 8;
+  anything else is passed through. It is `null` and not an `"undecided"`
+  sentinel, so it matches `goal.destination.kind`, which uses `null` for the
+  same thing — one absence marker in the schema, not two.
 - `goal.destination.kind` — `plugin`, `project`, `user`, `path`, or `null`.
   `null` means Stage 3 did not settle it and `deep-generate` asks.
 - `goal.destination.name` — the plugin name for `kind: plugin`, the literal
