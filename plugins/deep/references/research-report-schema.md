@@ -1,6 +1,6 @@
 # Research Report Schema
 
-The research report is produced by `deep:research` for general (non-profession) topics. It is written to `<output_dir>/research/<slug>.json`.
+`deep:research` produces the research report for general, non-profession topics, and writes it to `<output_dir>/research/<slug>.json`.
 
 ## Full Schema
 
