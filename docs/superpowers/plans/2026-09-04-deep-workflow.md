@@ -1289,10 +1289,7 @@ and sometimes not, and the reader cannot tell which it got.
 The workflow reads that line to record the artifact, and `mark` relativizes it.
 Invoking a skill returns no value, so the path travels through the conversation.
 
-Without `--in-workflow`, offer the scaffold — and **fix the skill name while you
-are in here.** The existing text says `deep:generate`, which resolves to nothing:
-the skill directory is `deep-generate`, so the name is `deep:deep-generate`. A
-user who accepts this offer today gets a dead invocation.
+Without `--in-workflow`, offer the scaffold:
 
 ```
 Want to scaffold a plugin component from this profile?
@@ -1304,6 +1301,12 @@ If the user selects the first option, invoke `deep:deep-generate` with
 `--from <path>`, where `<path>` is what `bash "$DA" path profile "$SLUG"`
 printed.
 ````
+
+**Note for whoever applies this edit — do not paste this paragraph into the
+file.** The skill's current text says `deep:generate`, which resolves to
+nothing: the directory is `deep-generate`, so the name is
+`deep:deep-generate`. That is why the replacement above changes the name. The
+same correction applies to the sentence below the fence in the existing file.
 
 - [ ] **Step 4: Apply the same three edits to `deep-research`**
 
