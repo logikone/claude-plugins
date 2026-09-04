@@ -131,11 +131,17 @@ One manifest per run, at `<output_dir>/.deep-workflow/<slug>.json`. It records
 the run's subject, classification, goal, resolved settings, and every planned
 research artifact with a status.
 
+- **`path`** — prints the manifest path for a slug. It does not read or
+  create the file, so it has no failure mode; call it rather than assembling
+  the path.
 - **`init`** — writes a new run. Exits **3** when that slug's run is still
   `in_progress`; that is the one case where overwriting loses work, and it is
   what makes resume explicit. A `complete` predecessor is archived to
   `<slug>.<created_at>.json` (punctuation stripped) and `init` returns 0, so
   `<slug>.json` is always the current run and history is kept.
+- **`read`** — prints the manifest as JSON. Exits **1** when no run exists
+  for that slug. Its `exit 1` is swallowed by command substitution, so every
+  caller writes `manifest=$(... read ...) || exit 1`.
 - **`add`** — appends an artifact, assigns the next `aN` id, and prints it.
   Validates the shape: `kind` must be `profession` or `report`, `subject` and
   `slug` must be non-empty, and `status` — which defaults to `pending`, as
