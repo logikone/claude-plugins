@@ -11,7 +11,7 @@ allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 
 # deep:checklist
 
-Generates excellence checklists for a profession — daily habits and common task checklists. Writes to the profession profile JSON and a companion markdown file.
+Generate excellence checklists for a profession — daily habits and common task checklists. Write them to the profession profile JSON and a companion markdown file.
 
 ## Invocation
 
