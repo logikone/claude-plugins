@@ -50,14 +50,14 @@ Copy `deep.example.json` to `deep.json` in your project root:
 
 | Field | Default | Description |
 |---|---|---|
-| `output_dir` | `research` | Directory where all artifacts are written |
+| `output_dir` | `research` | Directory where all research artifacts are written |
 | `default_depth` | `standard` | `standard` (fast) or `comprehensive` (detailed) |
 | `live_search_default` | `false` | Enable live web search by default |
 
-Per-developer overrides go in `deep.local.json` (gitignored). It is merged over
-`deep.json` key by key, so it only needs the keys you want to change. Both
-files are read from the project root, so skills behave the same whether you
-invoke them from the root or a subdirectory.
+Per-developer overrides go in `deep.local.json` (gitignored), merged over
+`deep.json` key by key — it only needs the keys you want to change. Both files
+resolve from the project root, so a skill behaves the same invoked from the
+root or a subdirectory.
 
 ## Helper Scripts
 
@@ -73,8 +73,9 @@ Skills never read `deep.json` or hand-edit a profile JSON. Three scripts under
   clobber a blueprint written by `deep:blueprint`. `component-path` resolves
   where a generated component lands instead.
 - **`deep-workflow.sh`** — owns run state for `deep:deep-workflow`: one manifest
-  per run recording the plan, the goal, and each artifact's status. `init` exits
-  3 rather than overwrite a run in progress, and archives a completed one.
+  per run recording the plan, the goal, and each research artifact's status.
+  `init` exits 3 rather than overwrite a run in progress, and archives a
+  completed one.
   Manifest paths are stored repo-relative and handed back absolute by `done`
   and `paths`, so the file stays committable and its consumers stay portable.
 
@@ -97,9 +98,9 @@ research/
     distributed-systems-consensus.md
 ```
 
-`.deep-workflow/` holds run state, not research. It is a reasonable
-`.gitignore` entry if you would rather not commit it; the research artifacts
-themselves are unaffected either way.
+`.deep-workflow/` holds run state, not research. Add it to `.gitignore` if
+you'd rather not commit it — the research artifacts are unaffected either
+way.
 
 ## Using Outputs to Build Plugin Components
 
