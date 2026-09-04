@@ -275,11 +275,12 @@ Field semantics:
 - `artifacts[].status` — `pending`, `done`, or `skipped`.
 - `artifacts[].path` — repo-relative path to the research artifact JSON,
   `null` until `done`. `mark` normalizes whatever it is given to repo-relative
-  before writing, because the producers disagree: `deep-config.sh output-dir`
-  prints an absolute path while `deep-artifact.sh path` prints a relative one,
-  so what a sub-skill echoes under `--in-workflow` depends on how it built the
-  string. Normalizing in one place keeps `paths` output and `--from-manifest`
-  resolution identical for every caller.
+  before writing. Both producers print **absolute** paths — `deep_output_dir`
+  resolves `output_dir` against the project root, and `deep-artifact.sh path`
+  builds on it — so an unnormalized manifest would hard-code one machine's
+  home directory into a file the shared config invites you to commit.
+  Normalizing on the way in also keeps `paths` output and `--from-manifest`
+  resolution identical no matter how a sub-skill built the string it echoed.
 - `artifacts[].note` — free text, and it carries two jobs. Exactly one
   artifact is noted `primary` (the one Stage 4 derived from the
   classification); the rest are `supporting`. `deep-generate --from-manifest`
@@ -338,6 +339,10 @@ any project, and the common homes for an agent or a skill are the marketplace
 plugin, the repo's own `.claude/` (committed, so the team gets it), the user's
 `~/.claude/` (personal, every project), or a directory the user names. So the
 question is a **destination**, not a target plugin.
+
+Paths below are shown repo-relative for readability. `component-path` prints
+**absolute** paths, matching `deep-artifact.sh path`, which resolves through
+`deep_output_dir` and is therefore already absolute.
 
 | Kind | Offered when | agent | skill | reference |
 |---|---|---|---|---|
