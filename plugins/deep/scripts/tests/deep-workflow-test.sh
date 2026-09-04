@@ -239,6 +239,142 @@ check "mark rejects an unknown status" "2" "$RC"
 OUT=$(wf mark missing-run a1 done); RC=$?
 check "mark on a missing manifest exits 1" "1" "$RC"
 
+# --- next -------------------------------------------------------------------
+
+new_root
+wf init software-architect "$(manifest_json)" >/dev/null
+wf add software-architect \
+  '{"kind":"report","subject":"event-driven architecture tradeoffs","slug":"event-driven-architecture-tradeoffs","status":"pending","path":null,"note":"supporting"}' >/dev/null
+wf add software-architect \
+  '{"kind":"report","subject":"platform team topologies","slug":"platform-team-topologies","status":"pending","path":null,"note":"supporting"}' >/dev/null
+
+OUT=$(wf next software-architect | jq -r '.id'); RC=$?
+check "next returns the first pending artifact" "a1" "$OUT"
+
+wf mark software-architect a1 done "out/software-architect.json"
+OUT=$(wf next software-architect | jq -r '.id'); RC=$?
+check "next skips a done artifact" "a2" "$OUT"
+
+wf mark software-architect a2 skipped "" "not needed"
+OUT=$(wf next software-architect | jq -r '.id'); RC=$?
+check "next skips a skipped artifact" "a3" "$OUT"
+
+OUT=$(wf next software-architect | jq -r '.subject'); RC=$?
+check "next returns the whole artifact object" "platform team topologies" "$OUT"
+
+wf mark software-architect a3 done "out/research/platform-team-topologies.json"
+OUT=$(wf next software-architect); RC=$?
+check "next exits 1 when nothing is pending" "1" "$RC"
+check "next prints nothing when nothing is pending" "" "$OUT"
+
+OUT=$(wf next missing-run); RC=$?
+check "next on a missing manifest exits 1" "1" "$RC"
+
+# --- done and paths ---------------------------------------------------------
+
+OUT=$(wf paths software-architect | tr '\n' ' '); RC=$?
+check "paths lists only done artifacts, in order, absolutized" \
+  "$WORK/out/software-architect.json $WORK/out/research/platform-team-topologies.json " "$OUT"
+
+OUT=$(wf paths missing-run); RC=$?
+check "paths on a missing manifest exits 1" "1" "$RC"
+
+OUT=$(wf done software-architect | jq -r 'length')
+check "done returns only the done artifacts" "2" "$OUT"
+
+OUT=$(wf done software-architect | jq -r '.[0].path')
+check "done absolutizes a repo-relative path" \
+  "$WORK/out/software-architect.json" "$OUT"
+
+OUT=$(wf done software-architect | jq -r '.[0].note')
+check "done carries the whole artifact, not just the path" "primary" "$OUT"
+
+OUT=$(wf done software-architect | jq -r '[.[].status] | unique | .[0]')
+check "done never includes a skipped artifact" "done" "$OUT"
+
+# An artifact marked done with no path must not become the bare project root.
+wf add software-architect \
+  '{"kind":"report","subject":"pathless","slug":"pathless","status":"pending","path":null,"note":"supporting"}' >/dev/null
+wf mark software-architect a4 done
+OUT=$(wf done software-architect | jq -r '.[2].path')
+check "done leaves a null path null" "null" "$OUT"
+OUT=$(wf paths software-architect | wc -l | tr -d ' ')
+check "paths omits an artifact with no path" "2" "$OUT"
+wf mark software-architect a4 skipped "" "test fixture"
+
+OUT=$(wf done missing-run); RC=$?
+check "done on a missing manifest exits 1" "1" "$RC"
+
+# --- list -------------------------------------------------------------------
+
+OUT=$(wf list | wc -l | tr -d ' '); RC=$?
+check "list shows the one in_progress run" "1" "$OUT"
+
+OUT=$(wf list | cut -f3); RC=$?
+check "list counts done over total" "2/4" "$OUT"
+
+OUT=$(wf list | cut -f2); RC=$?
+check "list carries the subject" "Software Architect" "$OUT"
+
+# --- complete ---------------------------------------------------------------
+
+OUT=$(wf complete software-architect); RC=$?
+check "complete succeeds" "0" "$RC"
+
+OUT=$(wf read software-architect | jq -r '.status')
+check "complete set the run status" "complete" "$OUT"
+
+OUT=$(wf read software-architect | jq -r '.component // "absent"')
+check "complete without a component leaves the field unset" "absent" "$OUT"
+
+OUT=$(wf list | wc -l | tr -d ' '); RC=$?
+check "a complete run drops out of list" "0" "$OUT"
+
+OUT=$(wf complete missing-run); RC=$?
+check "complete on a missing manifest exits 1" "1" "$RC"
+
+# An archived predecessor must never appear in list.
+wf init software-architect "$(manifest_json)" >/dev/null
+OUT=$(wf list | wc -l | tr -d ' '); RC=$?
+check "list ignores archive files" "1" "$OUT"
+
+# The generated component is part of the run's record, and it arrives as an
+# absolute path from deep-generate's COMPONENT: line.
+OUT=$(wf complete software-architect \
+  "$WORK/out/.claude/agents/software-architect.md"); RC=$?
+check "complete accepts a component path" "0" "$RC"
+OUT=$(wf read software-architect | jq -r '.component')
+check "complete records the component, relativized" \
+  "out/.claude/agents/software-architect.md" "$OUT"
+OUT=$(wf read software-architect | jq -r '.status')
+check "complete with a component still completes the run" "complete" "$OUT"
+
+# --- argument guards --------------------------------------------------------
+
+# Every subcommand rejects a wrong argument count rather than guessing.
+OUT=$(wf path a b); RC=$?
+check "path rejects an extra argument" "2" "$RC"
+OUT=$(wf init software-architect); RC=$?
+check "init rejects a missing manifest argument" "2" "$RC"
+OUT=$(wf read); RC=$?
+check "read rejects a missing slug" "2" "$RC"
+OUT=$(wf list extra); RC=$?
+check "list rejects any argument" "2" "$RC"
+OUT=$(wf add software-architect '{}' extra); RC=$?
+check "add rejects an extra argument" "2" "$RC"
+OUT=$(wf mark software-architect a1 done p n extra); RC=$?
+check "mark rejects a seventh argument" "2" "$RC"
+OUT=$(wf next); RC=$?
+check "next rejects a missing slug" "2" "$RC"
+OUT=$(wf paths software-architect extra); RC=$?
+check "paths rejects an extra argument" "2" "$RC"
+OUT=$(wf complete); RC=$?
+check "complete rejects a missing slug" "2" "$RC"
+OUT=$(wf done software-architect extra); RC=$?
+check "done rejects an extra argument" "2" "$RC"
+OUT=$(wf complete software-architect a b); RC=$?
+check "complete rejects a fourth argument" "2" "$RC"
+
 # --- dispatch ---------------------------------------------------------------
 
 OUT=$(wf); RC=$?

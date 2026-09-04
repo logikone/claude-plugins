@@ -225,6 +225,78 @@ _mark() {
   _atomic_write "$file" "$updated"
 }
 
+# The research loop's iterator: first artifact still pending, or exit 1.
+_next() {
+  local manifest artifact
+  manifest=$(_wf_read "$1") || exit 1
+  artifact=$(printf '%s' "$manifest" | jq -c '
+    [.artifacts[]? | select(.status == "pending")] | .[0] // empty')
+  [ -n "$artifact" ] || exit 1
+  printf '%s\n' "$artifact"
+}
+
+# Every done artifact, whole, with `path` absolutized against DEEP_ROOT. The
+# manifest stores repo-relative paths so it stays committable; a consumer needs
+# a path it can open. A null path stays null — an artifact marked done without
+# one must not resolve to the bare project root.
+_done() {
+  local manifest
+  manifest=$(_wf_read "$1") || exit 1
+  printf '%s' "$manifest" | jq -c --arg root "$DEEP_ROOT" '
+    [ .artifacts[]? | select(.status == "done")
+      | .path = (if (.path // "") == "" then .path
+                 elif (.path | startswith("/")) then .path
+                 else $root + "/" + .path
+                 end) ]'
+}
+
+# Derived from `done`, so the two can never disagree about a path. Substitution
+# plus `|| exit 1` rather than a pipe: `_done`'s exit fires in a subshell either
+# way, and on the left of a pipe the status would depend on `pipefail` staying
+# set. Same rule as `_add`.
+_paths() {
+  local artifacts
+  artifacts=$(_done "$1") || exit 1
+  printf '%s' "$artifacts" | jq -r '.[].path // empty'
+}
+
+# The optional component path is what deep-generate's COMPONENT: line reported.
+# Recording it here is what makes the kept manifest a complete audit record of
+# the run: the research it did and the thing it produced.
+_complete() {
+  local slug="$1" component="${2:-}" file manifest updated rel
+  file=$(_wf_path "$slug")
+  manifest=$(_wf_read "$slug") || exit 1
+  rel=$(_relativize "$component")
+  updated=$(printf '%s' "$manifest" | jq \
+    --arg now "$(_now)" \
+    --arg c "$rel" \
+    '.status = "complete"
+     | .updated_at = $now
+     | (if ($c | length) > 0 then .component = $c else . end)')
+  _atomic_write "$file" "$updated"
+}
+
+# One line per in-progress run. Archives are named <slug>.<stamp>.json and a
+# slug never contains a dot, so a two-dot basename is an archive.
+_list() {
+  local dir file base
+  dir=$(_wf_dir)
+  [ -d "$dir" ] || return 0
+  for file in "$dir"/*.json; do
+    [ -f "$file" ] || continue
+    base=$(basename "$file" .json)
+    case "$base" in *.*) continue ;; esac
+    jq -r --arg slug "$base" '
+      select(.status == "in_progress")
+      | [$slug,
+         (.subject // ""),
+         ([.artifacts[]? | select(.status == "done")] | length | tostring)
+           + "/" + ((.artifacts // []) | length | tostring)]
+      | @tsv' "$file" 2>/dev/null || true
+  done
+}
+
 _usage() {
   cat >&2 <<'EOF'
 usage: deep-workflow.sh <command> [args]
@@ -234,15 +306,26 @@ usage: deep-workflow.sh <command> [args]
   add <slug> <artifact-json>      append an artifact; prints the assigned id
   mark <slug> <id> <status> [path] [note]
                                   set status/path/note; exit 2 on unknown id
+  next <slug>                     print the first pending artifact; exit 1 if none
+  done <slug>                     print every done artifact as JSON, paths absolute
+  paths <slug>                    print the absolute path of every done artifact
+  complete <slug> [component-path]
+                                  mark the run complete; record the component
+  list                            one line per in_progress run: slug, subject, done/total
 EOF
   exit 2
 }
 
 case "${1:-}" in
-  path)  [ $# -eq 2 ] || _usage; _wf_path "$2" ;;
-  init)  [ $# -eq 3 ] || _usage; _init "$2" "$3" ;;
-  read)  [ $# -eq 2 ] || _usage; _wf_read "$2" ;;
-  add)   [ $# -eq 3 ] || _usage; _add "$2" "$3" ;;
-  mark)  [ $# -ge 4 ] && [ $# -le 6 ] || _usage; _mark "$2" "$3" "$4" "${5:-}" "${6:-}" ;;
-  *)     _usage ;;
+  path)      [ $# -eq 2 ] || _usage; _wf_path "$2" ;;
+  init)      [ $# -eq 3 ] || _usage; _init "$2" "$3" ;;
+  read)      [ $# -eq 2 ] || _usage; _wf_read "$2" ;;
+  add)       [ $# -eq 3 ] || _usage; _add "$2" "$3" ;;
+  mark)      [ $# -ge 4 ] && [ $# -le 6 ] || _usage; _mark "$2" "$3" "$4" "${5:-}" "${6:-}" ;;
+  next)      [ $# -eq 2 ] || _usage; _next "$2" ;;
+  done)      [ $# -eq 2 ] || _usage; _done "$2" ;;
+  paths)     [ $# -eq 2 ] || _usage; _paths "$2" ;;
+  complete)  { [ $# -eq 2 ] || [ $# -eq 3 ]; } || _usage; _complete "$2" "${3:-}" ;;
+  list)      [ $# -eq 1 ] || _usage; _list ;;
+  *)         _usage ;;
 esac
