@@ -91,9 +91,12 @@ research artifacts with per-artifact status.
 _Avoid_: state file, run file, plan
 
 **Research artifact**:
-A profile JSON or report JSON that a research skill writes. Always qualified —
-bare "artifact" belongs to `jira-workflow`.
-_Avoid_: artifact (unqualified), output, result
+A profile JSON or report JSON that a research skill writes. Always qualified in
+prose — bare "artifact" belongs to `jira-workflow`. Two places are exempt and
+stay short: prompt copy a user reads mid-run ("Progress: 3/4 artifacts"), where
+there is no `jira-workflow` in sight to confuse it with, and the identifiers
+`artifacts[]` and `ARTIFACT:`. The rename is finished; do not extend it there.
+_Avoid_: artifact (unqualified, in prose), output, result
 
 **Component**:
 The thing a run exists to produce — an agent definition, a skill, or a
