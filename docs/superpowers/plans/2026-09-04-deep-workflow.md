@@ -2576,7 +2576,48 @@ research/
 themselves are unaffected either way.
 ````
 
-- [ ] **Step 5: Bump the versions**
+- [ ] **Step 5: Retarget `deep-generate`'s Next-steps block**
+
+`plugins/deep/skills/deep-generate/SKILL.md`, Step 6's terminal summary. The
+three `Next steps:` lines still assume every component lands in a plugin, which
+Task 6's destination prompt made false — a component can land in a project's
+`.claude/agents/`, `.claude/skills/`, or an arbitrary path. Replace the fenced
+block's `Next steps:` lines with wording that branches on the destination the
+run actually chose.
+
+Replace these three lines:
+
+```
+- Agent: The agent is now available in <plugin-name>. Invoke it with @<slug>-expert in Claude Code.
+- Skill: The skill is now available as <plugin-name>:<slug>-advisor. Invoke it with /<plugin-name>:<slug>-advisor.
+- Reference: Reference this file in any skill or agent via $CLAUDE_PLUGIN_ROOT/references/<filename>.md.
+```
+
+with these:
+
+```
+- Agent, in a plugin: invoke it with @<slug>-expert once the plugin is installed.
+- Agent, in .claude/agents/: invoke it with @<slug>-expert in this project.
+- Skill, in a plugin: invoke it with /<plugin-name>:<slug>-advisor.
+- Skill, in .claude/skills/: invoke it with /<slug>-advisor in this project.
+- Reference, in a plugin: cite it as $CLAUDE_PLUGIN_ROOT/references/<filename>.md.
+- Reference, elsewhere: cite it by its path relative to the project root.
+```
+
+Print only the lines that match the destination this run wrote to. A run that
+chose an arbitrary path prints the file path and nothing else.
+
+Verify:
+
+```bash
+grep -c 'CLAUDE_PLUGIN_ROOT' plugins/deep/skills/deep-generate/SKILL.md
+grep -n 'in .claude/agents/' plugins/deep/skills/deep-generate/SKILL.md
+```
+
+Expected: `CLAUDE_PLUGIN_ROOT` still appears (it is correct for the plugin
+case), and the `.claude/agents/` line is present.
+
+- [ ] **Step 6: Bump the versions**
 
 `plugins/deep/.claude-plugin/plugin.json`: `"version": "0.2.0"` → `"0.3.0"`.
 
@@ -2590,7 +2631,7 @@ jq -r '.plugins[] | select(.name == "deep") | .version' .claude-plugin/marketpla
 
 Expected: `0.3.0` twice.
 
-- [ ] **Step 6: Update the repo-level `CLAUDE.md`**
+- [ ] **Step 7: Update the repo-level `CLAUDE.md`**
 
 In the `## deep plugin` section, replace the helper-scripts paragraph's final
 sentence and add the new facts. The section should end up saying:
@@ -2619,7 +2660,7 @@ on recall. See
 `docs/adr/0003-deep-workflow-invokes-sub-skills.md`.
 ````
 
-- [ ] **Step 7: Run the whole CI suite**
+- [ ] **Step 8: Run the whole CI suite**
 
 ```bash
 bash ci/validate-plugins.sh
@@ -2642,17 +2683,19 @@ defaults to `false`). Do not bump in Tasks 1–7 to silence it: in CI the script
 diffs against the **merge base**, not `HEAD~1`, so the single bump here covers
 every commit on the branch. One bump per feature is the convention.
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 9: Commit**
 
 ```bash
 git add plugins/deep/tests/validate.sh plugins/deep/references/helper-scripts.md \
-        plugins/deep/README.md plugins/deep/.claude-plugin/plugin.json \
+        plugins/deep/README.md plugins/deep/skills/deep-generate/SKILL.md \
+        plugins/deep/.claude-plugin/plugin.json \
         .claude-plugin/marketplace.json CLAUDE.md
 git commit -m "docs(deep): document deep-workflow; bump to 0.3.0
 
 validate.sh now expects the seventh skill and the third script, so CI
 fails if either goes missing. helper-scripts.md carries the full
-deep-workflow.sh contract and component-path's destination table."
+deep-workflow.sh contract and component-path's destination table.
+deep-generate's Next-steps block no longer assumes a plugin destination."
 ```
 
 ---
