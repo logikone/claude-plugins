@@ -13,7 +13,7 @@ allowed-tools: ["Bash", "Read", "Write", "Skill", "WebSearch"]
 
 # deep:deep-workflow
 
-Orchestrates a whole research run: classify the subject, ask what it is for, plan
+Orchestrate a whole research run: classify the subject, ask what it is for, plan
 the artifacts, research them one at a time behind gates, then offer to generate a
 component grounded in every one of them.
 
@@ -160,10 +160,6 @@ invocation, say so and drop them:
 This run was created at <manifest depth> depth, live search <on|off>.
 Resuming keeps those; --depth / --live apply only to a new run.
 ```
-
-One run has one depth. Honoring the flag here would research the remaining
-artifacts at a different depth from the ones already done, while the manifest
-recorded only one of them.
 
 If `list` printed nothing, continue to Step 2.
 
@@ -501,9 +497,8 @@ inconsistent. Report it and stop **without further writes** — do not guess an 
 bash "$DW" read "$RUN_ID"
 ```
 
-Re-read the manifest before deciding anything else. This is not ceremony: a
-six-step sub-skill just ran, and the manifest is the only reliable record of what
-this run is, what remains, and what the goal was.
+Rule 2 from the top of this file: a six-step sub-skill just ran, and the
+manifest — not recall — is the authority on what remains.
 
 ### 6.5 Review gate
 
