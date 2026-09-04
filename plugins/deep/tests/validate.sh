@@ -74,8 +74,8 @@ print('ok')
   fi
 done
 
-# Verify all 6 skills exist
-EXPECTED_SKILLS=(deep-research deep-persona deep-blueprint deep-checklist deep-profession deep-generate)
+# Verify all 7 skills exist
+EXPECTED_SKILLS=(deep-research deep-persona deep-blueprint deep-checklist deep-profession deep-generate deep-workflow)
 for skill in "${EXPECTED_SKILLS[@]}"; do
   if [[ ! -f "$PLUGIN_ROOT/skills/$skill/SKILL.md" ]]; then
     echo "FAIL  skills/$skill/SKILL.md — file missing"
@@ -95,7 +95,7 @@ for ref in "${EXPECTED_REFS[@]}"; do
 done
 
 # Verify the helper scripts exist and are executable
-EXPECTED_SCRIPTS=(deep-config.sh deep-artifact.sh)
+EXPECTED_SCRIPTS=(deep-config.sh deep-artifact.sh deep-workflow.sh)
 for script in "${EXPECTED_SCRIPTS[@]}"; do
   if [[ ! -x "$PLUGIN_ROOT/scripts/$script" ]]; then
     echo "FAIL  scripts/$script — missing or not executable"

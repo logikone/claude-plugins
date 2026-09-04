@@ -432,10 +432,16 @@ Generated: <type> for <profession/topic>
   Written to: <path>
 
 Next steps:
-- Agent: The agent is now available in <plugin-name>. Invoke it with @<slug>-expert in Claude Code.
-- Skill: The skill is now available as <plugin-name>:<slug>-advisor. Invoke it with /<plugin-name>:<slug>-advisor.
-- Reference: Reference this file in any skill or agent via $CLAUDE_PLUGIN_ROOT/references/<filename>.md.
+- Agent, in a plugin: invoke it with @<slug>-expert once the plugin is installed.
+- Agent, in .claude/agents/: invoke it with @<slug>-expert in this project.
+- Skill, in a plugin: invoke it with /<plugin-name>:<slug>-advisor.
+- Skill, in .claude/skills/: invoke it with /<slug>-advisor in this project.
+- Reference, in a plugin: cite it as $CLAUDE_PLUGIN_ROOT/references/<filename>.md.
+- Reference, elsewhere: cite it by its path relative to the project root.
 ```
+
+Print only the lines that match the destination this run wrote to. A run that
+chose an arbitrary path prints the file path and nothing else.
 
 If "Display only" was selected: omit the "Written to" line and just show the next steps as suggestions.
 

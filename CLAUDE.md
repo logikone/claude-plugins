@@ -128,7 +128,21 @@ not two.
 **Helper scripts**: `scripts/deep-config.sh` resolves settings (including the
 flag > config > default precedence for `--depth` and `--live`);
 `scripts/deep-artifact.sh` owns slug derivation, artifact paths, and every
-profile write. `put-block` replaces one section of a profile and preserves the
-rest, which is what keeps `deep:persona` from clobbering `deep:blueprint`'s
-output. Skills call these rather than reading `deep.json` or hand-merging JSON
-— see `plugins/deep/references/helper-scripts.md`. Both require `jq`.
+profile write — plus `component-path`, which resolves where a *generated
+component* lands (marketplace plugin, project `.claude/`, user `~/.claude/`, or
+a named directory). Never hand-write a component path in a skill.
+`scripts/deep-workflow.sh` owns run state for `deep:deep-workflow`: one manifest
+per run at `<output_dir>/.deep-workflow/<slug>.json`. `put-block` replaces one
+section of a profile and preserves the rest, which is what keeps `deep:persona`
+from clobbering `deep:blueprint`'s output. Skills call these rather than reading
+`deep.json` or hand-merging JSON — see
+`plugins/deep/references/helper-scripts.md`. All three require `jq`.
+
+**`deep-workflow` invokes, it does not inline**: it is the only skill in this
+plugin carrying `Skill` in `allowed-tools`, and it deliberately breaks
+`deep-profession`'s inline-by-reference precedent. `Skill` returns no value, so
+the artifact path arrives on an `ARTIFACT:` line printed by the sub-skill under
+`--in-workflow`, `deep-generate` reports what it wrote on a `COMPONENT:` line,
+and the workflow re-reads its manifest after every sub-skill rather than relying
+on recall. See
+`docs/adr/0003-deep-workflow-invokes-sub-skills.md`.

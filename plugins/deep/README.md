@@ -6,6 +6,7 @@ Structured research for Claude Code. Research professions, topics, and domains â
 
 | Skill | Purpose |
 |---|---|
+| `deep:deep-workflow` | Guided end-to-end run: classify, plan, research, generate |
 | `deep:deep-profession` | Orchestrate full profession research (persona + blueprint + checklists) |
 | `deep:deep-persona` | Generate a world-class persona for a profession |
 | `deep:deep-blueprint` | Generate a success blueprint for a profession |
@@ -16,6 +17,12 @@ Structured research for Claude Code. Research professions, topics, and domains â
 ## Quick Start
 
 ```bash
+# Guided end-to-end: research a subject and build a component from it
+/deep:deep-workflow "Software Architect"
+
+# Resume a run you stopped
+/deep:deep-workflow --resume software-architect
+
 # Research a profession end-to-end
 /deep:deep-profession "Software Architect"
 
@@ -54,7 +61,7 @@ invoke them from the root or a subdirectory.
 
 ## Helper Scripts
 
-Skills never read `deep.json` or hand-edit a profile JSON. Two scripts under
+Skills never read `deep.json` or hand-edit a profile JSON. Three scripts under
 `scripts/` own that logic:
 
 - **`deep-config.sh`** â€” merges `deep.json` with `deep.local.json` and resolves
@@ -63,15 +70,24 @@ Skills never read `deep.json` or hand-edit a profile JSON. Two scripts under
 - **`deep-artifact.sh`** â€” derives slugs, resolves artifact paths, checks for a
   cached artifact, and performs every profile write. `put-block` replaces one
   section of a profile while preserving the rest, so `deep:persona` cannot
-  clobber a blueprint written by `deep:blueprint`.
+  clobber a blueprint written by `deep:blueprint`. `component-path` resolves
+  where a generated component lands instead.
+- **`deep-workflow.sh`** â€” owns run state for `deep:deep-workflow`: one manifest
+  per run recording the plan, the goal, and each artifact's status. `init` exits
+  3 rather than overwrite a run in progress, and archives a completed one.
+  Manifest paths are stored repo-relative and handed back absolute by `done`
+  and `paths`, so the file stays committable and its consumers stay portable.
 
-Both require `jq`. See `references/helper-scripts.md` for the full contract and
+All three require `jq`. See `references/helper-scripts.md` for the full contract and
 exit codes.
 
 ## Output Layout
 
 ```
 research/
+  .deep-workflow/
+    software-architect.json
+    software-architect.20260814T090000Z.json   # archived earlier run
   software-architect.json
   software-architect-persona.md
   software-architect-blueprint.md
@@ -80,6 +96,10 @@ research/
     distributed-systems-consensus.json
     distributed-systems-consensus.md
 ```
+
+`.deep-workflow/` holds run state, not research. It is a reasonable
+`.gitignore` entry if you would rather not commit it; the research artifacts
+themselves are unaffected either way.
 
 ## Using Outputs to Build Plugin Components
 
