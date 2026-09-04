@@ -12,7 +12,7 @@ allowed-tools: ["Bash", "Read", "Write"]
 
 # deep:deep-generate
 
-Reads a saved profession profile or research report and scaffolds a plugin component: an agent definition, a skill SKILL.md, or a reference document. Always shows the generated content and asks for confirmation before writing any file.
+Read a saved profession profile or research report, and scaffold a component: an agent definition, a skill SKILL.md, or a reference document. Always show the generated content, and ask for confirmation before writing any file.
 
 ## Invocation
 
@@ -62,9 +62,9 @@ DONE=$(bash "$DW" done "$SLUG")
 
 `done` returns the completed artifacts with **absolute** paths, so they can be
 read directly. Do not filter `.artifacts` out of the manifest by hand: the paths
-stored there are repo-relative and there is no way here to resolve them —
-`deep-config.sh` has no `root` subcommand and `DEEP_ROOT` is only exposed by
-sourcing. If `done` exits 1 the manifest is not in the canonical location
+stored there are repo-relative, and there is no way here to resolve them.
+`deep-config.sh` has no `root` subcommand, and `DEEP_ROOT` is only exposed by
+sourcing. If `done` exits 1, the manifest is not in the canonical location
 (`<output_dir>/.deep-workflow/<run_id>.json`):
 
 ```
@@ -128,8 +128,8 @@ What would you like to generate from "<profession/topic>"?
 
 ## Step 3 — Determine Destination
 
-A component does not only belong in a plugin. `deep` installs into any project,
-and the common homes are a marketplace plugin, the repo's own `.claude/`
+A component doesn't only belong in a plugin: `deep` installs into any project.
+Common homes are a marketplace plugin, the repo's own `.claude/`
 (committed, so the team gets it), the user's `~/.claude/` (personal, available in
 every project), or a directory the user names.
 
