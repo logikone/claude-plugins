@@ -463,12 +463,18 @@ most of them.
 
 New flag `--in-workflow` on both. It changes two things and nothing else:
 
-- **Step 2's cache prompt is suppressed, and so is its cache short-circuit.**
-  Under `--in-workflow` the skill proceeds and generates regardless of what
-  `check` reported. The cache decision belongs to the workflow's pre-gate,
-  which already made it — and made it on more information: for a profession it
-  requires the profile to carry `persona`, `blueprint`, and `checklists`, where
-  `check` reports only that a file exists and parses.
+- **Step 2's cache prompt is suppressed. In `deep-profession`, so is its cache
+  short-circuit.** Under `--in-workflow` that skill proceeds and generates
+  regardless of what `check` reported. The cache decision belongs to the
+  workflow's pre-gate, which already made it — and made it on more information:
+  a profession profile must carry `persona`, `blueprint`, and `checklists`,
+  where `check` reports only that a file exists and parses.
+
+  `deep-research` keeps its short-circuit, because the asymmetry is real rather
+  than stylistic. A report is written in one `write`, so for a report
+  "exists and parses" *is* "complete" — `check` answers the whole question, and
+  the workflow's report pre-gate is the identical test. A profile is written by
+  three sub-skills into three blocks, so existence answers a third of it.
 
   A `check`-only short-circuit inside the sub-skill would defeat that guard
   outright. A profile left by a standalone `deep:deep-persona` run satisfies
@@ -481,10 +487,12 @@ New flag `--in-workflow` on both. It changes two things and nothing else:
 
   When the workflow means "use what is on disk" it does not invoke the sub-skill
   at all; it records the existing research artifact itself. So a cache hit
-  inside an invoked sub-skill is either irrelevant or a partial artifact that
-  must be filled. `--refresh` (also new) therefore documents intent rather than
-  changing behavior under `--in-workflow`, and still forces full regeneration on
-  the standalone path.
+  inside an invoked sub-skill is unreachable from a workflow run in both skills
+  — on a hit the pre-gate either records the artifact directly or passes
+  `--refresh`. The difference is what happens if some later caller does reach
+  it: for a report the short-circuit is correct and saves a research pass; for a
+  profile it would hand back a gutted artifact. `--refresh` still forces full
+  regeneration on the standalone path.
 - **The terminal "want to scaffold a component?" offer is suppressed.** The
   workflow owns that decision at Stage 8. Instead, print the research artifact
   path so the workflow can record it.

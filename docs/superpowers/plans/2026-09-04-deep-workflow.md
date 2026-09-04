@@ -1332,6 +1332,16 @@ Identical changes in `plugins/deep/skills/deep-research/SKILL.md`, substituting 
   three-option prompt (`Use cached report` / `Refresh (overwrite)` / `Cancel`)
   verbatim. Do **not** add the section-level paragraph — a report is written in
   one `write`, so there is no partial-refresh capability to discuss.
+
+  **Keep the cache short-circuit here, unlike `deep-profession`.** The asymmetry
+  is real, not an oversight: a report is written in one `write`, so
+  "exists and parses" *is* "complete", and `check` answers the whole question —
+  the workflow's own report pre-gate is that identical test. A profile is
+  written by three sub-skills into three blocks, so `check` answers a third of
+  it, which is why the profession short-circuit had to go. Neither branch is
+  reachable from a workflow run (on a hit the pre-gate records the artifact
+  itself or passes `--refresh`); the difference is what a future caller would
+  get if it reached one.
 - Step 5: the same `deep:generate` → `deep:deep-generate` correction, in both
   the `○` line and the sentence below it (`deep-research/SKILL.md:152` and
   `:156`).
@@ -2250,7 +2260,9 @@ Then invoke `deep:deep-generate` through the `Skill` tool:
 
 ```
 deep:deep-generate --from-manifest <the path MANIFEST holds>
-``` `deep-generate` reads the
+```
+
+`deep-generate` reads the
 run's `goal.type` and `goal.destination` and skips the questions Step 3 already
 answered — but its own show-and-confirm gate still runs. This skill does not
 bypass it.
