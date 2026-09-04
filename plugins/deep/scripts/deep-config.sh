@@ -14,7 +14,7 @@ set -euo pipefail
 # but fails to run (wrong arch, broken shim) must be caught too, so this
 # actually invokes jq rather than just looking it up.
 if ! jq -n '.' >/dev/null 2>&1; then
-  echo "deep-config: jq is required but was not found on PATH" >&2
+  echo "deep-config: jq is required but is missing or not working on PATH" >&2
   exit 2
 fi
 

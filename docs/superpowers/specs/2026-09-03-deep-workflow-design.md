@@ -534,7 +534,7 @@ Persona, blueprint, and checklist skills are unchanged.
 
 | Situation | Behavior |
 |---|---|
-| `jq` missing | any script exits 2 with `deep-config: jq is required but was not found on PATH` |
+| `jq` missing | any script exits 2 with `deep-config: jq is required but is missing or not working on PATH` |
 | `init` hits an `in_progress` manifest (exit 3) | offer Step 5's three options for that slug: resume it, set the manifest aside with the printed `mv`, or cancel. Never Step 1's generic prompt, whose "start a new run" returns here |
 | `init` cannot archive a `complete` predecessor (exit 2) | report the archive path collision and stop; do not overwrite either file |
 | `--resume <slug>` with no manifest (exit 1) | report it, offer to start a fresh run for that subject |

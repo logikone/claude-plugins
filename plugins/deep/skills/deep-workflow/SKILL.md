@@ -362,9 +362,12 @@ SUBJECT=$(printf '%s' "$ARTIFACT" | jq -r '.subject')
 SLUG=$(printf '%s' "$ARTIFACT" | jq -r '.slug')
 ```
 
-**`RC` of 1 means the plan is exhausted — go to Step 7.** Do not run `next`
-twice, once to test and once to read, and do not paste its JSON back into a
-quoted assignment: a subject containing an apostrophe — "Children's Book
+**`RC` of 1** means either the plan is exhausted or the manifest is gone.
+Re-read it with `bash "$DW" read "$RUN_ID"`: if that succeeds, the plan is
+exhausted — go to Step 7. If it also fails, report the manifest as missing
+and stop, without printing a completion. Do not run `next` twice, once to
+test and once to read, and do not paste its JSON back into a quoted
+assignment: a subject containing an apostrophe — "Children's Book
 Illustrator" — would break the quoting.
 
 ### 6.1 Pre-gate
