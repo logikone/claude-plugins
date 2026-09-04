@@ -1,6 +1,6 @@
 # Profession Profile Schema
 
-The profession profile is the central artifact of the `deep` plugin. All sub-skills read from and contribute to this file. It is written to `<output_dir>/<slug>.json`.
+The profession profile is the `deep` plugin's central research artifact. Every sub-skill reads it and contributes to it, at `<output_dir>/<slug>.json`.
 
 ## Full Schema
 
@@ -88,6 +88,6 @@ slug=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh" slug "$profession")
 Lowercase, non-alphanumeric runs collapsed to single hyphens, edge hyphens
 trimmed. Example: "Cardiothoracic Surgeon" → `cardiothoracic-surgeon`.
 
-Derive it here and nowhere else — a second implementation drifts, and a
-profile whose slug does not match its filename is unfindable by every other
+Derive it here and nowhere else. A second implementation drifts, and a
+profile whose slug doesn't match its filename is unfindable by every other
 skill.
