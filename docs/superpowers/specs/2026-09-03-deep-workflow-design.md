@@ -565,9 +565,13 @@ Coverage:
   component destinations are resolved by `deep-artifact.sh component-path`,
   never by a hand-written path in a skill.
 - `deep-generate`'s `argument-hint` — add `--from-manifest`.
-- Skill frontmatter `version` fields: `deep-generate` `0.1.0` → `0.2.0` (its
-  Step 3 changes for every caller), `deep-profession` and `deep-research`
-  `0.1.0` → `0.1.1` (additive flags only). `deep-workflow` ships at `0.1.0`.
+- Skill frontmatter `version` fields: **unchanged.** Every skill in both plugins
+  sits at `0.1.0`, and skill bodies have been edited repeatedly without a bump
+  (`10ca708`, `a6df375`, `4548c30`); nothing reads the field beyond
+  `validate.sh` checking it exists. The plugin version is the one that moves.
+  `deep-workflow` ships at `0.1.0`. `deep-generate/SKILL.md` in particular has
+  three `version:` lines and two of them belong to the component templates it
+  generates — an accidental edit there would stamp every generated component.
 - `plugins/deep/.claude-plugin/plugin.json` — `0.2.0` → `0.3.0`.
 - `.claude-plugin/marketplace.json` — deep entry version synced to `0.3.0`.
 

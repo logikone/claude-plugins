@@ -1091,10 +1091,13 @@ Both files are doc-only: no tool, script, or dependency changes. There is no uni
 
 - [ ] **Step 1: Update `deep-profession` frontmatter and Invocation**
 
-Replace the `version` and `argument-hint` lines in the frontmatter:
+Replace the `argument-hint` line in the frontmatter. **Leave `version` alone** —
+skill-level versions do not move in this repo (every skill in both plugins is
+`0.1.0`, and commits `10ca708`, `a6df375`, and `4548c30` all changed skill bodies
+without bumping). The plugin version in Task 8 is the one that moves; nothing
+reads a skill's `version` beyond `validate.sh` checking it exists.
 
 ````yaml
-version: 0.1.1
 argument-hint: "<profession> [--live] [--depth standard|comprehensive] [--in-workflow] [--refresh]"
 ````
 
@@ -1189,8 +1192,8 @@ printed.
 
 Identical changes in `plugins/deep/skills/deep-research/SKILL.md`, substituting report/topic for profile/profession:
 
-- Frontmatter: `version: 0.1.1` and
-  `argument-hint: "<topic> [--live] [--depth standard|comprehensive] [--in-workflow] [--refresh]"`.
+- Frontmatter: `argument-hint: "<topic> [--live] [--depth standard|comprehensive] [--in-workflow] [--refresh]"`.
+  `version` stays `0.1.0`.
 - The same two `Arguments:` bullets, saying "report" rather than "profile", and
   pointing at Step 2 and Step 5 (this skill has five steps, not six).
 - Step 2: under `--in-workflow` with a hit and no `--refresh`, print
@@ -1214,7 +1217,7 @@ for f in plugins/deep/skills/deep-profession/SKILL.md plugins/deep/skills/deep-r
   echo "in-workflow: $(grep -c -- '--in-workflow' "$f")   # expect >= 5"
   echo "refresh:     $(grep -c -- '--refresh' "$f")       # expect >= 3"
   echo "ARTIFACT:    $(grep -c '^ARTIFACT: ' "$f")        # expect 1"
-  echo "version:     $(grep -c 'version: 0.1.1' "$f")     # expect 1"
+  echo "version:     $(grep -c 'version: 0.1.0' "$f")     # expect 1 — unchanged"
   echo "dead name:   $(grep -c 'deep:generate' "$f")        # expect 0"
 done
 bash plugins/deep/tests/validate.sh
@@ -1266,12 +1269,18 @@ grep -rn 'deep:generate' plugins/deep/ || echo "clean"
 Expected: `clean`. (Historical plans under `docs/superpowers/plans/` keep the old
 spelling; they are a record of what was written, not instructions.)
 
-Frontmatter:
+Frontmatter — `argument-hint` only:
 
 ````yaml
-version: 0.2.0
 argument-hint: "[--from <profile-or-report.json>] [--from-manifest <manifest.json>] [--type agent|skill|reference]"
 ````
+
+**Do not touch any `version` line in this file.** There are three
+(`deep-generate/SKILL.md:8`, `:156`, `:198`) and only the first is this skill's
+own — the other two are inside the agent and skill templates it *generates*.
+Editing one of those stamps every component the plugin ever produces with a
+version it made up. Skill versions do not move here anyway; Task 8 bumps the
+plugin.
 
 Add a line to the fenced examples under `## Invocation`:
 
@@ -1483,8 +1492,8 @@ echo "component-path:  $(grep -c 'component-path' $f)            # expect >= 3"
 echo "supporting:      $(grep -c 'Supporting Knowledge' $f)      # expect 1"
 echo "destination:     $(grep -c 'Determine Destination' $f)     # expect 1"
 echo "terminal line:   $(grep -c '^COMPONENT: ' $f)                # expect 2"
+echo "versions:        $(grep -c 'version: 0.1.0' $f)              # expect 3 — all untouched"
 echo "old heading:     $(grep -c 'Determine Target Plugin' $f)   # expect 0"
-echo "version:         $(grep -c 'version: 0.2.0' $f)            # expect 1"
 bash plugins/deep/tests/validate.sh
 ```
 
