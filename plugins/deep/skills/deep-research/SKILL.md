@@ -180,10 +180,7 @@ and sometimes not, and the reader cannot tell which it got.
 The workflow reads that line to record the artifact, and `mark` relativizes it.
 Invoking a skill returns no value, so the path travels through the conversation.
 
-Without `--in-workflow`, offer the scaffold — and **fix the skill name while you
-are in here.** The existing text says `deep:generate`, which resolves to nothing:
-the skill directory is `deep-generate`, so the name is `deep:deep-generate`. A
-user who accepts this offer today gets a dead invocation.
+Without `--in-workflow`, offer the scaffold:
 
 ```
 Want to use this report to scaffold a plugin component?
