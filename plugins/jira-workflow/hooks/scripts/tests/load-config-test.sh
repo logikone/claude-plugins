@@ -54,6 +54,57 @@ assert_eq "MYPROJ" "$out" "JIRA_PROJECTS falls back to the MYPROJ placeholder wh
 out=$(run_with_config '{}' JIRA_DEFAULT_PROJECT)
 assert_eq "MYPROJ" "$out" "JIRA_DEFAULT_PROJECT falls back to the MYPROJ placeholder when unset"
 
+# --- jw_default_branch: derived from the repo, never assumed ---
+# Builds a throwaway repo and writes remote-tracking refs by hand, so the
+# cases run offline. The plugin's hooks diff against this ref to find
+# Jira-Issue trailers; on a non-main repo the old hardcoded origin/main
+# produced an empty result with no error, so these cases guard a silent
+# failure rather than a loud one.
+run_default_branch() {
+  local setup="$1"
+  local tmpdir
+  tmpdir=$(mktemp -d)
+  (
+    cd "$tmpdir" || exit 1
+    git init -q .
+    git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+    eval "$setup"
+    bash -c "
+      source '$SCRIPTS_DIR/load-config.sh'
+      jw_default_branch
+    "
+  ) 2>/dev/null
+  rm -rf "$tmpdir"
+}
+
+out=$(run_default_branch '
+  git update-ref refs/remotes/origin/develop HEAD
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
+')
+assert_eq "origin/develop" "$out" "jw_default_branch follows origin/HEAD when the remote reports one"
+
+out=$(run_default_branch '
+  git update-ref refs/remotes/origin/master HEAD
+')
+assert_eq "origin/master" "$out" "jw_default_branch falls back to origin/master when no symref exists"
+
+out=$(run_default_branch '
+  git update-ref refs/remotes/origin/main HEAD
+  git update-ref refs/remotes/origin/master HEAD
+')
+assert_eq "origin/main" "$out" "jw_default_branch prefers origin/main over origin/master in the fallback order"
+
+out=$(run_default_branch 'true')
+assert_eq "HEAD" "$out" "jw_default_branch returns HEAD when the repo has no remote refs at all"
+
+# A symref pointing at a branch that no longer exists is stale, but it is
+# still what the remote reports; resolving it is the caller's problem, not
+# this function's. Documented so the behavior is deliberate.
+out=$(run_default_branch '
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/gone
+')
+assert_eq "origin/gone" "$out" "jw_default_branch reports a stale origin/HEAD symref rather than second-guessing it"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

@@ -70,6 +70,33 @@ _jw_load() {
   export JIRA_PROJECTS JIRA_DEFAULT_PROJECT JIRA_STANCE JIRA_POINTS JIRA_SPRINT_AUTO JIRA_USER_PREFIX JIRA_BRANCH_EXCLUDES
 }
 
+# Prints the ref to diff against when looking for commits on this branch,
+# e.g. "origin/main". The default branch is a property of the repository, not
+# a name this plugin gets to assume: a repo on master, develop, or trunk
+# would otherwise make every `git log origin/main..HEAD` fail into an empty
+# result with stderr suppressed, so trailer detection silently finds nothing.
+#
+# Resolution order: origin/HEAD's symref (what the remote reports), then an
+# existing origin/main or origin/master, then HEAD. The HEAD fallback covers
+# a repo with no remote at all — `HEAD..HEAD` is empty, which is the honest
+# answer when there is nothing to compare against.
+jw_default_branch() {
+  local ref
+  if ref=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) \
+    && [ -n "$ref" ]; then
+    printf '%s' "$ref"
+    return 0
+  fi
+  for ref in origin/main origin/master; do
+    if git rev-parse --verify --quiet "$ref" >/dev/null 2>&1; then
+      printf '%s' "$ref"
+      return 0
+    fi
+  done
+  printf 'HEAD'
+  return 0
+}
+
 # Returns 0 (true) if the given branch matches any configured exclude glob
 jw_branch_excluded() {
   local branch="$1"

@@ -6,15 +6,15 @@ description: >
   "create a story for X", "I need a Jira issue for this work", or
   "write up a ticket".
 version: 0.1.0
-argument-hint: "[project-key] [description] [--type Story|Bug|Task] [--epic PROJ-KEY]"
+argument-hint: "[project-key] [description] [--type <issue type>] [--epic PROJ-KEY]"
 allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
 # Jira Create Issue
 
 Creates a well-structured Jira issue from a user prompt.
-Selects the correct template (Story, Bug, Task, Epic), fills in all
-required fields, and drafts the issue for review.
+Resolves the project's real issue types, picks a template matching the
+issue's shape, fills in all required fields, and drafts the issue for review.
 Writes to Jira only after the user confirms.
 
 ## Invocation
@@ -27,20 +27,53 @@ Writes to Jira only after the user confirms.
 
 Arguments:
 - Optional free-text description of the work
-- `--type Story|Bug|Task|Epic` (default: Story)
+- `--type <issue type>` — any type the target project defines; validated in
+  Step 1 rather than assumed
 - `--epic PROJ-XXXX` to link to a parent epic
 
 ## Workflow
 
-### Step 1 — Determine Issue Type
+### Step 1 — Resolve the Project and Its Issue Type
 
-Use `--type` if given. Otherwise infer from keywords:
-- "fix", "broken", "nil pointer", "error" → Bug
-- "investigate", "research", "spike" → Task
-- "feature", "add", "implement", "support" → Story
-- "initiative", "phase", "milestone" → Epic
+Resolve the target project first. The set of issue types is a property of the
+project, not of this skill, so the project has to be known before a type can
+be chosen. `resolve-project` returns the argument if one was given, otherwise
+`default_project`, and exits 2 if the project is not in `jira_projects`:
 
-If the type is unclear, ask via picker before proceeding.
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+```
+
+Then call `mcp__claude_ai_Atlassian__getJiraProjectIssueTypesMetadata` for
+that project and keep the names it returns. Narrow the list before using it:
+
+- Drop entries with `subtask: true` unless the user explicitly asked for a
+  subtask.
+- Drop entries with `hierarchyLevel` above 1. Portfolio levels — Program,
+  Project, Strategic Initiative and similar — are not what a `jira-create`
+  invocation means.
+
+Now infer the *intent* from `--type` or from the description's keywords:
+
+| Intent        | Keywords                                 |
+| ------------- | ---------------------------------------- |
+| defect        | "fix", "broken", "nil pointer", "error"  |
+| investigation | "investigate", "research", "spike"       |
+| feature       | "feature", "add", "implement", "support" |
+| initiative    | "initiative", "phase", "milestone"       |
+
+Map that intent onto a name that is actually in the list. **Do not assume
+Story, Bug, Task and Epic exist.** Type sets vary widely: an investigation is
+`Task` in one project and `Discovery` in another, and plenty of projects
+define neither. `createJiraIssue` rejects a type the project has not defined,
+so this mapping is a correctness step, not a nicety.
+
+- Exactly one plausible match → use it, and name it in the draft so the user
+  can see which type was chosen.
+- Several plausible matches, or none → show the project's real type list and
+  ask via picker.
+- `--type X` was given but X is not in the list → say so, show the list, and
+  ask. Never silently substitute a different type for one the user named.
 
 ### Step 2 — Gather Context
 
@@ -107,7 +140,7 @@ If "Edit description first", accept free-text input and update the draft.
 
 ### Step 5 — Resolve the Story Points Field
 
-Resolve the field for the project from Step 6 and the issue type from Step 1:
+Resolve the field for the project and issue type from Step 1:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
@@ -130,16 +163,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <iss
 
 ### Step 6 — Write to Jira
 
-Resolve the target project — `resolve-project` returns the argument if one was
-given, otherwise `default_project`, and exits 2 if the project is not in
-`jira_projects`:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
-``` Call
-`mcp__claude_ai_Atlassian__createJiraIssue` with:
-- `project.key`: the resolved project
-- `issuetype.name`: Story / Bug / Task / Epic
+Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
+- `project.key`: the project resolved in Step 1
+- `issuetype.name`: the type resolved in Step 1 — a name from that project's
+  own list, exactly as Jira reported it
 - `summary`: from draft
 - `description`: markdown-style prose body (per the formatting rules above)
 - The story-points field resolved in Step 5: story points (T-shirt →
@@ -173,8 +200,8 @@ When writing story points to Jira, convert:
 
 - **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — Story, Bug, Task,
-  Epic templates and Jira formatting rules
+- **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — templates by
+  issue shape and Jira formatting rules
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
   INVEST criteria
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide

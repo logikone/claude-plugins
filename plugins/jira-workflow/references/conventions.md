@@ -76,6 +76,11 @@ The project key in the branch name is the primary signal for issue association.
 
 ## Issue Hierarchy
 
+**The project's own issue-type set is authoritative, not this sketch.** These
+are the type names the plugin's examples use. Resolve the real set with
+`getJiraProjectIssueTypesMetadata`; `createJiraIssue` rejects a type the
+project has not defined, so a name that appears only here is not safe to send.
+
 ```
 Epic
 └── Story / Bug / Task
@@ -85,6 +90,11 @@ Epic
 - Epics track feature-level initiatives
 - Stories/Bugs/Tasks are sprint-plannable units
 - Subtasks are only for parallelizable work within a single story
+
+Real projects vary: an investigation type may be `Task`, `Discovery`, `Spike`,
+or absent; `Incident`, `Support`, `Operations`, and `Vulnerability` are common
+additions. Portfolio levels above Epic (`Program`, `Project`, `Strategic
+Initiative`) exist in some sites and are not sprint-plannable units.
 
 ## PR ↔ Issue Linkage
 

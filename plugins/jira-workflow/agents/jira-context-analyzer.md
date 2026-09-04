@@ -93,8 +93,11 @@ Then gather git signals:
 # Signal 1: Branch name
 git branch --show-current
 
-# Signal 2: Commit bodies on this branch
-git log origin/main..HEAD --format="%B" 2>/dev/null | head -200
+# Signal 2: Commit bodies on this branch. Derive the base branch rather
+# than assuming origin/main — on a master/develop/trunk repo the assumed
+# form fails into an empty result and Signal 2 silently disappears.
+base=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
+git log "$base..HEAD" --format="%B" 2>/dev/null | head -200
 
 # Signal 3: Modified and staged files
 git diff --name-only HEAD 2>/dev/null

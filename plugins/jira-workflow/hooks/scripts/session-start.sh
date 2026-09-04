@@ -14,8 +14,10 @@ branch=$(git branch --show-current 2>/dev/null || echo "")
 
 key_pattern="$(jw_key_pattern)"
 issue_in_branch=$(echo "$branch" | grep -oE "$key_pattern" | head -1 || echo "")
+# Derived, not assumed: see jw_default_branch in load-config.sh.
+default_branch=$(jw_default_branch)
 commit_keys=$(
-  git log origin/main..HEAD --format="%B" 2>/dev/null \
+  git log "${default_branch}..HEAD" --format="%B" 2>/dev/null \
     | grep -oE "Jira-Issue:[[:space:]]*${key_pattern}" \
     | grep -oE "$key_pattern" \
     | sort -u \

@@ -1,5 +1,12 @@
 # Issue Templates & Formatting
 
+**These templates are keyed to an issue's shape, not to a literal type name.**
+The type names below are the common ones; a project defines its own set, which
+`jira-create` resolves from `getJiraProjectIssueTypesMetadata`. Match the
+template to what the issue *is* — a `Discovery` or `Spike` type takes the Task
+template, an `Incident` takes the Bug template. Never pick a type because a
+template here is named after it.
+
 ## User Story Format
 
 All Story-type issues must follow this structure:

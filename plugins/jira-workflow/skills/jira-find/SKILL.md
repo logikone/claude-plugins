@@ -51,7 +51,11 @@ The branch name is authoritative.
 ### 2. Commit Trailers (high confidence)
 
 ```bash
-git log origin/main..HEAD --format="%B"
+# The base branch is derived, never assumed. A repo whose default branch is
+# master, develop, or trunk makes an origin/main comparison fail into an empty
+# result, so the trailer search would silently find nothing.
+base=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
+git log "$base..HEAD" --format="%B"
 ```
 
 Grep the full commit bodies for a `Jira-Issue:` trailer that matches any
