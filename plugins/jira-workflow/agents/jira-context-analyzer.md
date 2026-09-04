@@ -183,13 +183,19 @@ not apply here:
 
 ```jql
 project in ({jira_projects_comma_separated})
-AND status != Done
+AND statusCategory != Done
 AND (summary ~ "keyword1" OR description ~ "keyword1" OR summary ~ "keyword2" OR ...)
 ORDER BY updated DESC
 ```
 
-Limit results to 10. Prefer issues with `status in (Backlog, "In Progress")`
-over Done issues.
+Limit results to 10. Prefer issues in the To Do and In Progress status
+categories over ones already resolved.
+
+`statusCategory` is used in place of the literal status name because it is a
+built-in field every project has (To Do / In Progress / Done). A project's
+terminal statuses are not always named "Done" — DEMO also has Declined and
+Won't Do — and filtering by name lets those keep surfacing as live
+candidates.
 
 **should_suggest Logic:**
 

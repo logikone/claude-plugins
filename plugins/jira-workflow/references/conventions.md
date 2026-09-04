@@ -20,12 +20,28 @@ needs an entry that isn't cached yet, it looks it up live and writes the result 
 
 ## Jira Workflow States
 
-| State       | Meaning                                    |
-| ----------- | ------------------------------------------ |
-| Backlog     | Accepted into backlog; not yet in a sprint |
-| In Progress | Actively being worked on                   |
-| In Review   | PR open; awaiting code review              |
-| Done        | PR merged, DoD met                         |
+**The project's own workflow is authoritative, not this table.** These are
+the state names the plugin's examples use; a real project may name them
+differently, omit some, or add others. Resolve the actual states from the
+transition cache (`jw-cache.sh transition get`) or, on a miss, from
+`getTransitionsForJiraIssue`. Never gate behavior on a status name that
+appears only here.
+
+| State                   | Meaning                                    |
+| ----------------------- | ------------------------------------------ |
+| Backlog                 | Accepted into backlog; not yet in a sprint |
+| In Progress             | Actively being worked on                   |
+| In Review *(optional)*  | PR open; awaiting code review              |
+| Done                    | PR merged, DoD met                         |
+
+Many workflows have no review state at all and go `In Progress → Done`.
+`jira-pr` skips its transition on those projects; `jira-done` accepts any
+status the workflow gives a Done transition from, including `Backlog`.
+
+For filtering rather than transitioning, prefer Jira's built-in
+`statusCategory` field (`To Do` / `In Progress` / `Done`) over status names.
+Every project has it, and it catches terminal statuses under other names —
+`Declined`, `Won't Do`, `Rejected` — that a `status != Done` filter misses.
 
 ## Commit Message Convention
 

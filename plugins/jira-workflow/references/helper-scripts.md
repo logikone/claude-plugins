@@ -49,6 +49,11 @@ and fields per project. The issue key's prefix is its project (`API-42` →
 - **Exit 0:** stdout is the cached value. `points-field get` prints the whole
   field object as compact JSON; read `field_id`, `type`, and `values` from it.
 - **Exit 1:** cache miss, empty stdout. Fall back to the live Jira call.
+  A miss means **unknown**, not **absent**: `transition put` writes one
+  `<to>` per call, so a from-status's recorded targets are only as complete
+  as what earlier runs happened to write. Never read a missing key as proof
+  that the workflow has no such transition — only the live transition list
+  can establish that.
 - **Exit 2:** usage error — a wrong argument count, not a miss.
 
 `get` never writes, so read-only skills can call it safely. After a live

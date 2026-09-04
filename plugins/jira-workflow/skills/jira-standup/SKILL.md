@@ -81,12 +81,14 @@ List issues with commits or Jira transitions from the previous working day.
 Format: `PROJ-XXXX — <summary>: <brief activity>`
 
 **Today:**
-List issues currently In Progress and assigned to the user. Flag any issue
-in the sprint that is not yet In Progress as "planned to start."
+List issues assigned to the user whose status is in the In Progress category
+(commonly named "In Progress"). Flag any sprint issue not yet in that
+category as "planned to start."
 
 **Blockers:**
 Surface issues that:
-- Have been In Progress for more than 2 days with no recent commits
+- Have been in the In Progress category for more than 2 days with no recent
+  commits
 - Have unresolved linked issues blocking them
 - Have comments mentioning "blocked", "waiting on", "need help"
 

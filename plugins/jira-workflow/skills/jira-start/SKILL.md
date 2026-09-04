@@ -112,8 +112,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 - **Exit 0:** use the printed transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
 - **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
-  get valid transitions. Select the transition whose name matches
-  "In Progress" (case-insensitive), then record it:
+  get valid transitions. Select the transition whose target status is in the
+  **In Progress** status category — usually named "In Progress", but read the
+  category from the response rather than matching on the name. Record it
+  under the name Jira reports:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "In Progress" <id>

@@ -27,9 +27,18 @@ If no issue key is provided, extract from the current branch name.
 
 ### Step 1 — Load Issue
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue`. Confirm the current status
-is In Review (the expected status). If it is still In Progress, flag this
-and ask the user whether to proceed.
+Call `mcp__claude_ai_Atlassian__getJiraIssue`. Two checks, no more:
+
+- The issue exists and is the one the user means.
+- If its status is already in the **Done** status category, stop. Report the
+  current status and do not transition.
+
+Do not gate on a named pre-Done status. Which statuses may reach Done is a
+property of the project's workflow, not of this skill — Step 3 resolves it
+from the transition graph. A project can legitimately have no review state
+at all, and a direct `Backlog → Done` edge is valid where the workflow
+defines one. The DoD evidence is the merged PR and the met AC (Step 2), not
+the status label.
 
 ### Step 2 — DoD Check (stance-dependent)
 
@@ -72,11 +81,24 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 - **Exit 0:** use the printed transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
 - **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`,
-  select "Done", then record it:
+  select the transition whose target status is in the **Done** category
+  (usually named "Done"; a project may name it differently), then record it:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> Done <id>
   ```
+
+  Record it under the literal key `Done` — the same key the `get` above
+  looks up — even when the workflow's terminal status carries another name.
+  The cache key is this skill's lookup key, not Jira's label.
+
+Exit 1 means **unknown**, never **unreachable**. The cache records only the
+targets a previous run happened to write, so a missing `Done` key proves
+nothing about the workflow. Only the live transition list can establish that
+Done is not reachable from the current status. If the live list has no
+Done-category target, stop and say so — "the PROJ workflow has no Done
+transition from Blocked" — and let the user pick the real path. Do not
+invent an intermediate hop to get there.
 
 Present draft: "Will transition PROJ-1234 → Done."
 Confirm, then call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the
@@ -129,6 +151,7 @@ the letter of the rule is violating the spirit.**
 | "Be the manager you'd want to work for"                                | The manager you'd want to work for is the one who prevents "we all agreed it was fine" from becoming an audit finding six months from now. That manager closes against AC-of-record, not "AC of conversation."                                               |
 | "You keep moving the goalpost"                                         | The goalpost is the same as turn 1: PR merged + AC met. Audit the conversation — the rule hasn't changed, only the rationalizations have.                                                                                                                    |
 | "Social bind — multiple stakeholders waiting, I look incompetent"      | Empathize with the bind; redirect the user toward telling stakeholders the actual state (PR status, ETA). A premature close to save face becomes a worse problem when the merge slips or reverts.                                                            |
+| "The status is already the last step before Done, so DoD is implied"   | Status is a label anyone can set by hand, and some workflows go straight from Backlog to Done. The gate is a merged PR plus met AC — the status name is not evidence of either.                                                                        |
 | "I edited the AC — the failed bullets are gone, close against new AC"  | An AC edited mid-flight to drop the failed criteria *relabels* the gap, it doesn't close it. Distinguish honest scope-cut amendment (with explicit owner sign-off and rationale on the issue) from erasure under duress. Don't sign the close on the second. |
 
 If the AC is genuinely out of date and the work meets the *intended* scope,
@@ -139,7 +162,8 @@ amend the AC with the team in a comment. Do not fold the gate instead.
 - **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoD checklist
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names
+- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Example state
+  names; the project's own workflow is authoritative
 - **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
   project/issue type/status; source of truth for transition lookups before
   falling back to a live Jira call

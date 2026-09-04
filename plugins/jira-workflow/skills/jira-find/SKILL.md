@@ -101,13 +101,19 @@ Substitute below:
 
 ```
 project = {project}
-AND status != Done
+AND statusCategory != Done
 AND (
   summary ~ "delta processor"
   OR description ~ "delta processor"
 )
 ORDER BY updated DESC
 ```
+
+`statusCategory != Done` rather than `status != Done`: `statusCategory` is a
+built-in three-value field (To Do / In Progress / Done) that every project
+has, so terminal statuses under other names — Declined, Won't Do, Rejected —
+are excluded too. Filtering on the literal name leaves them surfacing as live
+candidates.
 
 Call `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with the query,
 limit 10 results.

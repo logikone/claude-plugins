@@ -11,9 +11,9 @@ allowed-tools: ["Bash", "Read", "Write"]
 
 # Jira PR Opened
 
-Handles the Jira side of opening a pull request: transitions the linked issue
-to In Review and posts the PR URL as a Jira comment. Draft the changes and
-confirm before writing.
+Handles the Jira side of opening a pull request: moves the linked issue to
+the project's review state when it has one, and posts the PR URL as a Jira
+comment. Draft the changes and confirm before writing.
 
 ## Invocation
 
@@ -38,25 +38,40 @@ If no PR is found, ask the user for the URL before you continue.
 Confirm the issue key and PR URL. Show both for verification before any Jira
 writes.
 
-### Step 2 — Transition to In Review
+### Step 2 — Transition to the Review State (if the project has one)
 
-Look up the transition ID first:
+Not every workflow has a review state. Resolve the target from the project's
+own transitions rather than assuming a name.
+
+Try the cache first, using the review state's name if a previous run already
+recorded one (commonly "In Review"; a project may call it "Code Review",
+"Peer Review", or nothing at all):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "In Review"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "<review status>"
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
-  list valid transitions, select the one matching "In Review", then record it:
+- **Exit 1:** cache miss — this says nothing about whether the state exists.
+  Call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to list the
+  valid transitions and pick the one whose target status means "under
+  review": an In Progress–category status naming review, or the workflow's
+  documented post-development state. Record it under the name Jira reports:
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "In Review" <id>
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "<review status>" <id>
   ```
 
-If the issue is already In Review or Done, show the current status and ask
-whether to proceed.
+- **No review state in the live list:** the project goes straight from
+  development to Done (DEMO is one of these: `In Progress → Done`, no review
+  status). Skip the transition entirely, say one line about it — "DEMO has no
+  review state; leaving PROJ-1234 In Progress" — and continue to Step 3. The
+  PR comment is the part that carries the information; do not substitute
+  some other status to have something to transition to.
+
+If the issue is already in the review state, or in a Done-category status,
+show the current status and ask whether to proceed.
 
 Show the draft: "Will transition PROJ-1234: In Progress → In Review."
 Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue` with
@@ -82,7 +97,8 @@ correctly in Jira.
 ### Step 4 — Summary
 
 ```
-✓ PROJ-1234: In Progress → In Review
+✓ PROJ-1234: In Progress → In Review   (omit this line if the project has
+                                        no review state)
 ✓ Comment posted with PR #42 link
 ```
 

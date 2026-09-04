@@ -66,14 +66,16 @@ Print: "✓ PROJ-1234: [old status] → [new status]"
 
 ## Valid States
 
-The default workflow states:
+The states the examples use. The project's workflow decides the real set —
+read it from the transition cache or `getTransitionsForJiraIssue`, and treat
+any state absent from that list as nonexistent rather than skipped:
 
-| State       | Typical entry point              |
-| ----------- | -------------------------------- |
-| Backlog     | Issue created; not yet in sprint |
-| In Progress | Work started (`jira-start`)      |
-| In Review   | PR opened (`jira-pr`)            |
-| Done        | PR merged (`jira-done`)          |
+| State                  | Typical entry point                      |
+| ---------------------- | ---------------------------------------- |
+| Backlog                | Issue created; not yet in sprint          |
+| In Progress            | Work started (`jira-start`)               |
+| In Review *(optional)* | PR opened (`jira-pr`), where it exists    |
+| Done                   | PR merged (`jira-done`)                   |
 
 ## Common Rationalizations
 
@@ -84,19 +86,19 @@ project's defined workflow.
 | Excuse                                                    | Reality                                                                                            |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | "Just force the transition, we'll fix the workflow later" | Forcing a transition rewrites history that audits depend on. Use the right path.                   |
-| "It's only one state off"                                 | Workflow states exist for a reason. Skipping In Review skips the review.                           |
+| "It's only one state off"                                 | Workflow states exist for a reason. Skipping a review state skips the review.                      |
 | "The product owner said it's fine"                        | PO discretion lives on the issue (comment or change request), not in the transition.               |
 | "I can't go through the proper steps right now"           | Surface the blocker; don't bypass it. The proper transition skill (jira-pr/jira-done) exists.      |
 | "We always skip this state on this project"               | If the team genuinely skips a state, change the project workflow — don't normalize it via tooling. |
 | "Move it back to Backlog so I can re-pick it up"          | Backwards transitions break velocity tracking. Use the correct rework path or comment why.         |
 
-When in doubt, prefer `jira-pr` (→ In Review with PR link) or `jira-done`
+When in doubt, prefer `jira-pr` (→ the review state, with PR link) or `jira-done`
 (→ Done with DoD verification) over a manual transition. A manual
 transition is an escape hatch, not a default.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names and
-  expected transitions
+- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Example state names
+  and expected transitions; the project's workflow overrides them
 - **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
   contract for transition lookups and write-back

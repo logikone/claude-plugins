@@ -10,7 +10,10 @@ draft-first: confirm before writing.
 - Claude Code with the **Atlassian MCP** integration configured (provides all
   `mcp__claude_ai_Atlassian__*` tools used internally)
 - `git`, `gh` (GitHub CLI), and `jq` on `$PATH`
-- A Jira project with states: Backlog → In Progress → In Review → Done
+- A Jira project with any workflow. The examples assume
+  Backlog → In Progress → In Review → Done, but the plugin resolves states
+  from the project's own transitions; a workflow with no review state
+  (In Progress → Done) is fully supported
 
 ## Installation
 
@@ -57,7 +60,7 @@ See `settings.example.md` for full documentation of all config options.
 | `/jira-workflow:jira-work [PROJ-KEY]`                    | Elect depth, plan, implement, push; write findings to Jira |
 | `/jira-workflow:jira-find [project-key] [text]`          | Find the Jira issue for current work context               |
 | `/jira-workflow:jira-create [project-key] [description]` | Create a well-structured issue from a prompt               |
-| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]`             | Transition → In Review + post PR comment                   |
+| `/jira-workflow:jira-pr [PROJ-KEY] [PR-URL]`             | Transition → review state (if any) + post PR comment       |
 | `/jira-workflow:jira-done [PROJ-KEY]`                    | Verify DoD and transition → Done                           |
 
 ### Individual Controls
