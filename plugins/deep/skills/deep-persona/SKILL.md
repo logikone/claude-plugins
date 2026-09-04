@@ -11,7 +11,7 @@ allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 
 # deep:persona
 
-Generates a world-class persona for a profession — archetype name, character traits, mindset, daily habits, and mental models. Writes to the profession profile JSON and a companion markdown file.
+Generate a world-class persona for a profession — archetype name, character traits, mindset, daily habits, and mental models. Write it to the profession profile JSON and a companion markdown file.
 
 ## Invocation
 
@@ -60,7 +60,7 @@ Conduct minimal profession research sufficient to build the persona:
 
 `WebSearch` is a deferred tool — load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`) before the first call.
 
-If `LIVE` is `true`, run 2 targeted WebSearch queries to enrich.
+If `LIVE` is `true`, run 2 targeted WebSearch queries.
 
 ## Step 3 — Generate Persona
 
