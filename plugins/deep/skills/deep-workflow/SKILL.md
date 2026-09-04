@@ -74,7 +74,9 @@ DW="${CLAUDE_PLUGIN_ROOT}/scripts/deep-workflow.sh"
 OUTPUT_DIR=$(bash "$DC" output-dir)
 ```
 
-**For a fresh run only**, resolve depth and live:
+**For a fresh run only**, resolve depth and live. `DEPTH_FLAG` and `LIVE_FLAG`
+are the invocation's own `--depth` and `--live` arguments, empty if not given —
+set them from the invocation before this step:
 
 ```bash
 DEPTH=$(bash "$DC" resolve-depth "$DEPTH_FLAG")
@@ -440,8 +442,24 @@ An artifact already exists (generated <GENERATED_AT>).
 - **Skip it** — `bash "$DW" mark "$RUN_ID" "$ID" skipped "" "skipped by request"`,
   then continue the loop.
 - **Edit its scope** — ask for the new wording, re-derive the slug with
-  `bash "$DA" slug`, `mark` the old artifact `skipped` with the reason, `add` the
-  reworded one, and re-enter the loop. `add` appends, so say where it landed:
+  `bash "$DA" slug`. Read this artifact's `note` off `$ARTIFACT` before you
+  touch anything: `mark` overwrites `.note` with the reason whenever the reason
+  is non-empty, and the reworded replacement must carry this artifact's `kind`
+  and `note` forward or the manifest loses its one `primary` artifact with no
+  error anywhere. `mark` the old artifact `skipped` with the reason, `add` the
+  reworded one — passing the captured `kind` and `note` — and re-enter the loop:
+
+  ```bash
+  NOTE=$(printf '%s' "$ARTIFACT" | jq -r '.note // empty')
+  bash "$DW" mark "$RUN_ID" "$ID" skipped "" "<reason>"
+  REWORDED_JSON=$(jq -nc --arg k "$KIND" --arg s "<new subject>" \
+    --arg g "<new slug>" --arg n "$NOTE" \
+    '{kind: $k, subject: $s, slug: $g, status: "pending", path: null}
+     + (if ($n | length) > 0 then {note: $n} else {} end)')
+  bash "$DW" add "$RUN_ID" "$REWORDED_JSON"
+  ```
+
+  `add` appends, so say where it landed:
 
   ```
   Reworded. It'll run last, after the other <n> artifacts.
@@ -656,6 +674,7 @@ reasonable `.gitignore` entry for anyone who does not want run state committed.
 | `--resume` with `--depth` or `--live` | report the conflict and stop; the manifest owns both |
 | Sub-skill produced no `ARTIFACT:` line | `mark` it `skipped` with the reason, surface it at 6.5, continue |
 | `mark` exits 2 | the manifest is inconsistent — report and stop without further writes |
+| `next` exits 1 (Step 6) | re-read the manifest with `bash "$DW" read "$RUN_ID"`; if that also fails, report the manifest as missing and stop — do not proceed to Step 7 as if the plan had exhausted normally |
 | Step 8 with zero `done` artifacts | skip the generate offer, print the summary, leave the run `in_progress` |
 | User stops mid-run | manifest stays `in_progress`; print the exact `--resume` command |
 | `component-path` exits 2 inside `deep-generate` | that skill re-asks its destination; the run is unaffected |

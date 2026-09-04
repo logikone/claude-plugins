@@ -142,7 +142,7 @@ _init() {
     mv "$file" "$archive"
   fi
 
-  _atomic_write "$file" "$(printf '%s' "$normalized" | jq '.')"
+  _atomic_write "$file" "$(printf '%s' "$normalized" | jq --arg slug "$slug" '.run_id = $slug')"
 }
 
 # Append one artifact, assigning the next aN id. Prints the id so the caller
@@ -156,8 +156,10 @@ _add() {
   # run continues with an empty manifest and writes garbage over it.
   manifest=$(_wf_read "$slug") || exit 1
 
-  # Highest existing numeric suffix + 1, so ids stay unique even if an
-  # artifact is ever removed by hand.
+  # Highest existing numeric suffix + 1. This only guarantees uniqueness
+  # against what is currently in the manifest — hand-deleting the highest-
+  # numbered artifact frees its id for reuse by the next `add`. Benign: no id
+  # is persisted anywhere outside the manifest that holds it.
   next_id="a$(printf '%s' "$manifest" | jq '
     [.artifacts[]?.id | ltrimstr("a") | tonumber?] | (max // 0) + 1')"
 

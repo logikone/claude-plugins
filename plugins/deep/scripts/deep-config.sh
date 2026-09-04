@@ -10,6 +10,14 @@
 
 set -euo pipefail
 
+# A presence-only check (command -v) is not enough: a jq that exists on PATH
+# but fails to run (wrong arch, broken shim) must be caught too, so this
+# actually invokes jq rather than just looking it up.
+if ! jq -n '.' >/dev/null 2>&1; then
+  echo "deep-config: jq is required but was not found on PATH" >&2
+  exit 2
+fi
+
 _deep_find_root() {
   if [ -n "${CLAUDE_PROJECT_DIR:-}" ]; then
     printf '%s\n' "$CLAUDE_PROJECT_DIR"

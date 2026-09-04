@@ -220,8 +220,11 @@ OUT=$(wf read software-architect | jq -r '.artifacts[1].path')
 check "mark left the relative path unchanged" "out/research/event-driven.json" "$OUT"
 
 # Regenerating overwrites the path of an artifact that is already done.
-OUT=$(wf mark software-architect a1 done "out/software-architect.json"); RC=$?
+OUT=$(wf mark software-architect a1 done "out/software-architect-v2.json"); RC=$?
 check "mark overwrites the path of a done artifact" "0" "$RC"
+OUT=$(wf read software-architect | jq -r '.artifacts[0].path')
+check "the second mark's path replaced the first" \
+  "out/software-architect-v2.json" "$OUT"
 
 OUT=$(wf mark software-architect a3 skipped "" "no sources found"); RC=$?
 check "mark records a note with a skip" "0" "$RC"

@@ -163,8 +163,12 @@ For each research artifact `deep-workflow.sh next` returns:
    ```
 
    A profile missing any of the three counts as a miss. The sub-skill then runs
-   and `put-block` fills only what is absent, which is `deep-profession`'s
-   existing behavior — nothing already on disk is lost. Options on a miss:
+   and regenerates all three blocks unconditionally — `deep-profession`'s Step 4
+   writes the base profile with `write` (a whole-file replace), and its Step 5
+   regenerates persona, blueprint, and checklists regardless of what was already
+   there. That is safe here because the cache decision is made once, by this
+   skill, before invoking — a partial profile comes back complete either way.
+   Options on a miss:
    `Research it` / `Skip it` / `Edit its scope` / `Stop the run`. On a hit,
    `Research it` splits into `Use the existing artifact` (records it `done`
    without invoking anything) and `Regenerate it` (invokes with `--refresh`).
@@ -362,9 +366,12 @@ Exit codes:
 
 Exit 3 means one thing and only one thing: **a run is in flight on this
 subject.** That is the one case where overwriting loses work the user cannot
-get back, so `init` refuses and the skill falls back to the Stage 1 resume
-prompt. A `complete` predecessor is not a conflict — `init` archives it and
-returns 0.
+get back, so `init` refuses — and the skill must not fall through to Step 1's
+generic resume prompt, whose "start a new run" option would come straight back
+here and exit 3 again, forever. Instead it offers the three things that
+actually resolve it: resume the run, discard it and start over (printing the
+`mv` to set the manifest aside first), or cancel. A `complete` predecessor is
+not a conflict — `init` archives it and returns 0.
 
 ## Component destinations
 
@@ -527,8 +534,8 @@ Persona, blueprint, and checklist skills are unchanged.
 
 | Situation | Behavior |
 |---|---|
-| `jq` missing | `deep-workflow.sh` exits 2 with the same message the other scripts use |
-| `init` hits an `in_progress` manifest (exit 3) | fall back to the Stage 1 resume prompt for that slug |
+| `jq` missing | any script exits 2 with `deep-config: jq is required but was not found on PATH` |
+| `init` hits an `in_progress` manifest (exit 3) | offer Step 5's three options for that slug: resume it, set the manifest aside with the printed `mv`, or cancel. Never Step 1's generic prompt, whose "start a new run" returns here |
 | `init` cannot archive a `complete` predecessor (exit 2) | report the archive path collision and stop; do not overwrite either file |
 | `--resume <slug>` with no manifest (exit 1) | report it, offer to start a fresh run for that subject |
 | Sub-skill invocation produces no research artifact | `mark` the research artifact `skipped` with a `note`, surface it at the review gate, continue the loop |

@@ -1,6 +1,6 @@
 {
   "name": "deep",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Structured profession research and general topic deep dives — produces personas, blueprints, checklists, and research reports as reusable artifacts, with scaffolding for agents and skills.",
   "author": {
     "name": "logikone",
