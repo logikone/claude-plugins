@@ -2,7 +2,7 @@
 
 ## Directory Layout
 
-All outputs go under `<output_dir>` (default: `research`), relative to the project root.
+Every research artifact lands under `<output_dir>` (default: `research`), relative to the project root.
 
 ```
 <output_dir>/
@@ -34,7 +34,7 @@ on a value other than `standard` or `comprehensive`.
 
 ### Profession Companion Files
 
-Each companion file should start with `# <Profession> — <Section Title>` and include the metadata line `> Generated: YYYY-MM-DD | Depth: standard|comprehensive | Live search: yes|no`. Use human-readable prose + lists, not raw JSON.
+Start each companion file with `# <Profession> — <Section Title>`. Include the metadata line `> Generated: YYYY-MM-DD | Depth: standard|comprehensive | Live search: yes|no`. Use human-readable prose and lists, not raw JSON.
 
 **`<slug>-persona.md` sections:**
 1. `## The Archetype: <Archetype Name>` — mindset paragraph
@@ -53,7 +53,7 @@ Each companion file should start with `# <Profession> — <Section Title>` and i
 
 ### Research Report Companion
 
-`<slug>.md` should:
+`<slug>.md`:
 - Start with `# <Topic>`
 - Include `> Generated: YYYY-MM-DD | Depth: standard|comprehensive | Live search: yes|no`
 - Sections: Summary, Key Findings (numbered list), Subtopics (one H2 per subtopic), Implications, Open Questions, Sources
