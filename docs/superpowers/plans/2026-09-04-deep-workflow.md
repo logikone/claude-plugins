@@ -1890,7 +1890,16 @@ An artifact already exists (generated YYYY-MM-DD).
   then continue the loop.
 - **Edit its scope** — ask for the new wording, re-derive the slug with
   `bash "$DA" slug`, `mark` the old artifact `skipped` with the reason, `add` the
-  reworded one, and re-enter the loop.
+  reworded one, and re-enter the loop. `add` appends, so say where it landed:
+
+  ```
+  Reworded. It'll run last, after the other <n> artifacts.
+  ```
+
+  The reworded artifact does **not** take the old one's slot. Append-only keeps
+  ids monotonic and keeps the manifest an append-log of what the run decided, in
+  the order it decided — but a user who just reworded the artifact in front of
+  them will otherwise expect it to run next.
 - **Stop the run** — go to the stop path at the end of this section.
 
 ### 6.2 Invoke

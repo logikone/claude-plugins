@@ -170,6 +170,13 @@ For each research artifact `deep-workflow.sh next` returns:
    without invoking anything) and `Regenerate it` (invokes with `--refresh`).
    `Skip` marks the research artifact `skipped` and continues; `Stop` leaves
    the manifest `in_progress` and exits with resume instructions.
+   `Edit its scope` marks the old research artifact `skipped` and `add`s the
+   reworded one. `add` appends and `next` reads in array order, so the reworded
+   research artifact runs **last**, not in the slot it was edited from. The gate
+   says so out loud. Append-only keeps ids monotonic and keeps the manifest an
+   append-log of the run's decisions in the order they were made; the
+   alternative — splicing in place — would decouple array position from id
+   order, and `deep-generate` renders supporting sources in array order.
 2. **Invoke.** `Skill` → `deep:deep-profession` or `deep:deep-research` with
    the subject, the resolved `--depth`/`--live`, and `--in-workflow`. If the
    pre-gate's cache decision was "regenerate", also pass `--refresh`.
