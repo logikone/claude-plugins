@@ -30,8 +30,10 @@ Arguments:
   cache prompt in Step 2 and the scaffold offer in Step 6, and prints the
   artifact path as the final line so the workflow can record it. Not meant to be
   passed by hand.
-- `--refresh` — regenerate even when a cached profile exists. Meaningful only
-  with `--in-workflow`; without it, Step 2's prompt already offers a refresh.
+- `--refresh` — regenerate even when a cached profile exists. Accepted and
+  ignored under `--in-workflow`, where this skill always regenerates; without
+  `--in-workflow`, Step 2's prompt already offers a refresh. It is kept so one
+  flag means the same thing to both research skills.
 
 ## Step 1 — Load Config
 
@@ -59,8 +61,8 @@ never writes.
 
 **Under `--in-workflow`, do not prompt, and do not short-circuit on the cache.**
 Proceed and generate, whether or not `check` exited 0, and whether or not
-`--refresh` was passed. `put-block` fills only what is absent, so nothing
-already on disk is lost.
+`--refresh` was passed. Every block is regenerated, so a partial profile comes
+back complete.
 
 The cache decision belongs entirely to the workflow, which asked before
 invoking this skill and checked more than existence: for a profession it also

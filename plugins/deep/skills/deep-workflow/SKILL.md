@@ -43,7 +43,9 @@ Arguments:
   `--resume` is given. Invoked bare, with neither, do not guess: run Step 1's
   resume check, and if it turns up nothing, ask what to research and continue
   from Step 2 with the answer
-- `--live` — augment with live web search
+- `--live` — augment with live web search. `WebSearch` is a deferred tool —
+  load its schema via `ToolSearch` (`ToolSearch({query: "select:WebSearch"})`)
+  before the first call. The invoked research skills carry the same note
 - `--depth standard|comprehensive`
 - `--resume <slug>` — continue an in-progress run
 
@@ -114,15 +116,21 @@ Runs in progress:
 ○  Cancel
 ```
 
+"Resume one of those instead" asks which slug, then enters the `--resume` path
+for it, exactly as the option below does.
+
 If `list` printed nothing, drop the middle block and the first option.
 
 On success, take `DEPTH` and `LIVE` from the manifest:
 
 ```bash
-MANIFEST=$(bash "$DW" read "$RUN_ID")
-DEPTH=$(printf '%s' "$MANIFEST" | jq -r '.depth')
-LIVE=$(printf '%s' "$MANIFEST" | jq -r '.live')
+RUN_JSON=$(bash "$DW" read "$RUN_ID")
+DEPTH=$(printf '%s' "$RUN_JSON" | jq -r '.depth')
+LIVE=$(printf '%s' "$RUN_JSON" | jq -r '.live')
 ```
+
+`RUN_JSON` holds the manifest's *contents*. Step 8's `MANIFEST` holds its
+*path* — two different things, so they get two different names.
 
 Print the run's subject, goal, depth, live setting, and artifact list, then **go
 straight to Step 6.** Stages 2 through 5 are already recorded in the manifest;
@@ -315,6 +323,9 @@ option would come straight back here and exit 3 again, forever. `init` archives
 only a `complete` predecessor; an `in_progress` one has no force path, by
 design. Offer the three things that actually resolve it:
 
+Read the counts off the manifest first — `bash "$DW" read "$RUN_ID"` — since at
+this point only `RUN_ID` is assigned:
+
 ```
 A run is already in progress for "<subject>" (<done>/<total> artifacts).
 
@@ -389,10 +400,18 @@ fi
 Keep `check`'s output: it prints the artifact's `generated_at`, which the hit
 prompt below needs. Do not `stat` the file and never guess the date.
 
+`check` prints the raw field — `2026-09-04T13:22:01Z`, or the literal `unknown`
+when the key is absent. Show just the date part in the prompt, to match every
+other prompt in the plugin, and show `unknown` as-is.
+
 A profile missing any of the three blocks is a miss. The sub-skill then runs and
-`put-block` fills only what is absent — nothing already on disk is lost. This
-holds because `deep-profession` under `--in-workflow` never short-circuits on
-its own cache check: the cache decision is made here, once.
+regenerates **every** block, so a partial profile comes back complete. It does
+not selectively fill the gaps: `deep-profession`'s Step 4 writes the base
+profile with `write`, which replaces the whole file, and its Step 5 then
+regenerates persona, blueprint, and checklists unconditionally. That is safe
+here — the artifact ends complete either way — and it is why `deep-profession`
+under `--in-workflow` must never short-circuit on its own cache check. The cache
+decision is made here, once.
 
 On a miss:
 
@@ -621,7 +640,7 @@ Run complete: <subject>
   Depth: <depth>  |  Live search: <yes|no>
   Artifacts: <n> done, <m> skipped
   Component: <path written|not generated>
-  Manifest: <output_dir>/.deep-workflow/<run_id>.json
+  Manifest: <the path `bash "$DW" path "$RUN_ID"` printed>
 ```
 
 Read `Component:` off the manifest you just wrote — `jq -r '.component // "not
@@ -637,7 +656,7 @@ reasonable `.gitignore` entry for anyone who does not want run state committed.
 | Situation | What to do |
 |---|---|
 | `jq` missing (any script exits 2 with that message) | report it and stop; nothing has been written |
-| `init` exits 3 | a run is in flight on that slug — fall back to Step 1's resume prompt |
+| `init` exits 3 | a run is in flight on that slug — offer Step 5's three options: resume it, set the manifest aside with the printed `mv`, or cancel. Never Step 1's generic prompt, whose "start a new run" returns here |
 | `--resume` with no manifest (`read` exits 1) | report it, list the runs that do exist, ask for a subject — a slug does not invert |
 | `--resume` with `--depth` or `--live` | report the conflict and stop; the manifest owns both |
 | Sub-skill produced no `ARTIFACT:` line | `mark` it `skipped` with the reason, surface it at 6.5, continue |
