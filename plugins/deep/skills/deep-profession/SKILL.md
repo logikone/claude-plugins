@@ -12,7 +12,7 @@ allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 
 # deep:profession
 
-Orchestrates a full profession research session. Builds a complete profession profile JSON — including summary, core competencies, career phases, persona, blueprint, and checklists — and writes companion markdown files for each section.
+Orchestrate a full profession research session. Build a complete profession profile JSON — summary, core competencies, career phases, persona, blueprint, and checklists — and write companion markdown files for each section.
 
 ## Invocation
 
