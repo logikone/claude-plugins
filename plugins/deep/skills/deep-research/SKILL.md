@@ -12,7 +12,7 @@ allowed-tools: ["Bash", "Read", "Write", "WebSearch"]
 
 # deep:research
 
-Conducts a deep-dive research session on any topic and produces a structured report saved to disk.
+Conduct a deep-dive research session on any topic. Produce a structured report saved to disk.
 
 ## Invocation
 
