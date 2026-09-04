@@ -20,10 +20,10 @@
 - **Every write is atomic**: `mktemp` in the target directory, write, `mv`. Copy `_atomic_write` from `deep-artifact.sh` — never leave a half-written manifest.
 - **Scripts anchor to the project root, not `pwd`.** Source `deep-config.sh` and use its `DEEP_ROOT` and `deep_output_dir`. Both print **absolute** paths.
 - **Exit-code contract for `deep-workflow.sh`:** `0` success · `1` manifest not found, or `next` found no pending artifact · `2` bad arguments, invalid JSON, unknown subcommand · `3` `init` against an `in_progress` manifest.
-- **Manifest `artifacts[].path` is repo-relative.** `mark` normalizes on the way in.
+- **Manifest `artifacts[].path` is repo-relative on disk, absolute at the boundary.** `mark` normalizes on the way in; `done` and `paths` absolutize on the way out. No consumer ever concatenates a root itself.
 - **Skill frontmatter must contain `name:`, `description:`, and `version:`** — `plugins/deep/tests/validate.sh` fails the build without all three.
 - **Timestamps:** `date -u +%Y-%m-%dT%H:%M:%SZ` for manifest fields. (`deep-artifact.sh` uses date-only `%Y-%m-%d` for artifacts; do not change it.)
-- **Version bumps are CI-enforced** by `ci/check-version-bumps.sh`. `plugins/deep/.claude-plugin/plugin.json` and the `deep` entry in `.claude-plugin/marketplace.json` both go to `0.3.0`.
+- **Version bumps are CI-enforced** by `ci/check-version-bumps.sh`: on a pull request or on `main`, `.github/workflows/ci.yml:31` sets `STRICT_MODE=true`, which turns a missing bump from a warning into a failure. It diffs against the **merge base**, so one bump in the final commit covers the whole branch. `plugins/deep/.claude-plugin/plugin.json` and the `deep` entry in `.claude-plugin/marketplace.json` both go to `0.3.0`.
 
 ---
 
@@ -463,7 +463,10 @@ _add() {
   local slug="$1" json="$2" file manifest next_id updated
   _require_object "$json"
   file=$(_wf_path "$slug")
-  manifest=$(_wf_read "$slug")
+  # `|| exit 1`, always: _wf_read's own `exit 1` fires inside the command
+  # substitution's subshell, which sets $? and nothing else. Without this the
+  # run continues with an empty manifest and writes garbage over it.
+  manifest=$(_wf_read "$slug") || exit 1
 
   # Highest existing numeric suffix + 1, so ids stay unique even if an
   # artifact is ever removed by hand.
@@ -503,7 +506,7 @@ _mark() {
 
   local file manifest updated
   file=$(_wf_path "$slug")
-  manifest=$(_wf_read "$slug")
+  manifest=$(_wf_read "$slug") || exit 1
 
   if ! printf '%s' "$manifest" | jq -e --arg id "$id" \
       'any(.artifacts[]?; .id == $id)' >/dev/null; then
@@ -575,7 +578,7 @@ print absolute paths and the manifest is a committable file."
 
 ---
 
-## Task 3: `next`, `paths`, `complete`, `list`
+## Task 3: `next`, `done`, `paths`, `complete`, `list`
 
 **Files:**
 - Modify: `plugins/deep/scripts/deep-workflow.sh`
@@ -583,7 +586,9 @@ print absolute paths and the manifest is a committable file."
 
 **Interfaces:**
 - Consumes: `_wf_read`, `_wf_path`, `_wf_dir`, `_atomic_write`, `_now` from Task 1; the artifact shape `add`/`mark` write in Task 2.
-- Produces: `next <slug>` prints one artifact object as JSON, exit 1 when none pending — this is the research loop's iterator. `paths <slug>` prints one repo-relative path per line. `complete <slug>` writes silently. `list` prints `<slug>\t<subject>\t<done>/<total>` per in-progress run.
+- Produces: `next <slug>` prints one artifact object as JSON, exit 1 when none pending — this is the research loop's iterator. `done <slug>` prints every `done` artifact as a JSON array with **absolute** paths. `paths <slug>` prints one absolute path per line. `complete <slug>` writes silently. `list` prints `<slug>\t<subject>\t<done>/<total>` per in-progress run.
+
+`done` is the read side of the relative/absolute split. The manifest stores repo-relative paths because it is a committable file — an absolute path there would bake in one machine's home directory. But every *consumer* has to open the file. Rather than have `deep-generate` concatenate a root it cannot ask for (`deep-config.sh` exposes no `root` subcommand; `DEEP_ROOT` escapes only by sourcing), the conversion lives here, once.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -621,14 +626,40 @@ check "next prints nothing when nothing is pending" "" "$OUT"
 OUT=$(wf next missing-run); RC=$?
 check "next on a missing manifest exits 1" "1" "$RC"
 
-# --- paths ------------------------------------------------------------------
+# --- done and paths ---------------------------------------------------------
 
 OUT=$(wf paths software-architect | tr '\n' ' '); RC=$?
-check "paths lists only done artifacts, in order" \
-  "out/software-architect.json out/research/platform-team-topologies.json " "$OUT"
+check "paths lists only done artifacts, in order, absolutized" \
+  "$WORK/out/software-architect.json $WORK/out/research/platform-team-topologies.json " "$OUT"
 
 OUT=$(wf paths missing-run); RC=$?
 check "paths on a missing manifest exits 1" "1" "$RC"
+
+OUT=$(wf done software-architect | jq -r 'length')
+check "done returns only the done artifacts" "2" "$OUT"
+
+OUT=$(wf done software-architect | jq -r '.[0].path')
+check "done absolutizes a repo-relative path" \
+  "$WORK/out/software-architect.json" "$OUT"
+
+OUT=$(wf done software-architect | jq -r '.[0].note')
+check "done carries the whole artifact, not just the path" "primary" "$OUT"
+
+OUT=$(wf done software-architect | jq -r '[.[].status] | unique | .[0]')
+check "done never includes a skipped artifact" "done" "$OUT"
+
+# An artifact marked done with no path must not become the bare project root.
+wf add software-architect \
+  '{"kind":"report","subject":"pathless","slug":"pathless","status":"pending","path":null,"note":"supporting"}' >/dev/null
+wf mark software-architect a4 done
+OUT=$(wf done software-architect | jq -r '.[2].path')
+check "done leaves a null path null" "null" "$OUT"
+OUT=$(wf paths software-architect | wc -l | tr -d ' ')
+check "paths omits an artifact with no path" "2" "$OUT"
+wf mark software-architect a4 skipped "" "test fixture"
+
+OUT=$(wf done missing-run); RC=$?
+check "done on a missing manifest exits 1" "1" "$RC"
 
 # --- list -------------------------------------------------------------------
 
@@ -681,6 +712,8 @@ OUT=$(wf paths software-architect extra); RC=$?
 check "paths rejects an extra argument" "2" "$RC"
 OUT=$(wf complete); RC=$?
 check "complete rejects a missing slug" "2" "$RC"
+OUT=$(wf done software-architect extra); RC=$?
+check "done rejects an extra argument" "2" "$RC"
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -689,7 +722,7 @@ check "complete rejects a missing slug" "2" "$RC"
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: 40 pass, the 26 new cases fail.
+Expected: 40 pass, the 34 new cases fail.
 
 - [ ] **Step 3: Implement the four subcommands**
 
@@ -699,21 +732,37 @@ Add after `_mark`:
 # The research loop's iterator: first artifact still pending, or exit 1.
 _next() {
   local manifest artifact
-  manifest=$(_wf_read "$1")
+  manifest=$(_wf_read "$1") || exit 1
   artifact=$(printf '%s' "$manifest" | jq -c '
     [.artifacts[]? | select(.status == "pending")] | .[0] // empty')
   [ -n "$artifact" ] || exit 1
   printf '%s\n' "$artifact"
 }
 
+# Every done artifact, whole, with `path` absolutized against DEEP_ROOT. The
+# manifest stores repo-relative paths so it stays committable; a consumer needs
+# a path it can open. A null path stays null — an artifact marked done without
+# one must not resolve to the bare project root.
+_done() {
+  local manifest
+  manifest=$(_wf_read "$1") || exit 1
+  printf '%s' "$manifest" | jq -c --arg root "$DEEP_ROOT" '
+    [ .artifacts[]? | select(.status == "done")
+      | .path = (if (.path // "") == "" then .path
+                 elif (.path | startswith("/")) then .path
+                 else $root + "/" + .path
+                 end) ]'
+}
+
+# Derived from `done`, so the two can never disagree about a path.
 _paths() {
-  _wf_read "$1" | jq -r '.artifacts[]? | select(.status == "done") | .path // empty'
+  _done "$1" | jq -r '.[].path // empty'
 }
 
 _complete() {
   local slug="$1" file manifest updated
   file=$(_wf_path "$slug")
-  manifest=$(_wf_read "$slug")
+  manifest=$(_wf_read "$slug") || exit 1
   updated=$(printf '%s' "$manifest" | jq --arg now "$(_now)" \
     '.status = "complete" | .updated_at = $now')
   _atomic_write "$file" "$updated"
@@ -744,7 +793,8 @@ Extend `_usage`:
 
 ```bash
   next <slug>                     print the first pending artifact; exit 1 if none
-  paths <slug>                    print the path of every done artifact
+  done <slug>                     print every done artifact as JSON, paths absolute
+  paths <slug>                    print the absolute path of every done artifact
   complete <slug>                 mark the run complete
   list                            one line per in_progress run: slug, subject, done/total
 ```
@@ -753,6 +803,7 @@ Extend the dispatch `case`:
 
 ```bash
   next)      [ $# -eq 2 ] || _usage; _next "$2" ;;
+  done)      [ $# -eq 2 ] || _usage; _done "$2" ;;
   paths)     [ $# -eq 2 ] || _usage; _paths "$2" ;;
   complete)  [ $# -eq 2 ] || _usage; _complete "$2" ;;
   list)      [ $# -eq 1 ] || _usage; _list ;;
@@ -764,7 +815,7 @@ Extend the dispatch `case`:
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 66 passed, 0 failed`.
+Expected: `Results: 74 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck and the plugin validator**
 
@@ -1198,9 +1249,22 @@ Append to `## Step 1 — Load Source File`, after the existing `ERROR:` block an
 Read the manifest and collect its completed artifacts:
 
 ```bash
+DW="${CLAUDE_PLUGIN_ROOT}/scripts/deep-workflow.sh"
 SLUG=$(jq -r '.run_id' "$MANIFEST")
-DONE=$(jq -c '[.artifacts[] | select(.status == "done")]' "$MANIFEST")
+DONE=$(bash "$DW" done "$SLUG")
 ```
+
+`done` returns the completed artifacts with **absolute** paths, so they can be
+read directly. Do not filter `.artifacts` out of the manifest by hand: the paths
+stored there are repo-relative and there is no way here to resolve them —
+`deep-config.sh` has no `root` subcommand and `DEEP_ROOT` is only exposed by
+sourcing. If `done` exits 1 the manifest is not in the canonical location
+(`<output_dir>/.deep-workflow/<run_id>.json`):
+
+```
+ERROR: <path> is not a deep-workflow manifest in this project.
+```
+Stop.
 
 If `DONE` is empty:
 
@@ -1215,8 +1279,8 @@ The **primary source** is the `done` artifact whose `note` is `primary`, or the
 first `done` artifact when none is noted. It drives the component's name, its
 description, and the template Step 4 selects — so an agent from a
 profession-primary run uses the "Agent from profession profile" template
-unchanged. Read its `path` (repo-relative; resolve it against the project root)
-and detect the source type exactly as `--from` does.
+unchanged. Read its `path` — already absolute, straight from `done` — and detect
+the source type exactly as `--from` does.
 
 Every other `done` artifact is a **supporting source**. Read each, and render one
 extra section into whichever template Step 4 picks, placed last:
@@ -1245,9 +1309,9 @@ The component slug is the **primary source's** slug, which is the manifest's
 At the top of `## Step 2 — Determine Output Type`, above "If `--type` was provided":
 
 ````markdown
-Under `--from-manifest`: if the manifest's `goal.type` is set and is not
-`undecided`, use it and skip this prompt. `undecided` means the workflow
-deliberately deferred the choice — ask.
+Under `--from-manifest`: if the manifest's `goal.type` is a non-null string, use
+it and skip this prompt. `null` means the workflow deliberately deferred the
+choice ("Not sure yet") — ask.
 ````
 
 Replace `## Step 3 — Determine Target Plugin` and its whole body with:
@@ -1364,7 +1428,7 @@ most of them, so this changes standalone --from behavior too."
 - Create: `plugins/deep/skills/deep-workflow/SKILL.md`
 
 **Interfaces:**
-- Consumes: `deep-config.sh` (`output-dir`, `resolve-depth`, `resolve-live`); every `deep-workflow.sh` subcommand from Tasks 1–3; `deep-artifact.sh slug`, `path`, and `check` from Task 4's file; the `--in-workflow`/`--refresh` flags and `ARTIFACT:` line from Task 5; `--from-manifest` from Task 6.
+- Consumes: `deep-config.sh` (`output-dir`, `resolve-depth`, `resolve-live`); every `deep-workflow.sh` subcommand from Tasks 1–3 (`path`, `init`, `read`, `add`, `mark`, `next`, `done`, `paths`, `complete`, `list`); `deep-artifact.sh slug`, `path`, and `check` from Task 4's file; the `--in-workflow`/`--refresh` flags and `ARTIFACT:` line from Task 5; `--from-manifest` from Task 6.
 - Produces: the `/deep:deep-workflow` entry point. Nothing consumes it.
 
 This is the only file in the plugin that invokes other skills, so it is the only one carrying `Skill` in `allowed-tools`. See `docs/adr/0003-deep-workflow-invokes-sub-skills.md`.
@@ -1455,13 +1519,22 @@ bash "$DW" list
 One tab-separated line per in-progress run: slug, subject, done/total.
 
 **With `--resume <slug>`:** `bash "$DW" read <slug>`. On exit 1 there is no such
-run:
+run. There is also no subject to offer — `--resume` and a subject are mutually
+exclusive, and a slug does not reliably invert into the subject that produced
+it. So list what does exist and ask for a subject rather than guessing one:
 
 ```
-No run in progress for "<slug>".
-○  Start a fresh run on this subject
+No run found for "<slug>".
+
+Runs in progress:
+  <slug>  —  <subject>  (<done>/<total> artifacts)
+
+○  Resume one of those instead
+○  Start a fresh run — tell me the subject
 ○  Cancel
 ```
+
+If `list` printed nothing, drop the middle block and the first option.
 
 On success, print the run's subject, goal, and artifact list, then **go straight
 to Step 6.** Stages 2 through 5 are already recorded in the manifest; re-asking
@@ -1621,10 +1694,21 @@ stop.
 
 ## Step 6 — The Research Loop
 
-Repeat until `next` exits 1.
+One artifact per pass. This loop is **not** a shell loop — every pass contains
+user gates and a `Skill` invocation, neither of which can happen inside a
+subshell. Each pass is a fresh turn of the conversation.
+
+Start each pass by asking for the next artifact:
 
 ```bash
-ARTIFACT=$(bash "$DW" next "$RUN_ID") || break   # exit 1 = plan exhausted
+bash "$DW" next "$RUN_ID"
+```
+
+**Exit 1 means the plan is exhausted — go to Step 7.** Otherwise it printed one
+artifact object; take `id`, `kind`, `subject`, and `slug` from it:
+
+```bash
+ARTIFACT='<the JSON that next printed>'
 ID=$(printf '%s' "$ARTIFACT" | jq -r '.id')
 KIND=$(printf '%s' "$ARTIFACT" | jq -r '.kind')
 SUBJECT=$(printf '%s' "$ARTIFACT" | jq -r '.subject')
@@ -1796,6 +1880,8 @@ The loop ended because `next` exited 1: nothing is pending.
 bash "$DW" paths "$RUN_ID"
 ```
 
+One absolute path per `done` artifact.
+
 ```
 Research complete for "<subject>".
 
@@ -1890,7 +1976,7 @@ Every script path, subcommand, and flag the skill names must exist:
 
 ```bash
 f=plugins/deep/skills/deep-workflow/SKILL.md
-for sub in path init read list add mark next paths complete; do
+for sub in path init read list add mark next done paths complete; do
   grep -q "\"\$DW\" $sub" "$f" || echo "MISSING in skill: $sub"
 done
 grep -q 'component-path' plugins/deep/scripts/deep-artifact.sh || echo "MISSING: component-path"
@@ -2001,6 +2087,7 @@ bash "$DW" list
 bash "$DW" add software-architect "$ARTIFACT_JSON"
 bash "$DW" mark software-architect a1 done "$PROFILE"
 bash "$DW" next software-architect
+bash "$DW" done software-architect
 bash "$DW" paths software-architect
 bash "$DW" complete software-architect
 ```
@@ -2020,7 +2107,13 @@ research artifact with a status.
   both producers print absolute paths, and a manifest is a committable file.
 - **`next`** — the research loop's iterator: the first `pending` artifact as
   JSON, exit **1** when none are left.
-- **`paths`** — the path of every `done` artifact, one per line.
+- **`done`** — every `done` artifact as a JSON array, with each `path`
+  absolutized against the project root. The manifest stores paths
+  repo-relative so it stays committable; consumers need to open the file, so
+  the conversion lives in one place. `deep-generate --from-manifest` reads the
+  run through this, never by filtering `.artifacts` itself.
+- **`paths`** — derived from `done`: the absolute path of every `done`
+  artifact, one per line.
 - **`list`** — one line per `in_progress` run, `<slug>\t<subject>\t<done>/<total>`.
   Archives never appear.
 
@@ -2062,6 +2155,8 @@ Four edits:
 - **`deep-workflow.sh`** — owns run state for `deep:deep-workflow`: one manifest
   per run recording the plan, the goal, and each artifact's status. `init` exits
   3 rather than overwrite a run in progress, and archives a completed one.
+  Manifest paths are stored repo-relative and handed back absolute by `done`
+  and `paths`, so the file stays committable and its consumers stay portable.
 ````
 
 4. Extend Output Layout and add the gitignore note:
@@ -2142,13 +2237,14 @@ bash ci/check-version-bumps.sh
 Expected: all pass. `ci/validate-plugins.sh` picks up the new test file on its
 own through the `*/scripts/tests/*-test.sh` glob — no CI wiring needed.
 
-Two notes on `check-version-bumps.sh`. Locally it compares `HEAD~1..HEAD`, so
-run it **after** this task's commit — that is the commit carrying the bump, and
-it should print `[deep] version bumped 0.2.0 → 0.3.0`. Run against any earlier
-task's commit it will instead say `files changed but version is still 0.2.0 —
-bump required`; that is a **warning**, not a failure, because `STRICT_MODE`
-defaults to `false`. Do not bump the version in Tasks 1–7 to silence it — one
-bump per feature is the convention here.
+Two notes on `check-version-bumps.sh`. Locally, with no `GITHUB_BASE_REF`, it
+falls back to `HEAD~1..HEAD` — so run it **after** this task's commit, the one
+carrying the bump, and it should print `[deep] version bumped 0.2.0 → 0.3.0`.
+Run after any earlier task's commit it instead says `files changed but version
+is still 0.2.0 — bump required`; locally that is a **warning** (`STRICT_MODE`
+defaults to `false`). Do not bump in Tasks 1–7 to silence it: in CI the script
+diffs against the **merge base**, not `HEAD~1`, so the single bump here covers
+every commit on the branch. One bump per feature is the convention.
 
 - [ ] **Step 8: Commit**
 
