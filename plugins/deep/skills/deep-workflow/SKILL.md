@@ -1,0 +1,576 @@
+---
+name: deep-workflow
+description: >
+  Use when the user asks to "research X and build me an agent", "walk me through
+  researching X", "I want a skill for X", "do the full research workflow on X", or
+  wants a guided end-to-end run from a subject to a finished plugin component.
+  Classifies the subject, plans the research, runs it with a gate at each step,
+  and ends by offering to scaffold one component grounded in all of it.
+version: 0.1.0
+argument-hint: "<subject> [--live] [--depth standard|comprehensive] [--resume <slug>]"
+allowed-tools: ["Bash", "Read", "Write", "Skill", "WebSearch"]
+---
+
+# deep:deep-workflow
+
+Orchestrates a whole research run: classify the subject, ask what it is for, plan
+the artifacts, research them one at a time behind gates, then offer to generate a
+component grounded in every one of them.
+
+The run lives in a manifest on disk, so it survives a cleared session — and,
+just as importantly, survives its own sub-skills. This skill invokes
+`deep-profession`, `deep-research`, and `deep-generate` through the `Skill` tool
+rather than restating them. `Skill` returns no value: it loads the sub-skill's
+instructions into this conversation. Two rules follow, and both are load-bearing:
+
+1. Sub-skills are invoked with `--in-workflow`, so their own cache prompt and
+   scaffold offer stay out of the run. This skill gates both itself.
+2. After every sub-skill returns, **re-read the manifest** before deciding
+   anything. The sub-skill just spent a long stretch of context on its own steps;
+   the manifest, not recall, is the authority on what the run is and what is left.
+
+## Invocation
+
+```
+/deep:deep-workflow "Software Architect"
+/deep:deep-workflow "distributed systems consensus" --live
+/deep:deep-workflow "Trauma Surgeon" --depth comprehensive
+/deep:deep-workflow --resume software-architect
+```
+
+Arguments:
+- Required: the subject as free text — a profession or a topic, unless
+  `--resume` is given. Invoked bare, with neither, do not guess: run Step 1's
+  resume check, and if it turns up nothing, ask what to research and continue
+  from Step 2 with the answer
+- `--live` — augment with live web search
+- `--depth standard|comprehensive`
+- `--resume <slug>` — continue an in-progress run
+
+`--resume` is mutually exclusive with a subject **and** with `--depth` and
+`--live`. A resumed run takes its subject, classification, goal, depth, and live
+setting from the manifest. One run has one depth: honoring a flag mid-run would
+research the first artifacts at one depth and the rest at another while the
+manifest recorded only one of them.
+
+```
+ERROR: --resume takes its subject from the manifest. Drop the subject argument.
+```
+
+```
+ERROR: --resume takes its depth and live setting from the manifest.
+Drop --depth / --live.
+```
+Stop, in either case, before writing anything.
+
+## Step 0 — Load Config
+
+```bash
+DC="${CLAUDE_PLUGIN_ROOT}/scripts/deep-config.sh"
+DA="${CLAUDE_PLUGIN_ROOT}/scripts/deep-artifact.sh"
+DW="${CLAUDE_PLUGIN_ROOT}/scripts/deep-workflow.sh"
+OUTPUT_DIR=$(bash "$DC" output-dir)
+```
+
+**For a fresh run only**, resolve depth and live:
+
+```bash
+DEPTH=$(bash "$DC" resolve-depth "$DEPTH_FLAG")
+LIVE=$(bash "$DC" resolve-live "$LIVE_FLAG")
+```
+
+Pass an empty string for a flag the user did not give. `resolve-depth` exits 2 on
+anything but `standard` or `comprehensive`.
+
+**Under `--resume`, do not resolve either one** — the manifest already holds
+them, and the flags are rejected above. Step 1 reads them off the run.
+
+Every `deep-workflow.sh` subcommand exits 2 if `jq` is missing. On exit 2 from
+Step 0 or Step 1, report the message and stop — nothing has been written yet.
+
+## Step 1 — Resume Check
+
+```bash
+bash "$DW" list
+```
+
+One tab-separated line per in-progress run: slug, subject, done/total.
+
+**With `--resume <slug>`:** the slug *is* `RUN_ID` — Step 5 is the only other
+place it gets assigned, and a resumed run never reaches Step 5. Then
+`bash "$DW" read "$RUN_ID"`. On exit 1 there is no such
+run. There is also no subject to offer — `--resume` and a subject are mutually
+exclusive, and a slug does not reliably invert into the subject that produced
+it. So list what does exist and ask for a subject rather than guessing one:
+
+```
+No run found for "<slug>".
+
+Runs in progress:
+  <slug>  —  <subject>  (<done>/<total> artifacts)
+
+○  Resume one of those instead
+○  Start a fresh run — tell me the subject
+○  Cancel
+```
+
+If `list` printed nothing, drop the middle block and the first option.
+
+On success, take `DEPTH` and `LIVE` from the manifest:
+
+```bash
+MANIFEST=$(bash "$DW" read "$RUN_ID")
+DEPTH=$(printf '%s' "$MANIFEST" | jq -r '.depth')
+LIVE=$(printf '%s' "$MANIFEST" | jq -r '.live')
+```
+
+Print the run's subject, goal, depth, live setting, and artifact list, then **go
+straight to Step 6.** Stages 2 through 5 are already recorded in the manifest;
+re-asking them would either duplicate the questions or contradict the run.
+
+**Without `--resume`, if `list` printed any runs**, show them and ask:
+
+```
+You have research runs in progress:
+
+  <slug>  —  <subject>  (<done>/<total> artifacts)
+
+○  Resume <slug>
+○  Start a new run on "<subject>"     — or, with no subject argument,
+                                        "Start a new run — tell me the subject"
+○  Cancel
+```
+
+If `list` printed nothing, continue to Step 2.
+
+## Step 2 — Classify the Subject
+
+Decide whether the subject is a **profession** (a role a person holds — Software
+Architect, Trauma Surgeon, Venture Capitalist) or a **topic** (a subject matter —
+consensus algorithms, database indexing, agent frameworks). A profession gets a
+full profile: persona, blueprint, and checklists. A topic gets a research report.
+
+Show the call and confirm it. Never silently route:
+
+```
+"<subject>" looks like a <profession|topic>, so the primary artifact would be a
+<profession profile|research report>.
+
+○  That's right
+○  No — treat it as a <topic|profession>
+○  Cancel
+```
+
+The user's answer wins. Record it as the run's `kind`.
+
+## Step 3 — Ask the End Goal
+
+Ask before any research, so the plan serves the component being built:
+
+```
+What should this research produce?
+
+○  Agent — an agent definition grounded in this research
+○  Skill — a SKILL.md that applies it
+○  Reference — a reference document
+○  Not sure yet — research first, decide at the end
+```
+
+Then ask where it should land. Offer `Plugin` **only** when
+`.claude-plugin/marketplace.json` exists at the project root:
+
+```
+Where should the component go?
+
+○  Plugin — plugins/<name>/ (one option per discovered plugin)
+○  This project — .claude/ (committed; your team gets it)
+○  Just me — ~/.claude/ (personal, available in every project)
+○  Another directory — I'll give you a path
+○  Display only — don't write anything
+○  Decide later
+```
+
+"Decide later" and "Not sure yet" both record `null`, and `deep-generate` asks at
+Stage 8. Everything else is recorded and passed through, so the user is not asked
+twice.
+
+## Step 4 — Propose the Research Plan
+
+The primary artifact follows from Step 2: a profession gets a profile, a topic
+gets a report. Supporting artifacts are always reports.
+
+**Propose at most three supporting reports**, derived from the subject *and* the
+goal type — an agent needs different supporting depth than a reference document.
+This proposal is the point of the skill; a user who already knew the right five
+supporting topics would not need an orchestrator.
+
+Say the count out loud, because every supporting report is a full research pass
+and two more gates:
+
+```
+Research plan for "<subject>" (<depth> depth, live search <on|off>):
+
+  1. <subject> — <profession profile|research report>   [primary]
+  2. <supporting topic> — research report               [supporting]
+  3. <supporting topic> — research report               [supporting]
+
+That's N artifacts. Each one gets a gate before and after.
+
+○  Approve the plan
+○  Edit it — add, remove, or reword artifacts
+○  Just the primary artifact
+○  Cancel
+```
+
+Three is a proposal ceiling, not a limit: on "Edit it" the user may add as many
+as they want. Loop on "Edit it" until they approve.
+
+## Step 5 — Write the Manifest
+
+Derive the run id from the primary subject and build the manifest:
+
+```bash
+RUN_ID=$(bash "$DA" slug "<subject>")
+bash "$DW" init "$RUN_ID" "$MANIFEST_JSON"
+```
+
+`MANIFEST_JSON` has this shape. `artifacts[].id` values are assigned here, in
+order, starting at `a1`; `path` is `null` until an artifact is done:
+
+```json
+{
+  "run_id": "software-architect",
+  "subject": "Software Architect",
+  "kind": "profession",
+  "goal": {
+    "type": "agent",
+    "destination": { "kind": "plugin", "name": "deep" }
+  },
+  "depth": "standard",
+  "live": false,
+  "status": "in_progress",
+  "created_at": "<now>",
+  "updated_at": "<now>",
+  "artifacts": [
+    {
+      "id": "a1",
+      "kind": "profession",
+      "subject": "Software Architect",
+      "slug": "software-architect",
+      "status": "pending",
+      "path": null,
+      "note": "primary"
+    },
+    {
+      "id": "a2",
+      "kind": "report",
+      "subject": "event-driven architecture tradeoffs",
+      "slug": "event-driven-architecture-tradeoffs",
+      "status": "pending",
+      "path": null,
+      "note": "supporting"
+    }
+  ]
+}
+```
+
+Timestamps are `date -u +%Y-%m-%dT%H:%M:%SZ`. Slugs come from
+`bash "$DA" slug "<subject>"` — never hand-written. There is no `component`
+field yet; Stage 9 adds it if a component gets generated.
+
+**On exit 3**, a run is already in flight on this slug. Do not overwrite it: fall
+back to Step 1's resume prompt for that slug. On exit 2, report the message and
+stop.
+
+## Step 6 — The Research Loop
+
+One artifact per pass. This loop is **not** a shell loop — every pass contains
+user gates and a `Skill` invocation, neither of which can happen inside a
+subshell. Each pass is a fresh turn of the conversation.
+
+Start each pass by asking for the next artifact:
+
+```bash
+bash "$DW" next "$RUN_ID"
+```
+
+**Exit 1 means the plan is exhausted — go to Step 7.** Otherwise it printed one
+artifact object; take `id`, `kind`, `subject`, and `slug` from it:
+
+```bash
+ARTIFACT='<the JSON that next printed>'
+ID=$(printf '%s' "$ARTIFACT" | jq -r '.id')
+KIND=$(printf '%s' "$ARTIFACT" | jq -r '.kind')
+SUBJECT=$(printf '%s' "$ARTIFACT" | jq -r '.subject')
+SLUG=$(printf '%s' "$ARTIFACT" | jq -r '.slug')
+```
+
+### 6.1 Pre-gate
+
+Check for an existing artifact first — this skill owns the cache decision, which
+is why the sub-skills run with `--in-workflow`.
+
+A hit is **not** simply `check` exiting 0. `check` reports that the JSON exists
+and parses. For a report that is the same as complete, because `deep-research`
+writes it in one pass. For a profile it is not: `deep-persona` invoked standalone
+leaves a valid profile carrying only a `persona` block. Recording that as done
+would generate a component from a profile with no blueprint and no checklists,
+with no error anywhere. So:
+
+```bash
+if [ "$KIND" = "profession" ]; then
+  TARGET=$(bash "$DA" path profile "$SLUG")
+  if bash "$DA" check "$TARGET" >/dev/null \
+     && jq -e 'has("persona") and has("blueprint") and has("checklists")' \
+          "$TARGET" >/dev/null 2>&1; then
+    HIT=yes
+  else
+    HIT=no
+  fi
+else
+  TARGET=$(bash "$DA" path report "$SLUG")
+  if bash "$DA" check "$TARGET" >/dev/null; then HIT=yes; else HIT=no; fi
+fi
+```
+
+A profile missing any of the three blocks is a miss. The sub-skill then runs and
+`put-block` fills only what is absent — nothing already on disk is lost.
+
+On a miss:
+
+```
+Next up (<n> of <total>): <subject>  —  <profession profile|research report>
+
+○  Research it
+○  Skip it
+○  Edit its scope — reword the subject
+○  Stop the run
+```
+
+On a hit, replace "Research it" with two options:
+
+```
+Next up (<n> of <total>): <subject>  —  <profession profile|research report>
+An artifact already exists (generated YYYY-MM-DD).
+
+○  Use the existing artifact
+○  Regenerate it
+○  Skip it
+○  Edit its scope — reword the subject
+○  Stop the run
+```
+
+- **Use the existing artifact** — `bash "$DW" mark "$RUN_ID" "$ID" done "$TARGET"`,
+  then go to 6.4. Invoke nothing.
+- **Regenerate it** — continue to 6.2 with `--refresh`.
+- **Research it** — continue to 6.2 without `--refresh`.
+- **Skip it** — `bash "$DW" mark "$RUN_ID" "$ID" skipped "" "skipped by request"`,
+  then continue the loop.
+- **Edit its scope** — ask for the new wording, re-derive the slug with
+  `bash "$DA" slug`, `mark` the old artifact `skipped` with the reason, `add` the
+  reworded one, and re-enter the loop. `add` appends, so say where it landed:
+
+  ```
+  Reworded. It'll run last, after the other <n> artifacts.
+  ```
+
+  The reworded artifact does **not** take the old one's slot. Append-only keeps
+  ids monotonic and keeps the manifest an append-log of what the run decided, in
+  the order it decided — but a user who just reworded the artifact in front of
+  them will otherwise expect it to run next.
+- **Stop the run** — go to the stop path at the end of this section.
+
+### 6.2 Invoke
+
+Use the `Skill` tool. For `kind: profession`:
+
+```
+deep:deep-profession "<subject>" --depth <depth> [--live] --in-workflow [--refresh]
+```
+
+For `kind: report`:
+
+```
+deep:deep-research "<subject>" --depth <depth> [--live] --in-workflow [--refresh]
+```
+
+Pass `--live` only when `LIVE` is `true`. Pass `--refresh` only when the pre-gate
+said regenerate. Then follow the sub-skill's steps through to its terminal
+summary.
+
+### 6.3 Record
+
+The sub-skill's last line is `ARTIFACT: <path>`. Record it:
+
+```bash
+bash "$DW" mark "$RUN_ID" "$ID" done "<the path from the ARTIFACT: line>"
+```
+
+`mark` normalizes the path to repo-relative. If the sub-skill printed no
+`ARTIFACT:` line, it produced nothing usable:
+
+```bash
+bash "$DW" mark "$RUN_ID" "$ID" skipped "" "no artifact produced"
+```
+
+Say so at the review gate and continue the loop.
+
+If `mark` exits 2, the id is not in the manifest and the run state is
+inconsistent. Report it and stop **without further writes** — do not guess an id.
+
+### 6.4 Re-anchor
+
+```bash
+bash "$DW" read "$RUN_ID"
+```
+
+Re-read the manifest before deciding anything else. This is not ceremony: a
+six-step sub-skill just ran, and the manifest is the only reliable record of what
+this run is, what remains, and what the goal was.
+
+### 6.5 Review gate
+
+```
+<subject> — done.
+  Saved to: <path>
+  <one-line summary of what the artifact contains>
+
+Progress: <done>/<total> artifacts
+
+○  Continue
+○  Regenerate this artifact
+○  Add a follow-up topic
+○  Stop the run
+```
+
+- **Continue** — loop.
+- **Regenerate this artifact** — go back to 6.2 with `--refresh`, then 6.3 and
+  6.4, then return to this gate. Do **not** set the artifact back to `pending`
+  and do not go through `next`: this gate already holds the id, kind, and
+  subject, and re-entering through the pre-gate would find the artifact just
+  written in cache and ask the cache question the user just answered.
+- **Add a follow-up topic** — ask for it, then:
+
+  ```bash
+  NEW_ID=$(bash "$DW" add "$RUN_ID" "$ARTIFACT_JSON")
+  ```
+
+  where `ARTIFACT_JSON` is `{"kind":"report","subject":"...","slug":"...","status":"pending","path":null,"note":"supporting"}`
+  with the slug from `bash "$DA" slug`. `add` assigns and prints the id. Then
+  loop — `next` will reach it. This is the only way the plan grows after Step 4.
+- **Stop the run** — the stop path, below.
+
+### The stop path
+
+The manifest stays `in_progress`. Print the exact command to come back to:
+
+```
+Stopped. <done>/<total> artifacts complete.
+Resume with: /deep:deep-workflow --resume <run_id>
+```
+
+Stop.
+
+## Step 7 — Synthesis
+
+The loop ended because `next` exited 1: nothing is pending.
+
+```bash
+bash "$DW" paths "$RUN_ID"
+```
+
+One absolute path per `done` artifact.
+
+```
+Research complete for "<subject>".
+
+  <n> artifacts done, <m> skipped
+
+  <path>
+  <path>
+
+○  Continue to generating a component
+○  Add another topic
+○  Stop here
+```
+
+"Add another topic" calls `add` exactly as 6.5 does and re-enters Step 6.
+
+## Step 8 — Offer Generation
+
+Skip this step entirely if no artifact is `done` — there is nothing to ground a
+component in. Go to Step 9 and say so.
+
+```
+Ready to build the <agent|skill|reference|component> from this research?
+
+  Grounded in <n> artifacts: <primary subject> plus <n-1> supporting reports.
+
+○  Generate it
+○  Not now — I'll run deep:deep-generate later
+```
+
+On "Generate it", invoke `deep:deep-generate` through the `Skill` tool:
+
+```
+deep:deep-generate --from-manifest <output_dir>/.deep-workflow/<run_id>.json
+```
+
+Get the manifest path from `bash "$DW" path "$RUN_ID"`. `deep-generate` reads the
+run's `goal.type` and `goal.destination` and skips the questions Step 3 already
+answered — but its own show-and-confirm gate still runs. This skill does not
+bypass it.
+
+Its last line is `COMPONENT: <path>`, or `COMPONENT: none` when nothing was
+written. Keep it for Step 9 — like `ARTIFACT:`, it exists because `Skill`
+returns no value. Re-read the manifest before doing anything with it.
+
+On "Not now", print the command so it can be run later.
+
+## Step 9 — Complete
+
+Mark the run complete **only if at least one artifact is `done`**:
+
+```bash
+bash "$DW" complete "$RUN_ID" "<the path from the COMPONENT: line>"
+```
+
+Pass the path only when `deep-generate` reported one. `COMPONENT: none`, no
+`COMPONENT:` line at all, and "Not now" are all the same case: run
+`bash "$DW" complete "$RUN_ID"` with no second argument and leave `component`
+unset.
+
+A run that reached the end with nothing researched stays `in_progress`, so
+`list` still offers it and `--resume` still works.
+
+```
+Run complete: <subject>
+  Classification: <profession|topic>
+  Depth: <depth>  |  Live search: <yes|no>
+  Artifacts: <n> done, <m> skipped
+  Component: <path written|not generated>
+  Manifest: <output_dir>/.deep-workflow/<run_id>.json
+```
+
+Read `Component:` off the manifest you just wrote — `jq -r '.component // "not
+generated"'` — not off recall. `deep-generate` is a long sub-skill and this
+summary is printed after it.
+
+The manifest is kept — it is the run's audit record. Starting a fresh run on the
+same subject archives it rather than deleting it. `.deep-workflow/` is a
+reasonable `.gitignore` entry for anyone who does not want run state committed.
+
+## Error Handling
+
+| Situation | What to do |
+|---|---|
+| `jq` missing (any script exits 2 with that message) | report it and stop; nothing has been written |
+| `init` exits 3 | a run is in flight on that slug — fall back to Step 1's resume prompt |
+| `--resume` with no manifest (`read` exits 1) | report it, list the runs that do exist, ask for a subject — a slug does not invert |
+| `--resume` with `--depth` or `--live` | report the conflict and stop; the manifest owns both |
+| Sub-skill produced no `ARTIFACT:` line | `mark` it `skipped` with the reason, surface it at 6.5, continue |
+| `mark` exits 2 | the manifest is inconsistent — report and stop without further writes |
+| Step 8 with zero `done` artifacts | skip the generate offer, print the summary, leave the run `in_progress` |
+| User stops mid-run | manifest stays `in_progress`; print the exact `--resume` command |
+| `component-path` exits 2 inside `deep-generate` | that skill re-asks its destination; the run is unaffected |
+| `deep-generate` printed no `COMPONENT:` line | `complete` the run with no component; the summary says "not generated" |
