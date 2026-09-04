@@ -95,6 +95,11 @@ A profile JSON or report JSON that a research skill writes. Always qualified —
 bare "artifact" belongs to `jira-workflow`.
 _Avoid_: artifact (unqualified), output, result
 
+**Component**:
+The thing a run exists to produce — an agent definition, a skill, or a
+reference document — written from the run's research.
+_Avoid_: output, artifact, deliverable, scaffold
+
 **Destination**:
 Where a generated component lands — a marketplace plugin, the repo's `.claude/`,
 the user's `~/.claude/`, or a named directory. A kind plus, for some kinds, a
@@ -131,8 +136,10 @@ _Avoid_: secondary artifact, extra research
   both drawn from its `done` **research artifacts**.
 - A **research artifact** outlives the **run** that produced it, and can be used
   by a later run or by a directly invoked skill.
-- A **run** records one **destination**, and a **destination** plus a component
+- A **run** records one **destination**, and a **destination** plus a **component**
   type resolves to exactly one path.
+- A **run** produces at most one **component**, recorded on the **manifest** once
+  it exists.
 
 ## Example dialogue
 

@@ -1564,7 +1564,10 @@ instructions into this conversation. Two rules follow, and both are load-bearing
 ```
 
 Arguments:
-- Required: the subject as free text — a profession or a topic
+- Required: the subject as free text — a profession or a topic, unless
+  `--resume` is given. Invoked bare, with neither, do not guess: run Step 1's
+  resume check, and if it turns up nothing, ask what to research and continue
+  from Step 2 with the answer
 - `--live` — augment with live web search
 - `--depth standard|comprehensive`
 - `--resume <slug>` — continue an in-progress run
