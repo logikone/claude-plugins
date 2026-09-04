@@ -586,7 +586,7 @@ print absolute paths and the manifest is a committable file."
 
 **Interfaces:**
 - Consumes: `_wf_read`, `_wf_path`, `_wf_dir`, `_atomic_write`, `_now` from Task 1; the artifact shape `add`/`mark` write in Task 2.
-- Produces: `next <slug>` prints one artifact object as JSON, exit 1 when none pending — this is the research loop's iterator. `done <slug>` prints every `done` artifact as a JSON array with **absolute** paths. `paths <slug>` prints one absolute path per line. `complete <slug>` writes silently. `list` prints `<slug>\t<subject>\t<done>/<total>` per in-progress run.
+- Produces: `next <slug>` prints one artifact object as JSON, exit 1 when none pending — this is the research loop's iterator. `done <slug>` prints every `done` artifact as a JSON array with **absolute** paths. `paths <slug>` prints one absolute path per line. `complete <slug> [component-path]` writes silently, recording the generated component when given one. `list` prints `<slug>\t<subject>\t<done>/<total>` per in-progress run.
 
 `done` is the read side of the relative/absolute split. The manifest stores repo-relative paths because it is a committable file — an absolute path there would bake in one machine's home directory. But every *consumer* has to open the file. Rather than have `deep-generate` concatenate a root it cannot ask for (`deep-config.sh` exposes no `root` subcommand; `DEEP_ROOT` escapes only by sourcing), the conversion lives here, once.
 
@@ -680,6 +680,9 @@ check "complete succeeds" "0" "$RC"
 OUT=$(wf read software-architect | jq -r '.status')
 check "complete set the run status" "complete" "$OUT"
 
+OUT=$(wf read software-architect | jq -r '.component // "absent"')
+check "complete without a component leaves the field unset" "absent" "$OUT"
+
 OUT=$(wf list | wc -l | tr -d ' '); RC=$?
 check "a complete run drops out of list" "0" "$OUT"
 
@@ -690,6 +693,17 @@ check "complete on a missing manifest exits 1" "1" "$RC"
 wf init software-architect "$(manifest_json)" >/dev/null
 OUT=$(wf list | wc -l | tr -d ' '); RC=$?
 check "list ignores archive files" "1" "$OUT"
+
+# The generated component is part of the run's record, and it arrives as an
+# absolute path from deep-generate's COMPONENT: line.
+OUT=$(wf complete software-architect \
+  "$WORK/out/.claude/agents/software-architect.md"); RC=$?
+check "complete accepts a component path" "0" "$RC"
+OUT=$(wf read software-architect | jq -r '.component')
+check "complete records the component, relativized" \
+  "out/.claude/agents/software-architect.md" "$OUT"
+OUT=$(wf read software-architect | jq -r '.status')
+check "complete with a component still completes the run" "complete" "$OUT"
 
 # --- argument guards --------------------------------------------------------
 
@@ -714,6 +728,8 @@ OUT=$(wf complete); RC=$?
 check "complete rejects a missing slug" "2" "$RC"
 OUT=$(wf done software-architect extra); RC=$?
 check "done rejects an extra argument" "2" "$RC"
+OUT=$(wf complete software-architect a b); RC=$?
+check "complete rejects a fourth argument" "2" "$RC"
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -722,7 +738,7 @@ check "done rejects an extra argument" "2" "$RC"
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: 40 pass, the 34 new cases fail.
+Expected: 40 pass, the 39 new cases fail.
 
 - [ ] **Step 3: Implement the four subcommands**
 
@@ -759,12 +775,20 @@ _paths() {
   _done "$1" | jq -r '.[].path // empty'
 }
 
+# The optional component path is what deep-generate's COMPONENT: line reported.
+# Recording it here is what makes the kept manifest a complete audit record of
+# the run: the research it did and the thing it produced.
 _complete() {
-  local slug="$1" file manifest updated
+  local slug="$1" component="${2:-}" file manifest updated rel
   file=$(_wf_path "$slug")
   manifest=$(_wf_read "$slug") || exit 1
-  updated=$(printf '%s' "$manifest" | jq --arg now "$(_now)" \
-    '.status = "complete" | .updated_at = $now')
+  rel=$(_relativize "$component")
+  updated=$(printf '%s' "$manifest" | jq \
+    --arg now "$(_now)" \
+    --arg c "$rel" \
+    '.status = "complete"
+     | .updated_at = $now
+     | (if ($c | length) > 0 then .component = $c else . end)')
   _atomic_write "$file" "$updated"
 }
 
@@ -795,7 +819,8 @@ Extend `_usage`:
   next <slug>                     print the first pending artifact; exit 1 if none
   done <slug>                     print every done artifact as JSON, paths absolute
   paths <slug>                    print the absolute path of every done artifact
-  complete <slug>                 mark the run complete
+  complete <slug> [component-path]
+                                  mark the run complete; record the component
   list                            one line per in_progress run: slug, subject, done/total
 ```
 
@@ -805,7 +830,7 @@ Extend the dispatch `case`:
   next)      [ $# -eq 2 ] || _usage; _next "$2" ;;
   done)      [ $# -eq 2 ] || _usage; _done "$2" ;;
   paths)     [ $# -eq 2 ] || _usage; _paths "$2" ;;
-  complete)  [ $# -eq 2 ] || _usage; _complete "$2" ;;
+  complete)  { [ $# -eq 2 ] || [ $# -eq 3 ]; } || _usage; _complete "$2" "${3:-}" ;;
   list)      [ $# -eq 1 ] || _usage; _list ;;
 ```
 
@@ -815,7 +840,7 @@ Extend the dispatch `case`:
 bash plugins/deep/scripts/tests/deep-workflow-test.sh
 ```
 
-Expected: `Results: 74 passed, 0 failed`.
+Expected: `Results: 79 passed, 0 failed`.
 
 - [ ] **Step 5: Run shellcheck and the plugin validator**
 
@@ -1390,7 +1415,33 @@ Create parent directories only after the write is confirmed.
 
 Leave the rest of Step 5 unchanged — the workflow does not bypass this gate.
 
-- [ ] **Step 5: Verify**
+- [ ] **Step 5: End with a `COMPONENT:` line**
+
+Append to the end of the skill, after its final summary section:
+
+````markdown
+## Terminal Line
+
+End every run with exactly one line, alone, as the last thing printed:
+
+```
+COMPONENT: /abs/path/to/what/was/written
+```
+
+or, when nothing was written — display-only, or a cancelled write:
+
+```
+COMPONENT: none
+```
+
+`deep-workflow` invokes this skill through the `Skill` tool, which returns no
+value. This line is the only way the run learns what it produced, exactly as the
+research skills' `ARTIFACT:` line is the only way it learns where an artifact
+landed. Print it whether or not `--from-manifest` was used; a human reader can
+ignore it.
+````
+
+- [ ] **Step 6: Verify**
 
 ```bash
 f=plugins/deep/skills/deep-generate/SKILL.md
@@ -1398,6 +1449,7 @@ echo "from-manifest:   $(grep -c -- '--from-manifest' $f)        # expect >= 6"
 echo "component-path:  $(grep -c 'component-path' $f)            # expect >= 3"
 echo "supporting:      $(grep -c 'Supporting Knowledge' $f)      # expect 1"
 echo "destination:     $(grep -c 'Determine Destination' $f)     # expect 1"
+echo "terminal line:   $(grep -c '^COMPONENT: ' $f)                # expect 2"
 echo "old heading:     $(grep -c 'Determine Target Plugin' $f)   # expect 0"
 echo "version:         $(grep -c 'version: 0.2.0' $f)            # expect 1"
 bash plugins/deep/tests/validate.sh
@@ -1405,7 +1457,7 @@ bash plugins/deep/tests/validate.sh
 
 Expected: counts as annotated, and `All checks passed.`
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add plugins/deep/skills/deep-generate/SKILL.md
@@ -1709,7 +1761,8 @@ order, starting at `a1`; `path` is `null` until an artifact is done:
 ```
 
 Timestamps are `date -u +%Y-%m-%dT%H:%M:%SZ`. Slugs come from
-`bash "$DA" slug "<subject>"` — never hand-written.
+`bash "$DA" slug "<subject>"` — never hand-written. There is no `component`
+field yet; Stage 9 adds it if a component gets generated.
 
 **On exit 3**, a run is already in flight on this slug. Do not overwrite it: fall
 back to Step 1's resume prompt for that slug. On exit 2, report the message and
@@ -1945,6 +1998,10 @@ run's `goal.type` and `goal.destination` and skips the questions Step 3 already
 answered — but its own show-and-confirm gate still runs. This skill does not
 bypass it.
 
+Its last line is `COMPONENT: <path>`, or `COMPONENT: none` when nothing was
+written. Keep it for Step 9 — like `ARTIFACT:`, it exists because `Skill`
+returns no value. Re-read the manifest before doing anything with it.
+
 On "Not now", print the command so it can be run later.
 
 ## Step 9 — Complete
@@ -1952,8 +2009,13 @@ On "Not now", print the command so it can be run later.
 Mark the run complete **only if at least one artifact is `done`**:
 
 ```bash
-bash "$DW" complete "$RUN_ID"
+bash "$DW" complete "$RUN_ID" "<the path from the COMPONENT: line>"
 ```
+
+Pass the path only when `deep-generate` reported one. `COMPONENT: none`, no
+`COMPONENT:` line at all, and "Not now" are all the same case: run
+`bash "$DW" complete "$RUN_ID"` with no second argument and leave `component`
+unset.
 
 A run that reached the end with nothing researched stays `in_progress`, so
 `list` still offers it and `--resume` still works.
@@ -1963,9 +2025,13 @@ Run complete: <subject>
   Classification: <profession|topic>
   Depth: <depth>  |  Live search: <yes|no>
   Artifacts: <n> done, <m> skipped
-  Component: <path written|generated but not written|not generated>
+  Component: <path written|not generated>
   Manifest: <output_dir>/.deep-workflow/<run_id>.json
 ```
+
+Read `Component:` off the manifest you just wrote — `jq -r '.component // "not
+generated"'` — not off recall. `deep-generate` is a long sub-skill and this
+summary is printed after it.
 
 The manifest is kept — it is the run's audit record. Starting a fresh run on the
 same subject archives it rather than deleting it. `.deep-workflow/` is a
@@ -1984,6 +2050,7 @@ reasonable `.gitignore` entry for anyone who does not want run state committed.
 | Step 8 with zero `done` artifacts | skip the generate offer, print the summary, leave the run `in_progress` |
 | User stops mid-run | manifest stays `in_progress`; print the exact `--resume` command |
 | `component-path` exits 2 inside `deep-generate` | that skill re-asks its destination; the run is unaffected |
+| `deep-generate` printed no `COMPONENT:` line | `complete` the run with no component; the summary says "not generated" |
 `````
 
 - [ ] **Step 2: Verify the skill validates**
@@ -2114,6 +2181,7 @@ bash "$DW" next software-architect
 bash "$DW" done software-architect
 bash "$DW" paths software-architect
 bash "$DW" complete software-architect
+bash "$DW" complete software-architect "$COMPONENT_PATH"
 ```
 
 One manifest per run, at `<output_dir>/.deep-workflow/<slug>.json`. It records
@@ -2140,6 +2208,10 @@ research artifact with a status.
   artifact, one per line.
 - **`list`** — one line per `in_progress` run, `<slug>\t<subject>\t<done>/<total>`.
   Archives never appear.
+- **`complete`** — sets the run `status`. Given a second argument, records it as
+  the run's `component`, relativized: that is the path `deep-generate` reported
+  on its `COMPONENT:` line, and recording it is what makes the kept manifest a
+  full record of the run rather than just its research.
 
 | Code | Meaning |
 | --- | --- |

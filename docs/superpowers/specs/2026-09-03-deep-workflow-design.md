@@ -130,7 +130,7 @@ both off the manifest.
 | 7 | Synthesis: print the run summary and every research artifact path (`deep-workflow.sh paths`) | continue / add more / stop |
 | 7a | `add more` calls `deep-workflow.sh add` and re-enters Stage 6 | — |
 | 8 | Offer `deep-generate --from-manifest` | generate / skip |
-| 9 | `deep-workflow.sh complete`, terminal summary | — |
+| 9 | `deep-workflow.sh complete` (recording the component), terminal summary | — |
 
 Stage 9 runs `complete` only when the run produced at least one `done` research
 artifact. A run that reached the end with nothing researched stays
@@ -276,6 +276,12 @@ Field semantics:
   destination prompt.
 - `status` (run-level) — `in_progress` or `complete`. Only `in_progress` runs
   appear in `list`.
+- `component` (run-level) — repo-relative path to the generated component, or
+  absent. Written by `complete` from the `COMPONENT:` line `deep-generate`
+  prints, and absent when nothing was generated. `Skill` returns no value, so
+  this line is the only way the run learns what it produced — the same
+  mechanism as the research skills' `ARTIFACT:` line, and the reason the kept
+  manifest records the run's product and not only its research.
 - `artifacts[].kind` — `profession` or `report`. Selects which sub-skill runs.
 - `artifacts[].status` — `pending`, `done`, or `skipped`.
 - `artifacts[].path` — repo-relative path to the research artifact JSON,
@@ -324,7 +330,7 @@ subdirectory. Requires `jq`. Every write is atomic (temp file + `mv`).
 | `next <slug>` | print the first `pending` research artifact as JSON |
 | `done <slug>` | print every `done` research artifact as a JSON array, each `path` absolutized against the project root |
 | `paths <slug>` | newline-list the absolute `path` of every `done` research artifact; derived from `done` |
-| `complete <slug>` | set run `status` to `complete`, bump `updated_at` |
+| `complete <slug> [component-path]` | set run `status` to `complete`, record the component when given one, bump `updated_at` |
 
 Exit codes:
 
@@ -421,6 +427,11 @@ New flag `--from-manifest <path>`, mutually exclusive with `--from`.
 Existing `--from` behavior is untouched except for Step 3, which both paths now
 share.
 
+**A terminal `COMPONENT:` line.** The skill ends with `COMPONENT: <absolute
+path>`, or `COMPONENT: none` when nothing was written (display-only, or a
+cancelled write), printed unconditionally so there is one convention rather
+than a flag-dependent one.
+
 **Step 3 becomes the destination prompt.** It replaces "list `plugins/` and ask
 which plugin" with the four destination kinds above, offering `plugin` only
 when `.claude-plugin/marketplace.json` is present. The chosen kind, type, and
@@ -513,6 +524,8 @@ Coverage:
 - Every subcommand that reads a manifest exits 1 when it is absent, rather
   than proceeding with an empty one.
 - `complete` sets run status and removes the run from `list`.
+- `complete` records a component path relativized, leaves the field absent
+  without one, and rejects a fourth argument.
 - `list` shows only `in_progress` runs with correct done/total counts.
 - Every subcommand exits 2 on missing or extra arguments and on invalid JSON.
 
