@@ -90,6 +90,30 @@ assert_eq "abc123" "$out" "cloud-id round-trips"
 out=$(cache points-field get API Task); RC=$?
 assert_eq "1" "$RC" "points-field get exits 1 for an uncached issue type"
 
+# sprint-field is keyed by project alone — Jira scopes the sprint field to a
+# board, not to an issue type. These cases pin that shape, because a skill
+# that guessed a second level would miss forever against a correct write.
+cache sprint-field put WEB '{"field_id":"customfield_10020","field_name":"Sprint"}' >/dev/null; RC=$?
+assert_eq "0" "$RC" "sprint-field put accepts a project-keyed field object"
+
+out=$(cache sprint-field get WEB | jq -r '.field_id')
+assert_eq "customfield_10020" "$out" "sprint-field get returns the stored field object"
+
+out=$(jq -r '.sprint_field.WEB.field_name' "$WORK/.jira-workflow.cache.json")
+assert_eq "Sprint" "$out" "sprint_field nests by project only, with no issue-type level"
+
+out=$(cache sprint-field get API); RC=$?
+assert_eq "1" "$RC" "sprint-field get exits 1 for an uncached project"
+
+out=$(cache transition get WEB Story Backlog "In Progress"); RC=$?
+assert_eq "31" "$out" "a sprint-field write preserves the transitions section"
+
+out=$(cache sprint-field put WEB 'customfield_10020' 2>/dev/null); RC=$?
+assert_eq "2" "$RC" "sprint-field put rejects a bare string instead of writing it"
+
+out=$(cache sprint-field get WEB extra 2>/dev/null); RC=$?
+assert_eq "2" "$RC" "sprint-field get rejects an issue-type argument it does not take"
+
 # cached_at is refreshed on write so staleness is auditable
 before=$(jq -r '.cached_at' "$WORK/.jira-workflow.cache.json")
 sleep 1

@@ -184,11 +184,27 @@ Allow iterative adjustments before committing.
 
 ### Step 7 — Write the Sprint
 
-For each confirmed issue, call:
+Resolve the sprint field and the target sprint id the same way `jira-sprint`
+Step 1 does — `sprint-field get <project>`, then read the sprint objects off
+an issue returned by `sprint in openSprints()`.
+
+Then call `mcp__claude_ai_Atlassian__editJiraIssue` once per issue, writing
+the sprint id to the resolved field:
+
+```json
+{ "fields": { "<sprint field id>": 18155 } }
 ```
-POST /rest/agile/1.0/sprint/{sprintId}/issue
-{"issues": ["PROJ-1234", ...]}
-```
+
+**There is no bulk sprint move on this tool surface.** The Agile API's
+batch endpoint is unreachable — `mcp__claude_ai_Atlassian__fetch` takes an
+ARI, not a REST path — so N issues means N calls. Report progress as the
+calls land rather than after all of them, so a failure halfway through
+leaves the user knowing which issues moved.
+
+If a write fails, stop and report which issues are already in the sprint.
+Do not retry the whole batch; a partial plan the user can see beats a silent
+half-application. `jira-sprint` documents the retry form and the
+team-managed-project case.
 
 Print a summary: "✓ N issues added to Sprint 13 (X pts total)."
 

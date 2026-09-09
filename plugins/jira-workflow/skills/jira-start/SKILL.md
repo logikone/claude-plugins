@@ -80,17 +80,32 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance
 ### Step 3 — Check the Sprint
 
 Derive the project from the issue key's prefix (e.g. `API-42` → project `API`).
-Query the active sprint:
-```
-GET /rest/agile/1.0/board?projectKeyOrId={project}
-```
-then:
-```
-GET /rest/agile/1.0/board/{boardId}/sprint?state=active
-```
-using `mcp__claude_ai_Atlassian__fetch`.
 
-Check the issue's `sprint` field to see if it is in the active sprint. If
+Resolve the sprint field:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+```
+
+On exit 1, discover and record it — see "Discovering the sprint field" in
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
+
+Then find the active sprint with `searchJiraIssuesUsingJql`:
+
+```jql
+project = {project} AND sprint in openSprints()
+```
+
+Read the sprint field off any returned issue and take the entry whose
+`state` is `active`. There is no board endpoint to call: this tool surface
+has no `/rest/agile/1.0` route, and `mcp__claude_ai_Atlassian__fetch` takes
+an ARI rather than a path.
+
+If the query returns nothing, the project has no open sprint. Say so, skip
+this step, and continue to Step 4. A project without a sprint is a valid
+setup, not a failure.
+
+Check the issue's sprint field to see if it is in the active sprint. If
 it is not:
 
 1. Read the setting:
@@ -99,9 +114,11 @@ it is not:
    ```
 2. If `false` (default): ask the user whether to add the issue to the
    active sprint now.
-3. If `true`: add it silently via
-   `POST /rest/agile/1.0/sprint/{sprintId}/issue` with
-   `{"issues": ["PROJ-1234"]}`.
+3. If `true`: add it silently with
+   `mcp__claude_ai_Atlassian__editJiraIssue`, writing the sprint id to the
+   resolved field — `{ "fields": { "<sprint field id>": 18155 } }`. See
+   `jira-sprint` Steps 3 and 4 for the retry form and for what to do when
+   the field is not writable.
 
 ### Step 4 — Transition to In Progress
 

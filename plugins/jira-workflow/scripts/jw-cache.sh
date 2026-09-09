@@ -6,10 +6,14 @@
 # Read/write helper for .jira-workflow.cache.json.
 #
 # The cache holds Jira metadata that would otherwise cost a live API call on
-# every skill run: workflow transition IDs, the story-points field, and the
-# Atlassian cloud ID. Both `transitions` and `story_points_field` are keyed by
-# project first, then issue type — Jira scopes workflows and fields per
-# project, not just per issue type.
+# every skill run: workflow transition IDs, the story-points field, the sprint
+# field, and the Atlassian cloud ID. Both `transitions` and
+# `story_points_field` are keyed by project first, then issue type — Jira
+# scopes workflows and fields per project, not just per issue type.
+#
+# `sprint_field` is keyed by project alone. Jira scopes the sprint field to a
+# project's board, not to an issue type, so a second level would be a lie
+# about where the value comes from.
 #
 # `get` never writes. Read-only skills (jira-sprint, jira-sprint-review) can
 # call it without risking the self-heal write that belongs to jira-quality,
@@ -20,6 +24,8 @@
 #   jw-cache.sh transition  put <project> <type> <from> <to> <id>
 #   jw-cache.sh points-field get <project> <type>
 #   jw-cache.sh points-field put <project> <type> <json>
+#   jw-cache.sh sprint-field get <project>
+#   jw-cache.sh sprint-field put <project> <json>
 #   jw-cache.sh cloud-id    get
 #   jw-cache.sh cloud-id    put <id>
 #   jw-cache.sh path                       Print the cache file path
@@ -106,6 +112,26 @@ case "${1:-}" in
         }
         _write_cache 'setpath(["story_points_field",$p,$t]; $v)' \
           --arg p "$3" --arg t "$4" --argjson v "$5"
+        ;;
+      *) _usage ;;
+    esac
+    ;;
+
+  sprint-field)
+    case "${2:-}" in
+      get)
+        [ $# -eq 3 ] || _usage
+        # Compact JSON like points-field: callers need field_id and field_name.
+        _get_path -c --arg p "$3" '.sprint_field[$p] // empty'
+        ;;
+      put)
+        [ $# -eq 4 ] || _usage
+        printf '%s' "$4" | jq -e 'type == "object"' >/dev/null 2>&1 || {
+          echo "jw-cache: sprint-field put expects a JSON object, got: $4" >&2
+          exit 2
+        }
+        _write_cache 'setpath(["sprint_field",$p]; $v)' \
+          --arg p "$3" --argjson v "$4"
         ;;
       *) _usage ;;
     esac

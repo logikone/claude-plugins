@@ -13,7 +13,8 @@ allowed-tools: ["Bash", "Read"]
 # Jira Sprint Review
 
 Generate a sprint review: completed vs. planned issues, velocity, carryover,
-and retrospective signals. Read-only. Makes no Jira writes.
+and retrospective signals. Makes no Jira writes. It does record the sprint
+field id in the local cache on a Step 1 miss.
 
 ## Invocation
 
@@ -48,7 +49,33 @@ project = {project} AND sprint = "Sprint 12"
 ORDER BY status, priority
 ```
 
-For each issue, collect: status, story points, assignee, type.
+For each issue, collect: status, resolution, story points, assignee, type,
+and the sprint field.
+
+Resolve which sprint to review from the sprint field, not from a board
+call — this tool surface has no `/rest/agile/1.0` route. Resolve the sprint
+field once:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+```
+
+On exit 1, discover and record it — see "Discovering the sprint field" in
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
+
+- **No args:** query `sprint in openSprints()` and take the sprint entry
+  whose `state` is `active`.
+- **`--last`:** query `sprint in closedSprints()` and take the closed entry
+  with the latest `completeDate`.
+- **`--sprint N`:** match the entry whose `name` or `id` the user gave.
+
+Each entry carries `id`, `name`, `state`, `boardId`, `startDate`,
+`endDate`, and `completeDate` once closed — enough for the report header
+with no second call.
+
+The sprint field is also the issue's **sprint history**: an issue that
+carried over holds one entry per sprint it has been in. Step 3's spillover
+rule reads that array; it is the same data, not a separate lookup.
 
 **Resolving story points:** run this per issue type — a sprint can mix issue
 types with different fields:
@@ -61,8 +88,10 @@ On exit 0, read the issue's value at the returned `field_id`; if `type` is
 `option`, map the id/value against `values` to get the T-shirt label. On exit
 1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
 
-This skill is read-only, and `points-field get` never writes. The self-heal
-write belongs to jira-quality and jira-create.
+`points-field get` never writes, so this skill makes no Jira write of any
+kind. The points self-heal write belongs to jira-quality and jira-create.
+The one local write it does make is `sprint-field put`, which touches the
+cache file only.
 
 ### Step 2 — Calculate Metrics
 
@@ -189,6 +218,6 @@ Sprint 12: 32 pts  ████████████████████�
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Velocity, DoD,
   retrospective signals, completion thresholds
 - **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
-  contract, including why `get` is safe for a read-only skill
+  contract, and how to discover the sprint field on a cache miss
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per issue type; read in Step 1
