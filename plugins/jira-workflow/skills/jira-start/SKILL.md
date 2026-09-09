@@ -67,13 +67,8 @@ Read both settings:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
-```
-
-
-```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance
 ```
-
 
 - `textbook`: block the workflow if any DoR gap is flagged. Offer to fix
   each gap before proceeding. Do not transition until all gaps are resolved.
