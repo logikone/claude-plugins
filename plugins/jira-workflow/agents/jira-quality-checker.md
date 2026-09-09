@@ -53,9 +53,12 @@ of Ready (DoR) and INVEST criteria.
 
 **Input:**
 
-You receive a Jira issue object (JSON) and the current agile stance. The
-calling skill reads the stance from `.jira-workflow.json` /
-`.jira-workflow.local.json`. The issue object includes at minimum: key,
+You receive a Jira issue object (JSON), the current agile stance, and the
+`require_epic_link` flag. The calling skill reads both settings from
+`.jira-workflow.json` / `.jira-workflow.local.json` and passes them in — you
+have Read-only tools and do not resolve config yourself. If the flag is
+absent from the dispatch, treat it as `true`; that is the default and the
+conservative reading. The issue object includes at minimum: key,
 summary, description, assignee, status, story points field(s), and epic
 link field(s).
 
@@ -91,10 +94,20 @@ Check each criterion in order:
    - PASS if a valid value is found.
 
 4. **Epic Link**
-   - Check `customfield_10014`, `customfield_10008`, `parent`, and `epic`
-     fields for a non-null issue link.
+   - **SKIP entirely if `require_epic_link` is false.** Omit it from the
+     report rather than reporting it as a pass — a criterion that was not
+     evaluated is not a criterion that was met, and a false PASS would read
+     as evidence in a later audit. Say the criterion is disabled once, in
+     the report's notes.
+   - Otherwise check `customfield_10014`, `customfield_10008`, `parent`, and
+     `epic` fields for a non-null issue link.
    - FAIL if all are null or empty.
    - PASS if any contains a project key reference.
+
+   Skipping this criterion says nothing about the others. In particular it
+   does not permit acceptance criteria to live on a parent epic instead of
+   on the issue under evaluation — criterion 2 still requires AC literally
+   present here.
 
 5. **Assignee**
    - FAIL if `assignee` is null.

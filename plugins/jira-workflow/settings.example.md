@@ -40,6 +40,7 @@ project list. Run `/jira-workflow:jira-setup` to migrate to the new fields when 
   "default_project": "MYPROJ",
   "agile_stance": "pragmatic",
   "points_scale": "tshirt",
+  "require_epic_link": true,
   "sprint_auto_add": false,
   "branch_excludes": [
     "main",
@@ -60,6 +61,7 @@ project list. Run `/jira-workflow:jira-setup` to migrate to the new fields when 
 | `default_project` | Yes      | —                   | Which configured project to use when a skill needs one and none is given  |
 | `agile_stance`    | No       | `pragmatic`         | Quality gate behavior (see below)                                         |
 | `points_scale`    | No       | `tshirt`            | Story point scale (`tshirt`, `fibonacci`, `linear`, `none`)               |
+| `require_epic_link` | No     | `true`              | Whether "linked to a parent Epic" is a DoR criterion                      |
 | `sprint_auto_add` | No       | `false`             | Silently add issues to active sprint on `jira-start`                      |
 | `branch_excludes` | No       | `["main","master"]` | Branch names/globs that skip all hook checks                              |
 | `github_repo`     | No       | —                   | GitHub repository URL; used by `jira-routine` for remote git context      |
@@ -105,6 +107,7 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 | `branch_excludes` | Additional branches to skip. Merged with, not replacing, the project list      |
 | `agile_stance`    | Personal override for quality gate behavior (skills only — see note below)     |
 | `points_scale`    | Personal override for story point scale (skills only — see note below)         |
+| `require_epic_link` | Personal override for the epic-link DoR criterion (skills only)              |
 | `sprint_auto_add` | Personal override for sprint auto-add behavior (skills only — see note below)  |
 
 > **Hooks vs. skills:** Same distinction as at the top of this doc. Hooks

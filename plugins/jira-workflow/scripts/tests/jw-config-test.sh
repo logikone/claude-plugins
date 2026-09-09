@@ -56,6 +56,27 @@ assert_eq "dev" "$out" "user_prefix comes from the local file"
 out=$(run_cfg "$BOTH" "$LOCAL" get branch_excludes); RC=$?
 assert_eq $'main\nrelease/*\nscratch/*' "$out" "branch_excludes merges additively and stays unique"
 
+# require_epic_link defaults to true and is locally overridable, the same way
+# agile_stance is. The `false` cases matter most: this key exists so a project
+# with no epic layer stops emitting a DoR gap that can never be closed, and a
+# boolean false must not be mistaken for an absent key and re-defaulted to
+# true — that is exactly the bug the explicit null check in jw_merged_config
+# guards against.
+out=$(run_cfg "$BOTH" '-' get require_epic_link); RC=$?
+assert_eq "true" "$out" "require_epic_link defaults to true when unset"
+
+out=$(run_cfg '{"jira_projects":["WEB"],"require_epic_link":false}' '-' get require_epic_link); RC=$?
+assert_eq "false" "$out" "an explicit false is preserved, not re-defaulted to true"
+
+out=$(run_cfg '{"jira_projects":["WEB"],"require_epic_link":false}' '{"require_epic_link":true}' get require_epic_link); RC=$?
+assert_eq "true" "$out" "a local file can re-enable the epic criterion the shared file turned off"
+
+out=$(run_cfg '{"jira_projects":["WEB"]}' '{"require_epic_link":false}' get require_epic_link); RC=$?
+assert_eq "false" "$out" "a local file can turn off the epic criterion for one developer"
+
+out=$(run_cfg '{"jira_projects":["WEB"],"require_epic_link":false}' '-' ); RC=$?
+assert_eq "false" "$(printf '%s' "$out" | jq -r '.require_epic_link')" "the merged JSON carries require_epic_link for callers that read the whole object"
+
 # A falsy value is a value, not an absence
 out=$(run_cfg "$BOTH" '-' get sprint_auto_add); RC=$?
 assert_eq "false" "$out" "sprint_auto_add: false reads as a value, not a miss"

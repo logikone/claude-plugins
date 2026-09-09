@@ -6,14 +6,37 @@ An issue is ready to enter a sprint only when ALL of the following are true:
 
 - [ ] Description is non-empty and explains the problem or goal clearly
 - [ ] Acceptance criteria (AC) are written and testable
-- [ ] Story points are estimated (T-shirt or Fibonacci)
-- [ ] Issue is linked to a parent Epic
+- [ ] Story points are estimated (T-shirt or Fibonacci) — skipped when `points_scale: none`
+- [ ] Issue is linked to a parent Epic — skipped when `require_epic_link: false`
 - [ ] Assignee is set
 - [ ] Dependencies are identified and linked
 
 All six items are part of DoR. The jira-quality-checker agent auto-evaluates the first five. Check dependencies manually — automatic detection needs cross-issue link inspection, which is too costly at audit scale.
 
 If a DoR item is missing, flag it. Offer to fix it before you pull the issue into a sprint.
+
+### Configurable criteria
+
+Two criteria describe how a team tracks work rather than whether the work is
+understood, so both can be turned off in `.jira-workflow.json`:
+
+| Criterion    | Key                          | Off means                                              |
+| ------------ | ---------------------------- | ------------------------------------------------------ |
+| Story points | `points_scale: none`         | Skip point validation in every quality check           |
+| Epic link    | `require_epic_link: false`   | Skip the epic-link criterion in every quality check    |
+
+Plenty of teams run a flat backlog with no epic layer, or use labels and
+components instead. On those projects the epic criterion can never pass, so
+leaving it on produces a permanent gap report that trains people to ignore
+DoR output — the same failure a gate that can never be satisfied always
+produces.
+
+**Neither key weakens the substantive criteria.** Description, acceptance
+criteria, and assignee have no off switch, and `require_epic_link: false`
+does *not* license AC to live on a parent epic instead of on the issue. AC
+must be literally present on the issue being checked; see the
+`jira-start` rationalization table. Turning off epic *tracking* is a
+statement about how the backlog is organized, not about what "ready" means.
 
 ## Definition of Done (DoD)
 

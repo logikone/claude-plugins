@@ -16,7 +16,10 @@ Required:
 
 - Project key, board ID, sprint configured (so the Agile API has a target).
 - Service account API token with create/transition/comment/sprint-edit perms scoped to DEMOTEST only.
-- Workflow that mirrors DEMO's states (To Do, In Progress, In Review, Done).
+- Workflow that mirrors DEMO's real states: Proposed → Backlog (by automation)
+  → In Progress → Done. DEMO has **no In Review status**, so the sandbox must
+  not invent one — a sandbox with a review state would exercise a path the
+  real project does not have.
 - DoR/DoD criteria configured to match the real `agile_stance: textbook` rubric.
 
 Token + project key live in `.jira-workflow.local.json` for the test runner; **never committed**.
@@ -28,11 +31,11 @@ The canonical end-to-end is the lifecycle of one ticket:
 ```
 1. jira-create  → DEMOTEST-N created with full DoR fields
 2. jira-quality → reports Ready (textbook stance, all gates clear)
-3. jira-start   → transitions To Do → In Progress, sprint assignment, branch name suggested
+3. jira-start   → transitions Backlog → In Progress, sprint assignment, branch name suggested
 4. (test runner makes a fake commit + push to a sandbox repo)
-5. jira-pr      → transitions In Progress → In Review, posts PR URL comment
+5. jira-pr      → no review state on DEMO: posts PR URL comment, leaves status In Progress
 6. (test runner marks the sandbox PR as merged via GitHub API or test stub)
-7. jira-done    → verifies DoD, transitions In Review → Done
+7. jira-done    → verifies DoD, transitions In Progress → Done
 8. cleanup      → archive or delete DEMOTEST-N
 ```
 

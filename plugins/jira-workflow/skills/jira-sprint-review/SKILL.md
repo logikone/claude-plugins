@@ -66,22 +66,52 @@ write belongs to jira-quality and jira-create.
 
 ### Step 2 — Calculate Metrics
 
-**Completed** (reached Done):
+Sort every sprint issue into **three** buckets, not two. A resolved issue is
+not necessarily a delivered one, and collapsing the two corrupts velocity in
+whichever direction the filter happens to lean.
+
+Use the `resolution` field to tell delivered from descoped, not the status
+name. Terminal statuses vary by project — DEMO resolves abandoned work to a
+status named `Declined`, others use `Won't Do` or `Rejected` — but the
+resolution behind them is consistent: delivered work resolves to `Done` or
+`Fixed`, descoped work to `Won't Do`, `Duplicate`, `Cannot Reproduce`,
+`Working as Intended`, or similar. Read the resolution and treat anything
+that is not a delivery resolution as descoped.
+
+1. **Completed** — `statusCategory = Done` and a delivery resolution
+   (`Done`, `Fixed`). This is the only bucket that counts toward velocity.
+2. **Descoped** — `statusCategory = Done` with a non-delivery resolution.
+   The work is off the board, so it is not carryover; no points were
+   delivered, so it is not velocity. Report it as its own line.
+3. **Carryover** — not in the Done category at sprint end. Rolls to the next
+   sprint.
+
 ```
-velocity = sum of story points for issues with status = Done
+velocity        = sum of story points in bucket 1
+descoped_points = sum of story points in bucket 2
+carryover       = sum of story points in bucket 3
+planned_points  = sum of all story points in sprint
 ```
 
-**Planned** (all issues that entered the sprint):
+**Completion rate** is measured against what the sprint was actually asked
+to deliver, so descoped points come out of the denominator:
+
 ```
-planned_points = sum of all story points in sprint
+committed_points = planned_points - descoped_points
+completion_rate  = velocity / committed_points × 100
 ```
 
-**Completion rate:**
-```
-completion_rate = velocity / planned_points × 100
-```
+Both errors this replaces are worth naming, because either one will look
+plausible in a review. Counting `status = Done` only pushes descoped issues
+into carryover, so the team appears to be dragging work it has actually
+dropped. Counting `statusCategory = Done` turns descoped points into
+velocity, so the team appears to deliver work it abandoned. The second error
+is the more dangerous one — it inflates the number every future sprint gets
+planned against.
 
-**Carryover:** issues not Done at sprint end. Count them and sum their points.
+If `resolution` is empty on a Done-category issue, do not guess. Count it in
+bucket 1 and annotate it: an unresolved resolution field is a Jira hygiene
+gap, and flagging it is more useful than silently picking a bucket.
 
 Display:
 
@@ -90,8 +120,9 @@ Sprint 12 Review (2026-04-14 – 2026-04-28)
 
   Planned:     8 issues  |  42 pts
   Completed:   6 issues  |  32 pts
-  Carryover:   2 issues  |  10 pts
-  Velocity:    32 pts (76% completion)
+  Descoped:    1 issue   |   3 pts  (Won't Do, Duplicate, …)
+  Carryover:   1 issue   |   7 pts
+  Velocity:    32 pts (82% of the 39 pts committed)
 
   3-sprint avg velocity: 35 pts
   Delta from avg: -3 pts (-9%)
@@ -106,7 +137,8 @@ sprint and the current one — it started earlier and finished here.
 Spillover issues are Done in this sprint and count toward this sprint's
 velocity, but annotate them so the data is not read as fresh sprint work.
 Spillover differs from **carryover** (issues not Done at sprint end that
-roll to the next sprint).
+roll to the next sprint) and from **descoped** work (resolved without
+delivery — see Step 2; it leaves the board but adds no velocity).
 
 ```
 Done (6):

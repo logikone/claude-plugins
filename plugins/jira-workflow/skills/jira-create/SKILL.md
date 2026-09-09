@@ -189,7 +189,15 @@ After the issue is created:
 1. Print the new issue key and URL.
 2. Offer to run `jira-start PROJ-XXXX` to begin work now.
 3. If no epic was linked and `agile_stance: textbook`, warn that the issue
-   needs an epic before it can enter a sprint.
+   needs an epic before it can enter a sprint — unless the epic criterion is
+   off:
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+   ```
+
+   On `false`, skip the warning. The project does not track an epic layer,
+   so the warning would name a gap that will never be filled.
 
 ## T-Shirt → Fibonacci Mapping
 

@@ -47,12 +47,21 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
     ```bash
     bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
     ```
-- Epic link: `customfield_10014`, `customfield_10008`, or `parent`
+- Epic link: `customfield_10014`, `customfield_10008`, `parent`, `epic` — the
+  same four candidates `jira-quality-checker` checks, in that order. Skip the
+  field entirely when the epic criterion is off:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+  ```
 
 ### Step 2 — Run Quality Agent
 
-Invoke the `jira-quality-checker` agent with the full issue JSON. The agent
-evaluates each DoR criterion and returns a structured report.
+Invoke the `jira-quality-checker` agent with the full issue JSON, the agile
+stance, and the `require_epic_link` value from Step 1. The agent has
+Read-only tools and cannot resolve config itself, so an omitted flag is
+read as `true`. The agent evaluates each enabled DoR criterion and returns a
+structured report.
 
 ### Step 3 — Display Gap Report
 
@@ -100,9 +109,14 @@ matching entry in `values`, not the label.
 Ask who to assign. Look up the account ID with
 `mcp__claude_ai_Atlassian__lookupJiraAccountId`, then call `editJiraIssue`.
 
-**Missing epic:**
+**Missing epic:** (only when `require_epic_link` is true — the criterion is
+absent from the report otherwise, so there is nothing to fix)
 Ask which epic to link. Use the project from Step 1.
-Search with JQL: `project = {project} AND issuetype = Epic AND status != Done`.
+Search with JQL:
+`project = {project} AND issuetype = Epic AND statusCategory != Done`.
+Use `statusCategory`, not `status != Done` — an epic parked under a terminal
+status with another name (`Declined`, `Won't Do`) is not a valid link target
+and a name filter would still offer it.
 Show results as a picker.
 
 ### Step 5 — Re-evaluate

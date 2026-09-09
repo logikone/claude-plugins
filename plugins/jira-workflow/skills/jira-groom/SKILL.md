@@ -48,6 +48,14 @@ AND sprint is EMPTY
 ORDER BY priority DESC, created DESC
 ```
 
+This filter is name-based on purpose — do not "fix" it to
+`statusCategory = "To Do"`. Grooming targets accepted, unscheduled work, and
+a project with a pre-acceptance gate (`Proposed`, `Triage`, `Intake`) files
+those statuses under the To Do category as well, so a category filter would
+drag unaccepted requests into the report. If the project's accepted-backlog
+status is not named `Backlog`, change the name here. See
+`references/conventions.md`.
+
 Fetch up to 100 issues. Apply the epic filter if `--epic` is set.
 
 ### Step 2 — Evaluate Each Issue
@@ -67,7 +75,12 @@ For each issue, check all DoR criteria and INVEST flags.
     ```bash
     bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
     ```
-- Epic linked
+- Epic linked — skip this check when the epic criterion is off:
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+  ```
+  On `false`, omit the `Missing epic` line from the report rather than
+  printing it as zero. A criterion nobody asked for should not occupy a row.
 - Assignee set
 
 Check dependencies (the 6th DoR item) manually — see jira-quality.
@@ -86,7 +99,7 @@ Backlog Grooming Report — 47 issues scanned
 
 Missing AC:          12 issues
 Missing points:       8 issues
-Missing epic:         5 issues
+Missing epic:         5 issues        (omitted when require_epic_link: false)
 Missing assignee:     3 issues
 No description:       2 issues
 Too large (XL):       1 issue

@@ -58,10 +58,17 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
 
 ### Step 2 — Check Quality
 
-Invoke the `jira-quality-checker` agent with the issue data. The agent
-checks all five DoR criteria and returns a structured gap report.
+Invoke the `jira-quality-checker` agent with the issue data, the agile
+stance, and the `require_epic_link` value. The agent checks every enabled DoR
+criterion and returns a structured gap report; with `require_epic_link:
+false` the epic criterion is omitted from the report rather than passed.
 
-Read the agile stance:
+Read both settings:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+```
+
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance

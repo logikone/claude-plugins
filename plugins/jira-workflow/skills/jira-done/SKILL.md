@@ -70,6 +70,13 @@ gh pr list --search "<issue-key>" --state merged --limit 1 --json number,title |
 If a merged PR is found, note it as DoD evidence.
 If neither lookup returns a merged PR, the issue is not yet Done.
 
+**Check that `gh` ran at all.** An absent or unauthenticated `gh` produces
+the same empty output as a genuine no-merged-PR result, and the two mean
+opposite things. If `command -v gh` fails, or `gh` exits non-zero with an
+auth error, say that the DoD evidence could not be checked and stop — do not
+report the empty result as "no merged PR found". The gate must fail loudly on
+a broken tool, not silently hold every issue open.
+
 ### Step 3 — Transition to Done
 
 Look up the transition ID first:

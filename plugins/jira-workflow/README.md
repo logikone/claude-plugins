@@ -9,7 +9,11 @@ draft-first: confirm before writing.
 
 - Claude Code with the **Atlassian MCP** integration configured (provides all
   `mcp__claude_ai_Atlassian__*` tools used internally)
-- `git`, `gh` (GitHub CLI), and `jq` on `$PATH`
+- `git`, `gh` (GitHub CLI), and `jq` on `$PATH`. `gh` is a hard requirement,
+  not a convenience: `jira-done` proves the Definition of Done by finding a
+  merged PR through it. Without `gh` that lookup returns nothing, which is
+  indistinguishable from "no PR exists" — so every issue reads as not-Done.
+  Only GitHub is supported; there is no GitLab or Bitbucket path
 - A Jira project with any workflow. The examples assume
   Backlog → In Progress → In Review → Done, but the plugin resolves states
   from the project's own transitions; a workflow with no review state

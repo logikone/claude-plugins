@@ -52,6 +52,12 @@ AND sprint is EMPTY
 ORDER BY priority DESC, updated DESC
 ```
 
+Name-based on purpose: `statusCategory = "To Do"` would also match a
+pre-acceptance gate (`Proposed`, `Triage`, `Intake`) and put unaccepted
+requests in front of a sprint-planning session. Change the status name here
+if the project calls its accepted backlog something else. See
+`references/conventions.md`.
+
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
@@ -75,7 +81,11 @@ Run a quick DoR check on each backlog issue (inline, no agent):
 - Has a non-empty description?
 - Has acceptance criteria?
 - Has story points?
-- Has an epic link?
+- Has an epic link? — skip when the epic criterion is off:
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+  ```
+  On `false`, an issue with no epic is not Not Ready for that reason alone.
 - Has an assignee?
 
 Mark each issue Ready or Not Ready. Exclude Not Ready issues from sprint
@@ -92,8 +102,15 @@ If `--capacity` is not provided, use the 3-sprint rolling velocity:
 ```jql
 project = {project} AND sprint in closedSprints() ORDER BY sprint DESC
 ```
-Average the story points completed across the last 3 sprints. Apply an
-85% capacity buffer: `recommended_capacity = avg_velocity × 0.85`.
+Average the story points **completed** across the last 3 sprints — the same
+three-bucket split `jira-sprint-review` Step 2 defines. Count only issues in
+the Done category with a delivery resolution (`Done`, `Fixed`); descoped work
+(`Won't Do`, `Duplicate`, `Working as Intended`) leaves the board without
+delivering points and must not enter the average. A velocity inflated by
+descoped work becomes the capacity every future sprint is planned against.
+
+Apply an 85% capacity buffer:
+`recommended_capacity = avg_velocity × 0.85`.
 
 Display: "3-sprint average velocity: X pts. Recommended capacity: Y pts."
 

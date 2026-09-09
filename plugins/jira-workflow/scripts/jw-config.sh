@@ -59,6 +59,8 @@ jw_merged_config() {
         default_project: $default,
         agile_stance:    ($m.agile_stance // "pragmatic"),
         points_scale:    ($m.points_scale // "tshirt"),
+        require_epic_link: (if ($m.require_epic_link == null) then true
+                            else $m.require_epic_link end),
         sprint_auto_add: ($m.sprint_auto_add // false),
         user_prefix:     ($m.user_prefix // ""),
         github_repo:     ($m.github_repo // ""),

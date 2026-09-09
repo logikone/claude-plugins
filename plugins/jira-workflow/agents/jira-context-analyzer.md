@@ -167,7 +167,7 @@ Return structured JSON:
   "extracted_keys": [],
   "confidence": "medium",
   "primary_key": null,
-  "jql_query": "project = PROJ AND status != Done AND (summary ~ \"payment processor\" OR description ~ \"payment processor\" OR summary ~ \"retry logic\" OR summary ~ \"duplicate charge\") ORDER BY updated DESC",
+  "jql_query": "project = PROJ AND statusCategory != Done AND (summary ~ \"payment processor\" OR description ~ \"payment processor\" OR summary ~ \"retry logic\" OR summary ~ \"duplicate charge\") ORDER BY updated DESC",
   "search_terms": ["payment processor", "retry logic", "duplicate charge"],
   "should_suggest": true,
   "reason": "No direct key; conversation summary plus file paths provide medium-confidence keywords for search"
