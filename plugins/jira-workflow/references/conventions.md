@@ -43,18 +43,17 @@ For filtering rather than transitioning, prefer Jira's built-in
 Every project has it, and it catches terminal statuses under other names —
 `Declined`, `Won't Do`, `Rejected` — that a `status != Done` filter misses.
 
-**One exception, deliberate: the backlog filters in `jira-groom` and
-`jira-sprint-plan` stay name-based.** Both target *accepted, unscheduled*
-work, and `statusCategory = "To Do"` is wider than that. Projects with a
-pre-acceptance gate — `Proposed`, `Triage`, `Intake`, `Needs Triage` — put
-those statuses in the To Do category too, so a category filter would pull
-unaccepted requests into grooming and sprint planning, which is the opposite
-of what either ceremony is for. DEMO is one of these: its real flow is
-`Proposed → Backlog` (by automation) `→ In Progress → Done`. If your project
-names its accepted-backlog status something other than `Backlog`, edit the
-JQL in those two skills; there is no config key for it, because a wrong
-default here silently corrupts a planning session rather than failing
-loudly.
+**One deliberate exception: the backlog filters in `jira-groom` and
+`jira-sprint-plan` stay name-based.** Both target accepted, unscheduled
+work. `statusCategory = "To Do"` is wider. A project can gate acceptance
+with a status such as `Proposed`, `Triage`, `Intake`, or `Needs Triage`, and
+Jira files those in the To Do category. A category filter would pull
+unaccepted requests into grooming and sprint planning. DEMO has such a gate:
+its flow is `Proposed → Backlog` (by automation) `→ In Progress → Done`.
+
+If your project names its accepted backlog something other than `Backlog`,
+edit the JQL in those two skills. There is no config key for it. A wrong
+default here corrupts a planning session silently instead of failing.
 
 ## Commit Message Convention
 

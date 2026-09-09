@@ -17,26 +17,25 @@ If a DoR item is missing, flag it. Offer to fix it before you pull the issue int
 
 ### Configurable criteria
 
-Two criteria describe how a team tracks work rather than whether the work is
-understood, so both can be turned off in `.jira-workflow.json`:
+Two criteria describe how a team tracks work, not whether the work is
+understood. Turn either off in `.jira-workflow.json`:
 
 | Criterion    | Key                          | Off means                                              |
 | ------------ | ---------------------------- | ------------------------------------------------------ |
 | Story points | `points_scale: none`         | Skip point validation in every quality check           |
 | Epic link    | `require_epic_link: false`   | Skip the epic-link criterion in every quality check    |
 
-Plenty of teams run a flat backlog with no epic layer, or use labels and
-components instead. On those projects the epic criterion can never pass, so
-leaving it on produces a permanent gap report that trains people to ignore
-DoR output — the same failure a gate that can never be satisfied always
-produces.
+Many teams run a flat backlog with no epic layer. Others organize with
+labels or components. On those projects the epic criterion can never pass.
+Leaving it on produces a permanent gap report, and people learn to ignore
+DoR output.
 
 **Neither key weakens the substantive criteria.** Description, acceptance
-criteria, and assignee have no off switch, and `require_epic_link: false`
-does *not* license AC to live on a parent epic instead of on the issue. AC
-must be literally present on the issue being checked; see the
-`jira-start` rationalization table. Turning off epic *tracking* is a
-statement about how the backlog is organized, not about what "ready" means.
+criteria, and assignee have no off switch. `require_epic_link: false` does
+**not** allow AC to live on a parent epic. AC must be present on the issue
+under evaluation; see the `jira-start` rationalization table. Turning off
+epic tracking describes how the backlog is organized. It does not change
+what "ready" means.
 
 ## Definition of Done (DoD)
 

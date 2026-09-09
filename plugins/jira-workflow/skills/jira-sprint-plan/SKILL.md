@@ -102,12 +102,12 @@ If `--capacity` is not provided, use the 3-sprint rolling velocity:
 ```jql
 project = {project} AND sprint in closedSprints() ORDER BY sprint DESC
 ```
-Average the story points **completed** across the last 3 sprints — the same
-three-bucket split `jira-sprint-review` Step 2 defines. Count only issues in
-the Done category with a delivery resolution (`Done`, `Fixed`); descoped work
-(`Won't Do`, `Duplicate`, `Working as Intended`) leaves the board without
-delivering points and must not enter the average. A velocity inflated by
-descoped work becomes the capacity every future sprint is planned against.
+Average the story points **completed** across the last 3 sprints. Use the
+three-bucket split that `jira-sprint-review` Step 2 defines. Count only
+issues in the Done category with a delivery resolution (`Done`, `Fixed`).
+Descoped work (`Won't Do`, `Duplicate`, `Working as Intended`) leaves the
+board without delivering points, so keep it out of the average. A velocity
+inflated by descoped work becomes the capacity for every future sprint.
 
 Apply an 85% capacity buffer:
 `recommended_capacity = avg_velocity × 0.85`.
@@ -184,25 +184,25 @@ Allow iterative adjustments before committing.
 
 ### Step 7 — Write the Sprint
 
-Resolve the sprint field and the target sprint id the same way `jira-sprint`
-Step 1 does — `sprint-field get <project>`, then read the sprint objects off
-an issue returned by `sprint in openSprints()`.
+Resolve the sprint field and the target sprint id the way `jira-sprint`
+Step 1 does. Run `sprint-field get <project>`, then read the sprint objects
+off an issue returned by `sprint in openSprints()`.
 
-Then call `mcp__claude_ai_Atlassian__editJiraIssue` once per issue, writing
+Then call `mcp__claude_ai_Atlassian__editJiraIssue` once per issue. Write
 the sprint id to the resolved field:
 
 ```json
 { "fields": { "<sprint field id>": 18155 } }
 ```
 
-**There is no bulk sprint move on this tool surface.** The Agile API's
-batch endpoint is unreachable — `mcp__claude_ai_Atlassian__fetch` takes an
-ARI, not a REST path — so N issues means N calls. Report progress as the
-calls land rather than after all of them, so a failure halfway through
-leaves the user knowing which issues moved.
+**This tool surface has no bulk sprint move.** The Agile API's batch
+endpoint is unreachable, because `mcp__claude_ai_Atlassian__fetch` takes an
+ARI, not a REST path. N issues means N calls. Report progress as each call
+lands, not after all of them. A failure halfway through then leaves the user
+knowing which issues moved.
 
-If a write fails, stop and report which issues are already in the sprint.
-Do not retry the whole batch; a partial plan the user can see beats a silent
+If a write fails, stop and report which issues are already in the sprint. Do
+not retry the whole batch. A visible partial plan is better than a silent
 half-application. `jira-sprint` documents the retry form and the
 team-managed-project case.
 

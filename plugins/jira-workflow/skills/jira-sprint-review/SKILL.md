@@ -53,7 +53,7 @@ For each issue, collect: status, resolution, story points, assignee, type,
 and the sprint field.
 
 Resolve which sprint to review from the sprint field, not from a board
-call — this tool surface has no `/rest/agile/1.0` route. Resolve the sprint
+call. This tool surface has no `/rest/agile/1.0` route. Resolve the sprint
 field once:
 
 ```bash
@@ -70,12 +70,12 @@ On exit 1, discover and record it — see "Discovering the sprint field" in
 - **`--sprint N`:** match the entry whose `name` or `id` the user gave.
 
 Each entry carries `id`, `name`, `state`, `boardId`, `startDate`,
-`endDate`, and `completeDate` once closed — enough for the report header
-with no second call.
+`endDate`, and `completeDate` once closed. That is enough for the report
+header, with no second call.
 
-The sprint field is also the issue's **sprint history**: an issue that
-carried over holds one entry per sprint it has been in. Step 3's spillover
-rule reads that array; it is the same data, not a separate lookup.
+The sprint field is also the issue's **sprint history**. A carried-over
+issue holds one entry per sprint it has been in. Step 3's spillover rule
+reads that same array. It is not a separate lookup.
 
 **Resolving story points:** run this per issue type — a sprint can mix issue
 types with different fields:
@@ -96,22 +96,22 @@ cache file only.
 ### Step 2 — Calculate Metrics
 
 Sort every sprint issue into **three** buckets, not two. A resolved issue is
-not necessarily a delivered one, and collapsing the two corrupts velocity in
-whichever direction the filter happens to lean.
+not always a delivered one. Two buckets corrupt velocity in whichever
+direction the filter leans.
 
-Use the `resolution` field to tell delivered from descoped, not the status
-name. Terminal statuses vary by project — DEMO resolves abandoned work to a
-status named `Declined`, others use `Won't Do` or `Rejected` — but the
-resolution behind them is consistent: delivered work resolves to `Done` or
-`Fixed`, descoped work to `Won't Do`, `Duplicate`, `Cannot Reproduce`,
-`Working as Intended`, or similar. Read the resolution and treat anything
-that is not a delivery resolution as descoped.
+Use the `resolution` field to separate delivered work from descoped work. Do
+not use the status name. Terminal status names vary by project: DEMO resolves
+abandoned work to `Declined`, other projects use `Won't Do` or `Rejected`.
+The resolution behind them is consistent. Delivered work resolves to `Done`
+or `Fixed`. Descoped work resolves to `Won't Do`, `Duplicate`, `Cannot
+Reproduce`, or `Working as Intended`. Treat any resolution that is not a
+delivery resolution as descoped.
 
-1. **Completed** — `statusCategory = Done` and a delivery resolution
-   (`Done`, `Fixed`). This is the only bucket that counts toward velocity.
+1. **Completed** — `statusCategory = Done` with a delivery resolution
+   (`Done`, `Fixed`). Only this bucket counts toward velocity.
 2. **Descoped** — `statusCategory = Done` with a non-delivery resolution.
-   The work is off the board, so it is not carryover; no points were
-   delivered, so it is not velocity. Report it as its own line.
+   The work is off the board, so it is not carryover. It delivered no
+   points, so it is not velocity. Report it on its own line.
 3. **Carryover** — not in the Done category at sprint end. Rolls to the next
    sprint.
 
@@ -122,25 +122,24 @@ carryover       = sum of story points in bucket 3
 planned_points  = sum of all story points in sprint
 ```
 
-**Completion rate** is measured against what the sprint was actually asked
-to deliver, so descoped points come out of the denominator:
+Measure **completion rate** against what the sprint was asked to deliver.
+Descoped points come out of the denominator:
 
 ```
 committed_points = planned_points - descoped_points
 completion_rate  = velocity / committed_points × 100
 ```
 
-Both errors this replaces are worth naming, because either one will look
-plausible in a review. Counting `status = Done` only pushes descoped issues
-into carryover, so the team appears to be dragging work it has actually
-dropped. Counting `statusCategory = Done` turns descoped points into
-velocity, so the team appears to deliver work it abandoned. The second error
-is the more dangerous one — it inflates the number every future sprint gets
-planned against.
+Both replaced errors look plausible in a review, so name them. Counting
+`status = Done` alone pushes descoped issues into carryover, and the team
+appears to drag work it has dropped. Counting `statusCategory = Done` turns
+descoped points into velocity, and the team appears to deliver work it
+abandoned. The second error is worse: it inflates the number that every
+future sprint is planned against.
 
 If `resolution` is empty on a Done-category issue, do not guess. Count it in
-bucket 1 and annotate it: an unresolved resolution field is a Jira hygiene
-gap, and flagging it is more useful than silently picking a bucket.
+bucket 1 and annotate it. An empty resolution field is a Jira hygiene gap.
+Flag it rather than pick a bucket silently.
 
 Display:
 

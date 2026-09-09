@@ -96,10 +96,10 @@ Then find the active sprint with `searchJiraIssuesUsingJql`:
 project = {project} AND sprint in openSprints()
 ```
 
-Read the sprint field off any returned issue and take the entry whose
-`state` is `active`. There is no board endpoint to call: this tool surface
-has no `/rest/agile/1.0` route, and `mcp__claude_ai_Atlassian__fetch` takes
-an ARI rather than a path.
+Read the sprint field off any returned issue. Take the entry whose `state`
+is `active`. There is no board endpoint to call. This tool surface has no
+`/rest/agile/1.0` route, and `mcp__claude_ai_Atlassian__fetch` takes an ARI
+rather than a path.
 
 If the query returns nothing, the project has no open sprint. Say so, skip
 this step, and continue to Step 4. A project without a sprint is a valid

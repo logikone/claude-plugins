@@ -49,8 +49,7 @@ Jira scopes workflows and fields per project. The issue key's prefix is its
 project (`API-42` → `API`).
 
 `sprint-field` is keyed by **project alone**. Jira scopes the sprint field to
-a project's board, not to an issue type, so a second level would misrepresent
-where the value comes from. Passing an issue type is a usage error, not a
+a board, not to an issue type. Passing an issue type is a usage error, not a
 miss.
 
 - **Exit 0:** stdout is the cached value. `points-field get` prints the whole
@@ -65,36 +64,33 @@ miss.
 
 ### Discovering the sprint field
 
-There is no board or sprint endpoint on the current Atlassian MCP surface —
-`mcp__claude_ai_Atlassian__fetch` takes an ARI, not an arbitrary REST path —
-so the sprint field id has to be read off an issue. On a `sprint-field get`
-miss:
+This tool surface has no board or sprint endpoint.
+`mcp__claude_ai_Atlassian__fetch` takes an ARI, not a REST path. Read the
+sprint field id off an issue instead. On a `sprint-field get` miss:
 
-1. `searchJiraIssuesUsingJql` with
-   `project = {project} AND (sprint in openSprints() OR sprint in closedSprints())`
-   and `maxResults: 1`, to find any issue that has ever been in a sprint.
-2. `getJiraIssue` on that key with **no field filter**, then find the field
-   whose value is an array of objects each carrying both `boardId` and
-   `state` (`active` / `closed` / `future`). That shape is unique to the
-   sprint field — no other custom field on a Jira issue looks like it. Match
-   on the shape, not on a field id: `customfield_10020` is common but not
-   universal.
-3. Record it, so the two calls above are a one-time cost per project:
+1. Call `searchJiraIssuesUsingJql` with `maxResults: 1` and
+   `project = {project} AND (sprint in openSprints() OR sprint in closedSprints())`.
+   This finds an issue that has been in a sprint.
+2. Call `getJiraIssue` on that key with **no field filter**. Find the field
+   whose value is an array of objects. Each object carries both `boardId`
+   and `state` (`active`, `closed`, or `future`). No other field on a Jira
+   issue has this shape. Match the shape, not a field id.
+   `customfield_10020` is common, but not universal.
+3. Record the field. The two calls above then cost nothing per run:
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field put <project> '{"field_id":"...","field_name":"Sprint"}'
    ```
 
-Each entry in that array is a full sprint object — `id`, `name`, `state`,
+Each entry in the array is a full sprint object: `id`, `name`, `state`,
 `boardId`, `goal`, `startDate`, `endDate`, and `completeDate` once closed.
-That is the whole reason no board call is needed: the active sprint is the
-entry with `state == "active"`, and the array itself is the issue's sprint
-history. Always filter on `state`; never take the first or last element,
-because an issue that carried over holds several entries at once.
+No board call is needed. The active sprint is the entry with
+`state == "active"`. The array is also the issue's sprint history. Always
+filter on `state`. Never take the first or last element, because a
+carried-over issue holds several entries.
 
-If step 1 returns nothing, the project has never had a sprint — say so rather
-than reporting a cache problem. A project with no board is a legitimate
-configuration, not an error state.
+If step 1 returns no issue, the project has never had a sprint. Say so. Do
+not report a cache problem. A project with no board is a valid setup.
 
 `get` never writes, so read-only skills can call it safely. After a live
 lookup resolves a miss, call `put` to record it; `put` merges into the
