@@ -90,9 +90,9 @@ assert_eq "abc123" "$out" "cloud-id round-trips"
 out=$(cache points-field get API Task); RC=$?
 assert_eq "1" "$RC" "points-field get exits 1 for an uncached issue type"
 
-# sprint-field is keyed by project alone — Jira scopes the sprint field to a
-# board, not to an issue type. These cases pin that shape, because a skill
-# that guessed a second level would miss forever against a correct write.
+# Keys for sprint_field hold the project only. Jira scopes the sprint field
+# to a board, not to an issue type. These cases pin that shape. A skill that
+# adds a second level misses every correct write.
 cache sprint-field put WEB '{"field_id":"customfield_10020","field_name":"Sprint"}' >/dev/null; RC=$?
 assert_eq "0" "$RC" "sprint-field put accepts a project-keyed field object"
 

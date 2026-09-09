@@ -5,15 +5,16 @@
 # shellcheck disable=SC2016
 # Read/write helper for .jira-workflow.cache.json.
 #
-# The cache holds Jira metadata that would otherwise cost a live API call on
-# every skill run: workflow transition IDs, the story-points field, the sprint
-# field, and the Atlassian cloud ID. Both `transitions` and
-# `story_points_field` are keyed by project first, then issue type — Jira
-# scopes workflows and fields per project, not just per issue type.
+# The cache holds Jira metadata that otherwise costs a live API call on every
+# skill run: workflow transition IDs, the story-points field, the sprint
+# field, and the Atlassian cloud ID.
 #
-# `sprint_field` is keyed by project alone. Jira scopes the sprint field to a
-# project's board, not to an issue type, so a second level would be a lie
-# about where the value comes from.
+# Keys for `transitions` and `story_points_field` start with the project,
+# then the issue type. Jira scopes workflows and fields per project, not only
+# per issue type.
+#
+# Keys for `sprint_field` hold the project only. Jira scopes the sprint field
+# to a board, not to an issue type.
 #
 # `get` never writes. Read-only skills (jira-sprint, jira-sprint-review) can
 # call it without risking the self-heal write that belongs to jira-quality,
@@ -121,7 +122,7 @@ case "${1:-}" in
     case "${2:-}" in
       get)
         [ $# -eq 3 ] || _usage
-        # Compact JSON like points-field: callers need field_id and field_name.
+        # Emit compact JSON. Callers read field_id and field_name.
         _get_path -c --arg p "$3" '.sprint_field[$p] // empty'
         ;;
       put)

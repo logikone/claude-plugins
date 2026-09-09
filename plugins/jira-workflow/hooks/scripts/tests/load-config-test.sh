@@ -54,12 +54,11 @@ assert_eq "MYPROJ" "$out" "JIRA_PROJECTS falls back to the MYPROJ placeholder wh
 out=$(run_with_config '{}' JIRA_DEFAULT_PROJECT)
 assert_eq "MYPROJ" "$out" "JIRA_DEFAULT_PROJECT falls back to the MYPROJ placeholder when unset"
 
-# --- jw_default_branch: derived from the repo, never assumed ---
-# Builds a throwaway repo and writes remote-tracking refs by hand, so the
-# cases run offline. The plugin's hooks diff against this ref to find
-# Jira-Issue trailers; on a non-main repo the old hardcoded origin/main
-# produced an empty result with no error, so these cases guard a silent
-# failure rather than a loud one.
+# --- jw_default_branch ---
+# Each case builds a throwaway repo and writes remote-tracking refs by hand,
+# so the cases run offline. The hooks compare against this ref to find
+# Jira-Issue trailers. The earlier hardcoded origin/main returned an empty
+# result and no error, so these cases guard a silent failure.
 run_default_branch() {
   local setup="$1"
   local tmpdir
@@ -97,10 +96,10 @@ assert_eq "origin/main" "$out" "jw_default_branch prefers origin/main over origi
 out=$(run_default_branch 'true')
 assert_eq "HEAD" "$out" "jw_default_branch returns HEAD when the repo has no remote refs at all"
 
-# A symref pointing at a branch that no longer exists is the master->main
-# rename case: origin/HEAD goes stale until `git remote set-head origin -a`
-# runs. Returning it unverified would reproduce the silent empty result this
-# helper exists to prevent, so it falls through to the ref chain instead.
+# A symref can point at a deleted branch after a master-to-main rename.
+# origin/HEAD stays stale until someone runs `git remote set-head origin -a`.
+# An unverified symref repeats the silent failure, so the function falls
+# through to the ref chain.
 out=$(run_default_branch '
   git update-ref refs/remotes/origin/main HEAD
   git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/gone

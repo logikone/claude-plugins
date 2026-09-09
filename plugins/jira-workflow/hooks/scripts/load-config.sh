@@ -70,23 +70,20 @@ _jw_load() {
   export JIRA_PROJECTS JIRA_DEFAULT_PROJECT JIRA_STANCE JIRA_POINTS JIRA_SPRINT_AUTO JIRA_USER_PREFIX JIRA_BRANCH_EXCLUDES
 }
 
-# Prints the ref to diff against when looking for commits on this branch,
-# e.g. "origin/main". The default branch is a property of the repository, not
-# a name this plugin gets to assume: a repo on master, develop, or trunk
-# would otherwise make every `git log origin/main..HEAD` fail into an empty
-# result with stderr suppressed, so trailer detection silently finds nothing.
+# Prints the ref to compare against HEAD, for example "origin/main".
 #
-# Resolution order: origin/HEAD's symref (what the remote reports), then an
-# existing origin/main or origin/master, then HEAD. The HEAD fallback covers
-# a repo with no remote at all — `HEAD..HEAD` is empty, which is the honest
-# answer when there is nothing to compare against.
+# The repository sets its default branch. This plugin must not assume the
+# name. On a repo that uses master, develop, or trunk, the command
+# `git log origin/main..HEAD` fails. The callers discard stderr, so the empty
+# result looks like "no trailers found".
 #
-# The symref is verified before it is returned. A stale origin/HEAD is the
-# common case for exactly the repos this helper exists for: after a remote
-# renames master to main (or back), refs/remotes/origin/HEAD keeps pointing
-# at the old name until someone runs `git remote set-head origin -a`. An
-# unverified stale symref would reproduce the same silent-empty-result bug
-# one level down.
+# Order: the origin/HEAD symref, then origin/main, then origin/master, then
+# HEAD. HEAD covers a repo with no remote, because HEAD..HEAD is empty.
+#
+# Verify the symref before you return it. A remote rename leaves
+# refs/remotes/origin/HEAD on the old name until someone runs
+# `git remote set-head origin -a`. An unverified symref repeats the same
+# silent failure.
 jw_default_branch() {
   local ref
   if ref=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) \

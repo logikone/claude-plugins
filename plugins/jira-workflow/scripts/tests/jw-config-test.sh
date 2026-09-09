@@ -56,12 +56,11 @@ assert_eq "dev" "$out" "user_prefix comes from the local file"
 out=$(run_cfg "$BOTH" "$LOCAL" get branch_excludes); RC=$?
 assert_eq $'main\nrelease/*\nscratch/*' "$out" "branch_excludes merges additively and stays unique"
 
-# require_epic_link defaults to true and is locally overridable, the same way
-# agile_stance is. The `false` cases matter most: this key exists so a project
-# with no epic layer stops emitting a DoR gap that can never be closed, and a
-# boolean false must not be mistaken for an absent key and re-defaulted to
-# true — that is exactly the bug the explicit null check in jw_merged_config
-# guards against.
+# require_epic_link defaults to true. A local file can override it, in the
+# same way as agile_stance. The false cases matter most. This key lets a
+# project with no epic layer stop reporting a DoR gap it cannot close. A
+# boolean false must read as a value, not as an absent key. The explicit null
+# check in jw_merged_config enforces that.
 out=$(run_cfg "$BOTH" '-' get require_epic_link); RC=$?
 assert_eq "true" "$out" "require_epic_link defaults to true when unset"
 
