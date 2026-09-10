@@ -138,6 +138,64 @@ out=$(cd "$tmpdir/deep/nested" && CLAUDE_PROJECT_DIR="$tmpdir" bash "$JW_CONFIG"
 rm -rf "$tmpdir"
 assert_eq "WEB" "$out" "config resolves from the project root when run in a subdirectory"
 
+# --- points-scale: per-issue-type override, falling back to points_scale ---
+#
+# A project can run one scale per issue type. One type estimates in numbers
+# while another sizes in T-shirts. The per-type value wins. `points_scale`
+# stays the default for every type that names no scale.
+
+PER_TYPE='{"points_scale":"tshirt","issue_types":{"Story":{"points_scale":"fibonacci"}}}'
+
+out=$(run_cfg "$PER_TYPE" '-' points-scale Story); RC=$?
+assert_eq "fibonacci" "$out" "a per-type points_scale wins over the project default"
+
+out=$(run_cfg "$PER_TYPE" '-' points-scale Support); RC=$?
+assert_eq "tshirt" "$out" "an issue type with no override falls back to points_scale"
+
+out=$(run_cfg '{"issue_types":{"Story":{"points_scale":"linear"}}}' '-' points-scale Bug); RC=$?
+assert_eq "tshirt" "$out" "an unlisted type with no project default falls back to tshirt"
+
+# issue_types is an object of objects, not a flat map, because `$s * $l`
+# merges per key. A local file can override one type and leave the others in
+# place. A flat map would replace all of them.
+LOCAL_ONE_TYPE='{"issue_types":{"Support":{"points_scale":"none"}}}'
+SHARED_TWO='{"points_scale":"tshirt","issue_types":{"Story":{"points_scale":"fibonacci"},"Support":{"points_scale":"tshirt"}}}'
+
+out=$(run_cfg "$SHARED_TWO" "$LOCAL_ONE_TYPE" points-scale Support); RC=$?
+assert_eq "none" "$out" "a local file can override one issue type's scale"
+
+out=$(run_cfg "$SHARED_TWO" "$LOCAL_ONE_TYPE" points-scale Story); RC=$?
+assert_eq "fibonacci" "$out" "overriding one type locally leaves the other types intact"
+
+# Mirrors the project-level test. `// "tshirt"` must not swallow a per-type
+# `none`, or the DoR gate turns back on for that type without warning.
+out=$(run_cfg '{"points_scale":"fibonacci","issue_types":{"Spike":{"points_scale":"none"}}}' '-' points-scale Spike); RC=$?
+assert_eq "none" "$out" "a per-type points_scale of none is preserved, not defaulted"
+
+run_cfg "$PER_TYPE" '-' points-scale Story >/dev/null; RC=$?
+assert_eq "0" "$RC" "points-scale exits 0 for a resolved type"
+
+# An unknown type is not an error. It means "no override", which is the common
+# case. A resolver that exits non-zero mid-skill is worse than one that
+# returns the default.
+run_cfg "$PER_TYPE" '-' points-scale "Never Heard Of It" >/dev/null; RC=$?
+assert_eq "0" "$RC" "points-scale exits 0 for a type the config never mentions"
+
+# jq treats indexing a string as a hard error, which would abort the calling
+# skill mid-run. A shorthand entry reads as no override instead.
+out=$(run_cfg '{"points_scale":"linear","issue_types":{"Story":"fibonacci"}}' '-' points-scale Story); RC=$?
+assert_eq "linear" "$out" "a non-object issue_types entry falls back instead of erroring"
+
+run_cfg '{"issue_types":{"Story":"fibonacci"}}' '-' points-scale Story >/dev/null 2>&1; RC=$?
+assert_eq "0" "$RC" "a non-object issue_types entry still exits 0"
+
+run_cfg "$PER_TYPE" '-' points-scale >/dev/null 2>&1; RC=$?
+assert_eq "2" "$RC" "points-scale with no issue type is a usage error"
+
+# The project-level key keeps its own meaning as the fallback default.
+out=$(run_cfg "$PER_TYPE" '-' get points_scale); RC=$?
+assert_eq "tshirt" "$out" "get points_scale still returns the project default"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

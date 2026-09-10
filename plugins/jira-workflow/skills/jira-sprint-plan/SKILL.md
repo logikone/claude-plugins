@@ -61,15 +61,16 @@ if the project calls its accepted backlog something else. See
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
-**Resolving story points:** first check whether the team estimates at all:
+**Resolving story points:** the scale is per issue type. Resolve it per type,
+not once for the sprint:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
 ```
 
-On `none`, skip the resolution and every points read below. Carry that value
-forward — Steps 3, 4, and 5 all branch on it. Otherwise run this per issue
-type, since a sprint can mix issue types with different fields:
+Carry the result per type. Steps 3, 4, and 5 group by it. A type on `none`
+needs no field and no points read. Resolve the field for every other type. A
+sprint can mix issue types with different fields:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
@@ -95,8 +96,8 @@ Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 Run a quick DoR check on each backlog issue (inline, no agent):
 - Has a non-empty description?
 - Has acceptance criteria?
-- Has story points? — skip on the `points_scale: none` read from Step 2. An
-  issue with no points is not Not Ready for that reason alone.
+- Has story points? — skip for any issue whose type resolved to `none` in
+  Step 2. An issue with no points is not Not Ready for that reason alone.
 - Has an epic link? — skip when the epic criterion is off:
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
@@ -130,12 +131,22 @@ Apply an 85% capacity buffer:
 
 Display: "3-sprint average velocity: X pts. Recommended capacity: Y pts."
 
-**No estimation (`points_scale: none`).** There are no points to sum, so
-velocity is undefined. Do not substitute an issue count for it — a count is a
-different measure and presenting it as velocity would misstate capacity. Say
-"cannot compute velocity — the project does not estimate", and offer the same
-two options the cold start offers: plan by team conversation, or re-invoke
-with `--capacity N`.
+**No estimation.** An issue whose type resolved to `none` has no points to
+sum. Do not substitute an issue count. A count is a different measure, and
+presenting it as velocity misstates capacity.
+
+- Every type on `none`: say "cannot compute velocity — this project does not
+  estimate". Then offer the two cold-start options below: plan by team
+  conversation, or re-invoke with `--capacity N`.
+- Some types on `none`: compute velocity from the estimated types only. State
+  the exclusion next to the number, as in "velocity covers Story and Bug;
+  Support is not estimated (N issues)". A velocity that omits part of the
+  sprint without saying so reads as the whole sprint.
+
+**Mixed scales.** Two estimated types can run different scales. Never add
+across them. Group by scale and report one labeled total per group. See
+"Totals Across Mixed Scales" in
+`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
 
 **Cold start (zero closed sprints).** Do not invent a velocity number. Say
 "cannot compute 3-sprint velocity — no closed sprints found." Offer the
@@ -180,8 +191,9 @@ Proposed Sprint 13 (target: 34 pts)
 1. **Proposed sprint table** — key, summary, type, points, priority, epic,
    assignee.
 2. **Total** — points and percent of recommended capacity / avg velocity.
-   Under `points_scale: none` there is no points column and no total: report
-   the issue count instead, and label it a count, not a capacity percentage.
+   One total per scale when the sprint mixes scales, each labeled. For types
+   on `none` there is no points column and no total: report the issue count
+   instead, labeled a count, not a capacity percentage.
 3. **Rationale** — why each tier was pulled, why the cut stopped there,
    what was deliberately held.
 4. **Risks / call-outs** — assignee WIP overload, epic concentration,

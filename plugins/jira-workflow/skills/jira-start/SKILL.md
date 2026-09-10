@@ -37,58 +37,55 @@ Run these steps in order. Pause to show a draft summary before any Jira write.
 
 ### Step 1 — Load the Issue
 
-Resolve the custom field ids **before** the fetch, then name them in the
-call's `fields` argument. `getJiraIssue` returns a fixed default field set
-when `fields` is absent, and no custom field is in it — story points, the
-sprint field, and `parent` all come back missing on an issue that has them,
-which reads as a DoR gap that is not there. See "Fetching Custom Fields" in
+Fetch twice. The cached field ids are keyed by issue type, and only the issue
+supplies its type. See "Fetching Custom Fields" in
 `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
-Resolve the story-points field from the cache — unless the team does not
-estimate:
+**Fetch 1 — built-ins.** Call `mcp__claude_ai_Atlassian__getJiraIssue` with the
+issue key and no `fields` argument. It returns `summary`, `description`,
+`assignee`, `status`, and `issuetype`.
+
+**Resolve — per issue type.** Read the scale first. One project can estimate
+stories in numbers and size support work in T-shirts:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
 ```
 
-On `none`, skip the resolution and the points read entirely. Step 2's quality
-check has no points criterion under that setting, so there is nothing for the
-field to feed.
+On `none`, skip the points field and the points read. Step 2 has no points
+criterion for this type, so the field would feed a check that never runs.
+Otherwise:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
 ```
 
-- **Exit 0:** read the issue's value at the returned `field_id`.
-- **Exit 1:** fall back to checking `customfield_10016`, `customfield_10028`,
-  and `story_points` — the field name varies by Jira setup. Once one succeeds,
-  record it:
+- **Exit 0:** request the returned `field_id` in fetch 2.
+- **Exit 1:** no id to request. Fetch `*all` and check `customfield_10016`,
+  `customfield_10028`, and `story_points`. The name varies by Jira setup.
+  Record the one that succeeds:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
   ```
 
-Resolve the sprint field the same way, and skip it only if this run has no
-sprint step:
+Resolve the sprint field too, unless this run has no sprint step:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 ```
 
-Now call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key and an
-explicit `fields` list: the built-ins this step reads — `summary`,
-`description`, `assignee`, `status`, `issuetype` — plus `parent` for the epic
-link and each resolved custom field id. Naming the built-ins is required, not
-redundant: `fields` replaces the default set rather than adding to it.
-
-On a cache miss for either field, call with `fields: ["*all"]` instead. The
-fallback candidates the checker scans for exist only in an `*all` response.
+**Fetch 2 — custom fields.** Call `getJiraIssue` again. Name each resolved id
+in `fields`, plus `parent` when the epic criterion is on. Use
+`fields: ["*all"]` on a cache miss. Skip this fetch when it would request
+nothing.
 
 ### Step 2 — Check Quality
 
 Invoke the `jira-quality-checker` agent with the issue data — including
 `issuetype` (both `name` and `hierarchyLevel`) — the agile stance, and the
-`require_epic_link` and `points_scale` values. The agent checks every enabled DoR criterion that
+`require_epic_link` value, and the `points_scale` **resolved for this
+issue's type** in Step 1. The agent checks every enabled DoR criterion that
 applies to the issue type and returns a structured gap report. A criterion
 that does not apply is omitted from the report rather than passed: that
 covers `require_epic_link: false`, `points_scale: none`, and the
@@ -96,12 +93,11 @@ story-points and epic-link criteria on an epic-tier issue
 (`hierarchyLevel > 0`), which are exempt because points live on the children
 and an epic has no parent epic.
 
-Read both settings:
+Read the remaining settings. Step 1 already resolved the scale:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
 ```
 
 - `textbook`: block the workflow if any DoR gap is flagged. Offer to fix
@@ -115,16 +111,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
 
 Derive the project from the issue key's prefix (e.g. `API-42` → project `API`).
 
-Resolve the sprint field:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
-```
-
-On exit 1, discover and record it — see "Discovering the sprint field" in
+Step 1 already resolved the sprint field. On an exit 1 there, discover and
+record it now — see "Discovering the sprint field" in
 `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
 
-Then find the active sprint with `searchJiraIssuesUsingJql`:
+Find the active sprint with `searchJiraIssuesUsingJql`:
 
 ```jql
 project = {project} AND sprint in openSprints()

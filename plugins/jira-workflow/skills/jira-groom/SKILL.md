@@ -27,10 +27,11 @@ criteria. Offers bulk fixes. Draft all edits and confirm before writing.
 Arguments:
 - `--epic PROJ-XXXX`: scope to a specific epic
 - `--missing points|description|ac|assignee|epic`: filter by gap type.
-  `points` under `points_scale: none`, and `epic` under
-  `require_epic_link: false`, have no rows to return — say the project does
-  not track that criterion rather than printing an empty report, which reads
-  as "no gaps found".
+  `points` covers only the issue types whose scale is not `none`. Name the
+  types it covers, so a partial report does not read as a whole one. When
+  every scanned type is `none`, and for `epic` under
+  `require_epic_link: false`, there are no rows to return: say the project
+  does not track that criterion. An empty report reads as "no gaps found".
 - `--all`: include In Progress issues, not just Backlog
 
 ## Workflow
@@ -69,14 +70,16 @@ For each issue, check all DoR criteria and INVEST flags.
 **DoR checks:**
 - Description is not empty
 - Acceptance criteria section present
-- Story points set — skip this check when the team does not estimate:
+- Story points set — the scale is per issue type, so read it per issue, not
+  once for the run. A backlog can mix a type that estimates with one that
+  does not:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
   ```
-  On `none`, omit the `Missing points` line from the report rather than
-  printing it as zero, the same way `require_epic_link: false` drops the
-  `Missing epic` line. Do not resolve the points field at all. Otherwise
-  resolve it from the cache:
+  On `none`, omit that issue from the `Missing points` line rather than
+  counting it as a gap, the same way `require_epic_link: false` drops the
+  `Missing epic` line. Do not resolve the points field for that type.
+  Otherwise resolve it from the cache:
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
   ```
@@ -108,9 +111,10 @@ Check dependencies (the 6th DoR item) manually — see jira-quality.
 - Not testable: no AC. Flag it.
 - Not estimable: no points and a vague description. Flag it.
 
-Both point-derived checks — "Too large" and "Not estimable" — are off under
-`points_scale: none`. There is no size to read. Omit the `Too large (XL)`
-row too. "Not testable" still applies; it reads AC, not points.
+Both point-derived checks — "Too large" and "Not estimable" — are off for an
+issue whose type resolved to `none`. There is no size to read. Drop those
+issues from the `Too large (XL)` row as well. "Not testable" still applies to
+them: it reads AC, not points.
 
 ### Step 3 — Generate Gap Report
 
@@ -120,11 +124,11 @@ Group issues by gap type. Show this summary:
 Backlog Grooming Report — 47 issues scanned
 
 Missing AC:          12 issues
-Missing points:       8 issues        (omitted when points_scale: none)
+Missing points:       8 issues        (estimated types only)
 Missing epic:         5 issues        (omitted when require_epic_link: false)
 Missing assignee:     3 issues
 No description:       2 issues
-Too large (XL):       1 issue         (omitted when points_scale: none)
+Too large (XL):       1 issue         (estimated types only)
 
 Ready for sprint:    19 issues (40%)
 ```
@@ -142,7 +146,7 @@ Ask:
 "What would you like to fix?"
 
 ○  Walk me through each gap (interactive)
-○  Fix all missing points (I'll estimate them)   (omit under points_scale: none)
+○  Fix all missing points (I'll estimate them)   (omit when every scanned type is none)
 ○  Fix all missing AC (I'll draft them)
 ○  Show me the full gap list first
 ```
@@ -150,12 +154,17 @@ Ask:
 **Interactive mode**: Show one issue at a time with its current state. Draft
 the fix, confirm it, write to Jira, then move to the next issue.
 
-**Bulk points**: (absent under `points_scale: none` — no issue is missing
-points when nothing is estimated) For each issue missing points, show the summary and ask for
-a T-shirt size. Collect all changes, show a summary, confirm once, then
-batch-write with `editJiraIssue` using the story-points field resolved
-per issue type above (the mapped option `id` for a `type: "option"`
-field, the Fibonacci value for a `type: "number"` field).
+**Bulk points**: skip any issue whose type resolved to `none`. Nothing is
+missing when that type is not estimated. Omit this option when that covers
+every candidate.
+
+For each remaining issue, show the summary and ask for a size **in that
+issue's own scale**. Two types in one batch can use two scales, so ask in the
+scale the type resolved to and never convert between them. Collect all
+changes, show a summary, confirm once, then batch-write with `editJiraIssue`
+using the story-points field resolved per issue type above: the mapped option
+`id` for a `type: "option"` field, the numeric value for a `type: "number"`
+field.
 
 **Bulk AC**: For each issue missing AC, read the description. Draft
 acceptance criteria from the summary and description. Show the draft, allow

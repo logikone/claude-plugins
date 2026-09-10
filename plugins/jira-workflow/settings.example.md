@@ -60,7 +60,8 @@ project list. Run `/jira-workflow:jira-setup` to migrate to the new fields when 
 | `jira_projects`   | Yes      | —                   | Jira project key(s) this repo tracks (e.g. `["MYPROJ"]`, `["WEB","API"]`) |
 | `default_project` | Yes      | —                   | Which configured project to use when a skill needs one and none is given  |
 | `agile_stance`    | No       | `pragmatic`         | Quality gate behavior (see below)                                         |
-| `points_scale`    | No       | `tshirt`            | Story point scale (`tshirt`, `fibonacci`, `linear`, `none`)               |
+| `points_scale`    | No       | `tshirt`            | Default story point scale (`tshirt`, `fibonacci`, `linear`, `none`)       |
+| `issue_types`     | No       | `{}`                | Per-issue-type overrides; see below                                       |
 | `require_epic_link` | No     | `true`              | Whether "linked to a parent Epic" is a DoR criterion                      |
 | `sprint_auto_add` | No       | `false`             | Silently add issues to active sprint on `jira-start`                      |
 | `branch_excludes` | No       | `["main","master"]` | Branch names/globs that skip all hook checks                              |
@@ -158,3 +159,30 @@ type. Jira scopes workflows and fields per project, not just per issue type.
 - `transitions` — current status → target status → transition ID.
 - `story_points_field` — the custom field used for story points, plus its
   type (`number` or `option`) and, for `option` fields, the Jira option IDs.
+
+### `issue_types`
+
+One project can estimate some issue types and not others. It can also use a
+different scale per type. `issue_types` sets `points_scale` per type.
+`points_scale` stays the default for every type that names no scale.
+
+```json
+{
+  "points_scale": "tshirt",
+  "issue_types": {
+    "Story":   { "points_scale": "fibonacci" },
+    "Support": { "points_scale": "none" }
+  }
+}
+```
+
+Match the issue type name exactly, as Jira spells it.
+
+The map merges per type. `.jira-workflow.local.json` can override one type and
+leave the rest of the shared map in place. Overrides apply to every configured
+project.
+
+Set a per-type scale when the cached points field does not match the project
+scale. A numeric field under a T-shirt project is the common case. The plugin
+reports that mismatch and does not convert between scales: a size label and a
+number are different measures.

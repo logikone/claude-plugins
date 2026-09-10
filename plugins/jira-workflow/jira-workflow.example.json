@@ -4,6 +4,9 @@
   "github_repo": "https://github.com/your-org/your-repo",
   "agile_stance": "pragmatic",
   "points_scale": "tshirt",
+  "issue_types": {
+    "Story": { "points_scale": "fibonacci" }
+  },
   "require_epic_link": true,
   "sprint_auto_add": false,
   "branch_excludes": [

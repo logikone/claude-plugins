@@ -62,6 +62,23 @@ miss.
   can establish that.
 - **Exit 2:** usage error — a wrong argument count, not a miss.
 
+### `points-scale <issue type>`
+
+Prints the story-point scale for one issue type. The type's own
+`issue_types.<type>.points_scale` wins. Otherwise the value is the
+project-wide `points_scale`, which defaults to `tshirt`.
+
+Always exits 0. An issue type the config never names is not an error. It is
+the common case, and it means "use the default".
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale Story
+```
+
+Resolve the scale before the points field. On `none` that type has no
+criterion to check, so the field lookup and the points read are both dead
+work.
+
 ### Discovering the sprint field
 
 This tool surface has no board or sprint endpoint.

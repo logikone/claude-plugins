@@ -432,11 +432,21 @@ For each `{project}` in `jira_projects`:
       they disagree, say so plainly and name both sides:
 
       ```
-      points_scale is "tshirt" but the only points field for DEMO/Story is
-      "Story point estimate" (customfield_10048, numeric). Writing a T-shirt
-      size to a numeric field fails. Either set points_scale to a numeric
-      scale, or point this project at an option field that carries the sizes.
+      points_scale for DEMO/Story resolves to "tshirt", but that project and
+      type cache "Story point estimate" (customfield_10048, numeric). Writing
+      a T-shirt size to a numeric field fails.
+
+      Fix it for this type alone, in .jira-workflow.json:
+
+        "issue_types": { "Story": { "points_scale": "fibonacci" } }
+
+      That leaves points_scale as the default for every other type.
       ```
+
+      Offer to write that key. Compare against the **resolved** scale for the
+      type: `jw-config.sh points-scale <issue type>`, not the project-wide
+      value. A type that already overrides the default would otherwise report
+      a mismatch it does not have.
 
       Do not resolve the mismatch by converting sizes to numbers. The
       Fibonacci column in `references/point-scale.md` is a reading aid, not a

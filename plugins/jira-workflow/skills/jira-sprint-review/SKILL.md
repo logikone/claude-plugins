@@ -77,8 +77,16 @@ The sprint field is also the issue's **sprint history**. A carried-over
 issue holds one entry per sprint it has been in. Step 3's spillover rule
 reads that same array. It is not a separate lookup.
 
-**Resolving story points:** run this per issue type — a sprint can mix issue
-types with different fields:
+**Resolving story points:** resolve the scale per issue type first. A sprint
+can hold a type that estimates and a type that does not:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
+```
+
+A type on `none` has no points to read or sum. Count those issues and label
+the figure a count. Resolve the field for every other type. A sprint can mix
+issue types with different fields:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
@@ -124,6 +132,12 @@ delivery resolution as descoped.
    sprint.
 
 ```
+Sum within one scale only. When the sprint mixes scales, compute each figure
+below per scale. Label every number with its scale. Adding a `3` to an `M`
+produces a number that means nothing. Issues on a `none` type stay out of
+every sum and are reported as a count. See "Totals Across Mixed Scales" in
+`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
+
 velocity        = sum of story points in bucket 1
 descoped_points = sum of story points in bucket 2
 carryover       = sum of story points in bucket 3

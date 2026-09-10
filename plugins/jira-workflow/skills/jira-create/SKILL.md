@@ -124,12 +124,12 @@ Apply Jira formatting: use plain prose with markdown-style structure
 (`-` bullets, `**bold**`, `[text](url)` links, fenced code blocks). The
 Atlassian MCP renders this correctly in Jira.
 
-Under `points_scale: none` the draft carries no `Story Points:` line — the
-team does not estimate, so there is no size to propose and nothing to ask
-for. Read the setting once, before drafting:
+The scale is per issue type. Read it once the type is chosen, before
+drafting. Under `none` the draft carries no `Story Points:` line. This type is
+not estimated, so there is no size to propose and nothing to ask for.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
 ```
 
 Keep the draft tight:

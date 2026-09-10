@@ -16,6 +16,7 @@
 # Usage:
 #   jw-config.sh                        Print the merged config as JSON
 #   jw-config.sh get <key>              Print one value (lists are newline-separated)
+#   jw-config.sh points-scale <type>    Print the scale for one issue type
 #   jw-config.sh resolve-project [KEY]  Validate and print the target project
 #   jw-config.sh key-pattern            Print a regex matching any project's key
 #
@@ -59,6 +60,11 @@ jw_merged_config() {
         default_project: $default,
         agile_stance:    ($m.agile_stance // "pragmatic"),
         points_scale:    ($m.points_scale // "tshirt"),
+        # Per-issue-type settings. Always an object so callers can index it
+        # without a null guard. `$s * $l` merges this deeply, one type at a
+        # time, so a local file that overrides a single issue type leaves the
+        # rest of the shared map in place.
+        issue_types:     ($m.issue_types // {}),
         # Check for null explicitly. A `// true` default turns a
         # configured false into true.
         require_epic_link: (if ($m.require_epic_link == null) then true
@@ -97,6 +103,27 @@ case "${1:-}" in
       .[$k] as $v
       | if ($v | type) == "array" then ($v | map(tostring) | join("\n"))
         else ($v | tostring) end
+    '
+    ;;
+
+  points-scale)
+    # The scale for one issue type. The type's own setting wins. Otherwise use
+    # the project-wide points_scale, which jw_merged_config defaults to tshirt.
+    #
+    # Test the per-type value against null instead of using `//`. A per-type
+    # "none" turns estimation off for that type, and `//` must not swallow it.
+    #
+    # An entry that is not an object reads as no override. A config can hold
+    # the shorthand form {"Story": "fibonacci"}, and indexing a string in jq
+    # is a hard error that would abort the calling skill.
+    #
+    # An unknown issue type is not an error. It is the common case, and it
+    # means "use the default", so this always exits 0.
+    [ $# -eq 2 ] || _usage
+    jw_merged_config | jq -r --arg t "$2" '
+      (.issue_types[$t]
+       | if type == "object" then .points_scale else null end) as $per_type
+      | if $per_type == null then .points_scale else $per_type end
     '
     ;;
 

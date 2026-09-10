@@ -60,8 +60,8 @@ It provides Jira lifecycle management via agents, hooks, and references.
 
 **Configuration** (placed in the *consuming* project's root, not this repo):
 
-- `.jira-workflow.json` — shared, committed: sets `jira_project`, `agile_stance`, `points_scale`, `sprint_auto_add`,
-  `branch_excludes`
+- `.jira-workflow.json` — shared, committed: sets `jira_project`, `agile_stance`, `points_scale`, `issue_types`,
+  `sprint_auto_add`, `branch_excludes`
 - `.jira-workflow.local.json` — per-developer, gitignored: `user_prefix` sets branch naming prefix; can also
   override `agile_stance`, `points_scale`, and `sprint_auto_add` (honored by skills, not by hooks — see below)
 
@@ -75,6 +75,15 @@ so team-wide quality gates stay consistent. Skills perform a full merge and hono
 wins for project-wide settings); `scripts/jw-config.sh` implements the skill semantics (full merge, local wins).
 Skills call `jw-config.sh` and `scripts/jw-cache.sh` rather than reading `.jira-workflow*.json` directly — see
 `plugins/jira-workflow/references/helper-scripts.md`. Any skill calling them needs `Bash` in its `allowed-tools`.
+
+**Per-issue-type scale**: `issue_types.<type>.points_scale` overrides `points_scale` for one issue type.
+`points_scale` is the default for every type that names none. Skills resolve it with
+`jw-config.sh points-scale <issue type>`, never `get points_scale`.
+
+Two rules follow from that key. Cached field ids and the scale are both keyed by issue type, and only the issue
+supplies its type, so a skill fetches the built-ins first and requests custom fields in a second call — see
+"Fetching Custom Fields" in `references/conventions.md`. And one sprint can hold two scales, which never sum —
+see "Totals Across Mixed Scales" in `references/point-scale.md`.
 
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).

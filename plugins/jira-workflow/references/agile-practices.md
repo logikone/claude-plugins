@@ -6,7 +6,8 @@ An issue is ready to enter a sprint only when ALL of the following are true:
 
 - [ ] Description is non-empty and explains the problem or goal clearly
 - [ ] Acceptance criteria (AC) are written and testable
-- [ ] Story points are estimated (T-shirt or Fibonacci) — skipped when `points_scale: none`
+- [ ] Story points are estimated (T-shirt or Fibonacci) — skipped when the
+      scale for the issue's type is `none`
 - [ ] Issue is linked to a parent Epic — skipped when `require_epic_link: false`
 - [ ] Assignee is set
 - [ ] Dependencies are identified and linked
@@ -22,7 +23,7 @@ understood. Turn either off in `.jira-workflow.json`:
 
 | Criterion    | Key                          | Off means                                              |
 | ------------ | ---------------------------- | ------------------------------------------------------ |
-| Story points | `points_scale: none`         | Skip point validation in every quality check           |
+| Story points | `points_scale: none`         | Skip point validation for that issue type              |
 | Epic link    | `require_epic_link: false`   | Skip the epic-link criterion in every quality check    |
 
 Many teams run a flat backlog with no epic layer. Others organize with

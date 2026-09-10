@@ -55,7 +55,10 @@ of Ready (DoR) and INVEST criteria.
 **Input:**
 
 You receive a Jira issue object (JSON), the current agile stance, the
-`require_epic_link` flag, and the `points_scale` value. The calling skill
+`require_epic_link` flag, and the `points_scale` value **already resolved for
+this issue's type**. The scale is configurable per issue type, so it can
+differ from the project-wide setting. You have Read-only tools and cannot do
+that lookup. Use the value as given. The calling skill
 reads all three settings from `.jira-workflow.json` /
 `.jira-workflow.local.json` and passes them in — you have Read-only tools and
 do not resolve config yourself. When a setting is absent from the dispatch,
@@ -140,7 +143,9 @@ Check each criterion in order:
      the cached type contradicts the configured scale, do not convert between
      them and do not guess a mapping. Report the criterion as not evaluable,
      with the reason naming both sides — e.g. `"Not evaluated: points_scale is
-     tshirt but the resolved field is numeric; no mapping is configured"`. A
+     tshirt but the resolved field is numeric; no mapping is configured"`.
+     The remedy is a per-type scale: one issue type can estimate in numbers
+     while the project default stays T-shirts. A
      size label and a number are different measures, and silently equating
      them changes what every past estimate meant. This is a configuration
      mismatch for a person to resolve, not a gap on the issue.

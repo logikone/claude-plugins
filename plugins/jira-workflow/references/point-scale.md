@@ -35,6 +35,36 @@ Accepted values: `tshirt` | `fibonacci` | `linear` | `none`
 
 When `points_scale: none`, skip point validation in all quality checks.
 
+A single issue type can override the project scale:
+
+```json
+{
+  "points_scale": "tshirt",
+  "issue_types": {
+    "Story":   { "points_scale": "fibonacci" },
+    "Support": { "points_scale": "none" }
+  }
+}
+```
+
+`points_scale` stays the default. It applies to every type that names no
+scale, and to every configured project.
+
+## Totals Across Mixed Scales
+
+A per-type scale lets one sprint hold two scales. Do not add across them. A
+`3` and an `M` sit on different scales, and their sum is not a number. The
+Fibonacci column above is a reading aid, not a conversion table. Converting to
+make a total add up redefines what the existing estimates mean.
+
+Aggregate per scale:
+
+- Group the issues by resolved scale. Report one total per group. Label each
+  total with its scale.
+- Count issues on a `none` type. Never sum them.
+- When a set spans two scales, say so next to the totals. Two labeled totals
+  are a true report. One merged total is not.
+
 ## Field Resolution
 
 This scale describes the values, not where Jira stores them. The actual

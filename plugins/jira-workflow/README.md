@@ -38,6 +38,9 @@ and set your project key(s):
   "default_project": "MYPROJ",
   "agile_stance": "pragmatic",
   "points_scale": "tshirt",
+  "issue_types": {
+    "Story": { "points_scale": "fibonacci" }
+  },
   "sprint_auto_add": false,
   "branch_excludes": ["main", "master", "develop", "release/*"]
 }

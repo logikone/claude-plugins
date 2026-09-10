@@ -93,56 +93,57 @@ old resolution in place.
 
 ## Fetching Custom Fields
 
-`getJiraIssue` and `searchJiraIssuesUsingJql` both return a **fixed default
-field set** when the `fields` argument is absent: summary, description,
-status, issuetype, priority, labels, components, assignee, reporter, created,
-updated, resolution, project.
+`getJiraIssue` and `searchJiraIssuesUsingJql` return a **fixed default field
+set** when `fields` is absent: summary, description, status, issuetype,
+priority, labels, components, assignee, reporter, created, updated,
+resolution, project.
 
-No custom field is in that set. Story points, the sprint field, and `parent`
-are all absent from a default response — including on an issue that has
-them. Verified live: a default `getJiraIssue` on an issue with an epic
-parent, an active sprint, and 3 points returned none of the three; the same
-call with `fields: ["parent","customfield_10020","customfield_10048"]`
-returned all three.
+That set holds no custom field. Story points, the sprint field, and `parent`
+are absent from a default response, even on an issue that has them. Verified
+live: a default `getJiraIssue` returned none of the three; the same call with
+`fields: ["parent","customfield_10020","customfield_10048"]` returned all
+three.
 
 An absent field is not an empty field. A skill that reads points or the epic
-link off a default response sees `undefined` and reports the issue as missing
-them — a false FAIL against an issue that is complete. This is the failure
-mode the cached field ids exist to prevent, and it defeats them silently,
-because the response is well-formed and the criterion is checked.
+link from a default response sees `undefined` and reports a gap. That is a
+false FAIL on a complete issue. The cached field ids exist to prevent it, and
+a default fetch defeats them silently: the response is well formed and the
+criterion is checked.
 
-### Resolve the field id first, then fetch
+### Fetch twice
 
-The order matters, and it is the reverse of how it reads naturally:
+`points-field get <project> <issue type>` and `points-scale <issue type>` both
+take the issue type. Only the issue supplies its type. One "resolve, then
+fetch" pass therefore cannot work.
 
-1. Resolve every custom field id the step will read — `points-field get`,
-   `sprint-field get`. Do this **before** the Jira call, not after it.
-2. Pass them in `fields`, together with the built-ins the step needs. Naming
-   a built-in explicitly is required once `fields` is set: the argument
-   replaces the default set, it does not extend it.
+1. **Fetch the built-ins.** Call `getJiraIssue` with no `fields` argument.
+   `issuetype`, `summary`, `description`, `status`, and `assignee` all arrive
+   in the default set. This is the call the skill already makes.
+2. **Resolve against the returned type.** Run `points-scale <type>`,
+   `points-field get <project> <type>`, and `sprint-field get <project>`.
+3. **Fetch the custom fields.** Call `getJiraIssue` again. Name each resolved
+   id in `fields`. Name `parent` too when the epic criterion is on: `parent`
+   has no cache entry and is not a default field, so "every resolved id" does
+   not cover it. `fields` replaces the default set, so name any built-in you
+   still need or carry it forward from step 1.
+4. **On a cache miss, use `fields: ["*all"]`.** The fallback candidates
+   (`customfield_10016`, `customfield_10028`, `customfield_10014`,
+   `customfield_10008`, `epic`) appear only there. A fallback scan over a
+   default response always fails.
 
-   `parent` needs naming too, and it is the one that gets forgotten: it has
-   no cache entry, so "every resolved field id" does not cover it, and it is
-   not in the default set either. Name it whenever `require_epic_link` is on.
-   Its legacy alternatives — `customfield_10014`, `customfield_10008` — have
-   no fixed ids to name, so they appear only under `*all`.
-3. On a cache miss, fetch `fields: ["*all"]`. That is what puts the fallback
-   candidates (`customfield_10016`, `customfield_10028`, `customfield_10014`,
-   `customfield_10008`, `parent`, `epic`) in the object for the fallback scan
-   to find. A fallback scan over a default response can only fail.
+Skip a resolution when its criterion is off for that type. Then leave the
+field out of `fields`. Skip fetch 2 when it would request nothing.
 
-Skip the resolution when the criterion is off — `points_scale: none`,
-`require_epic_link: false` — and then also leave the field out of `fields`.
-An unevaluated criterion needs no data.
+A JQL search needs one call. Each result carries its own `issuetype`. Build
+`fields` before the query: union every `field_id` the cache holds for the
+projects in scope.
 
 ### Do not reach for JQL instead
 
-`searchJiraIssuesUsingJql` carries the same default set, so switching to it
-fixes nothing on its own; it needs the same explicit `fields`. And for a
-read-after-write it is strictly worse — the search index lags writes by
-seconds, so it can report a stale value for an issue that was just changed.
-Use `getJiraIssue` with `fields` for a single known key. Reserve JQL for
-finding issues whose keys are not yet known.
+JQL carries the same default set, so it needs the same explicit `fields`. For
+a read-after-write it is worse: the search index lags writes by seconds and
+can return a stale value. Use `getJiraIssue` with `fields` for a known key.
+Use JQL only to find keys.
 
 ## Commit Message Convention
 

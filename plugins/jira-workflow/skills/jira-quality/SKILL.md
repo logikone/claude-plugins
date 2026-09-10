@@ -32,60 +32,62 @@ If no issue key is given, extract it from the current branch name.
 
 ### Step 1 — Load Issue
 
-Resolve the custom field ids first, then fetch. `getJiraIssue` returns a
-fixed default field set when `fields` is absent, and it holds no custom
-field — points and `parent` come back missing on an issue that has them, and
-the checker reads missing as a gap. Pass an explicit `fields` list naming
-the built-ins below, plus `parent` whenever the epic criterion is on, plus
-every resolved custom field id — or `fields: ["*all"]` on a cache miss, so the
-fallback candidates are present to scan.
-See "Fetching Custom Fields" in
+Fetch twice. The cached field ids are keyed by issue type, and only the issue
+supplies its type. See "Fetching Custom Fields" in
 `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
-Extract these fields:
+**Fetch 1 — built-ins.** Call `mcp__claude_ai_Atlassian__getJiraIssue` with no
+`fields` argument. It returns:
+
 - `summary`, `description`, `assignee`, `status`
-- `issuetype` — pass through both `name` and `hierarchyLevel`. The agent
-  needs `hierarchyLevel` to decide whether the story-points and epic-link
-  criteria apply at all; an epic-tier issue (`hierarchyLevel > 0`) is exempt
-  from both.
-- Story points — skip this whole resolution when the team does not estimate:
+- `issuetype` — pass both `name` and `hierarchyLevel` to the agent.
+  `hierarchyLevel > 0` marks an epic-tier issue. Those are exempt from the
+  story-points and epic-link criteria.
 
+**Resolve — per issue type.** Read the scale first. One project can estimate
+stories in numbers and size support work in T-shirts:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
+```
+
+On `none`, skip the points field and the points read. The criterion is off for
+this type, so the field would feed a check that never runs. Otherwise:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+```
+
+- **Exit 0:** request the returned `field_id` in fetch 2. If `type` is
+  `option`, match the returned id or value against `values` to get the
+  T-shirt label.
+- **Exit 1:** no id to request. Fetch `*all` and check `customfield_10016`,
+  `customfield_10028`, and `story_points`. The name varies by Jira setup.
+  Record the one that succeeds, so later checks skip the guess:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
   ```
 
-  On `none`, do not resolve the field and do not read the issue's points. The
-  criterion is off, so a resolved field would feed a check that never runs.
-  Otherwise resolve the field from the cache.
+**Fetch 2 — custom fields.** Call `getJiraIssue` again. Name each resolved id
+in `fields`, plus `parent` for the epic link. Use `fields: ["*all"]` on a
+cache miss, so the fallback candidates are present to scan. Skip this fetch
+when it would request nothing.
 
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
-  ```
-  - **Exit 0:** read the issue's value at the returned `field_id`. If `type`
-    is `option`, match the returned id/value against `values` to get the
-    T-shirt label.
-  - **Exit 1:** fall back to checking `customfield_10016`,
-    `customfield_10028`, and `story_points` (field name varies by Jira setup
-    — check all three). Once one succeeds, record it so future checks skip
-    the guess:
-    ```bash
-    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
-    ```
-- Epic link: `customfield_10014`, `customfield_10008`, `parent`, `epic` — the
-  same four candidates `jira-quality-checker` checks, in that order. Skip the
-  field entirely when the epic criterion is off:
+Epic-link candidates, in order: `customfield_10014`, `customfield_10008`,
+`parent`, `epic` — the same four `jira-quality-checker` checks. Skip the field
+when the epic criterion is off:
 
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
-  ```
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+```
 
 ### Step 2 — Run Quality Agent
 
 Invoke the `jira-quality-checker` agent with the full issue JSON (including
-`issuetype`), the agile stance, and the `require_epic_link` and `points_scale`
-values from Step 1. The agent has
-Read-only tools and cannot resolve config itself, so an omitted flag is
-read as `true`. The agent evaluates each enabled DoR criterion and returns a
+`issuetype`), the agile stance, `require_epic_link`, and the `points_scale`
+**resolved for this issue's type** in Step 1 — not the project-wide key. The
+agent has Read-only tools and cannot resolve config itself, so it cannot do
+the per-type lookup. It evaluates each enabled DoR criterion and returns a
 structured report.
 
 ### Step 3 — Display Gap Report
