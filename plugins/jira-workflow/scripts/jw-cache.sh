@@ -37,7 +37,7 @@
 #   jw-cache.sh sprint-field get <project>                 Alias for role sprint
 #   jw-cache.sh sprint-field put <project> <json>
 #   jw-cache.sh sprints     get <project>
-#   jw-cache.sh sprints     put <project> <json array>
+#   jw-cache.sh sprints     put <project> <json array or object>
 #   jw-cache.sh sprints     active <project>
 #   jw-cache.sh forget      field <project> <type> <role>
 #   jw-cache.sh forget      transition <project> [<type>]
@@ -114,6 +114,14 @@ _check_json() {
   local what="$1" want="$2" json="$3"
   printf '%s' "$json" | jq -e "type == \"$want\"" >/dev/null 2>&1 || {
     echo "jw-cache: $what expects a JSON $want, got: $json" >&2
+    exit 2
+  }
+}
+
+# `sprints put` takes either shape. See the comment at the call site.
+_check_sprints_json() {
+  printf '%s' "$1" | jq -e 'type == "array" or type == "object"' >/dev/null 2>&1 || {
+    echo "jw-cache: sprints put expects a JSON array or object, got: $1" >&2
     exit 2
   }
 }
@@ -245,11 +253,24 @@ case "${1:-}" in
         ;;
       put)
         [ $# -eq 4 ] || _usage
-        _check_json "sprints put" array "$4"
-        # refreshed_at is per project, not the file-wide cached_at: one
-        # project's refresh says nothing about another's.
-        _write_cache 'setpath(["sprints",$p]; {known: $v, refreshed_at: $now})' \
-          --arg p "$3" --argjson v "$4"
+        _check_sprints_json "$4"
+        # An array is the documented input: the sprint array of one issue, as
+        # Jira returned it. A lone object is accepted and stored as a
+        # one-entry history, because `sprints active` prints an object and a
+        # caller naturally hands that back.
+        #
+        # This replaces the project's entry rather than merging into it. Every
+        # entry of one Jira response agrees with the others about which sprint
+        # is active, and that agreement is what makes a cached `state` worth
+        # trusting. Merging two responses breaks it: a sprint closed early
+        # keeps `state: active` and a future `endDate`, and the freshness bound
+        # would not catch it.
+        _write_cache '
+          setpath(["sprints",$p]; {
+            known: (if ($v | type) == "object" then [$v] else $v end),
+            refreshed_at: $now
+          })
+        ' --arg p "$3" --argjson v "$4"
         ;;
       active)
         [ $# -eq 3 ] || _usage

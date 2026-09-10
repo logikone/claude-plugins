@@ -232,6 +232,13 @@ Make no Jira call.
    Store the array as Jira returned it. Future sprints come along for free and
    cost nothing.
 
+   `put` takes the array, not one sprint. `sprints active` prints a single
+   object, and `put` accepts that object as a one-entry history, but the array
+   is the right input: it carries the closed and future entries too. Each `put`
+   replaces the project's entry. One Jira response agrees with itself about
+   which sprint is active, and that agreement is what makes a cached `state`
+   worth trusting.
+
 If step 1 returns no issue, the project has no open sprint. Say so and
 continue. A project without a sprint is a valid setup, not a failure.
 
