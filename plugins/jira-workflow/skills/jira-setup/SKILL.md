@@ -484,23 +484,26 @@ For each `{project}` in `jira_projects`:
       cached — a picked field can contradict the scale just as an
       auto-matched one can.
 5. Discover the epic-link field from the **same** metadata response as step 4.
-   It costs no extra call. Scan the field list for `customfield_10014`,
-   `customfield_10008`, or a name matching "Epic Link" or "Parent Link":
+   It costs no extra call. Scan in this order and take the first hit:
+   `customfield_10014`, `customfield_10008`, a field named "Epic Link", then
+   the built-in `parent`.
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":"customfield_10014","field_name":"Epic Link"}'
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":"parent","field_name":"Parent"}'
    ```
 
-   When nothing matches, record that:
+   `parent` is a normal outcome, not a fallback. A modern Jira carries the
+   epic link on `parent` and has no epic-link custom field at all. Record
+   `parent` as the resolved id. It is a valid entry in a `fields` argument.
 
-   ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":null}'
-   ```
+   Do not match on "Parent Link". That is the Advanced Roadmaps initiative
+   field, which links above the epic tier.
 
-   Write the second form. Do not skip it. A project on a modern Jira uses the
-   built-in `parent` and has no epic-link custom field at all, and without the
-   recorded absence every quality check falls back to a `fields: ["*all"]`
-   fetch, forever, to reach the same answer.
+   Record `'{"field_id":null}'` only when neither a custom field nor `parent`
+   is available for this type. That means the criterion cannot be evaluated
+   here at all. It is rare, and recording it is what stops every later run
+   from repeating a `fields: ["*all"]` fetch to reach the same answer.
 6. Seed the sprints. Query
    `project = {project} AND sprint in openSprints() ORDER BY created DESC`
    with `maxResults: 1` and the resolved sprint field id in `fields`. Bound it:

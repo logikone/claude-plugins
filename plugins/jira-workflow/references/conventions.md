@@ -123,10 +123,11 @@ fetch" pass therefore cannot work.
    `points-field get <project> <type>`, `field get <project> <type>
    epic_link`, and `sprint-field get <project>`.
 3. **Fetch the custom fields.** Call `getJiraIssue` again. Name each resolved
-   id in `fields`. Name `parent` too when the epic criterion is on: `parent`
-   has no cache entry and is not a default field, so "every resolved id" does
-   not cover it. `fields` replaces the default set, so name any built-in you
-   still need or carry it forward from step 1.
+   id in `fields`. Name `parent` too when the epic criterion is on and the
+   `epic_link` role did not already resolve to it. `parent` is not a default
+   field, and on an unresolved role nothing else names it. `fields` replaces
+   the default set, so name any built-in you still need or carry it forward
+   from step 1.
 4. **On a cache miss, use `fields: ["*all"]`.** The fallback candidates
    (`customfield_10016`, `customfield_10028`, `customfield_10014`,
    `customfield_10008`, `epic`) appear only there. A fallback scan over a

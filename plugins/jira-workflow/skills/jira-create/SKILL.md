@@ -197,10 +197,13 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
   ```
 
-  On exit 0 write the returned `field_id`. On a `field_id` of `null` the
-  project has no epic-link custom field: write `parent` instead. On exit 1
-  confirm with `getJiraIssueTypeMetaWithFields`, then record the outcome with
-  `field put` — an id when one exists, `'{"field_id":null}'` when none does.
+  On exit 0 write the returned `field_id`. It is often `parent`, which this
+  call takes directly. A `field_id` of `null` means no field on this type
+  carries an epic link: say so and create the issue without one.
+
+  On exit 1 confirm with `getJiraIssueTypeMetaWithFields`, checking
+  `customfield_10014`, `customfield_10008`, then `parent`. Record what
+  matched with `field put`, or `'{"field_id":null}'` when nothing did.
 
 ### Step 7 — Post-Creation
 

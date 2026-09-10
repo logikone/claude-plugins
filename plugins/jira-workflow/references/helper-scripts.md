@@ -212,10 +212,10 @@ Make no Jira call.
    ```
 
    Pass `maxResults: 1` and the resolved sprint field id in `fields`. The
-   bound is the point. The sprint field holds every sprint an issue has ever
-   been in, so a long-carried issue brings 15 to 23 entries of its own. One
-   observed run read 38 issues, several thousand tokens, to learn one sprint
-   id. The cost grows every sprint and is paid on every run.
+   The bound is the point. The sprint field holds every sprint an issue has
+   ever been in. A long-carried issue brings 15 to 23 entries of its own. One
+   observed run read 38 issues to learn one sprint id. That cost grows every
+   sprint, and every run pays it.
 
 2. Read the sprint array off the returned issue. Take the entry whose `state`
    is `active`.
@@ -235,23 +235,24 @@ Make no Jira call.
 If step 1 returns no issue, the project has no open sprint. Say so and
 continue. A project without a sprint is a valid setup, not a failure.
 
-**Why `sprints active` can miss on a sprint that is still open.** It selects
-on `state` and uses `endDate` only as a freshness bound. `endDate` is the
-*planned* end. A sprint closes when a person clicks, which routinely runs
-past it — one observed sprint closed 22 hours late. Past `endDate` the
-command reports a miss, the caller asks Jira, and the answer is usually the
-same sprint. That is one query per sprint, at the boundary, and none in
-between.
+**Why `sprints active` misses on a sprint that is still open.** It selects on
+`state`. It uses `endDate` only as a freshness bound.
 
-Selecting instead by the sprint whose date window holds *now* would report no
-active sprint during that gap. Do not do that.
+`endDate` is the *planned* end. A sprint closes when a person clicks. That
+routinely runs late. One observed sprint closed 22 hours after its `endDate`.
 
-`state` is the only authoritative liveness signal and only Jira has it, so the
-cache cannot invalidate itself. Never trust a cached `state` past `endDate`.
+Past `endDate` the command reports a miss. The caller asks Jira. The answer is
+usually the same sprint. That costs one query per sprint, at the boundary.
 
-Sprint names are not ordered. One project names its sprints `Week NN`, and
-the ordinal restarts at the year boundary. Never infer the next sprint from a
-name.
+Do not select by the sprint whose date window holds *now*. That reports no
+active sprint during the gap.
+
+Never trust a cached `state` past `endDate`. `state` is the only authoritative
+liveness signal, and only Jira has it.
+
+Never infer the next sprint from a name. Sprint names are not ordered. One
+project names its sprints `Week NN`, and the ordinal restarts at the year
+boundary.
 
 `get` never writes, so read-only skills can call it safely. After a live
 lookup resolves a miss, call `put` to record it; `put` merges into the

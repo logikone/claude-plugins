@@ -80,21 +80,22 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
 ```
 
-- **Exit 0 with a `field_id`:** request it in fetch 2, alongside `parent`.
-- **Exit 0 with `field_id: null`:** this project has no epic-link field. The
-  absence is recorded. Request nothing and report the criterion as not
-  evaluable. Do not rediscover.
+- **Exit 0 with a `field_id`:** request it in fetch 2. The value is often
+  `parent`, which is a resolved id like any other and belongs in `fields`.
+- **Exit 0 with `field_id: null`:** neither a custom field nor `parent` holds
+  the epic link for this type. Request nothing and report the criterion as
+  not evaluable. Do not rediscover.
 - **Exit 1:** fetch `*all` and check `customfield_10014`, `customfield_10008`,
-  `parent`, then `epic`. Record the outcome either way:
+  `parent`, then `epic`. Record what the scan found:
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put <project> <issue type> epic_link '{"field_id":"customfield_10014"}'
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put <project> <issue type> epic_link '{"field_id":"parent"}'
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put <project> <issue type> epic_link '{"field_id":null}'
   ```
 
-  Write the second form when no candidate is present. Recording the absence is
-  the whole point: without it every later run repeats the `*all` fetch, since
-  a plain miss cannot say "already looked, there is none".
+  Write the second form only when no candidate matched, `parent` included.
+  Recording the outcome is the point: without it every later run repeats the
+  `*all` fetch, since a plain miss cannot say "already looked".
 
 ### Step 2 — Run Quality Agent
 

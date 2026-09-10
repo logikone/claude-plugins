@@ -263,28 +263,24 @@ scopes workflows per project, not just per issue type.
 - `transitions` — current status → target status → transition ID.
 - `fields` — a **role** registry: which Jira field plays which part in this
   project. Roles are `points`, `sprint`, and `epic_link`. Jira custom field
-  definitions are site-global, so the id alone does not say what a project
-  uses it for. The role mapping is the part worth caching.
+  definitions are site-global, so an id alone does not say what a project uses
+  it for. The role mapping is the part worth caching.
 
-  A role Jira scopes to the project rather than the issue type sits under the
-  type key `*`, and a lookup falls through to it. `sprint` is the one such
-  role today: Jira scopes the sprint field to a board.
+  A role Jira scopes to the project sits under the type key `*`. A lookup
+  falls through to it. `sprint` is the one such role today.
 
-  `{"field_id": null}` records that the project has **no** field for that
-  role. It is an answer, not a gap. Without it a project with no epic-link
-  field re-runs the `fields: ["*all"]` discovery fetch on every single run,
-  because a plain absence cannot say "already looked".
+  `{"field_id": null}` records that no field on that type carries the role. It
+  is an answer, not a gap. Without it, a project with no epic-link field
+  re-runs the `fields: ["*all"]` discovery fetch every run.
 
-  Earlier versions wrote `story_points_field` and `sprint_field` as their own
-  top-level sections. Both are still read. An existing cache keeps working and
-  needs no migration.
+  Earlier versions wrote `story_points_field` and `sprint_field` as top-level
+  sections. Both are still read, so an existing cache needs no migration.
 
 - `sprints` — every sprint the project is known to have, stored exactly as
   Jira returns it, plus a per-project `refreshed_at`. Future sprints come
   along for free.
 
   A cached `state` is trusted only until the active sprint's `endDate`. Past
-  that the lookup reports a miss and the caller asks Jira. `endDate` is the
-  *planned* end, and a sprint closes when a person clicks, so it routinely
-  runs late — the bound is a freshness check, not a verdict on whether the
-  sprint is over.
+  that, the lookup reports a miss and the caller asks Jira. `endDate` is the
+  *planned* end. A sprint closes when a person clicks, so it routinely runs
+  late. The bound is a freshness check, not a verdict on the sprint.

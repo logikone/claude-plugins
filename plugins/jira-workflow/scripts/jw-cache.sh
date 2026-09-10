@@ -23,9 +23,9 @@
 # `*`. Jira scopes the sprint field to a board, not to an issue type. `get`
 # reads the exact type first and falls through to `*`.
 #
-# `get` never writes. Read-only skills (jira-sprint, jira-sprint-review) can
-# call it without risking the self-heal write that belongs to jira-quality,
-# jira-create, and the transition skills.
+# `get` never writes, so a skill can look something up without taking on the
+# self-heal write that belongs to jira-quality, jira-create, and the
+# transition skills.
 #
 # Usage:
 #   jw-cache.sh transition  get <project> <type> <from> <to>

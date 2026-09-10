@@ -75,11 +75,13 @@ Resolve the epic-link field, unless the epic criterion is off for this type:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
 ```
 
-A `field_id` of `null` is a recorded absence, not a miss. The project has no
-epic-link field. Request nothing and skip the criterion. On exit 1, fetch
-`*all`, scan `customfield_10014`, `customfield_10008`, `parent`, `epic`, and
-record the outcome — an id when one matches, `'{"field_id":null}'` when none
-does.
+A returned `field_id` goes into fetch 2. It is often `parent`, which is a
+resolved id like any other. A `field_id` of `null` is a recorded outcome, not
+a miss: nothing on this type holds the epic link. Skip the criterion.
+
+On exit 1, fetch `*all`, scan `customfield_10014`, `customfield_10008`,
+`parent`, then `epic`, and record what matched. Record `'{"field_id":null}'`
+only when nothing did.
 
 Resolve the sprint field too, unless this run has no sprint step:
 

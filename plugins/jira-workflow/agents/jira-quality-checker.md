@@ -166,13 +166,14 @@ Check each criterion in order:
      as evidence in a later audit. Say the criterion is disabled once, in
      the report's notes.
    - Look up the `epic_link` role in the cache — see "Reading the cache"
-     below. A `field_id` of `null` is a recorded absence: this project has no
-     epic-link field. Report the criterion as not evaluable, with the reason
-     `"Not evaluated: this project has no epic-link field"`, and do not scan
-     the candidates. It is not a gap on the issue.
-   - On a cached `field_id`, check that field. On a miss, check
-     `customfield_10014`, `customfield_10008`, `parent`, and `epic` for a
-     non-null issue link.
+     below. A cached `field_id` names the field to check. It is often
+     `parent`, which is a resolved id like any other.
+   - A `field_id` of `null` means the scan already ran and matched nothing,
+     `parent` included. Report the criterion as not evaluable, with the reason
+     `"Not evaluated: no field on this issue type carries an epic link"`, and
+     do not re-scan. It is not a gap on the issue.
+   - On a miss, check `customfield_10014`, `customfield_10008`, `parent`, and
+     `epic` for a non-null issue link.
    - FAIL if all are null or empty.
    - PASS if any contains a project key reference.
 
