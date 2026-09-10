@@ -136,7 +136,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
 ```
 
 On exit 0 the printed object is the active sprint, at no Jira cost. On exit 1
-query Jira and record the result — see "Resolving the active sprint" in
+query Jira and record the whole sprint array the query returned, not the one
+active entry — see "Resolving the active sprint" in
 `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query. The
 sprint field holds an issue's whole sprint history, so an unbounded one reads
 thousands of tokens to learn one id.

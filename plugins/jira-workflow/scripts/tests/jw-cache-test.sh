@@ -207,6 +207,24 @@ out=$(cache points-field get WEB Story); RC=$?
 assert_eq "1" "$RC" "forget clears the pre-registry entry as well as the new one"
 rm -rf "$WORK"
 
+# A pre-registry cache has no `fields` section at all, so a role it never held
+# misses. That miss is the self-heal signal, and the put that answers it has
+# to build the section from nothing.
+new_root
+cat > "$WORK/.jira-workflow.cache.json" <<'LEGACY'
+{"story_points_field":{"WEB":{"Story":{"field_id":"customfield_10048","type":"number"}}},
+ "sprint_field":{"WEB":{"field_id":"customfield_10020"}}}
+LEGACY
+out=$(cache field get WEB Story epic_link); RC=$?
+assert_eq "1" "$RC" "a role the pre-registry cache never held is a miss, not a recorded absence"
+cache field put WEB Story epic_link '{"field_id":"parent"}' >/dev/null; RC=$?
+assert_eq "0" "$RC" "field put creates the registry section in a pre-registry cache"
+out=$(cache field get WEB Story epic_link | jq -r '.field_id')
+assert_eq "parent" "$out" "the self-healed entry reads back"
+out=$(cache points-field get WEB Story | jq -r '.field_id')
+assert_eq "customfield_10048" "$out" "the pre-registry sections survive the write"
+rm -rf "$WORK"
+
 # --- sprints ----------------------------------------------------------------
 
 new_root
@@ -223,8 +241,19 @@ assert_eq "string" "$out" "each project carries its own refreshed_at"
 out=$(cache sprints active DEMO | jq -r '.id')
 assert_eq "18155" "$out" "sprints active picks the entry whose state is active"
 
-out=$(cache sprints put DEMO '{"id":1}' 2>/dev/null); RC=$?
-assert_eq "2" "$RC" "sprints put rejects a single object where an array belongs"
+# `sprints active` prints an object, so a caller naturally hands one back.
+# put takes it and stores a one-entry history rather than failing.
+cache sprints put DEMO '{"id":91,"name":"Week 99","state":"active","endDate":"2099-01-01T00:00:00.000Z"}' >/dev/null; RC=$?
+assert_eq "0" "$RC" "sprints put accepts a lone sprint object"
+out=$(cache sprints get DEMO | jq -r '.known | length')
+assert_eq "1" "$out" "a lone object is stored as a one-entry history"
+out=$(cache sprints active DEMO | jq -r '.id')
+assert_eq "91" "$out" "sprints active reads back the object form"
+out=$(cache sprints put DEMO '"Week 99"' 2>/dev/null); RC=$?
+assert_eq "2" "$RC" "sprints put rejects a shape that is neither array nor object"
+
+# Restore the three-sprint fixture for the staleness tests below.
+cache sprints put DEMO "$SPRINTS" >/dev/null
 
 out=$(cache sprints active API); RC=$?
 assert_eq "1" "$RC" "sprints active exits 1 for an uncached project"
