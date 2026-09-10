@@ -186,9 +186,33 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
 
 After the issue is created:
 
-1. Print the new issue key and URL.
-2. Offer to run `jira-start PROJ-XXXX` to begin work now.
-3. If no epic was linked and `agile_stance: textbook`, warn that the issue
+1. Read the issue back with `mcp__claude_ai_Atlassian__getJiraIssue` on the
+   new key, and report its actual `status` and sprint field.
+
+   Use `getJiraIssue`, never JQL. The search index lags writes by seconds, so
+   `searchJiraIssuesUsingJql` can report a stale or empty sprint for an issue
+   that already has one. Resolve the sprint field id from the cache rather
+   than rediscovering it:
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+   ```
+
+   On a cache miss, follow the sprint-field discovery steps in
+   `references/helper-scripts.md`, or skip the sprint half of the read-back
+   and say so — do not report "no sprint" from a field you never resolved.
+
+   Say plainly what the read-back found, and **flag any difference from the
+   draft**. Project automation can set both fields at creation: an issue
+   created with no sprint can land in the active sprint anyway, and it does so
+   inconsistently — sibling issues created a minute apart may differ. This is
+   not cosmetic. An issue silently added to a running sprint changes what the
+   board reports and what sprint review counts, so the person who created it
+   has to see it now, not at review.
+
+2. Print the new issue key and URL.
+3. Offer to run `jira-start PROJ-XXXX` to begin work now.
+4. If no epic was linked and `agile_stance: textbook`, warn that the issue
    needs an epic before it can enter a sprint — unless the epic criterion is
    off:
 
@@ -223,4 +247,5 @@ When writing story points to Jira, convert:
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Issue hierarchy,
   Jira formatting rules
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
-  field per issue type; read in Step 5, written on a cache miss
+  field per issue type; read in Step 5, written on a cache miss. Also the
+  cached sprint field per project, read in Step 7's read-back

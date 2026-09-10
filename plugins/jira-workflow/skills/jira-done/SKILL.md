@@ -111,6 +111,13 @@ Present draft: "Will transition PROJ-1234 → Done."
 Confirm, then call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the
 resolved transition ID.
 
+If the transition reports `hasScreen: true`, or the write fails with
+`Field ... is required`, follow the required-field procedure in
+`$CLAUDE_PLUGIN_ROOT/references/conventions.md` ("Transitions That Require
+Fields") — fetch the transition's fields with
+`expand: "transitions.fields"`, prompt for the allowed values, and retry the
+same transition id with a `fields` payload.
+
 ### Step 4 — Optional Closing Comment
 
 Offer to post a brief closing comment summarizing what was done. Draft:

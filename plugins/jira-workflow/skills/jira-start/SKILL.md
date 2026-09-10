@@ -58,10 +58,14 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
 
 ### Step 2 — Check Quality
 
-Invoke the `jira-quality-checker` agent with the issue data, the agile
-stance, and the `require_epic_link` value. The agent checks every enabled DoR
-criterion and returns a structured gap report; with `require_epic_link:
-false` the epic criterion is omitted from the report rather than passed.
+Invoke the `jira-quality-checker` agent with the issue data — including
+`issuetype` (both `name` and `hierarchyLevel`) — the agile stance, and the
+`require_epic_link` value. The agent checks every enabled DoR criterion that
+applies to the issue type and returns a structured gap report. A criterion
+that does not apply is omitted from the report rather than passed: that
+covers `require_epic_link: false`, and the story-points and epic-link
+criteria on an epic-tier issue (`hierarchyLevel > 0`), which are exempt
+because points live on the children and an epic has no parent epic.
 
 Read both settings:
 

@@ -12,8 +12,9 @@ allowed-tools: ["Bash", "Read", "Write", "Edit"]
 
 # Jira Issue Quality Check
 
-On-demand quality audit for a Jira issue. Evaluates the five auto-evaluable
-Definition of Ready (DoR) criteria and produces a gap report with fixes.
+On-demand quality audit for a Jira issue. Evaluates every auto-evaluable
+Definition of Ready (DoR) criterion that applies to the issue's type, and
+produces a gap report with fixes.
 
 Dependencies is the 6th DoR criterion. It is not auto-evaluated. Detecting
 it needs cross-issue link lookups, which are too expensive at audit scale.
@@ -33,6 +34,10 @@ If no issue key is given, extract it from the current branch name.
 
 Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
 - `summary`, `description`, `assignee`, `status`
+- `issuetype` — pass through both `name` and `hierarchyLevel`. The agent
+  needs `hierarchyLevel` to decide whether the story-points and epic-link
+  criteria apply at all; an epic-tier issue (`hierarchyLevel > 0`) is exempt
+  from both.
 - Story points: resolve the field from the cache.
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
@@ -57,8 +62,8 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
 
 ### Step 2 — Run Quality Agent
 
-Invoke the `jira-quality-checker` agent with the full issue JSON, the agile
-stance, and the `require_epic_link` value from Step 1. The agent has
+Invoke the `jira-quality-checker` agent with the full issue JSON (including
+`issuetype`), the agile stance, and the `require_epic_link` value from Step 1. The agent has
 Read-only tools and cannot resolve config itself, so an omitted flag is
 read as `true`. The agent evaluates each enabled DoR criterion and returns a
 structured report.
@@ -80,6 +85,17 @@ DoR Checklist:
 
 2 gaps found.
 ```
+
+Render only the criteria the agent evaluated. Every entry in the report's
+`skipped_criteria` gets one line at the end, not a checklist row — a skipped
+criterion has no ✓ or ✗ to give:
+
+```
+Not evaluated: story points, epic link (issue is epic-tier)
+```
+
+Report the count as `ready_count` of `total_criteria` when you show a ratio.
+Both come from the agent and already exclude skipped criteria.
 
 ### Step 4 — Offer Fixes
 

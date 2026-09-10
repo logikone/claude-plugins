@@ -37,6 +37,17 @@ under evaluation; see the `jira-start` rationalization table. Turning off
 epic tracking describes how the backlog is organized. It does not change
 what "ready" means.
 
+### Criteria that do not apply to every issue type
+
+Story points and the epic link are also skipped for **epic-tier** issues —
+those whose `issuetype.hierarchyLevel` is greater than 0. Points live on the
+children, and an epic has no parent epic to link to. This skip is structural,
+not configurable: it holds regardless of `points_scale` and
+`require_epic_link`.
+
+A skipped criterion is omitted from the quality report, never reported as a
+pass, and it does not count toward the report's total.
+
 ## Definition of Done (DoD)
 
 An issue is done only when ALL of the following are true:

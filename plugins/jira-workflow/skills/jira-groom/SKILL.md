@@ -107,6 +107,11 @@ Too large (XL):       1 issue
 Ready for sprint:    19 issues (40%)
 ```
 
+Count only the criteria the checker evaluated for each issue. Epic-tier
+issues are exempt from the points and epic criteria, so an epic missing
+points is not a `Missing points` row — the checker omits the criterion and
+counting it would fill the report with gaps nobody can close.
+
 ### Step 4 — Offer Bulk Fixes
 
 Ask:

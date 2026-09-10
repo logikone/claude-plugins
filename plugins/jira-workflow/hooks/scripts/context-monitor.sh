@@ -9,6 +9,7 @@ source "$(dirname "$0")/load-config.sh" || exit 0
 
 payload=$(cat 2>/dev/null || echo '')
 session_id=$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null || true)
+cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null || true)
 
 [ -f "${TMPDIR:-/tmp}/jira-skip-session" ] && exit 0
 
@@ -37,7 +38,28 @@ prev_state=$(cat "$state_file" 2>/dev/null || true)
 
 [ "$current_state" = "$prev_state" ] && exit 0
 
+# Record the new state before any decision to stay silent. A skipped emit
+# still advances the baseline, so the next change compares against reality.
 printf '%s\n' "$current_state" > "$state_file"
+
+# The branch changed, but that does not always mean the Jira context changed.
+# Stay silent when the issue identity — the key in the branch plus the keys in
+# the commits — is unchanged and non-empty. Entering or leaving a git worktree
+# switches the branch twice through no user intent, and both switches resolve
+# to the same known key.
+current_identity=$(printf '%s' "$current_state" | cut -d'|' -f2-)
+prev_identity=$(printf '%s' "$prev_state" | cut -d'|' -f2-)
+if [ -n "$prev_state" ] \
+  && [ "$current_identity" = "$prev_identity" ] \
+  && [ -n "${issue_in_branch}${commit_keys}" ]; then
+  exit 0
+fi
+
+# Silent inside a worktree checkout for the same reason: the cwd move is
+# tooling, not a context switch the user made.
+case "$cwd" in
+  */.claude/worktrees/*) exit 0 ;;
+esac
 
 if [ -n "$issue_in_branch" ]; then
   jira_status="key in branch: ${issue_in_branch}"

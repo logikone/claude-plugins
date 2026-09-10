@@ -55,6 +55,42 @@ If your project names its accepted backlog something other than `Backlog`,
 edit the JQL in those two skills. There is no config key for it. A wrong
 default here corrupts a planning session silently instead of failing.
 
+## Transitions That Require Fields
+
+Some transitions open a screen and demand fields before Jira accepts them.
+`getTransitionsForJiraIssue` reports this as `hasScreen: true` on the
+transition. A bare `transitionJiraIssue` call to such a transition fails:
+
+```
+Field Resolution is required.
+```
+
+`Declined` (and its cousins `Won't Do`, `Rejected`) is the common case: it
+requires a `resolution`. In DEMO the allowed values are Cannot Reproduce
+`10005`, Duplicate `10002`, Won't Do `10001`, Working as Intended `10006` —
+project-specific ids, so read them, never hardcode them.
+
+**Procedure — for every skill that transitions an issue:**
+
+1. Fetch the transition's required fields and their allowed values in one
+   call: `getTransitionsForJiraIssue` with `expand: "transitions.fields"` and
+   the `transitionId`.
+2. Prompt the user to pick from `allowedValues` for each required field.
+3. Call `transitionJiraIssue` with `fields: {"resolution": {"id": "..."}}`
+   (plus any other required field).
+
+**The transition cache does not record `hasScreen`.** On a cache hit, a skill
+skips `getTransitionsForJiraIssue` entirely and learns about the screen only
+when the write fails. That is the expected path, not a bug: treat
+`Field ... is required` as a recoverable error, run the procedure above, and
+retry the same transition id. Do not clear or distrust the cached id — it was
+correct; only the field payload was missing.
+
+**Reopening:** an issue that carries a `Resolution` from an earlier close can
+refuse a transition back into an active state. Clear it explicitly with
+`fields: {"resolution": null}` in the same call. Omitting the key leaves the
+old resolution in place.
+
 ## Commit Message Convention
 
 All commits must include a `Jira-Issue` git trailer in the commit body:

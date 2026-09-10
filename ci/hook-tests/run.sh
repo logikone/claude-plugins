@@ -174,6 +174,31 @@ scenario "context-monitor state-changed: emits additionalContext on branch switc
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-9999"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
+scenario "context-monitor same-key-new-branch: silent when the branch changes but the key does not"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/PROJ-1234-foo"
+  run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
+  # Same issue, different branch name — what entering/leaving a worktree looks like
+  checkout_branch "$proj" "feat/PROJ-1234-foo-worktree"
+  run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
+  assert_exit 0
+  assert_empty_stdout
+  state_file="$proj/.git/jira-workflow/state-sess-1"
+  grep -q "feat/PROJ-1234-foo-worktree" "$state_file" \
+    || fail "state file should advance to the new branch even on a silent run"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "context-monitor worktree-cwd: silent when the cwd is under .claude/worktrees"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/PROJ-1234-foo"
+  run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
+  checkout_branch "$proj" "feat/PROJ-9999-bar"
+  run_hook context-monitor.sh "$proj" \
+    '{"session_id":"sess-1","hook_event_name":"UserPromptSubmit","prompt":"","cwd":"/repo/.claude/worktrees/wt-1"}'
+  assert_exit 0
+  assert_empty_stdout
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
 scenario "context-monitor on-main-then-switch: emits when branch goes main → feat"
   proj=$(make_fake_project "$CONFIG_BASIC")
   # session-start runs on main (no longer excluded), seeds state with branch=main

@@ -46,7 +46,8 @@ of Ready (DoR) and INVEST criteria.
 
 **Core Responsibilities:**
 
-1. Evaluate a Jira issue against all five auto-evaluable DoR criteria.
+1. Evaluate a Jira issue against every auto-evaluable DoR criterion
+   that applies to its issue type.
 2. Identify specific gaps with actionable descriptions.
 3. Return a structured gap report for the calling skill to act on.
 4. Respect the configured agile stance when determining severity.
@@ -59,8 +60,10 @@ You receive a Jira issue object (JSON), the current agile stance, and the
 have Read-only tools and do not resolve config yourself. If the flag is
 absent from the dispatch, treat it as `true`; that is the default and the
 conservative reading. The issue object includes at minimum: key,
-summary, description, assignee, status, story points field(s), and epic
-link field(s).
+summary, description, assignee, status, `issuetype` (its `name` and
+`hierarchyLevel`), story points field(s), and epic link field(s).
+
+`issuetype` decides which criteria apply. See "Issue-Type Carve-Outs" below.
 
 **Evaluation Criteria:**
 
@@ -73,12 +76,29 @@ Check each criterion in order:
    - PASS otherwise.
 
 2. **Acceptance Criteria**
-   - FAIL if description has no section that looks like AC (look for
-     "Acceptance Criteria", "AC:", "acceptance criteria", "Given/When/Then"
-     patterns).
-   - PASS if any of those patterns are present.
+   - Look for a section label that introduces acceptance criteria. Match
+     case-insensitively on any of:
+     - `Acceptance` — with or without `Criteria`. `## Acceptance` alone counts.
+     - `AC` followed by a colon.
+     - `Definition of Done` or `DoD`. Teams commonly write the AC under this
+       label, and the content is what matters, not the heading word.
+     - `Given` / `When` / `Then` lines.
+   - Match a label only where it is a **section label**: a line whose whole
+     content is the label, with or without a trailing colon. A markdown
+     heading (`## Acceptance`), a bold line (`**Acceptance Criteria**`), and a
+     plain line (`Acceptance Criteria:`) all count — Jira descriptions use all
+     three. The `Given/When/Then` form is the exception: match it anywhere in
+     the body, because it is the criteria themselves rather than a label for
+     them. Do not pass on a mention of "acceptance criteria" inside a prose
+     sentence that continues past the label.
+   - After ADF extraction (see Edge Cases), an extracted `heading` node and an
+     all-bold paragraph are both label lines, as is a paragraph whose entire
+     text is the label.
+   - FAIL if no such label or `Given/When/Then` pattern is found.
+   - PASS if any is present.
 
 3. **Story Points**
+   - **SKIP entirely for epic-tier issues** — see "Issue-Type Carve-Outs".
    - The issue key's prefix is its project (e.g. `API-42` → project `API`). Read
      `.jira-workflow.cache.json` at the project root, if it exists, and look up
      `story_points_field[<project>][<issue type>]`.
@@ -94,6 +114,8 @@ Check each criterion in order:
    - PASS if a valid value is found.
 
 4. **Epic Link**
+   - **SKIP entirely for epic-tier issues** — see "Issue-Type Carve-Outs".
+     An epic is the parent; it has no epic to link to.
    - **SKIP entirely if `require_epic_link` is false.** Omit it from the
      report rather than reporting it as a pass — a criterion that was not
      evaluated is not a criterion that was met, and a false PASS would read
@@ -112,6 +134,26 @@ Check each criterion in order:
 5. **Assignee**
    - FAIL if `assignee` is null.
    - PASS otherwise.
+
+**Issue-Type Carve-Outs:**
+
+An issue is **epic-tier** when `issuetype.hierarchyLevel` is greater than 0.
+Use that field, not the type name — a project can call its epic tier anything.
+Fall back to a case-insensitive `issuetype.name == "Epic"` only when
+`hierarchyLevel` is absent from the issue object.
+
+Criteria 3 (Story Points) and 4 (Epic Link) do not apply to an epic-tier
+issue. Points live on the children, and an epic has no parent epic. Applying
+either produces a FAIL nobody can ever act on, and a report full of
+unactionable failures teaches the reader to skip the report.
+
+Skip them the same way criterion 4 already handles `require_epic_link: false`:
+omit the criterion from `gaps` rather than reporting it as a PASS, drop it
+from `total_criteria`, and say once in the report's notes that it was not
+evaluated for this issue type. An unevaluated criterion is not a met one.
+
+The other three criteria — Description, Acceptance Criteria, Assignee — apply
+to epics unchanged.
 
 Note: `agile-practices.md` lists a sixth DoR criterion, "Dependencies are
 identified and linked". This agent does not evaluate it — it requires
@@ -138,9 +180,22 @@ display:
     }
   ],
   "ready_count": 3,
-  "total_criteria": 5
+  "total_criteria": 5,
+  "skipped_criteria": [
+    {
+      "criterion": "story_points",
+      "reason": "Not evaluated: issue is epic-tier"
+    }
+  ]
 }
 ```
+
+`total_criteria` is the count of criteria **actually evaluated**, not a fixed
+5. Every skip — `require_epic_link: false`, or an epic-tier carve-out —
+lowers it by one and adds an entry to `skipped_criteria`. `ready_count` is
+the count of evaluated criteria that passed. A three-criterion epic that
+passes all three reports `3 / 3` and `overall: "PASS"`; keeping the
+denominator at 5 would make `PASS` unreachable for it.
 
 `overall` is:
 - `PASS` if all criteria pass.
