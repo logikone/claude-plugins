@@ -26,7 +26,11 @@ criteria. Offers bulk fixes. Draft all edits and confirm before writing.
 
 Arguments:
 - `--epic PROJ-XXXX`: scope to a specific epic
-- `--missing points|description|ac|assignee|epic`: filter by gap type
+- `--missing points|description|ac|assignee|epic`: filter by gap type.
+  `points` under `points_scale: none`, and `epic` under
+  `require_epic_link: false`, have no rows to return — say the project does
+  not track that criterion rather than printing an empty report, which reads
+  as "no gaps found".
 - `--all`: include In Progress issues, not just Backlog
 
 ## Workflow
@@ -65,7 +69,14 @@ For each issue, check all DoR criteria and INVEST flags.
 **DoR checks:**
 - Description is not empty
 - Acceptance criteria section present
-- Story points set — resolve the field from the cache:
+- Story points set — skip this check when the team does not estimate:
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+  ```
+  On `none`, omit the `Missing points` line from the report rather than
+  printing it as zero, the same way `require_epic_link: false` drops the
+  `Missing epic` line. Do not resolve the points field at all. Otherwise
+  resolve it from the cache:
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
   ```
@@ -90,6 +101,10 @@ Check dependencies (the 6th DoR item) manually — see jira-quality.
 - Not testable: no AC. Flag it.
 - Not estimable: no points and a vague description. Flag it.
 
+Both point-derived checks — "Too large" and "Not estimable" — are off under
+`points_scale: none`. There is no size to read. Omit the `Too large (XL)`
+row too. "Not testable" still applies; it reads AC, not points.
+
 ### Step 3 — Generate Gap Report
 
 Group issues by gap type. Show this summary:
@@ -98,19 +113,20 @@ Group issues by gap type. Show this summary:
 Backlog Grooming Report — 47 issues scanned
 
 Missing AC:          12 issues
-Missing points:       8 issues
+Missing points:       8 issues        (omitted when points_scale: none)
 Missing epic:         5 issues        (omitted when require_epic_link: false)
 Missing assignee:     3 issues
 No description:       2 issues
-Too large (XL):       1 issue
+Too large (XL):       1 issue         (omitted when points_scale: none)
 
 Ready for sprint:    19 issues (40%)
 ```
 
-Count only the criteria the checker evaluated for each issue. Epic-tier
-issues are exempt from the points and epic criteria, so an epic missing
-points is not a `Missing points` row — the checker omits the criterion and
-counting it would fill the report with gaps nobody can close.
+Count only the criteria that were evaluated for each issue. Epic-tier issues
+are exempt from the points and epic criteria, so an epic missing points is
+not a `Missing points` row. The same holds for a criterion turned off in
+config. Counting a criterion nobody evaluated fills the report with gaps
+nobody can close.
 
 ### Step 4 — Offer Bulk Fixes
 
@@ -119,7 +135,7 @@ Ask:
 "What would you like to fix?"
 
 ○  Walk me through each gap (interactive)
-○  Fix all missing points (I'll estimate them)
+○  Fix all missing points (I'll estimate them)   (omit under points_scale: none)
 ○  Fix all missing AC (I'll draft them)
 ○  Show me the full gap list first
 ```
@@ -127,7 +143,8 @@ Ask:
 **Interactive mode**: Show one issue at a time with its current state. Draft
 the fix, confirm it, write to Jira, then move to the next issue.
 
-**Bulk points**: For each issue missing points, show the summary and ask for
+**Bulk points**: (absent under `points_scale: none` — no issue is missing
+points when nothing is estimated) For each issue missing points, show the summary and ask for
 a T-shirt size. Collect all changes, show a summary, confirm once, then
 batch-write with `editJiraIssue` using the story-points field resolved
 per issue type above (the mapped option `id` for a `type: "option"`

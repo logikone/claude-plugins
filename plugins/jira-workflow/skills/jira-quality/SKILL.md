@@ -38,7 +38,16 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
   needs `hierarchyLevel` to decide whether the story-points and epic-link
   criteria apply at all; an epic-tier issue (`hierarchyLevel > 0`) is exempt
   from both.
-- Story points: resolve the field from the cache.
+- Story points — skip this whole resolution when the team does not estimate:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+  ```
+
+  On `none`, do not resolve the field and do not read the issue's points. The
+  criterion is off, so a resolved field would feed a check that never runs.
+  Otherwise resolve the field from the cache.
+
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
   ```
@@ -63,7 +72,8 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
 ### Step 2 — Run Quality Agent
 
 Invoke the `jira-quality-checker` agent with the full issue JSON (including
-`issuetype`), the agile stance, and the `require_epic_link` value from Step 1. The agent has
+`issuetype`), the agile stance, and the `require_epic_link` and `points_scale`
+values from Step 1. The agent has
 Read-only tools and cannot resolve config itself, so an omitted flag is
 read as `true`. The agent evaluates each enabled DoR criterion and returns a
 structured report.
@@ -92,6 +102,7 @@ criterion has no ✓ or ✗ to give:
 
 ```
 Not evaluated: story points, epic link (issue is epic-tier)
+Not evaluated: story points (points_scale: none)
 ```
 
 Report the count as `ready_count` of `total_criteria` when you show a ratio.
@@ -106,7 +117,8 @@ Ask the user to describe the acceptance criteria. Draft it, confirm it, then
 call `mcp__claude_ai_Atlassian__editJiraIssue` to add the AC section to the
 description.
 
-**Missing story points:**
+**Missing story points:** (only when `points_scale` is not `none` — the
+criterion is absent from the report otherwise, so there is nothing to fix)
 Show the T-shirt scale picker:
 ```
 "What's the estimated size of PROJ-1234?"

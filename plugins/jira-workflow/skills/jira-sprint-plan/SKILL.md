@@ -61,8 +61,15 @@ if the project calls its accepted backlog something else. See
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
-**Resolving story points:** run this per issue type — a sprint can mix issue
-types with different fields:
+**Resolving story points:** first check whether the team estimates at all:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+```
+
+On `none`, skip the resolution and every points read below. Carry that value
+forward — Steps 3, 4, and 5 all branch on it. Otherwise run this per issue
+type, since a sprint can mix issue types with different fields:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
@@ -80,7 +87,8 @@ write belongs to jira-quality and jira-create.
 Run a quick DoR check on each backlog issue (inline, no agent):
 - Has a non-empty description?
 - Has acceptance criteria?
-- Has story points?
+- Has story points? — skip on the `points_scale: none` read from Step 2. An
+  issue with no points is not Not Ready for that reason alone.
 - Has an epic link? — skip when the epic criterion is off:
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
@@ -113,6 +121,13 @@ Apply an 85% capacity buffer:
 `recommended_capacity = avg_velocity × 0.85`.
 
 Display: "3-sprint average velocity: X pts. Recommended capacity: Y pts."
+
+**No estimation (`points_scale: none`).** There are no points to sum, so
+velocity is undefined. Do not substitute an issue count for it — a count is a
+different measure and presenting it as velocity would misstate capacity. Say
+"cannot compute velocity — the project does not estimate", and offer the same
+two options the cold start offers: plan by team conversation, or re-invoke
+with `--capacity N`.
 
 **Cold start (zero closed sprints).** Do not invent a velocity number. Say
 "cannot compute 3-sprint velocity — no closed sprints found." Offer the
@@ -157,6 +172,8 @@ Proposed Sprint 13 (target: 34 pts)
 1. **Proposed sprint table** — key, summary, type, points, priority, epic,
    assignee.
 2. **Total** — points and percent of recommended capacity / avg velocity.
+   Under `points_scale: none` there is no points column and no total: report
+   the issue count instead, and label it a count, not a capacity percentage.
 3. **Rationale** — why each tier was pulled, why the cut stopped there,
    what was deliberately held.
 4. **Risks / call-outs** — assignee WIP overload, epic concentration,

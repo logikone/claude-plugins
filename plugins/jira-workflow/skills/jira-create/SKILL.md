@@ -124,6 +124,14 @@ Apply Jira formatting: use plain prose with markdown-style structure
 (`-` bullets, `**bold**`, `[text](url)` links, fenced code blocks). The
 Atlassian MCP renders this correctly in Jira.
 
+Under `points_scale: none` the draft carries no `Story Points:` line — the
+team does not estimate, so there is no size to propose and nothing to ask
+for. Read the setting once, before drafting:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+```
+
 Keep the draft tight:
 - Target a body under 2000 characters total.
 - Cap Acceptance Criteria at 3–5 items. Pick only the criteria that gate the
@@ -146,6 +154,10 @@ Display the full draft and ask:
 If "Edit description first", accept free-text input and update the draft.
 
 ### Step 5 — Resolve the Story Points Field
+
+**Skip this whole step when `points_scale` is `none`** (read in Step 3).
+Nothing is estimated, so there is no field to resolve and no value to write.
+Go straight to Step 6 and omit the points field from the payload.
 
 Resolve the field for the project and issue type from Step 1:
 
@@ -177,7 +189,8 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
 - `summary`: from draft
 - `description`: markdown-style prose body (per the formatting rules above)
 - The story-points field resolved in Step 5: story points (T-shirt →
-  Fibonacci map, or the mapped option id for a `type: "option"` field)
+  Fibonacci map, or the mapped option id for a `type: "option"` field).
+  Omit this field entirely under `points_scale: none`
 - `parent` or the project's epic-link custom field (commonly
   `customfield_10014`, but project-specific — confirm with
   `getJiraIssueTypeMetaWithFields` if unknown): epic link if provided

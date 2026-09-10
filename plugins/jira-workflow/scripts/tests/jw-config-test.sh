@@ -81,6 +81,21 @@ out=$(run_cfg "$BOTH" '-' get sprint_auto_add); RC=$?
 assert_eq "false" "$out" "sprint_auto_add: false reads as a value, not a miss"
 assert_eq "0" "$RC" "reading a falsy value exits 0"
 
+# points_scale: "none" turns the story-points DoR criterion off. It must
+# survive the read intact — the checker skips the criterion only on a literal
+# "none", so a value silently replaced by the "tshirt" default would put a
+# permanently failing gate back on a team that does not estimate.
+out=$(run_cfg '{"jira_projects":["WEB"],"default_project":"WEB","points_scale":"none"}' '-' get points_scale); RC=$?
+assert_eq "none" "$out" "points_scale: none is preserved, not replaced by the tshirt default"
+assert_eq "0" "$RC" "reading points_scale: none exits 0"
+
+out=$(run_cfg '{"jira_projects":["WEB"],"default_project":"WEB"}' '-' get points_scale)
+assert_eq "tshirt" "$out" "points_scale defaults to tshirt when unset"
+
+out=$(run_cfg '{"jira_projects":["WEB"],"default_project":"WEB","points_scale":"tshirt"}' \
+  '{"points_scale":"none"}' get points_scale)
+assert_eq "none" "$out" "a local file can turn estimation off for one developer"
+
 run_cfg "$BOTH" '-' get nosuchkey >/dev/null; RC=$?
 assert_eq "1" "$RC" "an unknown key exits 1"
 

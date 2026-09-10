@@ -54,12 +54,16 @@ of Ready (DoR) and INVEST criteria.
 
 **Input:**
 
-You receive a Jira issue object (JSON), the current agile stance, and the
-`require_epic_link` flag. The calling skill reads both settings from
-`.jira-workflow.json` / `.jira-workflow.local.json` and passes them in — you
-have Read-only tools and do not resolve config yourself. If the flag is
-absent from the dispatch, treat it as `true`; that is the default and the
-conservative reading. The issue object includes at minimum: key,
+You receive a Jira issue object (JSON), the current agile stance, the
+`require_epic_link` flag, and the `points_scale` value. The calling skill
+reads all three settings from `.jira-workflow.json` /
+`.jira-workflow.local.json` and passes them in — you have Read-only tools and
+do not resolve config yourself. When a setting is absent from the dispatch,
+read it the conservative way — the way that evaluates the criterion rather
+than skipping it: `require_epic_link` is `true`, and `points_scale` is
+anything but `none`. Only a literal `points_scale: "none"` turns the
+story-points criterion off; every other value, including an unrecognized
+one, leaves it on. The issue object includes at minimum: key,
 summary, description, assignee, status, `issuetype` (its `name` and
 `hierarchyLevel`), story points field(s), and epic link field(s).
 
@@ -99,6 +103,13 @@ Check each criterion in order:
 
 3. **Story Points**
    - **SKIP entirely for epic-tier issues** — see "Issue-Type Carve-Outs".
+   - **SKIP entirely when `points_scale` is `none`.** The team does not
+     estimate, so there is no value to check for and no gap to report. Skip
+     before the cache lookup below — an unevaluated criterion should not read
+     `.jira-workflow.cache.json` at all.
+   - When both reasons apply, report **one** skip, not two. Give the
+     issue-type reason: it is structural, and it holds even if the team turns
+     estimation back on.
    - The issue key's prefix is its project (e.g. `API-42` → project `API`). Read
      `.jira-workflow.cache.json` at the project root, if it exists, and look up
      `story_points_field[<project>][<issue type>]`.
@@ -143,9 +154,14 @@ Fall back to a case-insensitive `issuetype.name == "Epic"` only when
 `hierarchyLevel` is absent from the issue object.
 
 Criteria 3 (Story Points) and 4 (Epic Link) do not apply to an epic-tier
-issue. Points live on the children, and an epic has no parent epic. Applying
+issue, whatever the config says. Points live on the children, and an epic has no parent epic. Applying
 either produces a FAIL nobody can ever act on, and a report full of
 unactionable failures teaches the reader to skip the report.
+
+This carve-out is structural. The two configurable skips —
+`require_epic_link: false` and `points_scale: none` — are separate reasons
+that reach the same place; an epic-tier issue skips criteria 3 and 4 whether
+or not either key is set.
 
 Skip them the same way criterion 4 already handles `require_epic_link: false`:
 omit the criterion from `gaps` rather than reporting it as a PASS, drop it
@@ -191,8 +207,8 @@ display:
 ```
 
 `total_criteria` is the count of criteria **actually evaluated**, not a fixed
-5. Every skip — `require_epic_link: false`, or an epic-tier carve-out —
-lowers it by one and adds an entry to `skipped_criteria`. `ready_count` is
+5. Every skip — `require_epic_link: false`, `points_scale: none`, or an
+epic-tier carve-out — lowers it by one and adds an entry to `skipped_criteria`. `ready_count` is
 the count of evaluated criteria that passed. A three-criterion epic that
 passes all three reports `3 / 3` and `overall: "PASS"`; keeping the
 denominator at 5 would make `PASS` unreachable for it.

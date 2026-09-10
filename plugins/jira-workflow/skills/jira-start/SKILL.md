@@ -41,7 +41,16 @@ Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key. Extract:
 summary, description, assignee, story points, epic link, current status,
 sprint field.
 
-Resolve the story-points field from the cache:
+Resolve the story-points field from the cache — unless the team does not
+estimate:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
+```
+
+On `none`, skip the resolution and the points read entirely. Step 2's quality
+check has no points criterion under that setting, so there is nothing for the
+field to feed.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
@@ -60,18 +69,20 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
 
 Invoke the `jira-quality-checker` agent with the issue data — including
 `issuetype` (both `name` and `hierarchyLevel`) — the agile stance, and the
-`require_epic_link` value. The agent checks every enabled DoR criterion that
+`require_epic_link` and `points_scale` values. The agent checks every enabled DoR criterion that
 applies to the issue type and returns a structured gap report. A criterion
 that does not apply is omitted from the report rather than passed: that
-covers `require_epic_link: false`, and the story-points and epic-link
-criteria on an epic-tier issue (`hierarchyLevel > 0`), which are exempt
-because points live on the children and an epic has no parent epic.
+covers `require_epic_link: false`, `points_scale: none`, and the
+story-points and epic-link criteria on an epic-tier issue
+(`hierarchyLevel > 0`), which are exempt because points live on the children
+and an epic has no parent epic.
 
 Read both settings:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get points_scale
 ```
 
 - `textbook`: block the workflow if any DoR gap is flagged. Offer to fix
