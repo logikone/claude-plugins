@@ -90,6 +90,9 @@ assert_eq "abc123" "$out" "cloud-id round-trips"
 out=$(cache points-field get API Task); RC=$?
 assert_eq "1" "$RC" "points-field get exits 1 for an uncached issue type"
 
+out=$(jq -r '.fields.WEB.Story.points.field_id' "$WORK/.jira-workflow.cache.json")
+assert_eq "customfield_10016" "$out" "the points-field alias writes into the role registry"
+
 # Keys for sprint_field hold the project only. Jira scopes the sprint field
 # to a board, not to an issue type. These cases pin that shape. A skill that
 # adds a second level misses every correct write.
@@ -99,8 +102,8 @@ assert_eq "0" "$RC" "sprint-field put accepts a project-keyed field object"
 out=$(cache sprint-field get WEB | jq -r '.field_id')
 assert_eq "customfield_10020" "$out" "sprint-field get returns the stored field object"
 
-out=$(jq -r '.sprint_field.WEB.field_name' "$WORK/.jira-workflow.cache.json")
-assert_eq "Sprint" "$out" "sprint_field nests by project only, with no issue-type level"
+out=$(jq -r '.fields.WEB["*"].sprint.field_name' "$WORK/.jira-workflow.cache.json")
+assert_eq "Sprint" "$out" "a project-scoped role is stored under the type key *"
 
 out=$(cache sprint-field get API); RC=$?
 assert_eq "1" "$RC" "sprint-field get exits 1 for an uncached project"
@@ -146,6 +149,134 @@ assert_eq "2" "$RC" "a wrong argument count is a usage error, not a miss"
 cache bogus-section get >/dev/null; RC=$?
 assert_eq "2" "$RC" "an unknown section is a usage error"
 
+# --- the role registry ------------------------------------------------------
+
+new_root
+cache field put WEB Story epic_link '{"field_id":"customfield_10014"}' >/dev/null; RC=$?
+assert_eq "0" "$RC" "field put accepts a known role"
+
+out=$(cache field get WEB Story epic_link | jq -r '.field_id')
+assert_eq "customfield_10014" "$out" "field get returns the role just written"
+
+out=$(cache field get WEB Bug epic_link); RC=$?
+assert_eq "1" "$RC" "a role written for one issue type does not leak to another"
+
+# A project-wide entry backstops every type that has no entry of its own.
+cache field put WEB '*' epic_link '{"field_id":"customfield_10008"}' >/dev/null
+out=$(cache field get WEB Bug epic_link | jq -r '.field_id')
+assert_eq "customfield_10008" "$out" "an unlisted type falls through to the * entry"
+out=$(cache field get WEB Story epic_link | jq -r '.field_id')
+assert_eq "customfield_10014" "$out" "an exact type entry beats the * entry"
+
+# The negative cache. Without this a project with no epic-link field pays the
+# *all discovery fetch on every run, because a miss is indistinguishable from
+# never having looked.
+cache field put WEB Task epic_link '{"field_id":null}' >/dev/null
+out=$(cache field get WEB Task epic_link); RC=$?
+assert_eq "0" "$RC" "a recorded absence is a hit, not a miss"
+assert_eq '{"field_id":null}' "$out" "the absence marker survives the round trip"
+
+out=$(cache field get WEB Story teamname 2>/dev/null); RC=$?
+assert_eq "2" "$RC" "an unknown role is a usage error rather than a silent write"
+
+out=$(cache field put WEB Story sprint '{"field_id":"customfield_10020"}' 2>/dev/null); RC=$?
+assert_eq "2" "$RC" "a project-scoped role cannot be filed under a real issue type"
+
+out=$(cache field put WEB Story epic_link 'notjson' 2>/dev/null); RC=$?
+assert_eq "2" "$RC" "field put rejects a non-JSON value"
+rm -rf "$WORK"
+
+# --- reading a cache written before the role registry existed ---------------
+
+new_root
+cat > "$WORK/.jira-workflow.cache.json" <<'LEGACY'
+{"story_points_field":{"WEB":{"Story":{"field_id":"customfield_10048","type":"number"}}},
+ "sprint_field":{"WEB":{"field_id":"customfield_10020"}}}
+LEGACY
+out=$(cache points-field get WEB Story | jq -r '.field_id')
+assert_eq "customfield_10048" "$out" "points-field reads a pre-registry cache unchanged"
+out=$(cache sprint-field get WEB | jq -r '.field_id')
+assert_eq "customfield_10020" "$out" "sprint-field reads a pre-registry cache unchanged"
+out=$(cache field get WEB Story points | jq -r '.field_id')
+assert_eq "customfield_10048" "$out" "the role name reaches the pre-registry entry too"
+
+# forget has to clear both shapes. Dropping only the registry entry would let
+# the legacy read-through serve the stale value straight back.
+cache forget field WEB Story points >/dev/null
+out=$(cache points-field get WEB Story); RC=$?
+assert_eq "1" "$RC" "forget clears the pre-registry entry as well as the new one"
+rm -rf "$WORK"
+
+# --- sprints ----------------------------------------------------------------
+
+new_root
+# Verbatim shape returned by searchJiraIssuesUsingJql for the sprint field.
+SPRINTS='[{"id":18102,"name":"Week 36","state":"closed","boardId":1811,"startDate":"2026-08-31T18:03:10.015Z","endDate":"2026-09-07T18:03:54.000Z","completeDate":"2026-09-08T16:09:53.153Z"},{"id":18155,"name":"Week 37","state":"active","boardId":1811,"startDate":"2026-09-08T16:14:53.293Z","endDate":"2099-09-15T16:14:47.000Z"},{"id":18156,"name":"Week 38","state":"future","boardId":1811}]'
+cache sprints put DEMO "$SPRINTS" >/dev/null; RC=$?
+assert_eq "0" "$RC" "sprints put accepts the array of sprint objects"
+
+out=$(cache sprints get DEMO | jq -r '.known | length')
+assert_eq "3" "$out" "sprints get returns every known sprint, not only the active one"
+out=$(cache sprints get DEMO | jq -r '.refreshed_at | type')
+assert_eq "string" "$out" "each project carries its own refreshed_at"
+
+out=$(cache sprints active DEMO | jq -r '.id')
+assert_eq "18155" "$out" "sprints active picks the entry whose state is active"
+
+out=$(cache sprints put DEMO '{"id":1}' 2>/dev/null); RC=$?
+assert_eq "2" "$RC" "sprints put rejects a single object where an array belongs"
+
+out=$(cache sprints active API); RC=$?
+assert_eq "1" "$RC" "sprints active exits 1 for an uncached project"
+
+# endDate is the PLANNED end and a sprint routinely stays open past it, so
+# this is a freshness bound rather than a verdict: past it the caller asks
+# Jira again and usually gets the same sprint back.
+jq '.sprints.DEMO.known |= map(if .id == 18155 then .endDate = "2000-01-01T00:00:00.000Z" else . end)'   "$WORK/.jira-workflow.cache.json" > "$WORK/t" && mv "$WORK/t" "$WORK/.jira-workflow.cache.json"
+out=$(cache sprints active DEMO); RC=$?
+assert_eq "1" "$RC" "an active sprint past its endDate is not served from cache"
+out=$(cache sprints get DEMO | jq -r '.known | length')
+assert_eq "3" "$out" "a stale active sprint is still readable through sprints get"
+
+# state is the only authoritative liveness signal, and only Jira has it.
+jq '.sprints.DEMO.known |= map(.state = "closed")'   "$WORK/.jira-workflow.cache.json" > "$WORK/t" && mv "$WORK/t" "$WORK/.jira-workflow.cache.json"
+out=$(cache sprints active DEMO); RC=$?
+assert_eq "1" "$RC" "no active entry reads as a miss so the caller discovers"
+
+# A future sprint has no dates yet. Treat it as unusable rather than current.
+jq '.sprints.DEMO.known |= map(.state = "active" | del(.endDate))'   "$WORK/.jira-workflow.cache.json" > "$WORK/t" && mv "$WORK/t" "$WORK/.jira-workflow.cache.json"
+out=$(cache sprints active DEMO); RC=$?
+assert_eq "1" "$RC" "an active entry with no endDate is not trusted"
+
+cache sprints put WEB '[]' >/dev/null
+cache forget sprints DEMO >/dev/null; RC=$?
+out=$(cache sprints get DEMO); RC=$?
+assert_eq "1" "$RC" "forget sprints drops the project"
+out=$(cache sprints get WEB | jq -r '.known | length')
+assert_eq "0" "$out" "forget sprints leaves another project intact"
+rm -rf "$WORK"
+
+# --- forget -----------------------------------------------------------------
+
+new_root
+cache transition put WEB Story Backlog "In Progress" 31 >/dev/null
+cache transition put WEB Bug Backlog "In Progress" 32 >/dev/null
+cache transition put API Story Backlog "In Progress" 33 >/dev/null
+
+cache forget transition WEB Story >/dev/null
+out=$(cache transition get WEB Story Backlog "In Progress"); RC=$?
+assert_eq "1" "$RC" "forget transition with a type drops that type"
+out=$(cache transition get WEB Bug Backlog "In Progress"); RC=$?
+assert_eq "32" "$out" "forget transition with a type leaves sibling types alone"
+
+cache forget transition WEB >/dev/null
+out=$(cache transition get WEB Bug Backlog "In Progress"); RC=$?
+assert_eq "1" "$RC" "forget transition without a type drops the whole project"
+out=$(cache transition get API Story Backlog "In Progress"); RC=$?
+assert_eq "33" "$out" "forget transition leaves another project intact"
+
+cache forget bogus WEB >/dev/null; RC=$?
+assert_eq "2" "$RC" "forget rejects an unknown section"
 rm -rf "$WORK"
 
 echo
