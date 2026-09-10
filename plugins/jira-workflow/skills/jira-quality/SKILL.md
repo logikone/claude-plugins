@@ -73,13 +73,28 @@ in `fields`, plus `parent` for the epic link. Use `fields: ["*all"]` on a
 cache miss, so the fallback candidates are present to scan. Skip this fetch
 when it would request nothing.
 
-Epic-link candidates, in order: `customfield_10014`, `customfield_10008`,
-`parent`, `epic` — the same four `jira-quality-checker` checks. Skip the field
-when the epic criterion is off:
+**Resolve the epic-link field too**, unless the epic criterion is off:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
 ```
+
+- **Exit 0 with a `field_id`:** request it in fetch 2, alongside `parent`.
+- **Exit 0 with `field_id: null`:** this project has no epic-link field. The
+  absence is recorded. Request nothing and report the criterion as not
+  evaluable. Do not rediscover.
+- **Exit 1:** fetch `*all` and check `customfield_10014`, `customfield_10008`,
+  `parent`, then `epic`. Record the outcome either way:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put <project> <issue type> epic_link '{"field_id":"customfield_10014"}'
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put <project> <issue type> epic_link '{"field_id":null}'
+  ```
+
+  Write the second form when no candidate is present. Recording the absence is
+  the whole point: without it every later run repeats the `*all` fetch, since
+  a plain miss cannot say "already looked, there is none".
 
 ### Step 2 — Run Quality Agent
 

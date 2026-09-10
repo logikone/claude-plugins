@@ -134,7 +134,7 @@ Check each criterion in order:
      estimation back on.
    - The issue key's prefix is its project (e.g. `API-42` → project `API`). Read
      `.jira-workflow.cache.json` at the project root, if it exists, and look up
-     `story_points_field[<project>][<issue type>]`.
+     the `points` role — see "Reading the cache" below.
    - **Cache hit:** check only the cached `field_id` for a non-null value
      (non-zero if `type: "number"`; any matched entry in `values` if
      `type: "option"`).
@@ -165,8 +165,14 @@ Check each criterion in order:
      evaluated is not a criterion that was met, and a false PASS would read
      as evidence in a later audit. Say the criterion is disabled once, in
      the report's notes.
-   - Otherwise check `customfield_10014`, `customfield_10008`, `parent`, and
-     `epic` fields for a non-null issue link.
+   - Look up the `epic_link` role in the cache — see "Reading the cache"
+     below. A `field_id` of `null` is a recorded absence: this project has no
+     epic-link field. Report the criterion as not evaluable, with the reason
+     `"Not evaluated: this project has no epic-link field"`, and do not scan
+     the candidates. It is not a gap on the issue.
+   - On a cached `field_id`, check that field. On a miss, check
+     `customfield_10014`, `customfield_10008`, `parent`, and `epic` for a
+     non-null issue link.
    - FAIL if all are null or empty.
    - PASS if any contains a project key reference.
 
@@ -178,6 +184,30 @@ Check each criterion in order:
 5. **Assignee**
    - FAIL if `assignee` is null.
    - PASS otherwise.
+
+**Reading the cache:**
+
+Field ids live in `.jira-workflow.cache.json` under `fields`, keyed project,
+then issue type, then role. Roles are `points`, `sprint`, and `epic_link`. A
+role names what the field is for. Jira custom field definitions are
+site-global, so the id alone does not say which project uses it for what.
+
+Resolve a role in this order, taking the first that is present:
+
+1. `fields[<project>][<issue type>][<role>]`
+2. `fields[<project>]["*"][<role>]` — the project-wide entry, for a role Jira
+   scopes to the project or a project that uses one field for every type
+3. `story_points_field[<project>][<issue type>]` for `points`, or
+   `sprint_field[<project>]` for `sprint` — written before the role registry
+   existed, and still valid
+
+A resolved entry of `{"field_id": null}` is an answer, not a miss: the
+project has no field for that role. Report the criterion as not evaluable.
+Only a genuine absence from all three paths is a miss, and a miss means fall
+back to the candidate scan.
+
+You have Read-only tools. Never write this file. The calling skill records
+what a scan finds, including that it found nothing.
 
 **Issue-Type Carve-Outs:**
 

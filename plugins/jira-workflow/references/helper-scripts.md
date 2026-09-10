@@ -41,6 +41,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get WEB Story
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put WEB Story '{"field_id":"customfield_10016","field_name":"Story Points","type":"number"}'
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get WEB
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field put WEB '{"field_id":"customfield_10020","field_name":"Sprint"}'
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get WEB Story epic_link
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":"customfield_10014"}'
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints get DEMO
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active DEMO
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get
 ```
 
@@ -61,6 +66,60 @@ miss.
   that the workflow has no such transition — only the live transition list
   can establish that.
 - **Exit 2:** usage error — a wrong argument count, not a miss.
+
+### The field role registry
+
+`field` records **which Jira field plays which role** in a project. A role is
+what the field is for: `points`, `sprint`, `epic_link`. Those three are the
+whole list. An unknown role is a usage error. A typo would otherwise write an
+entry nothing reads, and the caller would rediscover on every run with no
+symptom to notice.
+
+Do not cache Jira field *definitions*. They are site-global —
+`customfield_10014` means one thing across the whole instance. What varies per
+project is the role mapping, and that is what this holds.
+
+`points-field` and `sprint-field` are aliases for the `points` and `sprint`
+roles. Either spelling works.
+
+Keys run project, then issue type, then role. A role that Jira scopes to the
+project rather than the issue type uses the type key `*`, and `get` falls
+through to `*` when the exact type has no entry. `sprint` is project-scoped,
+so writing it under a real issue type is a usage error: filed under `Story` it
+would resolve for stories and miss every other type.
+
+**Record an absence.** When discovery establishes that a project has no field
+for a role, write the absence:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":null}'
+```
+
+`get` then prints `{"field_id":null}` and exits **0**. That is a hit. Read
+`field_id`, find null, and skip the criterion. Do not rediscover.
+
+Lazy discovery cannot converge without this. A project with no epic-link field
+has nothing to write, so a plain miss sends the next run back through the
+`fields: ["*all"]` fetch, forever. The absence marker is the only way to
+remember that the answer was already looked up and was "none".
+
+### `forget <section>`
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB Story
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget sprints DEMO
+```
+
+Invalidation is explicit. There is no TTL, because a field id essentially
+never changes and a schedule would re-fetch to find the same answer.
+
+Call `forget` when Jira contradicts the cache: a write rejects a cached field
+id, or a transition id is no longer valid. Rediscover, then `put`. That is the
+only case the cache cannot detect on its own.
+
+`forget transition` with no issue type drops the whole project.
 
 ### `points-scale <issue type>`
 
@@ -132,6 +191,67 @@ carried-over issue holds several entries.
 
 If step 1 returns no issue, the project has never had a sprint. Say so. Do
 not report a cache problem. A project with no board is a valid setup.
+
+### Resolving the active sprint
+
+Use this everywhere an active sprint is needed. Do not write the JQL inline.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
+```
+
+**Exit 0:** stdout is the active sprint object. Read `id` and `name` from it.
+Make no Jira call.
+
+**Exit 1:** resolve it live, then record it.
+
+1. Query with `searchJiraIssuesUsingJql`, bounded:
+
+   ```jql
+   project = {project} AND sprint in openSprints() ORDER BY created DESC
+   ```
+
+   Pass `maxResults: 1` and the resolved sprint field id in `fields`. The
+   bound is the point. The sprint field holds every sprint an issue has ever
+   been in, so a long-carried issue brings 15 to 23 entries of its own. One
+   observed run read 38 issues, several thousand tokens, to learn one sprint
+   id. The cost grows every sprint and is paid on every run.
+
+2. Read the sprint array off the returned issue. Take the entry whose `state`
+   is `active`.
+
+3. If the single result has no `active` entry, widen to `maxResults: 5` and
+   scan. The newest issue can sit in a future sprint only.
+
+4. Record every entry in the array, unchanged:
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints put <project> '<the sprint array>'
+   ```
+
+   Store the array as Jira returned it. Future sprints come along for free and
+   cost nothing.
+
+If step 1 returns no issue, the project has no open sprint. Say so and
+continue. A project without a sprint is a valid setup, not a failure.
+
+**Why `sprints active` can miss on a sprint that is still open.** It selects
+on `state` and uses `endDate` only as a freshness bound. `endDate` is the
+*planned* end. A sprint closes when a person clicks, which routinely runs
+past it — one observed sprint closed 22 hours late. Past `endDate` the
+command reports a miss, the caller asks Jira, and the answer is usually the
+same sprint. That is one query per sprint, at the boundary, and none in
+between.
+
+Selecting instead by the sprint whose date window holds *now* would report no
+active sprint during that gap. Do not do that.
+
+`state` is the only authoritative liveness signal and only Jira has it, so the
+cache cannot invalidate itself. Never trust a cached `state` past `endDate`.
+
+Sprint names are not ordered. One project names its sprints `Week NN`, and
+the ordinal restarts at the year boundary. Never infer the next sprint from a
+name.
 
 `get` never writes, so read-only skills can call it safely. After a live
 lookup resolves a miss, call `put` to record it; `put` merges into the

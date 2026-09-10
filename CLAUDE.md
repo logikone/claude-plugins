@@ -96,6 +96,21 @@ supplies its type, so a skill fetches the built-ins first and requests custom fi
 "Fetching Custom Fields" in `references/conventions.md`. And one sprint can hold two scales, which never sum —
 see "Totals Across Mixed Scales" in `references/point-scale.md`.
 
+**The cache is a role registry, not a field-definition table**: `fields[project][type][role]` records which Jira
+field plays which part — `points`, `sprint`, `epic_link`. Jira custom field definitions are site-global, so an
+id alone does not say what a project uses it for. A project-scoped role sits under the type key `*` and lookups
+fall through to it. `{"field_id": null}` records a role the project has no field for; it is a hit, and it is
+what stops a `fields: ["*all"]` discovery fetch from repeating forever. `points-field` and `sprint-field` remain
+as aliases, and the pre-registry `story_points_field` / `sprint_field` sections are still read, so an existing
+cache needs no migration. Invalidation is explicit through `forget`, never a TTL — a field id does not drift,
+but a rename makes a write reject it.
+
+`sprints[project]` holds every known sprint as Jira returns it. `sprints active` selects on `state` and uses
+`endDate` only as a freshness bound: `endDate` is the planned end, and a sprint stays open until a person closes
+it, so past that the lookup reports a miss and the caller re-queries. Every active-sprint query is bounded
+(`ORDER BY created DESC`, `maxResults: 1`) because the sprint field carries an issue's whole sprint history —
+see "Resolving the active sprint" in `references/helper-scripts.md`.
+
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).
 

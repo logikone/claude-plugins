@@ -52,22 +52,19 @@ Do not call a board or sprint REST endpoint. This tool surface has none.
 `mcp__claude_ai_Atlassian__fetch` takes an ARI, not a path. Read the sprint
 from the issue instead.
 
-Find the active sprint with `searchJiraIssuesUsingJql`, passing the resolved
-sprint field id in `fields`. JQL carries the same default field set as
-`getJiraIssue`: without `fields` the matched issues come back with no sprint
-array to read.
+Resolve the active sprint:
 
-```jql
-project = {project} AND sprint in openSprints()
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
 ```
 
-Each sprint field value is an array of sprint objects: `id`, `name`,
-`state`, `boardId`, `startDate`, `endDate`. The active sprint is the entry
-with `state == "active"`. Filter on `state`. Never take the first or last
-element, because a carried-over issue holds several entries.
+On exit 0 the printed object is the active sprint. On exit 1 query Jira and
+record the result — see "Resolving the active sprint" in
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query and read
+the `state == "active"` entry. Never take the first or last element of a
+sprint array: a carried-over issue holds several.
 
-If the query returns nothing, the project has no open sprint. Say so and
-stop. Do not create one.
+If the project has no open sprint, say so and stop. Do not create one.
 
 ### Step 2 — Check Current Membership
 

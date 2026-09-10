@@ -3,11 +3,11 @@
 jira-workflow uses three JSON files at your **project root** (the directory
 where you run Claude Code): two you configure, one it generates.
 
-| File                        | Purpose                                                | Committed?      |
-| --------------------------- | ------------------------------------------------------ | --------------- |
-| `.jira-workflow.json`       | Shared project settings                                | Yes             |
-| `.jira-workflow.local.json` | Per-developer overrides                                | No (gitignored) |
-| `.jira-workflow.cache.json` | Cached Jira metadata (transitions, story-points field) | No (gitignored) |
+| File                        | Purpose                                                  | Committed?      |
+| --------------------------- | -------------------------------------------------------- | --------------- |
+| `.jira-workflow.json`       | Shared project settings                                  | Yes             |
+| `.jira-workflow.local.json` | Per-developer overrides                                  | No (gitignored) |
+| `.jira-workflow.cache.json` | Cached Jira metadata (transitions, field roles, sprints) | No (gitignored) |
 
 **Skills** (slash commands) perform a full merge: local values always win
 over shared values. **Hooks** (background scripts) read only `user_prefix`
@@ -230,9 +230,24 @@ file when absent, and refreshes `cached_at`. See
       "Story": { "In Progress": { "Done": "31" } }
     }
   },
-  "story_points_field": {
+  "fields": {
     "MYPROJ": {
-      "Story": { "field_id": "customfield_10016", "field_name": "Story Points", "type": "number" }
+      "Story": {
+        "points": { "field_id": "customfield_10016", "field_name": "Story Points", "type": "number" },
+        "epic_link": { "field_id": null }
+      },
+      "*": {
+        "sprint": { "field_id": "customfield_10020", "field_name": "Sprint" }
+      }
+    }
+  },
+  "sprints": {
+    "MYPROJ": {
+      "known": [
+        { "id": 18155, "name": "Week 37", "state": "active", "boardId": 1811,
+          "startDate": "2026-09-08T16:14:53.293Z", "endDate": "2026-09-15T16:14:47.000Z" }
+      ],
+      "refreshed_at": "2026-09-10T00:00:00Z"
     }
   },
   "cached_at": "2026-08-17T00:00:00Z"
@@ -242,9 +257,34 @@ file when absent, and refreshes `cached_at`. See
 - `cloud_id` — the Atlassian site ID, discovered once via
   `getAccessibleAtlassianResources`. Every MCP Atlassian call needs it.
 
-`transitions` and `story_points_field` are both keyed by project, then issue
-type. Jira scopes workflows and fields per project, not just per issue type.
+`transitions` and `fields` are both keyed by project, then issue type. Jira
+scopes workflows per project, not just per issue type.
 
 - `transitions` — current status → target status → transition ID.
-- `story_points_field` — the custom field used for story points, plus its
-  type (`number` or `option`) and, for `option` fields, the Jira option IDs.
+- `fields` — a **role** registry: which Jira field plays which part in this
+  project. Roles are `points`, `sprint`, and `epic_link`. Jira custom field
+  definitions are site-global, so the id alone does not say what a project
+  uses it for. The role mapping is the part worth caching.
+
+  A role Jira scopes to the project rather than the issue type sits under the
+  type key `*`, and a lookup falls through to it. `sprint` is the one such
+  role today: Jira scopes the sprint field to a board.
+
+  `{"field_id": null}` records that the project has **no** field for that
+  role. It is an answer, not a gap. Without it a project with no epic-link
+  field re-runs the `fields: ["*all"]` discovery fetch on every single run,
+  because a plain absence cannot say "already looked".
+
+  Earlier versions wrote `story_points_field` and `sprint_field` as their own
+  top-level sections. Both are still read. An existing cache keeps working and
+  needs no migration.
+
+- `sprints` — every sprint the project is known to have, stored exactly as
+  Jira returns it, plus a per-project `refreshed_at`. Future sprints come
+  along for free.
+
+  A cached `state` is trusted only until the active sprint's `endDate`. Past
+  that the lookup reports a miss and the caller asks Jira. `endDate` is the
+  *planned* end, and a sprint closes when a person clicks, so it routinely
+  runs late — the bound is a freshness check, not a verdict on whether the
+  sprint is over.
