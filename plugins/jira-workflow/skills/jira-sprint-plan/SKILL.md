@@ -222,8 +222,9 @@ Allow iterative adjustments before committing.
 ### Step 7 — Write the Sprint
 
 Resolve the sprint field and the target sprint id the way `jira-sprint`
-Step 1 does. Run `sprint-field get <project>`, then read the sprint objects
-off an issue returned by `sprint in openSprints()`.
+Step 1 does. Run `sprint-field get <project>`, then `sprints active
+<project>`. Query Jira only on a miss, and bound that query — see "Resolving
+the active sprint" in `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
 
 Then call `mcp__claude_ai_Atlassian__editJiraIssue` once per issue. Write
 the sprint id to the resolved field:

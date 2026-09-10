@@ -191,9 +191,19 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
 - The story-points field resolved in Step 5: story points (T-shirt →
   Fibonacci map, or the mapped option id for a `type: "option"` field).
   Omit this field entirely under `points_scale: none`
-- `parent` or the project's epic-link custom field (commonly
-  `customfield_10014`, but project-specific — confirm with
-  `getJiraIssueTypeMetaWithFields` if unknown): epic link if provided
+- The epic link, when one is given. Resolve the field first:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
+  ```
+
+  On exit 0 write the returned `field_id`. It is often `parent`, which this
+  call takes directly. A `field_id` of `null` means no field on this type
+  carries an epic link: say so and create the issue without one.
+
+  On exit 1 confirm with `getJiraIssueTypeMetaWithFields`, checking
+  `customfield_10014`, `customfield_10008`, then `parent`. Record what
+  matched with `field put`, or `'{"field_id":null}'` when nothing did.
 
 ### Step 7 — Post-Creation
 

@@ -69,6 +69,20 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
   ```
 
+Resolve the epic-link field, unless the epic criterion is off for this type:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
+```
+
+A returned `field_id` goes into fetch 2. It is often `parent`, which is a
+resolved id like any other. A `field_id` of `null` is a recorded outcome, not
+a miss: nothing on this type holds the epic link. Skip the criterion.
+
+On exit 1, fetch `*all`, scan `customfield_10014`, `customfield_10008`,
+`parent`, then `epic`, and record what matched. Record `'{"field_id":null}'`
+only when nothing did.
+
 Resolve the sprint field too, unless this run has no sprint step:
 
 ```bash
@@ -115,23 +129,20 @@ Step 1 already resolved the sprint field. On an exit 1 there, discover and
 record it now — see "Discovering the sprint field" in
 `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
 
-Find the active sprint with `searchJiraIssuesUsingJql`:
+Resolve the active sprint:
 
-```jql
-project = {project} AND sprint in openSprints()
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
 ```
 
-Pass the resolved sprint field id in the call's `fields` argument. JQL
-returns the same fixed default field set as `getJiraIssue` when `fields` is
-absent, so without it every matched issue comes back with no sprint array.
-Read the sprint field off any returned issue. Take the entry whose `state`
-is `active`. There is no board endpoint to call. This tool surface has no
-`/rest/agile/1.0` route, and `mcp__claude_ai_Atlassian__fetch` takes an ARI
-rather than a path.
+On exit 0 the printed object is the active sprint, at no Jira cost. On exit 1
+query Jira and record the result — see "Resolving the active sprint" in
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query. The
+sprint field holds an issue's whole sprint history, so an unbounded one reads
+thousands of tokens to learn one id.
 
-If the query returns nothing, the project has no open sprint. Say so, skip
-this step, and continue to Step 4. A project without a sprint is a valid
-setup, not a failure.
+If the project has no open sprint, say so, skip this step, and continue to
+Step 4. A project without a sprint is a valid setup, not a failure.
 
 Check the issue's sprint field to see if it is in the active sprint. If
 it is not:

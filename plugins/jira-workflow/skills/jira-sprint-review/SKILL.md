@@ -63,11 +63,17 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 On exit 1, discover and record it — see "Discovering the sprint field" in
 `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
 
-- **No args:** query `sprint in openSprints()` and take the sprint entry
-  whose `state` is `active`.
-- **`--last`:** query `sprint in closedSprints()` and take the closed entry
-  with the latest `completeDate`.
-- **`--sprint N`:** match the entry whose `name` or `id` the user gave.
+- **No args:** run `sprints active <project>`. On exit 1, resolve it live —
+  see "Resolving the active sprint" in
+  `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query.
+- **`--last`:** query `sprint in closedSprints()` live, with `maxResults: 1`
+  and `ORDER BY created DESC`, and take the closed entry with the latest
+  `completeDate`. Do not read this from `sprints get`. The cache holds one
+  issue's sprint array, so a closed sprint is in it only by chance, and the
+  latest closed entry it holds can be two sprints old. This runs once per
+  sprint.
+- **`--sprint N`:** match the entry whose `name` or `id` the user gave in
+  `sprints get`. Query live when it is not there.
 
 Each entry carries `id`, `name`, `state`, `boardId`, `startDate`,
 `endDate`, and `completeDate` once closed. That is enough for the report

@@ -6,30 +6,53 @@
 # Read/write helper for .jira-workflow.cache.json.
 #
 # The cache holds Jira metadata that otherwise costs a live API call on every
-# skill run: workflow transition IDs, the story-points field, the sprint
-# field, and the Atlassian cloud ID.
+# skill run: workflow transition IDs, custom field ids, the sprints of a
+# project, and the Atlassian cloud ID.
 #
-# Keys for `transitions` and `story_points_field` start with the project,
-# then the issue type. Jira scopes workflows and fields per project, not only
-# per issue type.
+# Keys for `transitions` start with the project, then the issue type. Jira
+# scopes workflows per project, not only per issue type.
 #
-# Keys for `sprint_field` hold the project only. Jira scopes the sprint field
-# to a board, not to an issue type.
+# `fields` is a role registry. A role names what a field is FOR — `points`,
+# `sprint`, `epic_link` — not what Jira calls it. Jira custom field
+# definitions are site-global, so `customfield_10014` means one thing across
+# the whole instance. What varies per project is which id plays which role,
+# and the option set behind it. The registry records that mapping, so it is
+# keyed project first, then issue type, then role.
 #
-# `get` never writes. Read-only skills (jira-sprint, jira-sprint-review) can
-# call it without risking the self-heal write that belongs to jira-quality,
-# jira-create, and the transition skills.
+# A role scoped to the project rather than the issue type uses the type key
+# `*`. Jira scopes the sprint field to a board, not to an issue type. `get`
+# reads the exact type first and falls through to `*`.
+#
+# `get` never writes, so a skill can look something up without taking on the
+# self-heal write that belongs to jira-quality, jira-create, and the
+# transition skills.
 #
 # Usage:
 #   jw-cache.sh transition  get <project> <type> <from> <to>
 #   jw-cache.sh transition  put <project> <type> <from> <to> <id>
-#   jw-cache.sh points-field get <project> <type>
+#   jw-cache.sh field       get <project> <type> <role>
+#   jw-cache.sh field       put <project> <type> <role> <json>
+#   jw-cache.sh points-field get <project> <type>          Alias for role points
 #   jw-cache.sh points-field put <project> <type> <json>
-#   jw-cache.sh sprint-field get <project>
+#   jw-cache.sh sprint-field get <project>                 Alias for role sprint
 #   jw-cache.sh sprint-field put <project> <json>
+#   jw-cache.sh sprints     get <project>
+#   jw-cache.sh sprints     put <project> <json array>
+#   jw-cache.sh sprints     active <project>
+#   jw-cache.sh forget      field <project> <type> <role>
+#   jw-cache.sh forget      transition <project> [<type>]
+#   jw-cache.sh forget      sprints <project>
 #   jw-cache.sh cloud-id    get
 #   jw-cache.sh cloud-id    put <id>
 #   jw-cache.sh path                       Print the cache file path
+#
+# Roles: points sprint epic_link
+#
+# A role that Jira does not have is recorded as {"field_id": null}. That is a
+# hit, not a miss: `get` prints it and exits 0. A caller reads `field_id` and
+# skips the criterion. Without it, a project with no epic-link field pays the
+# `*all` discovery fetch on every run forever, because lazy discovery has no
+# way to remember that it already looked.
 #
 # Exit codes: 0 hit or write ok, 1 cache miss (empty stdout), 2 usage error.
 
@@ -40,6 +63,16 @@
 set -euo pipefail
 
 CACHE="$(_jw_find_root)/.jira-workflow.cache.json"
+
+# Adding a role is a one-word edit here. An unknown role is a usage error
+# rather than a silent write: a typo would otherwise cache an entry that
+# nothing ever reads, and the caller would rediscover forever without a
+# symptom.
+_FIELD_ROLES="points sprint epic_link"
+
+# Roles Jira scopes to the project (really the board) rather than the issue
+# type. These must be written under the type key `*`.
+_PROJECT_SCOPED_ROLES="sprint"
 
 _usage() {
   sed -n '/^# Usage:/,/^# Exit codes/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -77,6 +110,61 @@ _get_path() {
   printf '%s\n' "$value"
 }
 
+_check_json() {
+  local what="$1" want="$2" json="$3"
+  printf '%s' "$json" | jq -e "type == \"$want\"" >/dev/null 2>&1 || {
+    echo "jw-cache: $what expects a JSON $want, got: $json" >&2
+    exit 2
+  }
+}
+
+# Rejects an unknown role, and a project-scoped role written under a real
+# issue type. A sprint field filed under `Story` would resolve for stories and
+# miss for every other type, which reads as a cache that keeps going cold.
+_check_role() {
+  local t="$1" r="$2"
+  case " $_FIELD_ROLES " in
+    *" $r "*) ;;
+    *) echo "jw-cache: unknown field role '$r' (known: $_FIELD_ROLES)" >&2; exit 2 ;;
+  esac
+  case " $_PROJECT_SCOPED_ROLES " in
+    *" $r "*)
+      [ "$t" = "*" ] || {
+        echo "jw-cache: role '$r' is scoped to the project; use '*' as the issue type" >&2
+        exit 2
+      }
+      ;;
+  esac
+}
+
+# Reads a role, falling through to the project-scoped `*` entry, then to the
+# pre-registry sections. The legacy read keeps an existing cache file working:
+# without it every upgraded project would pay one `*all` discovery fetch per
+# issue type, which is the cost the registry exists to avoid.
+_field_get() {
+  local p="$1" t="$2" r="$3" value
+  value=$(_read_cache | jq -c -r --arg p "$p" --arg t "$t" --arg r "$r" '
+    .fields[$p][$t][$r]? // .fields[$p]["*"][$r]? // empty
+  ')
+  if [ -n "$value" ] && [ "$value" != "null" ]; then
+    printf '%s\n' "$value"
+    return 0
+  fi
+  case "$r" in
+    points)
+      value=$(_read_cache | jq -c -r --arg p "$p" --arg t "$t" \
+        '.story_points_field[$p][$t]? // empty') ;;
+    sprint)
+      value=$(_read_cache | jq -c -r --arg p "$p" '.sprint_field[$p]? // empty') ;;
+    *)
+      value="" ;;
+  esac
+  if [ -z "$value" ] || [ "$value" = "null" ]; then
+    exit 1
+  fi
+  printf '%s\n' "$value"
+}
+
 case "${1:-}" in
   transition)
     case "${2:-}" in
@@ -97,21 +185,36 @@ case "${1:-}" in
     esac
     ;;
 
+  field)
+    case "${2:-}" in
+      get)
+        [ $# -eq 5 ] || _usage
+        _check_role "$4" "$5"
+        _field_get "$3" "$4" "$5"
+        ;;
+      put)
+        [ $# -eq 6 ] || _usage
+        _check_role "$4" "$5"
+        _check_json "field put" object "$6"
+        _write_cache 'setpath(["fields",$p,$t,$r]; $v)' \
+          --arg p "$3" --arg t "$4" --arg r "$5" --argjson v "$6"
+        ;;
+      *) _usage ;;
+    esac
+    ;;
+
+  # points-field and sprint-field predate the role registry. They stay as
+  # aliases so the dozen call sites in the skills keep working unchanged.
   points-field)
     case "${2:-}" in
       get)
         [ $# -eq 4 ] || _usage
-        # Emitted as compact JSON: callers need field_id, type, and values.
-        _get_path -c --arg p "$3" --arg t "$4" \
-          '.story_points_field[$p][$t] // empty'
+        _field_get "$3" "$4" points
         ;;
       put)
         [ $# -eq 5 ] || _usage
-        printf '%s' "$5" | jq -e 'type == "object"' >/dev/null 2>&1 || {
-          echo "jw-cache: points-field put expects a JSON object, got: $5" >&2
-          exit 2
-        }
-        _write_cache 'setpath(["story_points_field",$p,$t]; $v)' \
+        _check_json "points-field put" object "$5"
+        _write_cache 'setpath(["fields",$p,$t,"points"]; $v)' \
           --arg p "$3" --arg t "$4" --argjson v "$5"
         ;;
       *) _usage ;;
@@ -122,17 +225,87 @@ case "${1:-}" in
     case "${2:-}" in
       get)
         [ $# -eq 3 ] || _usage
-        # Emit compact JSON. Callers read field_id and field_name.
-        _get_path -c --arg p "$3" '.sprint_field[$p] // empty'
+        _field_get "$3" '*' sprint
         ;;
       put)
         [ $# -eq 4 ] || _usage
-        printf '%s' "$4" | jq -e 'type == "object"' >/dev/null 2>&1 || {
-          echo "jw-cache: sprint-field put expects a JSON object, got: $4" >&2
-          exit 2
-        }
-        _write_cache 'setpath(["sprint_field",$p]; $v)' \
+        _check_json "sprint-field put" object "$4"
+        _write_cache 'setpath(["fields",$p,"*","sprint"]; $v)' \
           --arg p "$3" --argjson v "$4"
+        ;;
+      *) _usage ;;
+    esac
+    ;;
+
+  sprints)
+    case "${2:-}" in
+      get)
+        [ $# -eq 3 ] || _usage
+        _get_path -c --arg p "$3" '.sprints[$p] // empty'
+        ;;
+      put)
+        [ $# -eq 4 ] || _usage
+        _check_json "sprints put" array "$4"
+        # refreshed_at is per project, not the file-wide cached_at: one
+        # project's refresh says nothing about another's.
+        _write_cache 'setpath(["sprints",$p]; {known: $v, refreshed_at: $now})' \
+          --arg p "$3" --argjson v "$4"
+        ;;
+      active)
+        [ $# -eq 3 ] || _usage
+        # Selects on state, not on the date window, and treats endDate only as
+        # a freshness bound. endDate is the PLANNED end. A sprint closes when a
+        # person clicks, which routinely runs past it — one observed DEMO sprint
+        # closed 22 hours late. Picking the sprint whose window holds now would
+        # therefore report no active sprint during that gap.
+        #
+        # Past endDate this exits 1, the same as a miss, so the caller
+        # rediscovers. state is the only authoritative liveness signal and only
+        # Jira has it, so the cache cannot invalidate itself. That costs one
+        # query per sprint, at the boundary, and nothing in between.
+        _get_path -c --arg p "$3" \
+          --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" '
+          (.sprints[$p].known? // [])
+          | map(select(.state == "active"))
+          | first
+          | if . == null then empty
+            elif ((.endDate // "") == "") then empty
+            elif (.endDate > $now) then .
+            else empty end
+        '
+        ;;
+      *) _usage ;;
+    esac
+    ;;
+
+  forget)
+    # Invalidation is explicit rather than time-based. A field id essentially
+    # never changes, so a TTL would re-fetch on a schedule to find the same
+    # answer. What does happen is a write rejecting an id — a renamed field, a
+    # changed screen. A caller that sees that calls forget and rediscovers.
+    case "${2:-}" in
+      field)
+        [ $# -eq 5 ] || _usage
+        _check_role "$4" "$5"
+        # Drops the legacy entry too. Leaving it would let the read-through in
+        # _field_get serve the stale value straight back after a forget.
+        _write_cache '
+          delpaths([["fields",$p,$t,$r]])
+          | if $r == "points" then delpaths([["story_points_field",$p,$t]])
+            elif $r == "sprint" then delpaths([["sprint_field",$p]])
+            else . end
+        ' --arg p "$3" --arg t "$4" --arg r "$5"
+        ;;
+      transition)
+        [ $# -ge 3 ] && [ $# -le 4 ] || _usage
+        _write_cache '
+          if ($t | length) > 0 then delpaths([["transitions",$p,$t]])
+          else delpaths([["transitions",$p]]) end
+        ' --arg p "$3" --arg t "${4:-}"
+        ;;
+      sprints)
+        [ $# -eq 3 ] || _usage
+        _write_cache 'delpaths([["sprints",$p]])' --arg p "$3"
         ;;
       *) _usage ;;
     esac

@@ -8,11 +8,11 @@ Below, `{jira_project}` stands for one of the configured `jira_projects`. If a
 skill takes no explicit project, use `default_project` instead. `{user_prefix}`
 stands for your configured `user_prefix`.
 
-| File                        | Purpose                                                | Committed?      |
-| --------------------------- | ------------------------------------------------------ | --------------- |
-| `.jira-workflow.json`       | Shared project settings                                | Yes             |
-| `.jira-workflow.local.json` | Per-developer overrides                                | No (gitignored) |
-| `.jira-workflow.cache.json` | Cached Jira metadata (transitions, story-points field) | No (gitignored) |
+| File                        | Purpose                                                  | Committed?      |
+| --------------------------- | -------------------------------------------------------- | --------------- |
+| `.jira-workflow.json`       | Shared project settings                                  | Yes             |
+| `.jira-workflow.local.json` | Per-developer overrides                                  | No (gitignored) |
+| `.jira-workflow.cache.json` | Cached Jira metadata (transitions, field roles, sprints) | No (gitignored) |
 
 Skills read transition IDs and the story-points field from this cache instead of
 calling Jira's transition/field-metadata APIs repeatedly. It self-heals: when a skill
@@ -27,12 +27,12 @@ transition cache (`jw-cache.sh transition get`) or, on a miss, from
 `getTransitionsForJiraIssue`. Never gate behavior on a status name that
 appears only here.
 
-| State                   | Meaning                                    |
-| ----------------------- | ------------------------------------------ |
-| Backlog                 | Accepted into backlog; not yet in a sprint |
-| In Progress             | Actively being worked on                   |
-| In Review *(optional)*  | PR open; awaiting code review              |
-| Done                    | PR merged, DoD met                         |
+| State                  | Meaning                                    |
+| ---------------------- | ------------------------------------------ |
+| Backlog                | Accepted into backlog; not yet in a sprint |
+| In Progress            | Actively being worked on                   |
+| In Review *(optional)* | PR open; awaiting code review              |
+| Done                   | PR merged, DoD met                         |
 
 Many workflows have no review state at all and go `In Progress → Done`.
 `jira-pr` skips its transition on those projects; `jira-done` accepts any
@@ -120,16 +120,25 @@ fetch" pass therefore cannot work.
    `issuetype`, `summary`, `description`, `status`, and `assignee` all arrive
    in the default set. This is the call the skill already makes.
 2. **Resolve against the returned type.** Run `points-scale <type>`,
-   `points-field get <project> <type>`, and `sprint-field get <project>`.
+   `points-field get <project> <type>`, `field get <project> <type>
+   epic_link`, and `sprint-field get <project>`.
 3. **Fetch the custom fields.** Call `getJiraIssue` again. Name each resolved
-   id in `fields`. Name `parent` too when the epic criterion is on: `parent`
-   has no cache entry and is not a default field, so "every resolved id" does
-   not cover it. `fields` replaces the default set, so name any built-in you
-   still need or carry it forward from step 1.
+   id in `fields`. Name `parent` too when the epic criterion is on and the
+   `epic_link` role did not already resolve to it. `parent` is not a default
+   field, and on an unresolved role nothing else names it. `fields` replaces
+   the default set, so name any built-in you still need or carry it forward
+   from step 1.
 4. **On a cache miss, use `fields: ["*all"]`.** The fallback candidates
    (`customfield_10016`, `customfield_10028`, `customfield_10014`,
    `customfield_10008`, `epic`) appear only there. A fallback scan over a
    default response always fails.
+5. **Record what the scan found, including nothing.** Write the resolved id
+   back with `points-field put` or `field put`. When no candidate is present,
+   write the absence: `field put <project> <type> epic_link
+   '{"field_id":null}'`. `get` then returns that object and exits 0, and the
+   caller skips the criterion. Without it the `*all` fetch repeats on every
+   run, because a miss cannot say "already looked, there is none". See "The
+   field role registry" in `references/helper-scripts.md`.
 
 Skip a resolution when its criterion is off for that type. Then leave the
 field out of `fields`. Skip fetch 2 when it would request nothing.

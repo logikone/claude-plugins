@@ -337,9 +337,9 @@ Write `.jira-workflow.local.json` with the Write tool. Report what was set.
 ## Step 5 — Transition & Field Cache
 
 Populate `.jira-workflow.cache.json` (local, gitignored) so other skills can look up
-transition IDs and the story-points field without repeated live Jira calls. Every skill
-that reads this cache self-heals a cache miss on its own. This step only seeds what it
-can find up front.
+transition IDs, custom field ids, and the project's sprints without repeated live Jira
+calls. Every skill that reads this cache self-heals a cache miss on its own. This step
+only seeds what it can find up front.
 
 ### Ensure the file exists
 
@@ -354,7 +354,8 @@ If missing, create it with the Write tool using the `{}` scaffold before continu
 
 ### If the cache already has content
 
-Read the file. If `transitions` or `story_points_field` already holds entries, ask:
+Read the file. If `transitions`, `fields`, or `story_points_field` already
+holds entries, ask:
 
 ```
 Found an existing .jira-workflow.cache.json with cached data.
@@ -482,6 +483,38 @@ For each `{project}` in `jira_projects`:
       same `points_scale` comparison from step 4 against whatever gets
       cached — a picked field can contradict the scale just as an
       auto-matched one can.
+5. Discover the epic-link field from the **same** metadata response as step 4.
+   It costs no extra call. Scan in this order and take the first hit:
+   `customfield_10014`, `customfield_10008`, a field named "Epic Link", then
+   the built-in `parent`.
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":"customfield_10014","field_name":"Epic Link"}'
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":"parent","field_name":"Parent"}'
+   ```
+
+   `parent` is a normal outcome, not a fallback. A modern Jira carries the
+   epic link on `parent` and has no epic-link custom field at all. Record
+   `parent` as the resolved id. It is a valid entry in a `fields` argument.
+
+   Do not match on "Parent Link". That is the Advanced Roadmaps initiative
+   field, which links above the epic tier.
+
+   Record `'{"field_id":null}'` only when neither a custom field nor `parent`
+   is available for this type. That means the criterion cannot be evaluated
+   here at all. It is rare, and recording it is what stops every later run
+   from repeating a `fields: ["*all"]` fetch to reach the same answer.
+6. Seed the sprints. Query
+   `project = {project} AND sprint in openSprints() ORDER BY created DESC`
+   with `maxResults: 1` and the resolved sprint field id in `fields`. Bound it:
+   the sprint field carries an issue's whole sprint history, so an unbounded
+   query reads thousands of tokens for one id. Record the array as returned:
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints put {project} '<the sprint array>'
+   ```
+
+   A project with no open sprint is a valid setup. Say so and move on.
 
 ### Write and report
 
