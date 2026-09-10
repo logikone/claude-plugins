@@ -64,16 +64,36 @@ miss.
 
 ### `points-scale <issue type>`
 
-Prints the story-point scale for one issue type. The type's own
-`issue_types.<type>.points_scale` wins. Otherwise the value is the
-project-wide `points_scale`, which defaults to `tshirt`.
+Prints the story-point scale for one issue type in one project. Most specific
+wins:
+
+1. `projects.<project>.issue_types.<type>.points_scale`
+2. `projects.<project>.points_scale`
+3. `issue_types.<type>.points_scale`
+4. `points_scale`
+5. `tshirt`
+
+Project beats type. A project that does not estimate says so about every type
+it holds, so `projects.API.points_scale: "none"` wins over a cross-project
+`issue_types.Story: "fibonacci"` for `API/Story`.
+
+The project argument is optional and defaults to `default_project`. Pass it
+whenever the skill has one, which is always: the same value already goes to
+`points-field get`.
 
 Always exits 0. An issue type the config never names is not an error. It is
 the common case, and it means "use the default".
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale Story
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale Story DEMO
 ```
+
+`get <key> [project]` resolves the same way for `agile_stance`,
+`require_epic_link`, and `sprint_auto_add`. Every other key stays flat.
+
+Note the argument order: `jw-cache.sh` takes the project first, this script
+takes it last. The two tools have different contracts, and the trailing
+position keeps single-argument call sites working.
 
 Resolve the scale before the points field. On `none` that type has no
 criterion to check, so the field lookup and the points read are both dead

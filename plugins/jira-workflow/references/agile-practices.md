@@ -21,9 +21,13 @@ If a DoR item is missing, flag it. Offer to fix it before you pull the issue int
 Two criteria describe how a team tracks work, not whether the work is
 understood. Turn either off in `.jira-workflow.json`:
 
-| Criterion    | Key                          | Off means                                              |
-| ------------ | ---------------------------- | ------------------------------------------------------ |
-| Story points | `points_scale: none`         | Skip point validation for that issue type              |
+| Criterion    | Key                  | Off means                                 |
+| ------------ | -------------------- | ----------------------------------------- |
+| Story points | `points_scale: none` | Skip point validation for that issue type |
+
+The stance and the DoR toggles resolve per project, and the point scale also
+resolves per issue type. A repo tracking two projects can run `textbook` on one and
+`pragmatic` on the other. See `settings.example.md`.
 | Epic link    | `require_epic_link: false`   | Skip the epic-link criterion in every quality check    |
 
 Many teams run a flat backlog with no epic layer. Others organize with

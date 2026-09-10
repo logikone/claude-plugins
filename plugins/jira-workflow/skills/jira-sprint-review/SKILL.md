@@ -81,7 +81,7 @@ reads that same array. It is not a separate lookup.
 can hold a type that estimates and a type that does not:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 A type on `none` has no points to read or sum. Count those issues and label

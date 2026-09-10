@@ -55,17 +55,104 @@ project list. Run `/jira-workflow:jira-setup` to migrate to the new fields when 
 
 ### Options
 
-| Key               | Required | Default             | Description                                                               |
-| ----------------- | -------- | ------------------- | ------------------------------------------------------------------------- |
-| `jira_projects`   | Yes      | —                   | Jira project key(s) this repo tracks (e.g. `["MYPROJ"]`, `["WEB","API"]`) |
-| `default_project` | Yes      | —                   | Which configured project to use when a skill needs one and none is given  |
-| `agile_stance`    | No       | `pragmatic`         | Quality gate behavior (see below)                                         |
-| `points_scale`    | No       | `tshirt`            | Default story point scale (`tshirt`, `fibonacci`, `linear`, `none`)       |
-| `issue_types`     | No       | `{}`                | Per-issue-type overrides; see below                                       |
-| `require_epic_link` | No     | `true`              | Whether "linked to a parent Epic" is a DoR criterion                      |
-| `sprint_auto_add` | No       | `false`             | Silently add issues to active sprint on `jira-start`                      |
-| `branch_excludes` | No       | `["main","master"]` | Branch names/globs that skip all hook checks                              |
-| `github_repo`     | No       | —                   | GitHub repository URL; used by `jira-routine` for remote git context      |
+| Key                 | Required | Default             | Description                                                               |
+| ------------------- | -------- | ------------------- | ------------------------------------------------------------------------- |
+| `jira_projects`     | Yes      | —                   | Jira project key(s) this repo tracks (e.g. `["MYPROJ"]`, `["WEB","API"]`) |
+| `default_project`   | Yes      | —                   | Which configured project to use when a skill needs one and none is given  |
+| `agile_stance`      | No       | `pragmatic`         | Quality gate behavior (see below)                                         |
+| `points_scale`      | No       | `tshirt`            | Default story point scale (`tshirt`, `fibonacci`, `linear`, `none`)       |
+| `issue_types`       | No       | `{}`                | Per-issue-type overrides; see below                                       |
+| `projects`          | No       | `{}`                | Per-project overrides; see below                                          |
+| `require_epic_link` | No       | `true`              | Whether "linked to a parent Epic" is a DoR criterion                      |
+| `sprint_auto_add`   | No       | `false`             | Silently add issues to active sprint on `jira-start`                      |
+| `branch_excludes`   | No       | `["main","master"]` | Branch names/globs that skip all hook checks                              |
+| `github_repo`       | No       | —                   | GitHub repository URL; used by `jira-routine` for remote git context      |
+
+### `issue_types`
+
+One project can estimate some issue types and not others. It can also use a
+different scale per type. `issue_types` sets `points_scale` per type.
+`points_scale` stays the default for every type that names no scale.
+
+```json
+{
+  "points_scale": "tshirt",
+  "issue_types": {
+    "Story":   { "points_scale": "fibonacci" },
+    "Support": { "points_scale": "none" }
+  }
+}
+```
+
+Match the issue type name exactly, as Jira spells it.
+
+The map merges per type. `.jira-workflow.local.json` can override one type and
+leave the rest of the shared map in place. A top-level `issue_types` applies to
+every configured project; scope it with `projects` to limit it to one.
+
+Set a per-type scale when the cached points field does not match the project
+scale. A numeric field under a T-shirt project is the common case. The plugin
+reports that mismatch and does not convert between scales: a size label and a
+number are different measures.
+
+### `projects`
+
+A repo can track more than one Jira project, and two projects rarely run the
+same process. `projects.<KEY>` overrides four settings for one project:
+`agile_stance`, `points_scale`, `require_epic_link`, and `sprint_auto_add`.
+It also takes its own `issue_types` map.
+
+```json
+{
+  "jira_projects": ["WEB", "API"],
+  "default_project": "WEB",
+  "agile_stance": "pragmatic",
+  "points_scale": "tshirt",
+  "issue_types": { "Story": { "points_scale": "fibonacci" } },
+
+  "projects": {
+    "API": {
+      "agile_stance": "textbook",
+      "points_scale": "none"
+    }
+  }
+}
+```
+
+Resolution runs most specific first. There are two ladders, because only
+`points_scale` has a per-type dimension.
+
+`agile_stance`, `require_epic_link`, `sprint_auto_add`:
+
+| Order | Source                     |
+| ----- | -------------------------- |
+| 1     | `projects.<project>.<key>` |
+| 2     | the top-level key          |
+| 3     | the built-in default       |
+
+`points_scale`:
+
+| Order | Source                                               |
+| ----- | ---------------------------------------------------- |
+| 1     | `projects.<project>.issue_types.<type>.points_scale` |
+| 2     | `projects.<project>.points_scale`                    |
+| 3     | `issue_types.<type>.points_scale`                    |
+| 4     | `points_scale`                                       |
+| 5     | `tshirt`                                             |
+
+Project beats type. In the example above, `API/Story` resolves to `none`, not
+`fibonacci`: API does not estimate, and that statement covers every type API
+holds.
+
+Specificity beats file. A per-project value in `.jira-workflow.json` wins over
+a top-level value in `.jira-workflow.local.json`. To override one project
+locally, name that project in the local file.
+
+The other keys stay flat. `user_prefix` is per developer, and `jira_projects`
+and `default_project` describe the set of projects rather than one member.
+
+An entry for a project that `jira_projects` does not list is ignored. A stale
+entry should not break every skill in the repo.
 
 ### `branch_excludes`
 
@@ -102,14 +189,16 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 
 ### Options
 
-| Key               | Description                                                                    |
-| ----------------- | ------------------------------------------------------------------------------ |
-| `user_prefix`     | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`) |
-| `branch_excludes` | Additional branches to skip. Merged with, not replacing, the project list      |
-| `agile_stance`    | Personal override for quality gate behavior (skills only — see note below)     |
-| `points_scale`    | Personal override for story point scale (skills only — see note below)         |
-| `require_epic_link` | Personal override for the epic-link DoR criterion (skills only)              |
-| `sprint_auto_add` | Personal override for sprint auto-add behavior (skills only — see note below)  |
+| Key                 | Description                                                                    |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `user_prefix`       | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`) |
+| `branch_excludes`   | Additional branches to skip. Merged with, not replacing, the project list      |
+| `agile_stance`      | Personal override for quality gate behavior (skills only — see note below)     |
+| `points_scale`      | Personal override for story point scale (skills only — see note below)         |
+| `require_epic_link` | Personal override for the epic-link DoR criterion (skills only)                |
+| `sprint_auto_add`   | Personal override for sprint auto-add behavior (skills only — see note below)  |
+| `issue_types`       | Personal per-issue-type overrides; merges per type with the shared map         |
+| `projects`          | Personal per-project overrides; merges per project with the shared map         |
 
 > **Hooks vs. skills:** Same distinction as at the top of this doc. Hooks
 > (`commit-validator`, `branch-detector`, `context-monitor`) ignore local
@@ -159,30 +248,3 @@ type. Jira scopes workflows and fields per project, not just per issue type.
 - `transitions` — current status → target status → transition ID.
 - `story_points_field` — the custom field used for story points, plus its
   type (`number` or `option`) and, for `option` fields, the Jira option IDs.
-
-### `issue_types`
-
-One project can estimate some issue types and not others. It can also use a
-different scale per type. `issue_types` sets `points_scale` per type.
-`points_scale` stays the default for every type that names no scale.
-
-```json
-{
-  "points_scale": "tshirt",
-  "issue_types": {
-    "Story":   { "points_scale": "fibonacci" },
-    "Support": { "points_scale": "none" }
-  }
-}
-```
-
-Match the issue type name exactly, as Jira spells it.
-
-The map merges per type. `.jira-workflow.local.json` can override one type and
-leave the rest of the shared map in place. Overrides apply to every configured
-project.
-
-Set a per-type scale when the cached points field does not match the project
-scale. A numeric field under a T-shirt project is the common case. The plugin
-reports that mismatch and does not convert between scales: a size label and a
-number are different measures.

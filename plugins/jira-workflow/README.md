@@ -41,6 +41,9 @@ and set your project key(s):
   "issue_types": {
     "Story": { "points_scale": "fibonacci" }
   },
+  "projects": {
+    "MYPROJ": { "agile_stance": "pragmatic" }
+  },
   "sprint_auto_add": false,
   "branch_excludes": ["main", "master", "develop", "release/*"]
 }

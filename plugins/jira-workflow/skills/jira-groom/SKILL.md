@@ -74,7 +74,7 @@ For each issue, check all DoR criteria and INVEST flags.
   once for the run. A backlog can mix a type that estimates with one that
   does not:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
   ```
   On `none`, omit that issue from the `Missing points` line rather than
   counting it as a gap, the same way `require_epic_link: false` drops the
@@ -98,7 +98,7 @@ value would read as missing on every issue that has one. See "Fetching Custom
 Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 - Epic linked — skip this check when the epic criterion is off:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
   ```
   On `false`, omit the `Missing epic` line from the report rather than
   printing it as zero. A criterion nobody asked for should not occupy a row.

@@ -443,10 +443,21 @@ For each `{project}` in `jira_projects`:
       That leaves points_scale as the default for every other type.
       ```
 
-      Offer to write that key. Compare against the **resolved** scale for the
-      type: `jw-config.sh points-scale <issue type>`, not the project-wide
-      value. A type that already overrides the default would otherwise report
-      a mismatch it does not have.
+      Offer to write that key. In a repo that tracks more than one project,
+      scope it to the project instead, or the next project's `Story` collides
+      with it:
+
+        "projects": {
+          "DEMO": { "issue_types": { "Story": { "points_scale": "fibonacci" } } }
+        }
+
+      Choose the form from `jira_projects | length`: the flat key for one
+      project, the scoped key for more.
+
+      Compare against the **resolved** scale for the project and type:
+      `jw-config.sh points-scale <issue type> <project>`, not the flat value.
+      A type that already overrides the default would otherwise report a
+      mismatch it does not have.
 
       Do not resolve the mismatch by converting sizes to numbers. The
       Fibonacci column in `references/point-scale.md` is a reading aid, not a

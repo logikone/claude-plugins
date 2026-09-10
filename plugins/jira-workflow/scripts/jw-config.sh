@@ -15,10 +15,16 @@
 #
 # Usage:
 #   jw-config.sh                        Print the merged config as JSON
-#   jw-config.sh get <key>              Print one value (lists are newline-separated)
-#   jw-config.sh points-scale <type>    Print the scale for one issue type
+#   jw-config.sh get <key> [project]    Print one value (lists are newline-separated)
+#   jw-config.sh points-scale <type> [project]
+#                                       Print the scale for one issue type
 #   jw-config.sh resolve-project [KEY]  Validate and print the target project
 #   jw-config.sh key-pattern            Print a regex matching any project's key
+#
+# The project argument is optional and trailing. It defaults to
+# default_project. Note that jw-cache.sh takes the project first; these two
+# tools have different contracts, and the order here keeps the earlier
+# single-argument call sites working.
 #
 # Exit codes: 0 ok, 1 unknown key or missing value, 2 usage or validation error.
 
@@ -60,11 +66,17 @@ jw_merged_config() {
         default_project: $default,
         agile_stance:    ($m.agile_stance // "pragmatic"),
         points_scale:    ($m.points_scale // "tshirt"),
+        # Per-project settings. Always an object, so callers index it without
+        # a null guard. `$s * $l` merges it one project at a time, so a local
+        # file can override one project and leave the others in place.
+        projects:        (if (($m.projects // {}) | type) == "object"
+                          then ($m.projects // {}) else {} end),
         # Per-issue-type settings. Always an object so callers can index it
         # without a null guard. `$s * $l` merges this deeply, one type at a
         # time, so a local file that overrides a single issue type leaves the
         # rest of the shared map in place.
-        issue_types:     ($m.issue_types // {}),
+        issue_types:     (if (($m.issue_types // {}) | type) == "object"
+                          then ($m.issue_types // {}) else {} end),
         # Check for null explicitly. A `// true` default turns a
         # configured false into true.
         require_epic_link: (if ($m.require_epic_link == null) then true
@@ -78,6 +90,26 @@ jw_merged_config() {
   '
 }
 
+# jq text defining $scoped($p; $k): the value of key $k for project $p, or null.
+#
+# Two ladders exist. Only points_scale has a per-type dimension; the other
+# three resolve projects[P][K], then the flat key, then the default.
+#
+# Only these four keys are project-scoped. Everything else stays flat:
+# user_prefix is per developer, and jira_projects and default_project describe
+# the set of projects rather than one member of it.
+#
+# Use `has` rather than `//` to test each level. `false // null` is null, so a
+# `//` chain turns a configured require_epic_link: false into the flat true.
+_JQ_SCOPED='
+  def scoped($p; $k):
+    if ($k | IN("agile_stance","points_scale","require_epic_link","sprint_auto_add"))
+    then ((.projects[$p]? // null) as $entry
+          | if (($entry | type) == "object") and ($entry | has($k))
+            then $entry[$k] else null end)
+    else null end;
+'
+
 _usage() {
   sed -n '/^# Usage:/,/^# Exit codes/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
@@ -89,21 +121,28 @@ case "${1:-}" in
     ;;
 
   get)
-    [ $# -eq 2 ] || _usage
+    [ $# -ge 2 ] && [ $# -le 3 ] || _usage
     # Arrays print one element per line so callers can read them in a while
     # loop; scalars print bare. A missing or null value exits 1. The presence
     # check is a separate jq pass so a legitimately falsy value (for example
     # sprint_auto_add: false) is not mistaken for absence.
     merged=$(jw_merged_config)
-    if ! printf '%s' "$merged" | jq -e --arg k "$2" 'has($k) and (.[$k] != null)' >/dev/null; then
+    project="${3:-}"
+    if [ -z "$project" ]; then
+      project=$(printf '%s' "$merged" | jq -r '.default_project')
+    fi
+    if ! printf '%s' "$merged" | jq -e "$_JQ_SCOPED"'
+      (scoped($p; $k) != null) or (has($k) and (.[$k] != null))
+    ' --arg k "$2" --arg p "$project" >/dev/null; then
       echo "jw-config: no value for key '$2'" >&2
       exit 1
     fi
-    printf '%s' "$merged" | jq -r --arg k "$2" '
-      .[$k] as $v
+    printf '%s' "$merged" | jq -r "$_JQ_SCOPED"'
+      (scoped($p; $k)) as $s
+      | (if $s != null then $s else .[$k] end) as $v
       | if ($v | type) == "array" then ($v | map(tostring) | join("\n"))
         else ($v | tostring) end
-    '
+    ' --arg k "$2" --arg p "$project"
     ;;
 
   points-scale)
@@ -119,11 +158,29 @@ case "${1:-}" in
     #
     # An unknown issue type is not an error. It is the common case, and it
     # means "use the default", so this always exits 0.
-    [ $# -eq 2 ] || _usage
-    jw_merged_config | jq -r --arg t "$2" '
-      (.issue_types[$t]
-       | if type == "object" then .points_scale else null end) as $per_type
-      | if $per_type == null then .points_scale else $per_type end
+    [ $# -ge 2 ] && [ $# -le 3 ] || _usage
+    merged=$(jw_merged_config)
+    project="${3:-}"
+    if [ -z "$project" ]; then
+      project=$(printf '%s' "$merged" | jq -r '.default_project')
+    fi
+    # Most specific wins. A project that does not estimate says so about every
+    # type it holds, so a project-wide scale outranks a cross-project default
+    # for one type name: projects.API.points_scale "none" beats
+    # issue_types.Story "fibonacci" for API/Story.
+    printf '%s' "$merged" | jq -r --arg t "$2" --arg p "$project" '
+      def scale($o): if ($o | type) == "object"
+                     then (($o[$t]? // null)
+                           | if type == "object" then .points_scale else null end)
+                     else null end;
+      (.projects[$p]? // null) as $proj
+      | (if ($proj | type) == "object" then $proj else {} end) as $proj
+      | [ scale($proj.issue_types),
+          ($proj.points_scale // null),
+          scale(.issue_types),
+          .points_scale ]
+      | map(select(. != null))
+      | first
     '
     ;;
 

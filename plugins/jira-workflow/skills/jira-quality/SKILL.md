@@ -48,7 +48,7 @@ supplies its type. See "Fetching Custom Fields" in
 stories in numbers and size support work in T-shirts:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 On `none`, skip the points field and the points read. The criterion is off for
@@ -78,7 +78,7 @@ Epic-link candidates, in order: `customfield_10014`, `customfield_10008`,
 when the epic criterion is off:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
 ```
 
 ### Step 2 — Run Quality Agent

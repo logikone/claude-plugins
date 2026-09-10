@@ -69,6 +69,7 @@ It provides Jira lifecycle management via agents, hooks, and references.
 validation, branch detection), and `UserPromptSubmit` (ambient context monitor). Hooks use `$CLAUDE_PLUGIN_ROOT`
 to locate their scripts. Hooks only honor `user_prefix` and `branch_excludes` from the local config — project-wide
 settings (`agile_stance`, `points_scale`, `sprint_auto_add`, `jira_project`) are always read from the shared file
+at the top level — hooks do not resolve the `projects` block
 so team-wide quality gates stay consistent. Skills perform a full merge and honor all local overrides.
 
 **Two config readers, on purpose**: `hooks/scripts/load-config.sh` implements the hook semantics above (shared file
@@ -76,9 +77,19 @@ wins for project-wide settings); `scripts/jw-config.sh` implements the skill sem
 Skills call `jw-config.sh` and `scripts/jw-cache.sh` rather than reading `.jira-workflow*.json` directly — see
 `plugins/jira-workflow/references/helper-scripts.md`. Any skill calling them needs `Bash` in its `allowed-tools`.
 
-**Per-issue-type scale**: `issue_types.<type>.points_scale` overrides `points_scale` for one issue type.
-`points_scale` is the default for every type that names none. Skills resolve it with
-`jw-config.sh points-scale <issue type>`, never `get points_scale`.
+**Per-project and per-issue-type settings**: `projects.<KEY>` overrides `agile_stance`, `points_scale`,
+`require_epic_link`, and `sprint_auto_add` for one project, and carries its own `issue_types` map.
+`issue_types.<type>.points_scale` overrides the scale for one issue type across every project.
+
+Resolution runs most specific first: `projects[P].issue_types[T]`, then `projects[P]`, then `issue_types[T]`,
+then the flat key, then the built-in default. Project beats type — `projects.API.points_scale: "none"` wins
+over `issue_types.Story: "fibonacci"` for `API/Story`, because a project that does not estimate says so about
+every type it holds. Specificity beats file: a per-project value in the shared file wins over a flat value in
+the local file.
+
+Skills resolve with `jw-config.sh points-scale <issue type> <project>` and `get <key> <project>`, never a bare
+`get points_scale`. The project argument is trailing here and leading in `jw-cache.sh`; the two tools have
+different contracts.
 
 Two rules follow from that key. Cached field ids and the scale are both keyed by issue type, and only the issue
 supplies its type, so a skill fetches the built-ins first and requests custom fields in a second call — see

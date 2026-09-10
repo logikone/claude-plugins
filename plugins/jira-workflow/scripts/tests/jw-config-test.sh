@@ -196,6 +196,110 @@ assert_eq "2" "$RC" "points-scale with no issue type is a usage error"
 out=$(run_cfg "$PER_TYPE" '-' get points_scale); RC=$?
 assert_eq "tshirt" "$out" "get points_scale still returns the project default"
 
+# --- per-project settings: projects.<KEY> overrides the flat key ---
+#
+# The cache nests project -> issue type. The config now does too, so a repo
+# tracking two projects can give each its own stance and scale.
+#
+# Precedence, most specific first:
+#   projects[P].issue_types[T].points_scale
+#   projects[P].points_scale
+#   issue_types[T].points_scale
+#   points_scale
+#   "tshirt"
+#
+# Project beats type. A project that does not estimate says so about every
+# type it holds, which outranks a cross-project default for one type name.
+
+TWO_PROJ='{"jira_projects":["WEB","API"],"default_project":"WEB","agile_stance":"pragmatic","points_scale":"tshirt","issue_types":{"Story":{"points_scale":"fibonacci"}},"projects":{"API":{"agile_stance":"textbook","points_scale":"none"},"WEB":{"issue_types":{"Story":{"points_scale":"linear"}}}}}'
+
+out=$(run_cfg "$TWO_PROJ" '-' get agile_stance API); RC=$?
+assert_eq "textbook" "$out" "a per-project agile_stance overrides the flat key"
+
+out=$(run_cfg "$TWO_PROJ" '-' get agile_stance WEB); RC=$?
+assert_eq "pragmatic" "$out" "a project with no override falls back to the flat key"
+
+out=$(run_cfg "$TWO_PROJ" '-' get agile_stance); RC=$?
+assert_eq "pragmatic" "$out" "get with no project argument resolves default_project"
+
+# The discriminating case. API does not estimate at all, so API/Story is
+# `none` even though Story is globally fibonacci. Project beats type.
+out=$(run_cfg "$TWO_PROJ" '-' points-scale Story API); RC=$?
+assert_eq "none" "$out" "a per-project points_scale beats a flat per-type scale"
+
+out=$(run_cfg "$TWO_PROJ" '-' points-scale Story WEB); RC=$?
+assert_eq "linear" "$out" "a per-project per-type scale beats every less specific key"
+
+out=$(run_cfg "$TWO_PROJ" '-' points-scale Bug WEB); RC=$?
+assert_eq "tshirt" "$out" "a type named nowhere falls through every level to the flat default"
+
+# A project absent from `projects` picks up the flat per-type map unchanged.
+out=$(run_cfg '{"jira_projects":["WEB","API"],"default_project":"WEB","points_scale":"tshirt","issue_types":{"Story":{"points_scale":"fibonacci"}},"projects":{"API":{"agile_stance":"textbook"}}}' '-' points-scale Story API); RC=$?
+assert_eq "fibonacci" "$out" "a flat per-type scale applies to a project with no scale of its own"
+
+out=$(run_cfg "$TWO_PROJ" '-' points-scale Task API); RC=$?
+assert_eq "none" "$out" "a per-project scale covers every type that project holds"
+
+out=$(run_cfg "$TWO_PROJ" '-' points-scale Story); RC=$?
+assert_eq "linear" "$out" "points-scale with no project argument resolves default_project"
+
+# The falsy-value trap, one level deeper. `//` reads false as absent, so a
+# per-project require_epic_link: false would silently become the flat true.
+FALSY='{"jira_projects":["WEB","API"],"default_project":"WEB","require_epic_link":true,"sprint_auto_add":true,"projects":{"API":{"require_epic_link":false,"sprint_auto_add":false}}}'
+
+out=$(run_cfg "$FALSY" '-' get require_epic_link API); RC=$?
+assert_eq "false" "$out" "a per-project require_epic_link of false survives"
+
+out=$(run_cfg "$FALSY" '-' get require_epic_link WEB); RC=$?
+assert_eq "true" "$out" "the flat require_epic_link still applies to other projects"
+
+out=$(run_cfg "$FALSY" '-' get sprint_auto_add API); RC=$?
+assert_eq "false" "$out" "a per-project sprint_auto_add of false survives"
+
+# Deep merge at the new level: a local file overrides one project and leaves
+# the other project's shared settings in place.
+SHARED_PP='{"jira_projects":["WEB","API"],"default_project":"WEB","projects":{"API":{"points_scale":"fibonacci"},"WEB":{"points_scale":"tshirt"}}}'
+LOCAL_PP='{"projects":{"API":{"points_scale":"none"}}}'
+
+out=$(run_cfg "$SHARED_PP" "$LOCAL_PP" points-scale Story API); RC=$?
+assert_eq "none" "$out" "a local file can override one project's scale"
+
+out=$(run_cfg "$SHARED_PP" "$LOCAL_PP" points-scale Story WEB); RC=$?
+assert_eq "tshirt" "$out" "overriding one project locally leaves the other intact"
+
+# Specificity beats file. Local-wins-over-shared happens inside `$s * $l` at
+# each level; it does not promote a flat local value over a per-project shared
+# one. A developer overriding one project names that project in the local file.
+SPEC_SHARED='{"jira_projects":["WEB","API"],"default_project":"WEB","projects":{"API":{"agile_stance":"textbook","points_scale":"none"}}}'
+SPEC_LOCAL='{"agile_stance":"pragmatic","points_scale":"fibonacci"}'
+
+out=$(run_cfg "$SPEC_SHARED" "$SPEC_LOCAL" get agile_stance API); RC=$?
+assert_eq "textbook" "$out" "a per-project shared value beats a flat local value"
+
+out=$(run_cfg "$SPEC_SHARED" "$SPEC_LOCAL" points-scale Story API); RC=$?
+assert_eq "none" "$out" "the scale ladder follows the same specificity rule"
+
+out=$(run_cfg "$SPEC_SHARED" "$SPEC_LOCAL" get agile_stance WEB); RC=$?
+assert_eq "pragmatic" "$out" "a flat local value still wins where no project scopes it"
+
+# A `projects` entry for an unlisted project is data, not a request. Ignoring
+# it beats failing: a stale entry must not break every skill in the repo.
+out=$(run_cfg '{"jira_projects":["WEB"],"default_project":"WEB","agile_stance":"pragmatic","projects":{"GONE":{"agile_stance":"textbook"}}}' '-' get agile_stance WEB); RC=$?
+assert_eq "pragmatic" "$out" "a projects entry for an unlisted project does not leak into another project"
+
+# Non-object guards. jq treats indexing a string as a hard error, which would
+# abort the calling skill mid-run.
+out=$(run_cfg '{"agile_stance":"pragmatic","projects":"oops"}' '-' get agile_stance WEB); RC=$?
+assert_eq "pragmatic" "$out" "a non-object projects value falls back instead of erroring"
+
+out=$(run_cfg '{"points_scale":"linear","projects":{"WEB":"oops"}}' '-' points-scale Story WEB); RC=$?
+assert_eq "linear" "$out" "a non-object projects entry falls back instead of erroring"
+
+# Only the four project-scoped keys consult `projects`. user_prefix is a
+# per-developer setting with no project dimension.
+out=$(run_cfg '{"user_prefix":"dev","projects":{"WEB":{"user_prefix":"other"}}}' '-' get user_prefix WEB); RC=$?
+assert_eq "dev" "$out" "an unscoped key ignores the projects block"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

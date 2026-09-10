@@ -129,7 +129,7 @@ drafting. Under `none` the draft carries no `Story Points:` line. This type is
 not estimated, so there is no size to propose and nothing to ask for.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 Keep the draft tight:
@@ -234,7 +234,7 @@ After the issue is created:
    off:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
    ```
 
    On `false`, skip the warning. The project does not track an epic layer,

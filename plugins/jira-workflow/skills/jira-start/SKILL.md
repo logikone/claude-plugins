@@ -49,7 +49,7 @@ issue key and no `fields` argument. It returns `summary`, `description`,
 stories in numbers and size support work in T-shirts:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 On `none`, skip the points field and the points read. Step 2 has no points
@@ -96,8 +96,8 @@ and an epic has no parent epic.
 Read the remaining settings. Step 1 already resolved the scale:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
 - `textbook`: block the workflow if any DoR gap is flagged. Offer to fix
@@ -138,7 +138,7 @@ it is not:
 
 1. Read the setting:
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get sprint_auto_add
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get sprint_auto_add <project>
    ```
 2. If `false` (default): ask the user whether to add the issue to the
    active sprint now.
@@ -222,12 +222,12 @@ Read every setting through `jw-config.sh`, which merges
 `.jira-workflow.json` (committed, shared) with `.jira-workflow.local.json`
 (gitignored, per-user overrides) and lets local values win.
 
-| Key               | Default     | Effect                                         |
-| ----------------- | ----------- | ---------------------------------------------- |
+| Key               | Default     | Effect                                              |
+| ----------------- | ----------- | --------------------------------------------------- |
 | `jira_projects`   | required    | Project key(s) this repo tracks (e.g. `["MYPROJ"]`) |
-| `agile_stance`    | `pragmatic` | Controls quality gate strictness               |
-| `sprint_auto_add` | `false`     | Skip sprint-add confirmation when true         |
-| `user_prefix`     | `""`        | Branch name prefix (local only, e.g. `jsmith`) |
+| `agile_stance`    | `pragmatic` | Controls quality gate strictness                    |
+| `sprint_auto_add` | `false`     | Skip sprint-add confirmation when true              |
+| `user_prefix`     | `""`        | Branch name prefix (local only, e.g. `jsmith`)      |
 
 ## Common Rationalizations
 

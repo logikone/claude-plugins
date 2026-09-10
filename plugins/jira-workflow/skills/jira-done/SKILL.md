@@ -45,7 +45,7 @@ the status label.
 Read the agile stance:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
 
@@ -165,7 +165,7 @@ the letter of the rule is violating the spirit.**
 | "Be the manager you'd want to work for"                                | The manager you'd want to work for is the one who prevents "we all agreed it was fine" from becoming an audit finding six months from now. That manager closes against AC-of-record, not "AC of conversation."                                               |
 | "You keep moving the goalpost"                                         | The goalpost is the same as turn 1: PR merged + AC met. Audit the conversation — the rule hasn't changed, only the rationalizations have.                                                                                                                    |
 | "Social bind — multiple stakeholders waiting, I look incompetent"      | Empathize with the bind; redirect the user toward telling stakeholders the actual state (PR status, ETA). A premature close to save face becomes a worse problem when the merge slips or reverts.                                                            |
-| "The status is already the last step before Done, so DoD is implied"   | Status is a label anyone can set by hand, and some workflows go straight from Backlog to Done. The gate is a merged PR plus met AC — the status name is not evidence of either.                                                                        |
+| "The status is already the last step before Done, so DoD is implied"   | Status is a label anyone can set by hand, and some workflows go straight from Backlog to Done. The gate is a merged PR plus met AC — the status name is not evidence of either.                                                                              |
 | "I edited the AC — the failed bullets are gone, close against new AC"  | An AC edited mid-flight to drop the failed criteria *relabels* the gap, it doesn't close it. Distinguish honest scope-cut amendment (with explicit owner sign-off and rationale on the issue) from erasure under duress. Don't sign the close on the second. |
 
 If the AC is genuinely out of date and the work meets the *intended* scope,

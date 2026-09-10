@@ -65,7 +65,7 @@ link, DoR status.
 not once for the sprint:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 Carry the result per type. Steps 3, 4, and 5 group by it. A type on `none`
@@ -100,7 +100,7 @@ Run a quick DoR check on each backlog issue (inline, no agent):
   Step 2. An issue with no points is not Not Ready for that reason alone.
 - Has an epic link? — skip when the epic criterion is off:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
   ```
   On `false`, an issue with no epic is not Not Ready for that reason alone.
 - Has an assignee?
