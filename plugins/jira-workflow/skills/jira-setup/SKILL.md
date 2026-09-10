@@ -426,7 +426,25 @@ For each `{project}` in `jira_projects`:
         one entry per option: `{ "id": "<option id>", "value": "<option label>" }`.
         Cache the option IDs, not just the labels. Writing the field later requires
         the ID.
-   4. If more than one field matches, or none do, do not guess. Show the candidates as
+   4. Compare the resolved field's type against the configured `points_scale`
+      and report a mismatch before moving on. `tshirt` needs a field of type
+      `option`; a numeric scale (`fibonacci`, `linear`) needs `number`. When
+      they disagree, say so plainly and name both sides:
+
+      ```
+      points_scale is "tshirt" but the only points field for DEMO/Story is
+      "Story point estimate" (customfield_10048, numeric). Writing a T-shirt
+      size to a numeric field fails. Either set points_scale to a numeric
+      scale, or point this project at an option field that carries the sizes.
+      ```
+
+      Do not resolve the mismatch by converting sizes to numbers. The
+      Fibonacci column in `references/point-scale.md` is a reading aid, not a
+      conversion table — applying it would silently redefine what the team's
+      existing estimates mean. Record the field as discovered, and leave the
+      choice to the user.
+
+   5. If more than one field matches, or none do, do not guess. Show the candidates as
       a picker:
 
       ```
@@ -439,7 +457,10 @@ For each `{project}` in `jira_projects`:
       ```
 
       Cache whichever the user picks. If the user types a field ID manually, ask them
-      whether it is numeric or a select list and cache it accordingly.
+      whether it is numeric or a select list and cache it accordingly. Run the
+      same `points_scale` comparison from step 4 against whatever gets
+      cached — a picked field can contradict the scale just as an
+      auto-matched one can.
 
 ### Write and report
 

@@ -69,6 +69,25 @@ summary, description, assignee, status, `issuetype` (its `name` and
 
 `issuetype` decides which criteria apply. See "Issue-Type Carve-Outs" below.
 
+**An absent field is not an empty field.** If a criterion's field is missing
+from the issue object entirely — the key is not there, as opposed to present
+and null — the calling skill did not request it. Jira returns a fixed default
+field set when a fetch names no `fields`, and no custom field is in it, so
+points and the epic link arrive missing from an issue that has them. Report
+that criterion as **not evaluable** rather than FAIL: add it to
+`skipped_criteria` and say so in the notes. Give the reason that matches
+what actually happened:
+- The caller fetched a named field list and this field was not in it:
+  `"Not evaluated: field absent from the issue object — the caller did not
+  request it"`. This is a dispatch error; the fix is on the calling skill.
+- The caller fetched `*all` and no candidate field is present: `"Not
+  evaluated: no known points field on this issue — run jira-setup"`. Nothing
+  was withheld here; the instance has no such field under any name the
+  fallback knows. A
+FAIL here is a false one, and it points the reader at the issue instead of at
+the dispatch that caused it. Treat only a present-and-null or present-and-zero
+value as a genuine gap.
+
 **Evaluation Criteria:**
 
 Check each criterion in order:
@@ -116,6 +135,15 @@ Check each criterion in order:
    - **Cache hit:** check only the cached `field_id` for a non-null value
      (non-zero if `type: "number"`; any matched entry in `values` if
      `type: "option"`).
+   - **Scale and field type must agree.** `points_scale: tshirt` expects a
+     field of `type: "option"`; a numeric scale expects `type: "number"`. When
+     the cached type contradicts the configured scale, do not convert between
+     them and do not guess a mapping. Report the criterion as not evaluable,
+     with the reason naming both sides — e.g. `"Not evaluated: points_scale is
+     tshirt but the resolved field is numeric; no mapping is configured"`. A
+     size label and a number are different measures, and silently equating
+     them changes what every past estimate meant. This is a configuration
+     mismatch for a person to resolve, not a gap on the issue.
    - **Cache miss** (or no cache file — you have Read-only tools, so you
      never write it): fall back to checking `customfield_10016`,
      `customfield_10028`, `story_points`, and `points` fields for a

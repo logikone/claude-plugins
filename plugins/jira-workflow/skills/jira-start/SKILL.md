@@ -37,9 +37,12 @@ Run these steps in order. Pause to show a draft summary before any Jira write.
 
 ### Step 1 — Load the Issue
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key. Extract:
-summary, description, assignee, story points, epic link, current status,
-sprint field.
+Resolve the custom field ids **before** the fetch, then name them in the
+call's `fields` argument. `getJiraIssue` returns a fixed default field set
+when `fields` is absent, and no custom field is in it — story points, the
+sprint field, and `parent` all come back missing on an issue that has them,
+which reads as a DoR gap that is not there. See "Fetching Custom Fields" in
+`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
 Resolve the story-points field from the cache — unless the team does not
 estimate:
@@ -64,6 +67,22 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
   ```
+
+Resolve the sprint field the same way, and skip it only if this run has no
+sprint step:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+```
+
+Now call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key and an
+explicit `fields` list: the built-ins this step reads — `summary`,
+`description`, `assignee`, `status`, `issuetype` — plus `parent` for the epic
+link and each resolved custom field id. Naming the built-ins is required, not
+redundant: `fields` replaces the default set rather than adding to it.
+
+On a cache miss for either field, call with `fields: ["*all"]` instead. The
+fallback candidates the checker scans for exist only in an `*all` response.
 
 ### Step 2 — Check Quality
 
@@ -111,6 +130,9 @@ Then find the active sprint with `searchJiraIssuesUsingJql`:
 project = {project} AND sprint in openSprints()
 ```
 
+Pass the resolved sprint field id in the call's `fields` argument. JQL
+returns the same fixed default field set as `getJiraIssue` when `fields` is
+absent, so without it every matched issue comes back with no sprint array.
 Read the sprint field off any returned issue. Take the entry whose `state`
 is `active`. There is no board endpoint to call. This tool surface has no
 `/rest/agile/1.0` route, and `mcp__claude_ai_Atlassian__fetch` takes an ARI

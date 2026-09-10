@@ -32,7 +32,17 @@ If no issue key is given, extract it from the current branch name.
 
 ### Step 1 — Load Issue
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue`. Extract these fields:
+Resolve the custom field ids first, then fetch. `getJiraIssue` returns a
+fixed default field set when `fields` is absent, and it holds no custom
+field — points and `parent` come back missing on an issue that has them, and
+the checker reads missing as a gap. Pass an explicit `fields` list naming
+the built-ins below, plus `parent` whenever the epic criterion is on, plus
+every resolved custom field id — or `fields: ["*all"]` on a cache miss, so the
+fallback candidates are present to scan.
+See "Fetching Custom Fields" in
+`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+
+Extract these fields:
 - `summary`, `description`, `assignee`, `status`
 - `issuetype` — pass through both `name` and `hierarchyLevel`. The agent
   needs `hierarchyLevel` to decide whether the story-points and epic-link

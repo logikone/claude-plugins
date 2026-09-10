@@ -88,6 +88,14 @@ On exit 0, read the issue's value at the returned `field_id`; if `type` is
 `option`, map the id/value against `values` to get the T-shirt label. On exit
 1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
 
+
+Name every resolved `field_id` in the JQL call's `fields` argument, alongside
+each built-in the report displays — and `parent` as well when the report
+covers the epic link, since `parent` is neither cached nor a default field. `searchJiraIssuesUsingJql` returns a fixed
+default field set when `fields` is absent, and no custom field is in it — the
+value would read as missing on every issue that has one. See "Fetching Custom
+Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+
 `points-field get` never writes, so this skill makes no Jira write of any
 kind. The points self-heal write belongs to jira-quality and jira-create.
 The one local write it does make is `sprint-field put`, which touches the

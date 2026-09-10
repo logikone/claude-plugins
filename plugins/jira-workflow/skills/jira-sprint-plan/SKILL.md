@@ -82,6 +82,14 @@ On exit 0, read the issue's value at the returned `field_id`; if `type` is
 This skill is read-only, and `points-field get` never writes. The self-heal
 write belongs to jira-quality and jira-create.
 
+Name every resolved `field_id` in the JQL call's `fields` argument, alongside
+each built-in the report displays — and `parent` as well when the report
+covers the epic link, since `parent` is neither cached nor a default field. `searchJiraIssuesUsingJql` returns a fixed
+default field set when `fields` is absent, and no custom field is in it — the
+value would read as missing on every issue that has one. See "Fetching Custom
+Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+
+
 ### Step 3 — Filter by DoR
 
 Run a quick DoR check on each backlog issue (inline, no agent):

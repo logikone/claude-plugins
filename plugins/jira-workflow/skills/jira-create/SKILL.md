@@ -200,7 +200,11 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
 After the issue is created:
 
 1. Read the issue back with `mcp__claude_ai_Atlassian__getJiraIssue` on the
-   new key, and report its actual `status` and sprint field.
+   new key, passing `fields: ["status", "<sprint field id>"]`, and report its
+   actual `status` and sprint field. The `fields` argument is what makes the
+   read-back work at all — a default call returns no custom field, so the
+   sprint would read as empty for every issue and the check would report
+   "no sprint" every time, including when automation had just added one.
 
    Use `getJiraIssue`, never JQL. The search index lags writes by seconds, so
    `searchJiraIssuesUsingJql` can report a stale or empty sprint for an issue

@@ -71,7 +71,11 @@ sprint field id off an issue instead. On a `sprint-field get` miss:
 1. Call `searchJiraIssuesUsingJql` with `maxResults: 1` and
    `project = {project} AND (sprint in openSprints() OR sprint in closedSprints())`.
    This finds an issue that has been in a sprint.
-2. Call `getJiraIssue` on that key with **no field filter**. Find the field
+2. Call `getJiraIssue` on that key with `fields: ["*all"]`. The filter is
+   required, not optional: with `fields` absent, Jira returns a fixed
+   default set that holds no custom field at all, so the sprint array cannot
+   be in the response and the scan below has nothing to match. See "Fetching
+   Custom Fields" in `references/conventions.md`. Find the field
    whose value is an array of objects. Each object carries both `boardId`
    and `state` (`active`, `closed`, or `future`). No other field on a Jira
    issue has this shape. Match the shape, not a field id.

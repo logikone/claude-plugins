@@ -52,8 +52,10 @@ Do not call a board or sprint REST endpoint. This tool surface has none.
 `mcp__claude_ai_Atlassian__fetch` takes an ARI, not a path. Read the sprint
 from the issue instead.
 
-Find the active sprint with `searchJiraIssuesUsingJql`. Request the resolved
-sprint field:
+Find the active sprint with `searchJiraIssuesUsingJql`, passing the resolved
+sprint field id in `fields`. JQL carries the same default field set as
+`getJiraIssue`: without `fields` the matched issues come back with no sprint
+array to read.
 
 ```jql
 project = {project} AND sprint in openSprints()
@@ -69,8 +71,10 @@ stop. Do not create one.
 
 ### Step 2 — Check Current Membership
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue`, read the sprint field, and
-filter its entries for `state == "active"`.
+Call `mcp__claude_ai_Atlassian__getJiraIssue` with `fields` naming the
+sprint field id resolved in Step 1 — a default call omits every custom field,
+so the sprint array would be absent and the issue would read as being in no
+sprint. Read the sprint field and filter its entries for `state == "active"`.
 Display current state: "PROJ-1234 is currently in [Sprint X / no sprint]."
 
 ### Step 3 — Add to Sprint
