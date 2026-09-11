@@ -73,7 +73,10 @@ conversation_summary (optional)
 First, read the project configuration:
 
 ```bash
-project_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")
+# jw-config.sh root owns this rule. A linked worktree has its own toplevel but
+# shares the main checkout's .git directory, and the config sits beside that
+# directory, so `git rev-parse --show-toplevel` finds no config in a worktree.
+project_root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
 shared_content=$(cat "$project_root/.jira-workflow.json" 2>/dev/null)
 [ -z "$shared_content" ] && shared_content='{}'
 local_content=$(cat "$project_root/.jira-workflow.local.json" 2>/dev/null)

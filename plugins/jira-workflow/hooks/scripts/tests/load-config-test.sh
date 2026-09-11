@@ -111,6 +111,76 @@ out=$(run_default_branch '
 ')
 assert_eq "HEAD" "$out" "a stale symref with no usable ref behind it lands on the empty HEAD range, not a broken ref"
 
+# --- _jw_find_root and git worktrees ---
+# A linked worktree has its own toplevel but shares the main checkout's .git
+# directory, and the config sits beside that. Without a common-dir fallback,
+# every worktree session reads the MYPROJ placeholder and reports the project
+# as unconfigured. The user starts most tasks in a worktree, so that silent
+# substitution hits nearly every session.
+#
+# Each case builds a throwaway main checkout plus a linked worktree under one
+# temporary directory, runs _jw_find_root from the named subdirectory, and
+# prints the result relative to that directory. The relative form keeps the
+# assertions readable and sidesteps the macOS /var vs /private/var realpath
+# difference.
+#
+# CLAUDE_PROJECT_DIR is cleared unless the case names a directory for it. Claude
+# Code sets that variable for every hook, and in a worktree session it names the
+# worktree, so the worktree rule must hold on that path too.
+run_find_root() {
+  local setup="$1" rundir="$2" projectdir="${3:-}"
+  local tmpdir
+  tmpdir=$(mktemp -d)
+  (
+    cd "$tmpdir" || exit 1
+    tmpdir=$(pwd -P)
+    git init -q main
+    git -C main -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+    eval "$setup"
+    cd "$tmpdir/$rundir" || exit 1
+    [ -n "$projectdir" ] && projectdir="$tmpdir/$projectdir"
+    root=$(CLAUDE_PROJECT_DIR="$projectdir" bash -c "
+      source '$SCRIPTS_DIR/load-config.sh'
+      _jw_find_root
+    ")
+    root=$(cd "$root" && pwd -P)
+    printf '%s' "${root#"$tmpdir"/}"
+  ) 2>/dev/null
+  rm -rf "$tmpdir"
+}
+
+ADD_WT='git -C main worktree add -q -b wt ../wt'
+
+out=$(run_find_root "printf '{}' > main/.jira-workflow.json; $ADD_WT" wt)
+assert_eq "main" "$out" "_jw_find_root resolves a linked worktree to the main checkout that holds the config"
+
+out=$(run_find_root "printf '{}' > main/.jira-workflow.json; $ADD_WT; printf '{}' > wt/.jira-workflow.json" wt)
+assert_eq "wt" "$out" "a worktree that carries its own config keeps its own root"
+
+# No config anywhere: the worktree stays its own root rather than silently
+# adopting the main checkout, so jira-setup writes where the session runs.
+out=$(run_find_root "$ADD_WT" wt)
+assert_eq "wt" "$out" "a worktree stays its own root when no shared config exists anywhere"
+
+out=$(run_find_root "printf '{}' > main/.jira-workflow.json; $ADD_WT" main)
+assert_eq "main" "$out" "a plain checkout resolves to its own toplevel"
+
+out=$(run_find_root "printf '{}' > main/.jira-workflow.json; mkdir -p main/sub/deep" main/sub/deep)
+assert_eq "main" "$out" "a subdirectory of a plain checkout resolves to the toplevel"
+
+# Claude Code sets CLAUDE_PROJECT_DIR for every hook. In a worktree session it
+# names the worktree, so the hooks reach _jw_find_root with the wrong root
+# already in hand. The variable is a candidate, not an answer.
+out=$(run_find_root "printf '{}' > main/.jira-workflow.json; $ADD_WT" wt wt)
+assert_eq "main" "$out" "CLAUDE_PROJECT_DIR naming a worktree still resolves to the main checkout"
+
+out=$(run_find_root "printf '{}' > main/.jira-workflow.json; $ADD_WT; printf '{}' > wt/.jira-workflow.json" wt wt)
+assert_eq "wt" "$out" "CLAUDE_PROJECT_DIR naming a worktree with its own config keeps that root"
+
+out=$(run_find_root 'mkdir -p loose' loose)
+assert_eq "loose" "$out" "a directory outside any repository falls back to PWD"
+
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

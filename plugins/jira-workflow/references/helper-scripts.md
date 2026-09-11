@@ -14,6 +14,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"                    # merged co
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance   # one value
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project WEB # validate a project key
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern        # (WEB|API)-[0-9]+
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root                # dir that holds the config
 ```
 
 Full merge of the shared and local files, local wins, resolved from the project
@@ -27,6 +28,20 @@ A falsy value like `sprint_auto_add: false` is a value, not a miss.
 `resolve-project [KEY]` returns KEY if given, otherwise `default_project`,
 and exits 2 if the project is not in `jira_projects`. Use it for every
 project-key argument — it is the rejection guard, not just a lookup.
+
+`root` prints the directory the config files live in. Ask for it before you
+read or write a config file. Never run `git rev-parse --show-toplevel` for
+this: a linked worktree has its own toplevel but shares the main checkout's
+`.git` directory, and the shared config sits beside that directory. The bare
+git command reads no config in a worktree and substitutes the `MYPROJ`
+placeholder, which fails silently under a wrong project key.
+
+The worktree fallback tests `.jira-workflow.json` only. The shared file
+carries `jira_projects`, so a local file alone cannot make a root configured.
+A worktree that carries its own shared file keeps its own root, and so does a
+worktree of an unconfigured repo. A worktree that holds only
+`.jira-workflow.local.json` resolves to the main checkout, which drops that
+local file.
 
 This is not `hooks/scripts/load-config.sh`. That one reads project-wide
 settings from the shared file only, so a developer's local file cannot weaken

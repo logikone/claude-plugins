@@ -20,6 +20,7 @@
 #                                       Print the scale for one issue type
 #   jw-config.sh resolve-project [KEY]  Validate and print the target project
 #   jw-config.sh key-pattern            Print a regex matching any project's key
+#   jw-config.sh root                   Print the directory that holds the config
 #
 # The project argument is optional and trailing. It defaults to
 # default_project. Note that jw-cache.sh takes the project first; these two
@@ -199,6 +200,14 @@ case "${1:-}" in
       exit 2
     fi
     printf '%s\n' "$requested"
+    ;;
+
+  root)
+    # The directory the config files live in. Callers that read or write a
+    # config file ask for it here rather than running `git rev-parse
+    # --show-toplevel` themselves. A linked worktree resolves to the main
+    # checkout when the config sits there, and only this script knows that.
+    printf '%s\n' "$_root"
     ;;
 
   key-pattern)

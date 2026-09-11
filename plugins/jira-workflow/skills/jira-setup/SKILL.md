@@ -22,11 +22,20 @@ existing config.
 Run:
 
 ```bash
-root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
 echo "root:$root"
 [ -f "$root/.jira-workflow.json" ]       && echo "shared:exists"  || echo "shared:missing"
 [ -f "$root/.jira-workflow.local.json" ] && echo "local:exists"   || echo "local:missing"
 ```
+
+`jw-config.sh root` owns this rule. Never run `git rev-parse --show-toplevel` here.
+A linked worktree has its own toplevel, so the bare git command writes a second
+`.jira-workflow.json` into the worktree and shadows the real one.
+
+In a worktree of a project that has no config yet, `root` is the worktree. That is
+intended — the shared file lands on the worktree branch and merges. The local file
+and the cache die with the worktree, so rerun this skill in the main checkout to keep
+them.
 
 Report findings to the user:
 - "Found existing `.jira-workflow.json`. No `.jira-workflow.local.json`."
@@ -346,7 +355,7 @@ only seeds what it can find up front.
 Run:
 
 ```bash
-root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
 [ -f "$root/.jira-workflow.cache.json" ] && echo "cache:exists" || echo "cache:missing"
 ```
 
@@ -537,7 +546,7 @@ API: seeded transitions for N status(es) across M issue type(s). Story-points fi
 Run:
 
 ```bash
-root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
 [ -f "$root/.gitignore" ] && echo "gitignore:exists" || echo "gitignore:missing"
 grep -q "\.jira-workflow\.local\.json" "$root/.gitignore" 2>/dev/null \
   && echo "local:covered" || echo "local:missing"

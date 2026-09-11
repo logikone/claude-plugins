@@ -4,14 +4,42 @@
 # Local file values override shared ones (right-side wins in jq merge).
 
 _jw_find_root() {
-  # Prefer CLAUDE_PROJECT_DIR, fall back to git root, then PWD
+  # Prefer CLAUDE_PROJECT_DIR, fall back to git root, then PWD. Both are
+  # candidates, not answers — the worktree rule below applies to either.
+  # Claude Code sets CLAUDE_PROJECT_DIR for every hook, and in a worktree
+  # session it names the worktree, so the hooks hit this rule too.
+  local root
   if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -d "$CLAUDE_PROJECT_DIR" ]; then
-    echo "$CLAUDE_PROJECT_DIR"
-  elif root=$(git rev-parse --show-toplevel 2>/dev/null); then
-    echo "$root"
-  else
+    root="$CLAUDE_PROJECT_DIR"
+  elif ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
     echo "$PWD"
+    return
   fi
+
+  # A linked worktree has its own toplevel but shares the main checkout's .git
+  # directory, and the shared config sits beside that directory. Without this
+  # fallback a worktree session reads no config at all and substitutes the
+  # MYPROJ placeholder, which fails silently under a wrong project key.
+  #
+  # The fallback tests the shared file only, not either config file. The
+  # shared file carries jira_projects, so a local file alone cannot make a
+  # root configured. A worktree that carries its own shared config wins, and
+  # so does a worktree of an unconfigured repo.
+  if [ ! -f "$root/.jira-workflow.json" ]; then
+    local common main
+    # Ask the candidate root, not $PWD. A hook can run from anywhere.
+    # --path-format=absolute needs git 2.31. On an older git the command
+    # fails and the function returns the candidate, which is today's behavior.
+    if common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+      main=$(dirname "$common")
+      if [ -f "$main/.jira-workflow.json" ]; then
+        echo "$main"
+        return
+      fi
+    fi
+  fi
+
+  echo "$root"
 }
 
 _jw_load() {
