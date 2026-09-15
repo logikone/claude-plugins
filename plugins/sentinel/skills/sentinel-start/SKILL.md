@@ -22,12 +22,47 @@ should be handed off to it.
 > `ToolSearch({query: "select:AskUserQuestion"})`). Otherwise the call fails
 > with `InputValidationError`.
 
-## Step 0 — Determine purpose and scope
+## Step 0 — Check for a resumable sentinel
+
+Derive a candidate short-name from this session's context — the
+repository or directory name is usually right (e.g. `claude-plugins` ->
+`plugins`, `~/.claude` -> `dotclaude`). This name is the registry lookup
+key, independent of exactly how the purpose gets worded.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/registry.sh" get-by-name "<candidate-name>"
+```
+
+If this returns an entry, a sentinel with this name exists already —
+maybe from a session that ended without `/sentinel:sentinel-stop`. Call
+`AskUserQuestion`: resume it (keep its purpose, scope, and id — this
+session takes over) or start fresh under a different name. Recommend
+resume when `last_seen` is recent; still offer it when stale, but say so.
+
+If the user resumes, get this session's own ref (`ListAgents`, printed as
+"This session is X"), then:
+
+```bash
+result=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/registry.sh" update "<id>" --session-ref "<this-session-ref>")
+id=$(jq -r '.entry.id' <<< "$result")
+purpose=$(jq -r '.entry.purpose' <<< "$result")
+scope=$(jq -r '.entry.scope' <<< "$result")
+```
+
+Save `id`, `purpose`, and `scope` as in Step 2 below, then skip straight to
+Step 3 — resuming reuses the existing purpose and scope outright, no
+re-discovery needed. (`reannounce` is `true` here as a side effect of the
+`session_ref` change; Step 3's announce-to-everyone-existing covers it, so
+nothing extra follows from that flag in this path.)
+
+If no entry exists, or the user chooses to start fresh, continue below.
+
+## Step 1 — Determine purpose and scope
 
 Parse `$ARGUMENTS`. If it has content, treat everything before ` -- ` as the
 purpose and everything after as the scope (what specifically should be
 handed off — e.g. "logikone/claude-plugins marketplace plugins only"). Skip
-to Step 1.
+to Step 2.
 
 If `$ARGUMENTS` is empty, **infer candidate purposes from this session's own
 context** rather than asking a blank question:
@@ -46,13 +81,14 @@ options (free-text "Other" is automatic) so the user picks or corrects
 before anything is registered or broadcast. Do not register a guessed
 purpose without this confirmation — it gets sent to other sessions.
 
-## Step 1 — Register in the shared registry
+## Step 2 — Register in the shared registry
 
 ```bash
 id=$(uuidgen | tr 'A-Z' 'a-z')
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/registry.sh" register "$id" "<short-name>" "<purpose>" "<scope>" "<this-session-ref>"
 ```
 
+`<short-name>` is the same candidate name checked in Step 0.
 `<this-session-ref>` is this session's own address as other sessions would
 name it in `SendMessage` — call `ListAgents` once if you don't already know
 it (it's printed as "This session is X").
@@ -65,7 +101,7 @@ again. Also pick a path for the known-sessions baseline (e.g.
 `$CLAUDE_JOB_DIR/tmp/sentinel_known.json`) — `sentinel-cycle.sh` creates
 it empty on first use.
 
-## Step 2 — Announce to every session that already exists
+## Step 3 — Announce to every session that already exists
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/sentinel-cycle.sh" "$known_file" "$id"
@@ -89,7 +125,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/compose-intro.sh" "$id"
 Do not wait for the *next* session to show up before announcing — a
 sentinel exists to be found.
 
-## Step 3 — Arm the watcher
+## Step 4 — Arm the watcher
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/watch-real-sessions.sh"
@@ -101,7 +137,7 @@ each new socket to a session and drops ephemeral ones before they become
 an event — each line is the full JSON of one real new session, ready to
 message without a follow-up `ListAgents` call.
 
-## Step 4 — On every Monitor event (including a re-arm after expiry)
+## Step 5 — On every Monitor event (including a re-arm after expiry)
 
 1. The event line is a session's JSON (`name`, `sessionId`, `cwd`, ...).
    `SendMessage` its `name` with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/compose-intro.sh" "$id"`.
@@ -110,7 +146,7 @@ message without a follow-up `ListAgents` call.
      mid-flight, faster than the event reached you.
 2. Re-arm `Monitor` with the same command for another 30 minutes. On an
    expiry event specifically, run `sentinel-cycle.sh "$known_file" "$id"`
-   once first (same handling as Step 2 for anything in its `new_real`) —
+   once first (same handling as Step 3 for anything in its `new_real`) —
    it catches misses `watch-real-sessions.sh` couldn't (e.g. a session
    whose socket appeared before this Monitor was armed). This also
    touches the registry heartbeat even on a cycle with nothing new.
@@ -118,14 +154,23 @@ message without a follow-up `ListAgents` call.
 `watch-real-sessions.sh` already heartbeats implicitly by staying alive,
 but the registry only updates `last_seen` when `sentinel-cycle.sh` runs —
 so if 30 minutes passes with zero new sessions, the heartbeat still
-happens at the Step 4.2 expiry check.
+happens at the Step 5.2 expiry check.
 
 ## Notes
 
 - A sentinel only reacts while this conversation is live and processing
   Monitor notifications — it is not an OS-level daemon. If the user ends
   this session, run `/sentinel:sentinel-stop` first so the registry entry
-  doesn't linger and mislead the pull-side `SessionStart` hook.
+  doesn't linger and mislead the pull-side `SessionStart` hook. If it does
+  linger, the next session's Step 0 offers to resume it anyway.
 - Multiple sentinels can run at once, each with a different purpose/scope.
   They don't coordinate with each other beyond both being visible in the
   shared registry.
+- **Refining scope mid-run.** A peer can send a scope or purpose update as
+  a plain message at any point — no dedicated skill needed for that side.
+  Apply it with `registry.sh update "$id" --scope "<new scope>"` (or
+  `--purpose`). Read the `reannounce` field of its output: when `true`,
+  get the current onboarded set with
+  `reannounce-targets.sh "$known_file"` and `SendMessage` each its
+  refreshed `compose-intro.sh "$id"` output — the wording already reflects
+  the update, since it reads the registry live.

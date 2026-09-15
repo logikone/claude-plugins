@@ -57,6 +57,28 @@ bash "$REGISTRY_SH" deregister "id-2"
 count=$(jq 'length' "$SENTINEL_REGISTRY")
 assert_eq "1" "$count" "deregister removes the entry"
 
+by_name=$(bash "$REGISTRY_SH" get-by-name "plugins-v2" | jq -r '.id')
+assert_eq "id-1" "$by_name" "get-by-name finds an entry by name"
+
+by_name_miss=$(bash "$REGISTRY_SH" get-by-name "does-not-exist")
+assert_eq "" "$by_name_miss" "get-by-name is empty for an unknown name"
+
+update_out=$(bash "$REGISTRY_SH" update "id-1" --scope "a wider scope")
+reannounce=$(jq -r '.reannounce' <<< "$update_out")
+assert_eq "true" "$reannounce" "update signals reannounce when scope changes"
+new_scope=$(jq -r '.entry.scope' <<< "$update_out")
+assert_eq "a wider scope" "$new_scope" "update writes the new scope"
+old_purpose=$(jq -r '.entry.purpose' <<< "$update_out")
+assert_eq "fix plugins v2" "$old_purpose" "update leaves an unspecified field untouched"
+
+noop_out=$(bash "$REGISTRY_SH" update "id-1" --scope "a wider scope")
+noop_reannounce=$(jq -r '.reannounce' <<< "$noop_out")
+assert_eq "false" "$noop_reannounce" "update signals no reannounce when nothing changed"
+
+ref_out=$(bash "$REGISTRY_SH" update "id-1" --session-ref "new-session [zzz]")
+ref_reannounce=$(jq -r '.reannounce' <<< "$ref_out")
+assert_eq "true" "$ref_reannounce" "update signals reannounce when session_ref changes (resume case)"
+
 rm -rf "$WORK"
 
 echo "---"
