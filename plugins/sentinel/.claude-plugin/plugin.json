@@ -1,0 +1,15 @@
+{
+  "name": "sentinel",
+  "version": "0.1.0",
+  "description": "Turn any Claude Code session into a named watcher that announces itself to new sessions and tells them what to hand off to it.",
+  "author": {
+    "name": "logikone",
+    "email": "4296009+logikone@users.noreply.github.com"
+  },
+  "keywords": [
+    "sessions",
+    "multi-agent",
+    "coordination",
+    "hand-off"
+  ]
+}
