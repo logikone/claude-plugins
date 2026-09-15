@@ -87,10 +87,13 @@ Out of scope:
 
 ## Jira Formatting Rules
 
-- Bullet points: use `*` at start of line, NOT `-`
-- Nested bullets: `**`
+`createJiraIssue`/`editJiraIssue` render body text as CommonMark
+(`contentFormat: markdown`), not Jira wiki markup. Use GFM syntax:
+
+- Bullet points: use `-` at start of line, NOT `*` (`*` starts bold, not a list item)
+- Nested bullets: indent two spaces, then `-`
 - Headers: `##`
 - Inline code: backticks
 - Do NOT use checkboxes in Jira body text
-- Bold: `*bold*`
+- Bold: `**bold**`
 - Cross-references to other issues: markdown link format `[PROJ-1234](url)`, not bare keys
