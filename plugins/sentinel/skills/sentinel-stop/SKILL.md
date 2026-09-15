@@ -19,6 +19,6 @@ allowed-tools: ["Bash", "Read", "TaskStop"]
    `sentinel-start` wrote it for this session).
 2. Deregister: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/registry.sh" deregister "$id"`.
 3. `TaskStop` the running watch-sockets.sh Monitor task if you still have
-   its task id in context; otherwise it will simply expire on its own
-   30-minute timeout with no further effect once deregistered.
+   its task id in context; otherwise it will expire on its own 30-minute
+   timeout with no further effect once deregistered.
 4. Confirm to the user that the sentinel is stopped and deregistered.

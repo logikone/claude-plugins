@@ -32,16 +32,16 @@ to Step 1.
 If `$ARGUMENTS` is empty, **infer candidate purposes from this session's own
 context** rather than asking a blank question:
 
-- What has this conversation actually been doing (recent messages, files
-  touched, commits made)?
+- What has this conversation been doing (recent messages, files touched,
+  commits made)?
 - The repo's `CLAUDE.md` (root and any subdirectory ones) — what does it say
   this repo/project is?
 - `git remote -v` and current branch — what repo and work-in-progress does
   this point to?
 
 Compose 2-3 concrete, one-line purpose candidates from that (not generic
-placeholders — reflect what this session is actually positioned to help
-with), plus a scope line for each. Then call `AskUserQuestion` with those as
+placeholders — reflect what this session is positioned to help with), plus
+a scope line for each. Then call `AskUserQuestion` with those as
 options (free-text "Other" is automatic) so the user picks or corrects
 before anything is registered or broadcast. Do not register a guessed
 purpose without this confirmation — it gets sent to other sessions.
@@ -57,58 +57,68 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/registry.sh" register "$id" "<short-name>" "
 name it in `SendMessage` — call `ListAgents` once if you don't already know
 it (it's printed as "This session is X").
 
-Save `id` — you need it to deregister later and to `touch` (heartbeat) it
-periodically. Write it to `$CLAUDE_JOB_DIR/tmp/sentinel_id` (or, if this
-session has no job dir, `.git`-adjacent scratch space) so a resumed
-conversation can find it again.
+Save `id` — you need it to deregister later, to `touch` (heartbeat) it
+periodically, and to render announcements with `compose-intro.sh`. Write
+it to `$CLAUDE_JOB_DIR/tmp/sentinel_id` (or, if this session has no job
+dir, `.git`-adjacent scratch space) so a resumed conversation finds it
+again. Also pick a path for the known-sessions baseline (e.g.
+`$CLAUDE_JOB_DIR/tmp/sentinel_known.json`) — `sentinel-cycle.sh` creates
+it empty on first use.
 
 ## Step 2 — Announce to every session that already exists
 
-Call `ListAgents`. This is your baseline — but a sentinel exists to be
-found, so don't just record these names silently and wait for the *next*
-session to show up. For each peer:
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/sentinel-cycle.sh" "$known_file" "$id"
+```
 
-- Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skip-pattern.sh" "<name>"` (pass
-  the full `"<name> [<ref>]"` form straight from `ListAgents` — the script
-  strips the ref itself). Exit 0 means skip (ephemeral subagent).
-- Otherwise `SendMessage` it the same intro described in Step 4 below.
+This lists every current session (via `claude agents --json`, excluding
+this one), classifies each against the known-sessions file, and — since
+the file starts empty — reports everything as new. It has already filtered
+ephemeral sessions (claude-mem's `observer-sessions` housekeeping, and the
+name-pattern fallback) into `new_skipped`, and written the full current
+session-id list back to the known-sessions file, so nothing needs manual
+bookkeeping here.
 
-Then write the full current peer list to a state file (e.g.
-`$CLAUDE_JOB_DIR/tmp/sentinel_known.json`) — this is your baseline; anyone
-on it has now been announced to (or correctly skipped), so future events
-only need to act on names *not* in this file.
+For each entry in `new_real`, `SendMessage` its `session_ref`-equivalent —
+use its `name` field as the `to` value — with the output of:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/compose-intro.sh" "$id"
+```
+
+Do not wait for the *next* session to show up before announcing — a
+sentinel exists to be found.
 
 ## Step 3 — Arm the watcher
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/watch-sockets.sh"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/watch-real-sessions.sh"
 ```
 
-Arm this with `Monitor` (description: `sentinel <name>: new session sockets`,
-`timeout_ms: 1800000`). Each `NEW_SOCKET <file>` line is one event.
+Arm this with `Monitor` (description: `sentinel <name>: new sessions`,
+`timeout_ms: 1800000`). Unlike the raw socket stream, this already resolves
+each new socket to a session and drops ephemeral ones before they become
+an event — each line is the full JSON of one real new session, ready to
+message without a follow-up `ListAgents` call.
 
 ## Step 4 — On every Monitor event (including a re-arm after expiry)
 
-1. Call `ListAgents`.
-2. For each peer not in your known-sessions state file:
-   - Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skip-pattern.sh" "<name>"`
-     (full `"<name> [<ref>]"` form is fine). Exit 0 means skip (ephemeral
-     subagent) — do not message it.
-   - Otherwise, `SendMessage` it your intro: state the purpose and scope
-     from Step 0/1, verbatim — don't paraphrase scope loosely, that's what
-     keeps hand-offs on-topic. Example shape: "This session (<name>)
-     <purpose>. Scope: <scope>. If you hit something matching that, relay
-     it here and I'll act on it."
-   - If `SendMessage` reports the name unreachable, re-run `ListAgents` —
-     sessions frequently rename themselves mid-flight; match by ref instead.
-3. Overwrite the known-sessions state file with the full current peer list
-   (do this for skipped names too, so they aren't re-evaluated every cycle).
-4. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/registry.sh" touch "$id"` — heartbeat,
-   so other sessions' pull-side lookups can tell this sentinel is alive.
-5. Re-arm `Monitor` with the same command for another 30 minutes. On an
-   expiry event specifically, do one full `ListAgents` reconciliation pass
-   first (same as steps 1-4) — it catches misses (e.g. a session whose
-   socket got created before this Monitor was armed).
+1. The event line is a session's JSON (`name`, `sessionId`, `cwd`, ...).
+   `SendMessage` its `name` with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/compose-intro.sh" "$id"`.
+   - If `SendMessage` reports the name unreachable, call `ListAgents` and
+     match by ref instead — sessions occasionally rename themselves
+     mid-flight, faster than the event reached you.
+2. Re-arm `Monitor` with the same command for another 30 minutes. On an
+   expiry event specifically, run `sentinel-cycle.sh "$known_file" "$id"`
+   once first (same handling as Step 2 for anything in its `new_real`) —
+   it catches misses `watch-real-sessions.sh` couldn't (e.g. a session
+   whose socket appeared before this Monitor was armed). This also
+   touches the registry heartbeat even on a cycle with nothing new.
+
+`watch-real-sessions.sh` already heartbeats implicitly by staying alive,
+but the registry only updates `last_seen` when `sentinel-cycle.sh` runs —
+so if 30 minutes passes with zero new sessions, the heartbeat still
+happens at the Step 4.2 expiry check.
 
 ## Notes
 
