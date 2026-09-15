@@ -35,6 +35,15 @@ plugins/
 3. Add an entry to `.claude-plugin/marketplace.json` with `"source": "./plugins/<plugin-name>"`
 4. Keep the `version` in `marketplace.json` in sync whenever `plugin.json` is bumped
 
+## Bump the version on every plugin change, not only new plugins
+
+Claude Code caches an installed plugin by version. A change to an existing
+plugin's scripts, skills, or hooks with no version bump leaves the cached
+copy stale — `/reload-plugins` reports success but serves the old files,
+since nothing told it a new version exists. Bump `plugin.json` and the
+matching `marketplace.json` entry together, every time, even for a small
+fix.
+
 ## Plugin manifest schema
 
 `plugin.json` fields (based on existing plugins and official marketplace schema):
@@ -157,8 +166,8 @@ profiles and research reports under `<output_dir>` (default `research/`).
 
 **Configuration** (in the *consuming* project's root): `deep.json` — shared,
 committed; `deep.local.json` — per-developer, gitignored. Full merge, local
-wins. Unlike jira-workflow there are no hooks, so there is one config reader,
-not two.
+wins. Unlike jira-workflow, this plugin has no hooks, so one config reader
+covers it.
 
 **Helper scripts**: `scripts/deep-config.sh` resolves settings (including the
 flag > config > default precedence for `--depth` and `--live`);
@@ -181,3 +190,37 @@ the artifact path arrives on an `ARTIFACT:` line printed by the sub-skill under
 and the workflow re-reads its manifest after every sub-skill rather than relying
 on recall. See
 `docs/adr/0003-deep-workflow-invokes-sub-skills.md`.
+
+## sentinel plugin
+
+Turns a session into a named watcher for other Claude Code sessions on the
+same machine. It announces its purpose and hand-off scope to each real new
+session and skips ephemeral ones.
+
+**Registry** (machine-wide, not per-project): `~/.claude/sentinels/registry.json`,
+managed only through `scripts/registry.sh` — `register`, `deregister`, `touch`
+(heartbeat), `update` (patches one field, reports whether peers need a
+re-announcement), `list`, `get`, and `get-by-name` (for resuming a sentinel
+under the same name after its session ends). A `SessionStart` hook reads this
+file directly so any new session sees active sentinels even if the push
+announcement missed it.
+
+**Session discovery uses `claude agents --json`, not `ListAgents` text**:
+`scripts/list-sessions.sh` wraps it for a stable `sessionId` and a `cwd` per
+session. `cwd` is the real ephemeral-session signal — claude-mem's internal
+observer-session housekeeping always runs under
+`~/.claude-mem/observer-sessions/<n>`, whatever name it currently shows —
+so `scripts/skip-session.sh` checks `cwd` first and falls back to a name
+regex only when `cwd` is unavailable. Filtering by `sessionId` also survives
+a mid-session rename that would break a name-based lookup.
+
+**The socket watcher filters before an event exists, not after**:
+`scripts/watch-real-sessions.sh` wraps the raw socket poll
+(`scripts/watch-sockets.sh`) and resolves each new socket's pid to a session
+before it reaches `Monitor`, so an ephemeral session never costs the calling
+model a turn to discover it should be ignored. `scripts/sentinel-cycle.sh`
+does the equivalent one-shot cycle (list, diff, classify, persist, heartbeat)
+for the initial announce-to-everyone-existing pass and for periodic
+reconciliation. `scripts/compose-intro.sh` and `scripts/reannounce-targets.sh`
+round out the announce and re-announce paths — see
+`plugins/sentinel/skills/sentinel-start/SKILL.md` for the full cycle.
