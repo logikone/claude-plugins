@@ -308,6 +308,42 @@ cache forget bogus WEB >/dev/null; RC=$?
 assert_eq "2" "$RC" "forget rejects an unknown section"
 rm -rf "$WORK"
 
+# --- issue --------------------------------------------------------------
+
+new_root
+out=$(cache issue get DEMO-997); RC=$?
+assert_eq "1" "$RC" "issue get misses on an unknown key"
+
+cache issue put DEMO-1007 '{"parent":"DEMO-997","status":"In Progress","children":{}}' >/dev/null
+out=$(cache issue get DEMO-1007 | jq -r '.status')
+assert_eq "In Progress" "$out" "issue put records the initial snapshot"
+
+cache issue set-status DEMO-1007 Done >/dev/null
+out=$(cache issue get DEMO-1007 | jq -r '.status')
+assert_eq "Done" "$out" "set-status patches status without touching parent"
+out=$(cache issue get DEMO-1007 | jq -r '.parent')
+assert_eq "DEMO-997" "$out" "set-status leaves parent intact"
+
+cache issue set-parent DEMO-997 null >/dev/null
+out=$(cache issue get DEMO-997 | jq -r '.parent')
+assert_eq "null" "$out" "set-parent null records a root issue, not a miss"
+out=$(cache issue get DEMO-997); RC=$?
+assert_eq "0" "$RC" "a recorded null parent is still a hit"
+
+cache issue set-child-status DEMO-997 DEMO-1007 Done >/dev/null
+cache issue set-child-status DEMO-997 DEMO-1588 Open >/dev/null
+out=$(cache issue get DEMO-997 | jq -r '.children.["DEMO-1007"]')
+assert_eq "Done" "$out" "set-child-status records one child"
+out=$(cache issue get DEMO-997 | jq -r '.children.["DEMO-1588"]')
+assert_eq "Open" "$out" "set-child-status leaves a sibling child alone"
+
+cache forget issue DEMO-1007 >/dev/null
+out=$(cache issue get DEMO-1007); RC=$?
+assert_eq "1" "$RC" "forget issue drops that key"
+out=$(cache issue get DEMO-997); RC=$?
+assert_eq "0" "$RC" "forget issue leaves another key intact"
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

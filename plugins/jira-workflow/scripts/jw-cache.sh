@@ -39,14 +39,28 @@
 #   jw-cache.sh sprints     get <project>
 #   jw-cache.sh sprints     put <project> <json array or object>
 #   jw-cache.sh sprints     active <project>
+#   jw-cache.sh issue       get <key>
+#   jw-cache.sh issue       put <key> <json object>
+#   jw-cache.sh issue       set-status <key> <status>
+#   jw-cache.sh issue       set-parent <key> <parent-key-or-null>
+#   jw-cache.sh issue       set-child-status <parent-key> <child-key> <status>
 #   jw-cache.sh forget      field <project> <type> <role>
 #   jw-cache.sh forget      transition <project> [<type>]
 #   jw-cache.sh forget      sprints <project>
+#   jw-cache.sh forget      issue <key>
 #   jw-cache.sh cloud-id    get
 #   jw-cache.sh cloud-id    put <id>
 #   jw-cache.sh path                       Print the cache file path
 #
 # Roles: points sprint epic_link
+#
+# `issue` holds one snapshot per issue key: parent, status, and the status of
+# each known child. It exists so a parent-chain walk (jira-done) does not
+# re-fetch the whole ancestor chain on every close. Every write is a targeted
+# patch (set-status, set-parent, set-child-status), not a read-modify-fetch —
+# invalidation happens on write, not on a schedule: a transition writes the
+# new status the moment it happens, so the next read of that key is never
+# stale by more than the caller's own last write.
 #
 # A role that Jira does not have is recorded as {"field_id": null}. That is a
 # hit, not a miss: `get` prints it and exits 0. A caller reads `field_id` and
@@ -299,6 +313,42 @@ case "${1:-}" in
     esac
     ;;
 
+  issue)
+    case "${2:-}" in
+      get)
+        [ $# -eq 3 ] || _usage
+        _get_path -c --arg k "$3" '.issues[$k] // empty'
+        ;;
+      put)
+        [ $# -eq 4 ] || _usage
+        _check_json "issue put" object "$4"
+        _write_cache 'setpath(["issues",$k]; $v)' --arg k "$3" --argjson v "$4"
+        ;;
+      set-status)
+        [ $# -eq 4 ] || _usage
+        _write_cache 'setpath(["issues",$k,"status"]; $s)' --arg k "$3" --arg s "$4"
+        ;;
+      set-parent)
+        # A root issue (an epic with no parent, or a top-level bug) records
+        # parent as null. That is a resolved fact, not a miss — it is what
+        # stops the parent-chain walk from re-checking the same issue's
+        # parent link on every future close.
+        [ $# -eq 4 ] || _usage
+        if [ "$4" = "null" ]; then
+          _write_cache 'setpath(["issues",$k,"parent"]; null)' --arg k "$3"
+        else
+          _write_cache 'setpath(["issues",$k,"parent"]; $p)' --arg k "$3" --arg p "$4"
+        fi
+        ;;
+      set-child-status)
+        [ $# -eq 5 ] || _usage
+        _write_cache 'setpath(["issues",$p,"children",$c]; $s)' \
+          --arg p "$3" --arg c "$4" --arg s "$5"
+        ;;
+      *) _usage ;;
+    esac
+    ;;
+
   forget)
     # Invalidation is explicit rather than time-based. A field id essentially
     # never changes, so a TTL would re-fetch on a schedule to find the same
@@ -327,6 +377,10 @@ case "${1:-}" in
       sprints)
         [ $# -eq 3 ] || _usage
         _write_cache 'delpaths([["sprints",$p]])' --arg p "$3"
+        ;;
+      issue)
+        [ $# -eq 3 ] || _usage
+        _write_cache 'delpaths([["issues",$p]])' --arg p "$3"
         ;;
       *) _usage ;;
     esac

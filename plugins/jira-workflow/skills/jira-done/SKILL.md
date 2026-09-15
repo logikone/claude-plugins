@@ -118,6 +118,78 @@ Fields") — fetch the transition's fields with
 `expand: "transitions.fields"`, prompt for the allowed values, and retry the
 same transition id with a `fields` payload.
 
+### Step 3.5 — Record the Close, Then Walk the Parent Chain
+
+Write the transition through to the cache immediately — this is what keeps
+the parent walk below from re-fetching state a later step already knows:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status PROJ-1234 Done
+```
+
+Resolve this issue's parent, unless the epic criterion is off for its type
+(same resolution as jira-start's Step 1):
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get PROJ-1234
+```
+
+- A `parent` of `null` means this issue was already established as having
+  none. Stop the walk here — no chain to walk.
+- A `parent` key present (non-null) is the parent's issue key. Skip straight
+  to the loop below.
+- **Exit 1**, or no `parent` key on the record: resolve it live. Get the
+  epic-link field id (`jw-cache.sh field get <project> <issue type>
+  epic_link`, same fallback-to-`*all` procedure jira-start uses), fetch this
+  issue with that field named (plus `parent`), and record what you find:
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-1234 <parent-key>
+  # or, when the issue has no parent:
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-1234 null
+  ```
+
+When a parent exists, tell it this child closed and check its cached
+sibling states before touching Jira:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-key> PROJ-1234 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get <parent-key>
+```
+
+Read `.children` off that record. If every known child now reads `Done`,
+the parent is a close *candidate* — the cache proves child status, not the
+parent's own DoD. If `.children` is incomplete (a sibling this session has
+never touched) or the parent record itself misses, run one bounded JQL pass
+to fill it in, then record every result:
+
+```jql
+parent = <parent-key> ORDER BY created DESC
+```
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-key> <each-child-key> <its-status>
+```
+
+Only when every child reads Done, fetch the parent issue itself
+(`getJiraIssue`, default fields are enough — description and status) and
+evaluate its own DoD/AC in the same terms as Step 2, in prose: does its
+description or AC name a condition (like "closes when PROJ-1234 closes", or
+a criterion this session already knows is unmet) that current state
+satisfies? A parent whose DoD names an unmet condition stays open — say why,
+name the blocking condition, and stop the walk here. Never infer a parent's
+DoD from its children being done; read the parent's own text.
+
+If the parent's DoD is met, offer to close it exactly as Step 3 does for the
+original issue — same stance gating from Step 2, same confirm-before-transition,
+same transition-id cache lookup. On confirmation, transition it, write
+`issue set-status <parent-key> Done`, then repeat this entire step one level
+up using the parent as the new "this issue" — recurse until an issue has no
+parent (`parent` reads `null`) or a parent's DoD is not met.
+
+If the user declines to close a ready parent, stop the walk — do not ask
+again higher up the chain for a decision already declined at this level.
+
 ### Step 4 — Optional Closing Comment
 
 Offer to post a brief closing comment summarizing what was done. Draft:

@@ -60,6 +60,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get WEB Story epic_link
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":"customfield_10014"}'
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints get DEMO
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active DEMO
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get DEMO-1007
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status DEMO-1007 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent DEMO-1007 DEMO-997
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status DEMO-997 DEMO-1007 Done
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get
 ```
@@ -135,6 +139,35 @@ id, or a transition id is no longer valid. Rediscover, then `put`. That is the
 only case the cache cannot detect on its own.
 
 `forget transition` with no issue type drops the whole project.
+
+### `issue` — the parent-chain cache
+
+`issue` holds one snapshot per issue key so jira-done's parent-chain walk
+does not re-fetch the whole ancestor chain, or re-run the same JQL, on every
+close: `parent` (a key, or `null` for a root issue with no epic), `status`,
+and a `children` map of child key to last-known status.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get DEMO-1007
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue put DEMO-1007 '{"parent":"DEMO-997","status":"In Progress","children":{}}'
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status DEMO-1007 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent DEMO-997 null
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status DEMO-997 DEMO-1007 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue DEMO-1007
+```
+
+Every write here is a targeted patch, not a put-the-whole-record
+read-modify-write — invalidation happens on write, not on a schedule. A
+transition writes the new status the moment it happens, so the parent walk
+never reads a status staler than its own last write. `set-parent` accepts
+the literal string `null` and records it as a hit, the same way `field put
+... '{"field_id":null}'` does: a root issue's missing parent is a resolved
+fact, not a gap to keep rediscovering.
+
+`get` returns the whole record as compact JSON, or exits 1 when the key has
+never been written at all. A record written by `set-status` alone (no
+`set-parent` yet) is still a hit — read it, find no `parent` key, and
+resolve the parent live, same as any other missing field.
 
 ### `points-scale <issue type>`
 
