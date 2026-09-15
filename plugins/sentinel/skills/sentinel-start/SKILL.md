@@ -62,15 +62,21 @@ periodically. Write it to `$CLAUDE_JOB_DIR/tmp/sentinel_id` (or, if this
 session has no job dir, `.git`-adjacent scratch space) so a resumed
 conversation can find it again.
 
-## Step 2 — Snapshot known sessions
+## Step 2 — Announce to every session that already exists
 
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/registry.sh" list
-```
+Call `ListAgents`. This is your baseline — but a sentinel exists to be
+found, so don't just record these names silently and wait for the *next*
+session to show up. For each peer:
 
-Then call `ListAgents` and write the full current peer list to a state file
-(e.g. `$CLAUDE_JOB_DIR/tmp/sentinel_known.json`) — this is your baseline;
-anyone on it is already known, not "new."
+- Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skip-pattern.sh" "<name>"` (pass
+  the full `"<name> [<ref>]"` form straight from `ListAgents` — the script
+  strips the ref itself). Exit 0 means skip (ephemeral subagent).
+- Otherwise `SendMessage` it the same intro described in Step 4 below.
+
+Then write the full current peer list to a state file (e.g.
+`$CLAUDE_JOB_DIR/tmp/sentinel_known.json`) — this is your baseline; anyone
+on it has now been announced to (or correctly skipped), so future events
+only need to act on names *not* in this file.
 
 ## Step 3 — Arm the watcher
 
@@ -85,8 +91,9 @@ Arm this with `Monitor` (description: `sentinel <name>: new session sockets`,
 
 1. Call `ListAgents`.
 2. For each peer not in your known-sessions state file:
-   - Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skip-pattern.sh" "<name>"`. Exit
-     0 means skip (ephemeral subagent) — do not message it.
+   - Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skip-pattern.sh" "<name>"`
+     (full `"<name> [<ref>]"` form is fine). Exit 0 means skip (ephemeral
+     subagent) — do not message it.
    - Otherwise, `SendMessage` it your intro: state the purpose and scope
      from Step 0/1, verbatim — don't paraphrase scope loosely, that's what
      keeps hand-offs on-topic. Example shape: "This session (<name>)
