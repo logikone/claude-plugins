@@ -5,7 +5,12 @@ instead of reading or writing `.jira-workflow.json`, `.jira-workflow.local.json`
 or `.jira-workflow.cache.json` by hand — hand-rolled merges drift, and the
 cache write is a read-modify-write that is easy to get wrong.
 
-Both need `Bash` in the skill's `allowed-tools`.
+`jw-resolve.sh` and `jw-gh-evidence.sh` below bundle common call sequences
+against these two, for the same reason: a hand-rolled sequence drifts, and a
+skill that repeats a fallback chain inline is a second place to get the
+exit-code contract wrong.
+
+All four need `Bash` in the skill's `allowed-tools`.
 
 ## `jw-config.sh` — resolved settings
 
@@ -27,7 +32,7 @@ A falsy value like `sprint_auto_add: false` is a value, not a miss.
 
 `resolve-project [KEY]` returns KEY if given, otherwise `default_project`,
 and exits 2 if the project is not in `jira_projects`. Use it for every
-project-key argument — it is the rejection guard, not just a lookup.
+project-key argument — it is the rejection guard, not only a lookup.
 
 `root` prints the directory the config files live in. Ask for it before you
 read or write a config file. Never run `git rev-parse --show-toplevel` for
@@ -131,8 +136,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget sprints DEMO
 ```
 
-Invalidation is explicit. There is no TTL, because a field id essentially
-never changes and a schedule would re-fetch to find the same answer.
+Invalidation is explicit. No TTL applies, because a field id almost never
+changes and a schedule would re-fetch to find the same answer.
 
 Call `forget` when Jira contradicts the cache: a write rejects a cached field
 id, or a transition id is no longer valid. Rediscover, then `put`. That is the
@@ -316,3 +321,61 @@ several transitions at once, loop `put`.
 
 A missing or corrupt cache file reads as a miss rather than an error. The
 cache is a performance layer — every caller keeps its live-Jira fallback.
+
+## `jw-resolve.sh` — the bundled type resolution
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-resolve.sh" WEB Story
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-resolve.sh" WEB Epic --no-sprint --no-epic
+```
+
+jira-start, jira-groom, and jira-sprint-plan each resolve the same four
+values before their first live Jira fetch: `points-scale`, `points-field
+get`, `field get epic_link`, and `sprint-field get`. `jw-resolve.sh` makes
+those four calls once and prints one object:
+
+```json
+{
+  "points_scale": "fibonacci",
+  "points_field": {"field_id":"customfield_10016","field_name":"Story Points","type":"number"},
+  "epic_link_field": {"field_id":"customfield_10014"},
+  "sprint_field": null
+}
+```
+
+`points_scale` always resolves — `jw-config.sh`'s ladder ends in a built-in
+default — so it is always a string. Each of the other three is either an
+object (a real field id, or a confirmed absence like `{"field_id":null}`) or
+a bare JSON `null`. Read a bare `null` as **unresolved**, not as "this
+project has none" — go through the discovery procedure in "Fetching Custom
+Fields" (`references/conventions.md`) and record what you find with
+`jw-cache.sh`, the same as any other cache miss.
+
+`--no-sprint` and `--no-epic` skip resolving that field — pass them when the
+run has no sprint step, or the epic criterion is off for this issue type,
+the same skip a skill already makes before calling `jw-cache.sh` directly.
+Skipping still returns the key, as a bare `null`, so a caller can destructure
+the object the same way regardless of which flags it passed.
+
+## `jw-gh-evidence.sh` — merged-PR DoD evidence
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-gh-evidence.sh" PROJ-1234
+```
+
+jira-done's DoD check needs one fact: is there a merged PR for this issue?
+`jw-gh-evidence.sh` runs the two-lookup fallback (issue-key search, then
+branch-head search — the issue-key search catches a PR whose source branch
+is already gone under auto-delete-branch) and prints the found PR as
+`{number,title,url}` compact JSON.
+
+- **Exit 0:** found — stdout is the PR JSON.
+- **Exit 1:** `gh` ran fine; neither lookup found a merged PR.
+- **Exit 2:** `gh` is missing, unauthenticated, or the call itself failed.
+  This is not the same as exit 1 — an absent or broken `gh` produces the
+  same empty output as a genuine no-merged-PR result, and the two mean
+  opposite things. Report "could not check", never "no merged PR found".
+
+The branch-head fallback runs only inside a git repo with a checked-out
+branch. Neither condition holding is not a `gh` failure — it exits 1, the
+same as "no merged PR found by either lookup", not exit 2.

@@ -60,22 +60,21 @@ Run a lightweight DoD check against
 
 **Quick DoD heuristic:**
 ```bash
-# Search by issue key first — when a PR is merged with auto-delete-branch
-# enabled, the source branch no longer exists, so a --head lookup misses it.
-# Fall back to the branch lookup if the issue-key search returns nothing.
-gh pr list --search "<issue-key>" --state merged --limit 1 --json number,title || \
-  gh pr list --head "$(git branch --show-current)" --state merged --limit 1 --json number,title
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-gh-evidence.sh" PROJ-1234
 ```
 
-If a merged PR is found, note it as DoD evidence.
-If neither lookup returns a merged PR, the issue is not yet Done.
-
-**Check that `gh` ran at all.** An absent or unauthenticated `gh` produces
-the same empty output as a genuine no-merged-PR result, and the two mean
-opposite things. If `command -v gh` fails, or `gh` exits non-zero with an
-auth error, say that the DoD evidence could not be checked and stop — do not
-report the empty result as "no merged PR found". The gate must fail loudly on
-a broken tool, not silently hold every issue open.
+- **Exit 0:** a merged PR was found (issue-key search first, branch-head
+  search as fallback — the issue-key search catches a PR whose source
+  branch is already gone under auto-delete-branch). Its `{number,title,url}`
+  prints as stdout JSON. Note it as DoD evidence.
+- **Exit 1:** `gh` ran fine; neither lookup found a merged PR. The issue is
+  not yet Done.
+- **Exit 2:** `gh` is missing, unauthenticated, or the call itself failed.
+  An absent or broken `gh` produces the same empty output as a genuine
+  no-merged-PR result, and the two mean opposite things. Say the DoD
+  evidence could not be checked and stop — do not report exit 2 as "no
+  merged PR found". The gate must fail loudly on a broken tool, not
+  silently hold every issue open.
 
 ### Step 3 — Transition to Done
 
@@ -211,7 +210,7 @@ Confirm before posting.
 ## Common Rationalizations
 
 DoD verification is a critical gate. A ticket marked Done that is not
-actually done becomes a permanent, silent lie about what is in main. Under
+done becomes a permanent, silent lie about what is in main. Under
 any stance, require evidence: PR merged, AC met, test active. **Violating
 the letter of the rule is violating the spirit.**
 
