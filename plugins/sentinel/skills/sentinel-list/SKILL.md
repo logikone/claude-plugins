@@ -14,7 +14,11 @@ allowed-tools: ["Bash"]
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/registry.sh" list
 ```
 
-Present each entry's `name`, `purpose`, `scope`, and how long ago
-`last_seen` was, in plain prose — not a raw JSON dump. Flag any entry whose
+Render the result as a markdown table with columns `Name` and `Purpose` —
+not a raw JSON dump. Below the table, call out `scope` and how long ago
+`last_seen` was for each entry in a short line per sentinel (scope doesn't
+fit a table column without wrapping badly). Flag any entry whose
 `last_seen` is more than ~35 minutes old as likely stale (its session ended
 without deregistering; the heartbeat interval is 30 minutes).
+
+If the registry is empty, say so plainly — don't render an empty table.
