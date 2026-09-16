@@ -14,14 +14,27 @@
 # session appears on whichever poll first sees it, and a slow-to-register
 # session costs one extra poll interval, never a permanent drop.
 #
-# Usage: watch-real-sessions.sh   — prints one JSON session object per
-# real new session; suppresses ephemeral ones. Runs until killed.
+# A fresh $seen also means a fresh start replays every currently-live real
+# session as "new" on its first poll — including ones already announced
+# through sentinel-cycle.sh moments earlier (e.g. right before a re-arm).
+# Passing the known-sessions file lets a re-armed watch seed $seen from
+# sentinel-cycle.sh's last-known set instead of starting blind.
+#
+# Usage: watch-real-sessions.sh [known-sessions-file]   — prints one JSON
+# session object per real new session; suppresses ephemeral ones. Runs
+# until killed. known-sessions-file, if given and readable, seeds $seen —
+# same JSON-array-of-sessionId shape sentinel-cycle.sh reads and writes.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 POLL_INTERVAL="${SENTINEL_POLL_INTERVAL:-3}"
+known_file="${1:-}"
 
 seen='[]'
+if [ -n "$known_file" ] && [ -f "$known_file" ]; then
+  seen=$(jq -c 'select(type == "array")' "$known_file" 2>/dev/null || echo '[]')
+  [ -n "$seen" ] || seen='[]'
+fi
 
 while true; do
   if ! current=$(bash "$SCRIPT_DIR/list-sessions.sh" 2>/dev/null) || ! jq -e 'type == "array"' >/dev/null 2>&1 <<< "$current"; then

@@ -81,6 +81,29 @@ out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" 2
 assert_eq "" "$out" "an ephemeral observer session is never emitted"
 rm -rf "$WORK"
 
+# --- seeding $seen from a known-sessions file skips an already-known session -
+
+new_sandbox '
+echo '"'"'[{"pid":4,"cwd":"/some/real/repo","kind":"background","startedAt":4,"sessionId":"already-known","name":"DEMO-4","status":"busy"}]'"'"'
+'
+echo '["already-known"]' > "$WORK/known.json"
+
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+assert_eq "" "$out" "a session already in the known-sessions file is not re-emitted on a fresh start"
+rm -rf "$WORK"
+
+# --- a session missing from the known-sessions file is still emitted --------
+
+new_sandbox '
+echo '"'"'[{"pid":5,"cwd":"/some/real/repo","kind":"background","startedAt":5,"sessionId":"not-yet-known","name":"DEMO-5","status":"busy"}]'"'"'
+'
+echo '["already-known"]' > "$WORK/known.json"
+
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+lines=$(printf '%s\n' "$out" | grep -c "not-yet-known" || true)
+assert_eq "1" "$lines" "a session absent from the known-sessions file is still emitted"
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

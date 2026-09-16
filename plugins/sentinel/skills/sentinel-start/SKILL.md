@@ -128,7 +128,7 @@ sentinel exists to be found.
 ## Step 4 — Arm the watcher
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/watch-real-sessions.sh"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/watch-real-sessions.sh" "$known_file"
 ```
 
 Arm this with `Monitor` (description: `sentinel <name>: new sessions`,
@@ -137,7 +137,9 @@ and drops ephemeral sessions before they become an event — each line is
 the full JSON of one real new session, ready to message without a
 follow-up `ListAgents` call. A session that hasn't registered in that
 listing yet shows up on a later poll; nothing is ever dropped for being
-slow to appear.
+slow to appear. Passing `$known_file` seeds its seen-set with Step 3's
+announced sessions, so the first poll does not immediately re-report them
+as new.
 
 ## Step 5 — On every Monitor event (including a re-arm after expiry)
 
