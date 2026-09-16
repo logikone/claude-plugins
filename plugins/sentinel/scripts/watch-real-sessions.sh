@@ -20,10 +20,20 @@
 # Passing the known-sessions file lets a re-armed watch seed $seen from
 # sentinel-cycle.sh's last-known set instead of starting blind.
 #
+# The reverse gap also needs closing: this loop announces new sessions in
+# real time, but a bare in-process $seen never reaches sentinel-cycle.sh.
+# The next reconciliation pass (Step 5.2, on every Monitor re-arm) diffs
+# against the known-sessions file as it stood before this loop started, so
+# it re-flags every session this loop already announced as new_real —
+# a guaranteed duplicate announcement on every re-arm. Writing $seen back
+# to the known-sessions file after each poll keeps it current, so
+# sentinel-cycle.sh sees the same set this loop already processed.
+#
 # Usage: watch-real-sessions.sh [known-sessions-file]   — prints one JSON
 # session object per real new session; suppresses ephemeral ones. Runs
 # until killed. known-sessions-file, if given and readable, seeds $seen —
-# same JSON-array-of-sessionId shape sentinel-cycle.sh reads and writes.
+# same JSON-array-of-sessionId shape sentinel-cycle.sh reads and writes —
+# and is kept in sync with $seen after every poll.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -57,5 +67,8 @@ while true; do
   done < <(jq -c '.[]' <<< "$new_entries")
 
   seen=$(jq -c -n --argjson current "$current" '[$current[].sessionId]')
+  if [ -n "$known_file" ]; then
+    printf '%s' "$seen" > "$known_file"
+  fi
   sleep "$POLL_INTERVAL"
 done

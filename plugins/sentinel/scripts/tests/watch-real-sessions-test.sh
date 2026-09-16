@@ -104,6 +104,19 @@ lines=$(printf '%s\n' "$out" | grep -c "not-yet-known" || true)
 assert_eq "1" "$lines" "a session absent from the known-sessions file is still emitted"
 rm -rf "$WORK"
 
+# --- known-sessions file is kept in sync with $seen after each poll ---------
+
+new_sandbox '
+echo '"'"'[{"pid":6,"cwd":"/some/real/repo","kind":"background","startedAt":6,"sessionId":"fresh-session","name":"DEMO-6","status":"busy"}]'"'"'
+'
+echo '[]' > "$WORK/known.json"
+
+SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1 || true
+persisted=$(jq -c 'select(type == "array")' "$WORK/known.json" 2>/dev/null)
+lines=$(printf '%s\n' "$persisted" | grep -c "fresh-session" || true)
+assert_eq "1" "$lines" "the known-sessions file picks up a newly-seen session after a poll"
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]
