@@ -24,7 +24,13 @@ POLL_INTERVAL="${SENTINEL_POLL_INTERVAL:-3}"
 seen='[]'
 
 while true; do
-  current=$(bash "$SCRIPT_DIR/list-sessions.sh" 2>/dev/null) || current='[]'
+  if ! current=$(bash "$SCRIPT_DIR/list-sessions.sh" 2>/dev/null) || ! jq -e 'type == "array"' >/dev/null 2>&1 <<< "$current"; then
+    # A transient `claude agents --json` failure must not touch $seen —
+    # overwriting it with an empty list here would forget every session
+    # already announced and re-emit them all on the next successful poll.
+    sleep "$POLL_INTERVAL"
+    continue
+  fi
 
   new_entries=$(jq -c --argjson seen "$seen" '
     map(select(([.sessionId] - $seen) | length > 0))
