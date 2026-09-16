@@ -1,40 +1,42 @@
 #!/usr/bin/env bash
-# Wraps watch-sockets.sh and filters out ephemeral sessions before they
-# ever become an event — the raw socket stream fires for claude-mem's
-# internal observer-session housekeeping too, and a bare NEW_SOCKET line
-# forces a full ListAgents-and-reason turn just to discover it should be
-# ignored. Resolves each new socket's pid to a session via `claude agents
-# --json`, applies skip-session.sh, and only emits real ones — as their
-# full JSON entry, so the caller does not need a follow-up ListAgents
-# call either.
+# Polls `claude agents --json` (via list-sessions.sh) on a short interval
+# and emits one JSON session object per real new session, as soon as it
+# shows up in that listing.
+#
+# Earlier versions watched /tmp/cc-socks for a new socket, then resolved
+# its pid to a session via `claude agents --json` with a handful of quick
+# retries. That resolution step raced a session that hadn't registered in
+# `claude agents --json` yet: a socket can exist before the session is
+# listed, so a short retry budget (3 tries, ~0.3s apart) gave up and
+# permanently dropped a session that hadn't exited at all — it hadn't
+# shown up yet. Polling the session list directly removes the
+# pid<->socket correlation: nothing needs resolving, so nothing races. A
+# session appears on whichever poll first sees it, and a slow-to-register
+# session costs one extra poll interval, never a permanent drop.
 #
 # Usage: watch-real-sessions.sh   — prints one JSON session object per
-# real new session; suppresses ephemeral ones and unresolvable pids.
+# real new session; suppresses ephemeral ones. Runs until killed.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RESOLVE_RETRIES="${SENTINEL_RESOLVE_RETRIES:-3}"
-RESOLVE_DELAY="${SENTINEL_RESOLVE_DELAY:-0.3}"
+POLL_INTERVAL="${SENTINEL_POLL_INTERVAL:-3}"
 
-bash "$SCRIPT_DIR/watch-sockets.sh" | while IFS=' ' read -r _ sock; do
-  [ -z "$sock" ] && continue
-  pid="${sock%.sock}"
-  [[ "$pid" =~ ^[0-9]+$ ]] || continue
+seen='[]'
 
-  entry=""
-  for _ in $(seq 1 "$RESOLVE_RETRIES"); do
-    entry=$(claude agents --json 2>/dev/null | jq -c --argjson pid "$pid" '.[] | select(.pid == $pid)' | head -1 || true)
-    [ -n "$entry" ] && break
-    sleep "$RESOLVE_DELAY"
-  done
+while true; do
+  current=$(bash "$SCRIPT_DIR/list-sessions.sh" 2>/dev/null) || current='[]'
 
-  # A pid that never resolves is a socket from a process that exited
-  # before `claude agents` could see it — nothing to announce to.
-  [ -z "$entry" ] && continue
+  new_entries=$(jq -c --argjson seen "$seen" '
+    map(select(([.sessionId] - $seen) | length > 0))
+  ' <<< "$current")
 
-  if bash "$SCRIPT_DIR/skip-session.sh" <<< "$entry" >/dev/null 2>&1; then
-    continue
-  fi
+  while IFS= read -r entry; do
+    [ -z "$entry" ] && continue
+    if ! bash "$SCRIPT_DIR/skip-session.sh" <<< "$entry" >/dev/null 2>&1; then
+      echo "$entry"
+    fi
+  done < <(jq -c '.[]' <<< "$new_entries")
 
-  echo "$entry"
+  seen=$(jq -c -n --argjson current "$current" '[$current[].sessionId]')
+  sleep "$POLL_INTERVAL"
 done

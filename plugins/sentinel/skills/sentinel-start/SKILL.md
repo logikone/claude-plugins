@@ -132,10 +132,12 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/watch-real-sessions.sh"
 ```
 
 Arm this with `Monitor` (description: `sentinel <name>: new sessions`,
-`timeout_ms: 1800000`). Unlike the raw socket stream, this already resolves
-each new socket to a session and drops ephemeral ones before they become
-an event — each line is the full JSON of one real new session, ready to
-message without a follow-up `ListAgents` call.
+`timeout_ms: 1800000`). It polls `claude agents --json` every few seconds
+and drops ephemeral sessions before they become an event — each line is
+the full JSON of one real new session, ready to message without a
+follow-up `ListAgents` call. A session that hasn't registered in that
+listing yet shows up on a later poll; nothing is ever dropped for being
+slow to appear.
 
 ## Step 5 — On every Monitor event (including a re-arm after expiry)
 
@@ -147,9 +149,10 @@ message without a follow-up `ListAgents` call.
 2. Re-arm `Monitor` with the same command for another 30 minutes. On an
    expiry event specifically, run `sentinel-cycle.sh "$known_file" "$id"`
    once first (same handling as Step 3 for anything in its `new_real`) —
-   it catches misses `watch-real-sessions.sh` couldn't (e.g. a session
-   whose socket appeared before this Monitor was armed). This also
-   touches the registry heartbeat even on a cycle with nothing new.
+   it catches a session that started and ended within a single poll gap,
+   or one whose watch window this Monitor missed entirely (e.g. it
+   started before this Monitor was armed). This also touches the
+   registry heartbeat even on a cycle with nothing new.
 
 `watch-real-sessions.sh` already heartbeats implicitly by staying alive,
 but the registry only updates `last_seen` when `sentinel-cycle.sh` runs —
