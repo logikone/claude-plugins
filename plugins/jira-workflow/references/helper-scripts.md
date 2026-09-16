@@ -5,12 +5,12 @@ instead of reading or writing `.jira-workflow.json`, `.jira-workflow.local.json`
 or `.jira-workflow.cache.json` by hand — hand-rolled merges drift, and the
 cache write is a read-modify-write that is easy to get wrong.
 
-`jw-resolve.sh` and `jw-gh-evidence.sh` below bundle common call sequences
-against these two, for the same reason: a hand-rolled sequence drifts, and a
-skill that repeats a fallback chain inline is a second place to get the
-exit-code contract wrong.
+`jw-resolve.sh`, `jw-gh-evidence.sh`, and `jw-parent-walk.sh` below bundle
+common call sequences against these two, for the same reason: a hand-rolled
+sequence drifts, and a skill that repeats a fallback chain inline is a
+second place to get the exit-code contract wrong.
 
-All four need `Bash` in the skill's `allowed-tools`.
+All five need `Bash` in the skill's `allowed-tools`.
 
 ## `jw-config.sh` — resolved settings
 
@@ -379,3 +379,40 @@ is already gone under auto-delete-branch) and prints the found PR as
 The branch-head fallback runs only inside a git repo with a checked-out
 branch. Neither condition holding is not a `gh` failure — it exits 1, the
 same as "no merged PR found by either lookup", not exit 2.
+
+## `jw-parent-walk.sh` — the bundled Step 3.5 cache walk
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done --no-walk
+```
+
+jira-done's Step 3.5 used to run `issue set-status`, then `issue get`, then
+— when a parent exists — `issue set-child-status` and `issue get` again:
+four `jw-cache.sh` calls for the common case. `jw-parent-walk.sh` runs the
+same four and prints one verdict:
+
+```json
+{"walked": false}
+{"resolved": false, "need": "parent-lookup", "key": "PROJ-1234"}
+{"resolved": true, "parent": null}
+{"resolved": true, "parent": "DEMO-997", "parent_cached": true, "children": {"PROJ-1234":"Done"}, "all_known_done": true}
+```
+
+`--no-walk` records the close and stops there — pass it when the epic
+criterion is off for this issue type. A `need: "parent-lookup"` result means
+the parent is unknown: resolve it live, record it with `jw-cache.sh issue
+set-parent`, then call this script again. `set-status` is a patch, so
+re-running it costs nothing.
+
+`parent_cached` reports whether the parent already had a cache record
+*before* this call's own write — it must be read before `set-child-status`
+runs, since that write upserts a missing record and would otherwise mask a
+genuine miss. Treat `parent_cached: false` the same as an incomplete
+`children` map: the cache cannot yet vouch for completeness, so a bounded
+JQL pass is still needed even when every entry present reads `Done`.
+
+Neither field says the parent's own DoD is met — jira-done still fetches
+the parent and reads its own DoD in prose (see "Never infer a parent's DoD
+from its children being done" in `skills/jira-done/SKILL.md`) before
+offering to close it.

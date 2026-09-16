@@ -119,48 +119,39 @@ same transition id with a `fields` payload.
 
 ### Step 3.5 — Record the Close, Then Walk the Parent Chain
 
-Write the transition through to the cache immediately — this is what keeps
-the parent walk below from re-fetching state a later step already knows:
+Run the bundled cache walk, unless the epic criterion is off for this
+type (`--no-walk` records the close and stops there):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status PROJ-1234 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done
 ```
 
-Resolve this issue's parent, unless the epic criterion is off for its type
-(same resolution as jira-start's Step 1):
+This writes the transition through to the cache first — the same
+`issue set-status` a later close one level up will read — then reports one
+of:
 
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get PROJ-1234
-```
+- `{"resolved": true, "parent": null}` — this issue was already established
+  as having no parent. Stop the walk here.
+- `{"resolved": false, "need": "parent-lookup", "key": "PROJ-1234"}` — the
+  parent is unknown. Resolve it live: get the epic-link field id
+  (`jw-cache.sh field get <project> <issue type> epic_link`, same
+  fallback-to-`*all` procedure jira-start uses), fetch this issue with that
+  field named (plus `parent`), record what you find with
+  `jw-cache.sh issue set-parent PROJ-1234 <parent-key-or-null>`, then run
+  the same `jw-parent-walk.sh` command again — `set-status` is a patch, so
+  re-running it is safe, and it now has a parent to resolve.
+- `{"resolved": true, "parent": "<parent-key>", "parent_cached": <bool>,
+  "children": {...}, "all_known_done": <bool>}` — a parent exists, and this
+  issue's own close is already recorded against it.
 
-- A `parent` of `null` means this issue was already established as having
-  none. Stop the walk here — no chain to walk.
-- A `parent` key present (non-null) is the parent's issue key. Skip straight
-  to the loop below.
-- **Exit 1**, or no `parent` key on the record: resolve it live. Get the
-  epic-link field id (`jw-cache.sh field get <project> <issue type>
-  epic_link`, same fallback-to-`*all` procedure jira-start uses), fetch this
-  issue with that field named (plus `parent`), and record what you find:
-
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-1234 <parent-key>
-  # or, when the issue has no parent:
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-1234 null
-  ```
-
-When a parent exists, tell it this child closed and check its cached
-sibling states before touching Jira:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-key> PROJ-1234 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get <parent-key>
-```
-
-Read `.children` off that record. If every known child now reads `Done`,
-the parent is a close *candidate* — the cache proves child status, not the
-parent's own DoD. If `.children` is incomplete (a sibling this session has
-never touched) or the parent record itself misses, run one bounded JQL pass
-to fill it in, then record every result:
+`children` is the parent's cached child-status map, `all_known_done` says
+whether every entry in it — including this issue's own new status — reads
+the literal status `Done`. Neither says the cache is complete: a `false`
+`parent_cached` means the parent had no cache record before this call, so
+`children` may be missing a sibling this session has never touched even
+when every entry it does have reads `Done`. Treat `parent_cached: false` or
+`all_known_done: false` the same way — run one bounded JQL pass to fill in
+what the cache does not yet know, then record every result:
 
 ```jql
 parent = <parent-key> ORDER BY created DESC
@@ -170,7 +161,9 @@ parent = <parent-key> ORDER BY created DESC
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-key> <each-child-key> <its-status>
 ```
 
-Only when every child reads Done, fetch the parent issue itself
+Only once every known child reads Done AND the parent's own cache record
+was already complete (or the JQL pass above made it so), fetch the
+parent issue itself
 (`getJiraIssue`, default fields are enough — description and status) and
 evaluate its own DoD/AC in the same terms as Step 2, in prose: does its
 description or AC name a condition (like "closes when PROJ-1234 closes", or
@@ -181,10 +174,11 @@ DoD from its children being done; read the parent's own text.
 
 If the parent's DoD is met, offer to close it exactly as Step 3 does for the
 original issue — same stance gating from Step 2, same confirm-before-transition,
-same transition-id cache lookup. On confirmation, transition it, write
-`issue set-status <parent-key> Done`, then repeat this entire step one level
-up using the parent as the new "this issue" — recurse until an issue has no
-parent (`parent` reads `null`) or a parent's DoD is not met.
+same transition-id cache lookup. On confirmation, transition it, then run
+`jw-parent-walk.sh <parent-key> Done` — this both records the parent's own
+close and reports the *grandparent's* walk state, one level up, using the
+parent as the new "this issue". Recurse on that output until an issue has
+no parent (`parent` reads `null`) or a parent's DoD is not met.
 
 If the user declines to close a ready parent, stop the walk — do not ask
 again higher up the chain for a decision already declined at this level.
