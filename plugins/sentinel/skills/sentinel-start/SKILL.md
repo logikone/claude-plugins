@@ -156,6 +156,32 @@ but the registry only updates `last_seen` when `sentinel-cycle.sh` runs —
 so if 30 minutes passes with zero new sessions, the heartbeat still
 happens at the Step 5.2 expiry check.
 
+## Recovering from a dead watch
+
+A background process restart (context compaction, a crash, the harness
+respawning the session) kills the `Monitor` task with it — silently. There
+is no expiry event for this: expiry only fires when the timeout elapses on
+a *live* task, and a killed task never reaches that. The only signal is a
+task-notification reporting your watch's task id as `stopped` with no
+completion record (framed as routine teardown, e.g. "N background shell
+tasks didn't finish before the previous session ended"). Treat that
+notification, for any task id matching your `watch-real-sessions.sh`
+command, as "the watch is dead" — re-arm it immediately via Step 4, in the
+same turn. Don't acknowledge it as background noise only: an unnoticed one
+means every announcement from that point on silently never happens, with
+`last_seen` still ticking stale in the registry and no other signal to
+catch it. If several of these notifications land at once, re-arm is still
+a single `Monitor` call — do it once you've confirmed which id was yours.
+
+The orphan notification is not guaranteed either — a re-armed `Monitor`
+call can itself fail to persist across a restart, with no task-notification
+at all. Don't trust liveness by absence of a signal. At the start of any
+turn where meaningful time may have passed (a fresh session resume, a long
+gap since the last event), run `sentinel-cycle.sh "$known_file" "$id"` once
+as a manual reconciliation pass, independent of whatever `Monitor` state
+you believe you have — it catches every miss a dead watch left behind and
+re-heartbeats the registry regardless.
+
 ## Notes
 
 - A sentinel only reacts while this conversation is live and processing
