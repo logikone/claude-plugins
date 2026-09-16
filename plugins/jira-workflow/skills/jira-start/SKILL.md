@@ -211,16 +211,19 @@ Print a completion summary:
 
 ### Step 7 — Hand Off to Work
 
-Reached only when Step 2 passed. If the quality gate blocked, this step does not
-exist: there is no handoff, no planning, and no code.
+Reached only when Step 2 passed. If the quality gate blocked, this step does
+not exist: no handoff happens, and no planning or code follows.
 
-Continue into `/jira-workflow:jira-work` in this session. It already holds the
-issue fields from Step 1 and the quality report from Step 2, so it re-reads
-neither.
+Continue into `/jira-workflow:jira-work` in this session immediately — do
+not stop to ask whether to continue. A passed gate is not a decision point;
+it is the signal that kickoff is done and planning starts. It already holds
+the issue fields from Step 1 and the quality report from Step 2, so it
+re-reads neither.
 
 `jira-work` opens with the depth election. That election includes a
-**Stop here** row. A user who wanted the Jira half only picks that row after
-seeing the read of the issue. A flag could not offer that read.
+**Stop here** row — this, not a prompt here in Step 7, is where a user who
+wanted the Jira half only elects to stop, after seeing the read of the
+issue. A flag could not offer that read.
 
 If the issue is already in progress on a matching branch, skip the sprint,
 transition, and branch steps **only for the ones the issue's current state
