@@ -104,6 +104,27 @@ lines=$(printf '%s\n' "$out" | grep -c "not-yet-known" || true)
 assert_eq "1" "$lines" "a session absent from the known-sessions file is still emitted"
 rm -rf "$WORK"
 
+# --- a session that drops out of one poll and reappears is not re-emitted --
+
+new_sandbox '
+count_file="$(dirname "$0")/count"
+n=$(cat "$count_file" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "$count_file"
+# Poll 2 shows a listing gap for this still-live, resumed session (new pid,
+# same sessionId) — simulates the restart-around-resume window.
+if [ "$n" -eq 2 ]; then
+  echo "[]"
+else
+  echo '"'"'[{"pid":9,"cwd":"/some/real/repo","kind":"background","startedAt":9,"sessionId":"flaky-session","name":"DEMO-9","status":"busy"}]'"'"'
+fi
+'
+
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 2 bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
+lines=$(printf '%s\n' "$out" | grep -c "flaky-session" || true)
+assert_eq "1" "$lines" "a session that drops out of one poll and reappears is emitted only once"
+rm -rf "$WORK"
+
 # --- known-sessions file is kept in sync with $seen after each poll ---------
 
 new_sandbox '

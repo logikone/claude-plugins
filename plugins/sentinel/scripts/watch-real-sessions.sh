@@ -29,6 +29,16 @@
 # to the known-sessions file after each poll keeps it current, so
 # sentinel-cycle.sh sees the same set this loop already processed.
 #
+# $seen only ever grows within one run of this loop. A resumed session
+# reuses its sessionId but starts a new pid — `claude agents --json` can
+# report a gap for it around that restart, or between the old process
+# exiting and the new one registering. Recomputing $seen as exactly
+# `current`'s sessionIds would drop that sessionId across the gap and
+# re-announce it the moment it reappears — a real, observed duplicate,
+# not a hypothetical. Folding `current` into the running $seen instead of
+# replacing it means a sessionId, once seen, stays seen for the rest of
+# this process's life, regardless of any listing gap.
+#
 # Usage: watch-real-sessions.sh [known-sessions-file]   — prints one JSON
 # session object per real new session; suppresses ephemeral ones. Runs
 # until killed. known-sessions-file, if given and readable, seeds $seen —
@@ -66,7 +76,7 @@ while true; do
     fi
   done < <(jq -c '.[]' <<< "$new_entries")
 
-  seen=$(jq -c -n --argjson current "$current" '[$current[].sessionId]')
+  seen=$(jq -c -n --argjson seen "$seen" --argjson current "$current" '($seen + [$current[].sessionId]) | unique')
   if [ -n "$known_file" ]; then
     printf '%s' "$seen" > "$known_file"
   fi

@@ -7,8 +7,12 @@
 #
 # Usage: sentinel-cycle.sh <known-sessions-file> [sentinel-id]
 # known-sessions-file holds a JSON array of sessionId strings; it is
-# created empty on first use and overwritten with the full current set on
-# every call. sentinel-id, if given, gets its registry heartbeat touched.
+# created empty on first use and updated with the union of its prior
+# contents and the current set on every call — never a plain replace, so
+# a resumed session (same sessionId, new pid) that drops out of
+# `claude agents --json` around its restart does not fall out of the
+# known set and get reported as new again when it reappears.
+# sentinel-id, if given, gets its registry heartbeat touched.
 #
 # Prints: {"new_real": [{sessionId,name,cwd}...], "new_skipped": [...]}
 set -euo pipefail
@@ -39,7 +43,7 @@ while IFS= read -r entry; do
   fi
 done < <(jq -c '.[]' <<< "$new_entries")
 
-jq -c -n --argjson current "$current" '[$current[].sessionId]' > "$known_file"
+jq -c -n --argjson known "$known" --argjson current "$current" '($known + [$current[].sessionId]) | unique' > "$known_file"
 
 if [ -n "$sentinel_id" ]; then
   bash "$SCRIPT_DIR/registry.sh" touch "$sentinel_id"
