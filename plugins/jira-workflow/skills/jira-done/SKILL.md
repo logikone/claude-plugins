@@ -148,10 +148,12 @@ of:
 whether every entry in it — including this issue's own new status — reads
 the literal status `Done`. Neither says the cache is complete: a `false`
 `parent_cached` means the parent had no cache record before this call, so
-`children` may be missing a sibling this session has never touched even
-when every entry it does have reads `Done`. Treat `parent_cached: false` or
-`all_known_done: false` the same way — run one bounded JQL pass to fill in
-what the cache does not yet know, then record every result:
+`children` may be missing a sibling this session has never touched, and a
+cached `Done` can itself be stale if a child changed status outside this
+workflow (reopened, rescoped) since it was last recorded. Regardless of
+`parent_cached` or `all_known_done`, run one bounded JQL pass every time
+before evaluating the parent's DoD — trust a live pull, not the cache's
+belief that it's already complete:
 
 ```jql
 parent = <parent-key> ORDER BY created DESC
@@ -161,16 +163,29 @@ parent = <parent-key> ORDER BY created DESC
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-key> <each-child-key> <its-status>
 ```
 
-Only once every known child reads Done AND the parent's own cache record
-was already complete (or the JQL pass above made it so), fetch the
-parent issue itself
-(`getJiraIssue`, default fields are enough — description and status) and
-evaluate its own DoD/AC in the same terms as Step 2, in prose: does its
-description or AC name a condition (like "closes when PROJ-1234 closes", or
-a criterion this session already knows is unmet) that current state
-satisfies? A parent whose DoD names an unmet condition stays open — say why,
-name the blocking condition, and stop the walk here. Never infer a parent's
-DoD from its children being done; read the parent's own text.
+Only once this live pass confirms every child reads Done, fetch the
+parent issue itself (`getJiraIssue`, default fields are enough —
+description and status) and evaluate its own DoD/AC in the same terms as
+Step 2, in prose: does its description or AC name a condition (like "closes
+when PROJ-1234 closes", or a criterion this session already knows is
+unmet) that current state satisfies? A parent whose DoD names an unmet
+condition stays open — say why, name the blocking condition, and stop the
+walk here. Never infer a parent's DoD from its children being done; read
+the parent's own text.
+
+**Check the description against the live pull, not just against memory.**
+The description can predate the children it names — written when the
+parent was scoped, never updated as child tickets closed, split, or changed
+scope. While reading it for the DoD check, compare each condition it states
+against this step's live child statuses: a child it names as blocking that
+the live pull shows Done, or a child key the live pull no longer lists
+(rescoped away), means the description is stale. Draft the corrected
+description, show the diff, confirm, then write it with `editJiraIssue`
+before reporting the DoD conclusion — the same draft-show-confirm contract
+as every other Jira write in this plugin. This patch is independent of
+whether the parent's DoD turns out met: a stale description gets fixed
+either way, since leaving it to drift only costs the next walk the same
+rediscovery.
 
 If the parent's DoD is met, offer to close it exactly as Step 3 does for the
 original issue — same stance gating from Step 2, same confirm-before-transition,
