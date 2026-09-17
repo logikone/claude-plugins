@@ -138,6 +138,38 @@ lines=$(printf '%s\n' "$persisted" | grep -c "fresh-session" || true)
 assert_eq "1" "$lines" "the known-sessions file picks up a newly-seen session after a poll"
 rm -rf "$WORK"
 
+# --- a second instance on the same known-sessions file exits, doesn't double-poll --
+
+new_sandbox '
+echo '"'"'[{"pid":7,"cwd":"/some/real/repo","kind":"background","startedAt":7,"sessionId":"locked-session","name":"DEMO-7","status":"busy"}]'"'"'
+'
+echo '[]' > "$WORK/known.json"
+
+SENTINEL_POLL_INTERVAL=0.2 timeout 2 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1 &
+first_pid=$!
+# Give the first instance time to acquire the lock before starting the second.
+for _ in 1 2 3 4 5; do
+  [ -d "$WORK/known.json.lock" ] && break
+  sleep 0.1
+done
+second_out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+second_status=$?
+wait "$first_pid" 2>/dev/null || true
+assert_eq "" "$second_out" "a second instance on a live known-sessions file emits nothing"
+assert_eq "0" "$second_status" "a second instance on a live known-sessions file exits cleanly rather than double-polling"
+rm -rf "$WORK"
+
+# --- the lock is released after the process holding it ends -----------------
+
+new_sandbox '
+echo '"'"'[{"pid":8,"cwd":"/some/real/repo","kind":"background","startedAt":8,"sessionId":"unlocked-session","name":"DEMO-8","status":"busy"}]'"'"'
+'
+echo '[]' > "$WORK/known.json"
+
+SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1
+assert_eq "0" "$([ -d "$WORK/known.json.lock" ] && echo 1 || echo 0)" "the lock directory is removed once its holder exits"
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

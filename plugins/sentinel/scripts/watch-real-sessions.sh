@@ -22,12 +22,20 @@
 #
 # The reverse gap also needs closing: this loop announces new sessions in
 # real time, but a bare in-process $seen never reaches sentinel-cycle.sh.
-# The next reconciliation pass (Step 5.2, on every Monitor re-arm) diffs
-# against the known-sessions file as it stood before this loop started, so
-# it re-flags every session this loop already announced as new_real —
-# a guaranteed duplicate announcement on every re-arm. Writing $seen back
+# The next reconciliation pass (Step 6, on Monitor expiry) diffs against
+# the known-sessions file as it stood before this loop started, so it
+# would re-flag every session this loop already announced as new_real —
+# a guaranteed duplicate announcement on every expiry. Writing $seen back
 # to the known-sessions file after each poll keeps it current, so
 # sentinel-cycle.sh sees the same set this loop already processed.
+#
+# The caller re-arming Monitor on a *live* watch (not an expiry) is a
+# distinct bug this loop can't fix by itself: this process never exits on
+# its own, so a second `Monitor` call starts a second instance rather than
+# replacing the first, and the two never share $seen in memory — each
+# announces the same new session independently. The mkdir lock below is
+# the backstop for that: a duplicate arm for the same known-sessions file
+# exits immediately instead of double-polling.
 #
 # $seen only ever grows within one run of this loop. A resumed session
 # reuses its sessionId but starts a new pid — `claude agents --json` can
@@ -49,6 +57,35 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 POLL_INTERVAL="${SENTINEL_POLL_INTERVAL:-3}"
 known_file="${1:-}"
+
+# Backstop against the caller re-arming Monitor on a live watch (the loop
+# below runs until killed, so a re-arm starts a second instance rather
+# than replacing the first). `mkdir` is atomic even on network/APFS
+# filesystems, unlike `flock`, which Darwin doesn't ship. The lock is
+# self-healing: a stale directory left by a killed process is reclaimed
+# once its pid is confirmed gone, so a crash never wedges future watches.
+if [ -n "$known_file" ]; then
+  lock_dir="${known_file}.lock"
+  acquired=""
+  for _ in 1 2; do
+    if mkdir "$lock_dir" 2>/dev/null; then
+      echo "$$" > "$lock_dir/pid"
+      acquired=1
+      break
+    fi
+    holder="$(cat "$lock_dir/pid" 2>/dev/null || true)"
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+      rm -rf "$lock_dir"
+      continue
+    fi
+    break
+  done
+  if [ -z "$acquired" ]; then
+    echo "watch-real-sessions.sh: another instance already watching $known_file (pid $(cat "$lock_dir/pid" 2>/dev/null)); exiting" >&2
+    exit 0
+  fi
+  trap 'rm -rf "$lock_dir"' EXIT
+fi
 
 seen='[]'
 if [ -n "$known_file" ] && [ -f "$known_file" ]; then

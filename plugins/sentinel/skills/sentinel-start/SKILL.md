@@ -141,25 +141,42 @@ slow to appear. Passing `$known_file` seeds its seen-set with Step 3's
 announced sessions, so the first poll does not immediately re-report them
 as new.
 
-## Step 5 — On every Monitor event (including a re-arm after expiry)
+## Step 5 — On a new-session Monitor event
 
-1. The event line is a session's JSON (`name`, `sessionId`, `cwd`, ...).
-   `SendMessage` its `name` with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/compose-intro.sh" "$id"`.
-   - If `SendMessage` reports the name unreachable, call `ListAgents` and
-     match by ref instead — sessions occasionally rename themselves
-     mid-flight, faster than the event reached you.
-2. Re-arm `Monitor` with the same command for another 30 minutes. On an
-   expiry event specifically, run `sentinel-cycle.sh "$known_file" "$id"`
-   once first (same handling as Step 3 for anything in its `new_real`) —
-   it catches a session that started and ended within a single poll gap,
-   or one whose watch window this Monitor missed entirely (e.g. it
-   started before this Monitor was armed). This also touches the
-   registry heartbeat even on a cycle with nothing new.
+The event line is a session's JSON (`name`, `sessionId`, `cwd`, ...).
+`SendMessage` its `name` with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/compose-intro.sh" "$id"`.
+
+- If `SendMessage` reports the name unreachable, call `ListAgents` and
+  match by ref instead — sessions occasionally rename themselves
+  mid-flight, faster than the event reached you.
+
+**Do not re-arm `Monitor` here.** `watch-real-sessions.sh` runs until
+killed — one `Monitor` call keeps streaming every subsequent new-session
+line for its full 30-minute window, so a new-session event needs only the
+`SendMessage` above. Calling `Monitor` again on a live watch starts a
+*second* instance of the same loop, and it stacks: each instance seeds its
+own in-memory `$seen` once at startup and only writes it back to
+`$known_file` on its own poll, so two live instances never see each
+other's discoveries — the same new session gets announced once per live
+instance, and every instance after it stays live too. The script now
+guards this with a `mkdir` lock on `$known_file.lock` (self-clearing if the
+locking pid is gone), so a duplicate arm exits immediately instead of
+double-polling — but treat that as a backstop, not permission to re-arm
+per event.
+
+## Step 6 — On a Monitor expiry event
+
+Run `sentinel-cycle.sh "$known_file" "$id"` once first (same handling as
+Step 3 for anything in its `new_real`) — it catches a session that started
+and ended within a single poll gap, or one whose watch window this Monitor
+missed entirely (e.g. it started before this Monitor was armed). This also
+touches the registry heartbeat even on a cycle with nothing new. Then
+re-arm `Monitor` with Step 4's command for another 30 minutes.
 
 `watch-real-sessions.sh` already heartbeats implicitly by staying alive,
 but the registry only updates `last_seen` when `sentinel-cycle.sh` runs —
 so if 30 minutes passes with zero new sessions, the heartbeat still
-happens at the Step 5.2 expiry check.
+happens at this expiry check.
 
 ## Recovering from a dead watch
 

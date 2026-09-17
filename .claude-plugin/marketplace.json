@@ -27,7 +27,7 @@
       "name": "sentinel",
       "source": "./plugins/sentinel",
       "description": "Turn any Claude Code session into a named watcher that announces itself to new sessions and tells them what to hand off to it.",
-      "version": "0.2.7"
+      "version": "0.2.8"
     }
   ]
 }
