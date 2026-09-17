@@ -52,6 +52,14 @@ Then ask, offering all five rows every time:
 Choosing **Stop here** ends the session with the summary `jira-start` already
 printed.
 
+**`AskUserQuestion` caps at 4 option rows; this table has 5.** Pass Spike,
+Bounded, Architectural, and Just do it as the 4 explicit options. Do not fold
+two rows into one option or drop a row from the table — put **Stop here** in
+the question text itself (e.g. "or say stop here for Jira kickoff only") and
+rely on `AskUserQuestion`'s automatic free-text "Other" to carry that choice
+through. Match the user's free-text answer against **Stop here** the same as
+any listed option.
+
 ### Recommendation heuristics
 
 Guidance, not configuration. There is no depth config key.
