@@ -69,12 +69,29 @@ if [ -n "$known_file" ]; then
   acquired=""
   for _ in 1 2; do
     if mkdir "$lock_dir" 2>/dev/null; then
-      echo "$$" > "$lock_dir/pid"
+      # Register cleanup before the pid write: a sandbox that denies
+      # writes under $known_file's path (but still allows the mkdir)
+      # must not leave an un-owned, permanently-stuck lock dir behind.
+      # An empty/missing pid file is handled as "no confirmed holder"
+      # below, not as "reclaim never allowed" — the previous version
+      # only reclaimed a dead pid, so a write failure here wedged every
+      # future watch on this known_file forever.
+      # A plain `trap ... EXIT` is not reliably run when bash is killed
+      # by SIGTERM while blocked in the poll loop's `sleep` — the signal
+      # can terminate the shell before it gets a chance to run the EXIT
+      # trap. TaskStop and a Monitor-timeout kill both deliver SIGTERM,
+      # so an explicit INT/TERM handler that cleans up and then exits
+      # (re-triggering EXIT for the normal-exit paths too) is what
+      # actually makes the lock self-healing under a real kill, not just
+      # under `exit 0`.
+      trap 'rm -rf "$lock_dir"' EXIT
+      trap 'rm -rf "$lock_dir"; exit' INT TERM
+      echo "$$" > "$lock_dir/pid" 2>/dev/null || true
       acquired=1
       break
     fi
     holder="$(cat "$lock_dir/pid" 2>/dev/null || true)"
-    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+    if [ -z "$holder" ] || ! kill -0 "$holder" 2>/dev/null; then
       rm -rf "$lock_dir"
       continue
     fi
@@ -84,7 +101,6 @@ if [ -n "$known_file" ]; then
     echo "watch-real-sessions.sh: another instance already watching $known_file (pid $(cat "$lock_dir/pid" 2>/dev/null)); exiting" >&2
     exit 0
   fi
-  trap 'rm -rf "$lock_dir"' EXIT
 fi
 
 seen='[]'

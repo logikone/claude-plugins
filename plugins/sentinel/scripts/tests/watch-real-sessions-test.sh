@@ -170,6 +170,19 @@ SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/
 assert_eq "0" "$([ -d "$WORK/known.json.lock" ] && echo 1 || echo 0)" "the lock directory is removed once its holder exits"
 rm -rf "$WORK"
 
+# --- a lock dir with no pid file (e.g. left by a sandboxed pid write failure) is reclaimed --
+
+new_sandbox '
+echo '"'"'[{"pid":10,"cwd":"/some/real/repo","kind":"background","startedAt":10,"sessionId":"reclaimed-session","name":"DEMO-10","status":"busy"}]'"'"'
+'
+echo '[]' > "$WORK/known.json"
+mkdir "$WORK/known.json.lock"
+
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+lines=$(printf '%s\n' "$out" | grep -c "reclaimed-session" || true)
+assert_eq "1" "$lines" "a lock dir with no pid file does not wedge the watch forever"
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]
