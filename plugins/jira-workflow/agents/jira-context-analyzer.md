@@ -190,8 +190,8 @@ categories over ones already resolved.
 
 `statusCategory` is used in place of the literal status name because it is a
 built-in field every project has (To Do / In Progress / Done). A project's
-terminal statuses are not always named "Done" — DEMO also has Declined and
-Won't Do — and filtering by name lets those keep surfacing as live
+terminal statuses are not always named "Done" — a project can also have
+Declined and Won't Do — and filtering by name lets those keep surfacing as live
 candidates.
 
 **should_suggest Logic:**

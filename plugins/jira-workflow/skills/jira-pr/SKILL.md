@@ -64,8 +64,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
   ```
 
 - **No review state in the live list:** the project goes straight from
-  development to Done (DEMO is one of these: `In Progress → Done`, no review
-  status). Skip the transition entirely, say one line about it — "DEMO has no
+  development to Done (for example `In Progress → Done`, with no review
+  status). Skip the transition entirely, say one line about it — "PROJ has no
   review state; leaving PROJ-1234 In Progress" — and continue to Step 3. The
   PR comment is the part that carries the information; do not substitute
   some other status to have something to transition to.

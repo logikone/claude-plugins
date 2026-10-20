@@ -450,7 +450,7 @@ For each `{project}` in `jira_projects`:
       they disagree, say so plainly and name both sides:
 
       ```
-      points_scale for DEMO/Story resolves to "tshirt", but that project and
+      points_scale for PROJ/Story resolves to "tshirt", but that project and
       type cache "Story point estimate" (customfield_10048, numeric). Writing
       a T-shirt size to a numeric field fails.
 
@@ -466,7 +466,7 @@ For each `{project}` in `jira_projects`:
       with it:
 
         "projects": {
-          "DEMO": { "issue_types": { "Story": { "points_scale": "fibonacci" } } }
+          "PROJ": { "issue_types": { "Story": { "points_scale": "fibonacci" } } }
         }
 
       Choose the form from `jira_projects | length`: the flat key for one

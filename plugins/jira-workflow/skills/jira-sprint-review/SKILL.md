@@ -137,8 +137,8 @@ not always a delivered one. Two buckets corrupt velocity in whichever
 direction the filter leans.
 
 Use the `resolution` field to separate delivered work from descoped work. Do
-not use the status name. Terminal status names vary by project: DEMO resolves
-abandoned work to `Declined`, other projects use `Won't Do` or `Rejected`.
+not use the status name. Terminal status names vary by project: one project resolves
+abandoned work to `Declined`, and others use `Won't Do` or `Rejected`.
 The resolution behind them is consistent. Delivered work resolves to `Done`
 or `Fixed`. Descoped work resolves to `Won't Do`, `Duplicate`, `Cannot
 Reproduce`, or `Working as Intended`. Treat any resolution that is not a

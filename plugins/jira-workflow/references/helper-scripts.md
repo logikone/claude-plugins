@@ -69,12 +69,12 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field put WEB '{"field_i
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get WEB Story epic_link
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":"customfield_10014"}'
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids WEB
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints get DEMO
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active DEMO
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get DEMO-1007
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status DEMO-1007 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent DEMO-1007 DEMO-997
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status DEMO-997 DEMO-1007 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints get PROJ
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active PROJ
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get PROJ-1007
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status PROJ-1007 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-1007 PROJ-997
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status PROJ-997 PROJ-1007 Done
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get
 ```
@@ -153,7 +153,7 @@ results. See "Fetching Custom Fields" in `references/conventions.md`.
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB Story
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget sprints DEMO
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget sprints PROJ
 ```
 
 Invalidation is explicit. No TTL applies, because a field id almost never
@@ -173,12 +173,12 @@ close: `parent` (a key, or `null` for a root issue with no epic), `status`,
 and a `children` map of child key to last-known status.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get DEMO-1007
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue put DEMO-1007 '{"parent":"DEMO-997","status":"In Progress","children":{}}'
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status DEMO-1007 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent DEMO-997 null
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status DEMO-997 DEMO-1007 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue DEMO-1007
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get PROJ-1007
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue put PROJ-1007 '{"parent":"PROJ-997","status":"In Progress","children":{}}'
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status PROJ-1007 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-997 null
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status PROJ-997 PROJ-1007 Done
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue PROJ-1007
 ```
 
 Every write here is a targeted patch, not a put-the-whole-record
@@ -218,7 +218,7 @@ and it means "use the default". The script exits 2 only when a config file is
 not a JSON object.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale Story DEMO
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale Story PROJ
 ```
 
 `get <key> [project]` resolves the same way for `agile_stance`,
@@ -425,7 +425,7 @@ same four and prints one verdict:
 {"walked": false}
 {"resolved": false, "need": "parent-lookup", "key": "PROJ-1234"}
 {"resolved": true, "parent": null}
-{"resolved": true, "parent": "DEMO-997", "parent_cached": true, "children": {"PROJ-1234":"Done"}, "all_known_done": true}
+{"resolved": true, "parent": "PROJ-997", "parent_cached": true, "children": {"PROJ-1234":"Done"}, "all_known_done": true}
 ```
 
 `--no-walk` records the close and stops there — pass it when the epic

@@ -356,7 +356,7 @@ case "${1:-}" in
         [ $# -eq 3 ] || _usage
         # Selects on state, not on the date window, and treats endDate only as
         # a freshness bound. endDate is the PLANNED end. A sprint closes when a
-        # person clicks, which routinely runs past it — one observed DEMO sprint
+        # person clicks, which routinely runs past it — one observed sprint
         # closed 22 hours late. Picking the sprint whose window holds now would
         # therefore report no active sprint during that gap.
         #

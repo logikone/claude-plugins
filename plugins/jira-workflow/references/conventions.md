@@ -48,8 +48,8 @@ Every project has it, and it catches terminal statuses under other names —
 work. `statusCategory = "To Do"` is wider. A project can gate acceptance
 with a status such as `Proposed`, `Triage`, `Intake`, or `Needs Triage`, and
 Jira files those in the To Do category. A category filter would pull
-unaccepted requests into grooming and sprint planning. DEMO has such a gate:
-its flow is `Proposed → Backlog` (by automation) `→ In Progress → Done`.
+unaccepted requests into grooming and sprint planning. A flow with such a gate
+reads `Proposed → Backlog` (by automation) `→ In Progress → Done`.
 
 If your project names its accepted backlog something other than `Backlog`,
 edit the JQL in those two skills. There is no config key for it. A wrong
@@ -66,9 +66,9 @@ Field Resolution is required.
 ```
 
 `Declined` (and its cousins `Won't Do`, `Rejected`) is the common case: it
-requires a `resolution`. In DEMO the allowed values are Cannot Reproduce
-`10005`, Duplicate `10002`, Won't Do `10001`, Working as Intended `10006` —
-project-specific ids, so read them, never hardcode them.
+requires a `resolution`. A project can allow Cannot Reproduce, Duplicate,
+Won't Do, and Working as Intended. Each value has a project-specific id, so
+read the ids and never hardcode them.
 
 **Procedure — for every skill that transitions an issue:**
 
