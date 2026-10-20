@@ -7,7 +7,7 @@ description: >
   or "what's missing from PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Edit"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "Agent"]
 ---
 
 # Jira Issue Quality Check

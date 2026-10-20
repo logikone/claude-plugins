@@ -1,7 +1,9 @@
 #!/bin/bash
-# Locates and merges .jira-workflow.json + .jira-workflow.local.json.
+# Locates and reads .jira-workflow.json + .jira-workflow.local.json.
 # Source this file; it exports config values as JIRA_* variables.
-# Local file values override shared ones (right-side wins in jq merge).
+# Project-wide settings come from the shared file only. The local file supplies
+# user_prefix and extra branch_excludes. A file that is not one JSON object
+# reads as {}, because a hook must never fail on a bad config.
 
 _jw_find_root() {
   # Prefer CLAUDE_PROJECT_DIR, fall back to git root, then PWD. Both are
@@ -67,8 +69,9 @@ _jw_load() {
   # project) is the fallback so existing configs keep working unmigrated.
   JIRA_PROJECTS=$(
     printf '%s' "$shared_json" | jq -r '
-      if ((.jira_projects // []) | length) > 0 then
-        .jira_projects | join(" ")
+      (.jira_projects // [] | map(select(. != null and . != ""))) as $list
+      | if ($list | length) > 0 then
+        $list | join(" ")
       elif ((.jira_project // "") | length) > 0 then
         .jira_project
       else
@@ -78,10 +81,11 @@ _jw_load() {
   )
   JIRA_DEFAULT_PROJECT=$(
     printf '%s' "$shared_json" | jq -r '
-      if ((.default_project // "") | length) > 0 then
+      (.jira_projects // [] | map(select(. != null and . != ""))) as $list
+      | if ((.default_project // "") | length) > 0 then
         .default_project
-      elif ((.jira_projects // []) | length) > 0 then
-        .jira_projects[0]
+      elif ($list | length) > 0 then
+        $list[0]
       elif ((.jira_project // "") | length) > 0 then
         .jira_project
       else
@@ -93,7 +97,8 @@ _jw_load() {
   # above is a fallback, not a project, so a hook that nags must check this.
   JIRA_CONFIGURED=$(
     printf '%s' "$shared_json" | jq -r '
-      if ((.jira_projects // []) | length) > 0 or ((.jira_project // "") | length) > 0
+      (.jira_projects // [] | map(select(. != null and . != ""))) as $list
+      | if ($list | length) > 0 or ((.jira_project // "") | length) > 0
       then "true" else "false" end
     '
   )

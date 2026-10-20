@@ -72,6 +72,13 @@ assert_eq $'main\nmaster' "$out" "JIRA_BRANCH_EXCLUDES keeps the defaults when t
 out=$(run_with_config '{"jira_project": "OLD", "jira_projects": ["WEB", "API"]}' JIRA_DEFAULT_PROJECT)
 assert_eq "WEB" "$out" "JIRA_DEFAULT_PROJECT is the first listed project when both schemas are set"
 
+# An empty entry in jira_projects is not a project. It would add an empty
+# alternative to the key pattern, and "(WEB|)-[0-9]+" matches a bare "-12".
+out=$(run_with_config '{"jira_projects": ["WEB", "", "API"]}' JIRA_PROJECTS)
+assert_eq "WEB API" "$out" "JIRA_PROJECTS drops empty entries from jira_projects"
+out=$(run_with_config '{"jira_projects": ["", ""], "jira_project": "WEB"}' JIRA_PROJECTS)
+assert_eq "WEB" "$out" "a list of only empty entries falls back to the legacy jira_project"
+
 # --- JIRA_CONFIGURED ---
 # The hooks that nag about a missing trailer stay silent unless the repo names
 # a Jira project. The MYPROJ placeholder is not a project.

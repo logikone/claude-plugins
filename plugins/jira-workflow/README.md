@@ -11,9 +11,10 @@ draft-first: confirm before writing.
   `mcp__claude_ai_Atlassian__*` tools used internally)
 - `git`, `gh` (GitHub CLI), and `jq` on `$PATH`. `gh` is a hard requirement,
   not a convenience: `jira-done` proves the Definition of Done by finding a
-  merged PR through it. Without `gh` that lookup returns nothing, which is
-  indistinguishable from "no PR exists" — so every issue reads as not-Done.
-  Only GitHub is supported; there is no GitLab or Bitbucket path
+  merged PR through it. Without `gh` the lookup fails with exit 2, and
+  `jira-done` reports that it could not check. It never reads a missing `gh`
+  as "no merged PR". Only GitHub is supported. GitLab and Bitbucket have
+  no path
 - A Jira project with any workflow. The examples assume
   Backlog → In Progress → In Review → Done, but the plugin resolves states
   from the project's own transitions; a workflow with no review state
@@ -138,7 +139,9 @@ No Jira issue detected — what would you like to do?
   + Other (type a description to search by)
 ```
 
-Selecting "Skip for now" suppresses hook offers for the rest of the session.
+Selecting "Skip for now" creates `$TMPDIR/jira-skip-session`. The context
+monitor then stays silent in every session that shares that `$TMPDIR`, until
+you delete the file or the system clears `$TMPDIR`.
 
 ## Commit Convention
 
@@ -203,8 +206,15 @@ writing the config and cache files by hand:
 - `jw-config.sh` — merges `.jira-workflow.json` with `.jira-workflow.local.json`
   (local wins), resolves and validates a target project key, builds the
   issue-key regex
-- `jw-cache.sh` — reads and merges `.jira-workflow.cache.json` entries for
-  transitions, the story-points field, and the Atlassian cloud ID
+- `jw-cache.sh` — reads and writes `.jira-workflow.cache.json`: transitions,
+  the field role registry (points, sprint, epic link), sprints, per-issue
+  snapshots, and the Atlassian cloud ID. Each write holds a lock
+- `jw-resolve.sh` — bundles the scale, points field, epic-link field, and
+  sprint field for one project and issue type into one JSON object
+- `jw-parent-walk.sh` — walks an issue's parent chain through the cache, for
+  `jira-done`
+- `jw-gh-evidence.sh` — finds the merged PR that proves an issue is done, and
+  tells "no PR" (exit 1) from "could not check" (exit 2)
 
 These are distinct from `hooks/scripts/`, which hooks invoke and which
 deliberately ignores local overrides for project-wide settings. Unit tests live

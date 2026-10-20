@@ -24,7 +24,11 @@ hand it to another skill to redo.
 ## Step 7a — Depth election
 
 Read the issue: type, description, acceptance criteria, points, and linked
-issues. Then print a short read and ask. `AskUserQuestion` is a deferred tool.
+issues. When `jira-start` handed off, its fetch already holds them. Run
+standalone, fetch the issue the way `jira-start` Step 1 does, because points
+and the sprint live in custom fields that a bare `getJiraIssue` leaves out. See
+"Fetching Custom Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+Then print a short read and ask. `AskUserQuestion` is a deferred tool.
 Load its schema with `ToolSearch` before calling it.
 
 Print the read before the question. Include the repo, because nothing upstream
@@ -286,7 +290,7 @@ git log "$base..HEAD" --format="%B" | grep -oE "Jira-Issue:[[:space:]]*[A-Z][A-Z
    `/jira-workflow:jira-start` for it. That skill gates, places the issue in the
    sprint, transitions it, names the branch, and hands back here.
 
-Step 3 is a **redirect, not a fallthrough**. Planning and writing code for a
+Item 3 above is a **redirect, not a fallthrough**. Planning and writing code for a
 never-started issue would skip the Definition-of-Ready gate entirely. That
 bypass is what the two-skill split exists to prevent. `jira-start` is the only
 entry to starting work. This skill is the only entry to continuing it.

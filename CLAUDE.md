@@ -69,15 +69,16 @@ It provides Jira lifecycle management via agents, hooks, and references.
 
 **Configuration** (placed in the *consuming* project's root, not this repo):
 
-- `.jira-workflow.json` — shared, committed: sets `jira_project`, `agile_stance`, `points_scale`, `issue_types`,
-  `sprint_auto_add`, `branch_excludes`
+- `.jira-workflow.json` — shared, committed: sets `jira_projects` and `default_project` (the legacy single
+  `jira_project` key still reads as a one-entry list), `agile_stance`, `points_scale`, `require_epic_link`,
+  `issue_types`, `projects`, `sprint_auto_add`, `branch_excludes`
 - `.jira-workflow.local.json` — per-developer, gitignored: `user_prefix` sets branch naming prefix; can also
   override `agile_stance`, `points_scale`, and `sprint_auto_add` (honored by skills, not by hooks — see below)
 
 **Hook behavior**: hooks fire on `SessionStart` (initial context injection), `PostToolUse:Bash` (commit trailer
 validation, branch detection), and `UserPromptSubmit` (ambient context monitor). Hooks use `$CLAUDE_PLUGIN_ROOT`
 to locate their scripts. Hooks only honor `user_prefix` and `branch_excludes` from the local config — project-wide
-settings (`agile_stance`, `points_scale`, `sprint_auto_add`, `jira_project`) are always read from the shared file
+settings (`agile_stance`, `points_scale`, `sprint_auto_add`, `jira_projects`) are always read from the shared file
 at the top level — hooks do not resolve the `projects` block
 so team-wide quality gates stay consistent. Skills perform a full merge and honor all local overrides.
 

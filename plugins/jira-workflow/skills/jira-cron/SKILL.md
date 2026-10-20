@@ -33,14 +33,14 @@ not Claude Code is open.
 ```
 /jira-workflow:jira-cron standup --at "weekdays 9am"
 /jira-workflow:jira-cron groom --at "fridays 4pm"
-/jira-workflow:jira-cron sprint --at "every 2 hours"
+/jira-workflow:jira-cron sprint-review --at "weekdays 4pm"
 /jira-workflow:jira-cron standup --at "weekdays 9am" --durable
 /jira-workflow:jira-cron --list
 /jira-workflow:jira-cron --cancel <job-id>
 ```
 
 Arguments:
-- `<skill-name>`: jira-workflow skill to schedule (`standup`, `groom`, `sprint`,
+- `<skill-name>`: jira-workflow skill to schedule (`standup`, `groom`,
   `sprint-review`, `quality`, etc.)
 - `--at <schedule>`: natural language schedule expression
 - `--once`: fire once at the given time then auto-delete (one-shot reminder)
@@ -105,7 +105,6 @@ Include the project key from config for skills that need it:
 | ------------- | -------------------------------------------------- |
 | standup       | `/jira-workflow:jira-standup --since yesterday`    |
 | groom         | `/jira-workflow:jira-groom`                        |
-| sprint        | `/jira-workflow:jira-sprint`                       |
 | sprint-review | `/jira-workflow:jira-sprint-review`                |
 | quality       | `/jira-workflow:jira-quality <issue-key-if-known>` |
 

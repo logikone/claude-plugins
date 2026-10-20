@@ -170,10 +170,10 @@ project automatically — report this in the confirmation summary.
 
 Show the current list (or the defaults `["main", "master"]` if no file exists):
 
-> Branch names and glob patterns that all jira-workflow hooks ignore — commit
-> validation, branch detection, and the context monitor. Branches matching any pattern
-> skip all checks. Standard glob syntax applies (`*` matches anything, `?` matches one
-> character).
+> Branch names and glob patterns that the commit validation and branch detection
+> hooks ignore. Branches matching any pattern skip those two checks. The session
+> start hook and the context monitor run on every branch. Standard glob syntax
+> applies (`*` matches anything, `?` matches one character).
 >
 > Current list:
 > ```
@@ -239,7 +239,7 @@ default_project  [value]            Default project when none is given (required
 agile_stance     pragmatic          Quality gate behavior
 points_scale     tshirt             Story point scale
 sprint_auto_add  false              Auto-add to sprint on jira-start
-branch_excludes  main, master       Branches that skip all hooks
+branch_excludes  main, master       Branches that skip commit and branch checks
 github_repo      (none)             GitHub repo URL for PR linking
 ```
 
@@ -254,6 +254,12 @@ branch_excludes"). Apply them, show the updated table, and present the picker ag
 Repeat until [2].
 
 ### Write
+
+Read the existing `.jira-workflow.json` first. Change only the keys this step
+collected, and keep every other key exactly as it is: `projects`, `issue_types`,
+`require_epic_link`, and any key this skill does not list. The Write tool replaces
+the whole file, so write the complete merged object. A re-run must never drop a
+per-project or per-type override that someone set by hand.
 
 Write `.jira-workflow.json` with the Write tool. Report which fields changed and which
 stayed the same. On first run, report all fields as newly set.
@@ -341,7 +347,9 @@ writing.
 
 ### Write
 
-Write `.jira-workflow.local.json` with the Write tool. Report what was set.
+Read the existing `.jira-workflow.local.json` first, and keep every key this step did
+not collect. The Write tool replaces the whole file, so write the complete merged
+object. Then write `.jira-workflow.local.json` with the Write tool. Report what was set.
 
 ## Step 5 — Transition & Field Cache
 
@@ -513,7 +521,18 @@ For each `{project}` in `jira_projects`:
    is available for this type. That means the criterion cannot be evaluated
    here at all. It is rare, and recording it is what stops every later run
    from repeating a `fields: ["*all"]` fetch to reach the same answer.
-6. Seed the sprints. Query
+6. Seed the sprints. First resolve the sprint field. Nothing above discovered
+   it:
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get {project}
+   ```
+
+   On exit 1, discover and record it. See "Discovering the sprint field" in
+   `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. A project that has never
+   had a sprint has no field to find. Skip the seed and say so.
+
+   Then query
    `project = {project} AND sprint in openSprints() ORDER BY created DESC`
    with `maxResults: 1` and the resolved sprint field id in `fields`. Bound it:
    the sprint field carries an issue's whole sprint history, so an unbounded

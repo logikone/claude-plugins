@@ -4,8 +4,8 @@ description: >
   Use when the user wants a persistent, cloud-based recurring Jira workflow
   agent — e.g. "schedule a weekly sprint review", "set up a nightly standup
   prep", "automate Friday grooming reports", "run sprint review even when I'm
-  not in Claude Code", or "create a Jira routine". Also handles listing,
-  running, and updating existing routines via --list / --run.
+  not in Claude Code", or "create a Jira routine". Also handles listing and
+  running existing routines via --list / --run.
 version: 0.1.0
 argument-hint: "[project-key] [skill-name | --list | --run <name>] [--at <schedule>] [--repo <url>] [--once <datetime>]"
 allowed-tools: ["Bash", "Read"]
@@ -38,7 +38,7 @@ Use `jira-cron` for lightweight in-session reminders.
 
 Arguments:
 - `<skill-name>`: jira-workflow skill to run remotely (`sprint-review`,
-  `standup`, `groom`, `sprint`, `sprint-plan`, etc.)
+  `standup`, `groom`, `sprint-plan`, etc.)
 - `--at <schedule>`: recurring cron schedule in natural language
 - `--once <datetime>`: fire once at the given local time (no `--at` needed)
 - `--repo <url>`: GitHub repo URL for git checkout (overrides config value)
@@ -139,7 +139,6 @@ Skill-specific additions:
 | sprint-review | "Review the current sprint: velocity, completed vs committed, carry-over issues, team blockers." |
 | standup       | "Summarize all in-progress and recently updated issues from the past 24 hours by assignee."      |
 | groom         | "Audit backlog issues: flag those missing descriptions, acceptance criteria, or estimates."      |
-| sprint        | "Report current sprint health: progress, days remaining, at-risk items."                         |
 | sprint-plan   | "Prepare sprint planning material: candidate issues ranked by priority and size."                |
 
 **Step 4 — Confirm with user**

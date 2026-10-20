@@ -359,8 +359,9 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-resolve.sh" WEB Epic --no-sprint --no-epi
 
 jira-start, jira-groom, and jira-sprint-plan each resolve the same four
 values before their first live Jira fetch: `points-scale`, `points-field
-get`, `field get epic_link`, and `sprint-field get`. `jw-resolve.sh` makes
-those four calls once and prints one object:
+get`, `field get epic_link`, and `sprint-field get`. They make those four
+calls separately today. No skill calls `jw-resolve.sh` yet. It makes the same
+four calls once and prints one object:
 
 ```json
 {

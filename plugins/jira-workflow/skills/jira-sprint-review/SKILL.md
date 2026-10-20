@@ -203,8 +203,8 @@ Sprint 12 Review (2026-04-14 – 2026-04-28)
 
 List all sprint issues grouped by status.
 
-An issue is **spillover** when its `sprint_history` includes a prior
-sprint and the current one — it started earlier and finished here.
+An issue is **spillover** when its sprint field, which holds the issue's
+sprint history, lists a prior sprint and the current one — it started earlier and finished here.
 Spillover issues are Done in this sprint and count toward this sprint's
 velocity, but annotate them so the data is not read as fresh sprint work.
 Spillover differs from **carryover** (issues not Done at sprint end that
@@ -224,7 +224,7 @@ Carryover (2):
 ```
 
 Annotations:
-- `[spillover from Sprint N]` — Done issue whose `sprint_history` lists
+- `[spillover from Sprint N]` — Done issue whose sprint field lists
   Sprint N before the current sprint.
 - `[no commits in sprint]` — carryover issue with zero commits during the
   sprint window.

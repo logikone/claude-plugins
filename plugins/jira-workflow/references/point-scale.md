@@ -71,7 +71,7 @@ This scale describes the values, not where Jira stores them. The actual
 custom field that holds story points (and, for a T-shirt scale, the
 option IDs behind each label) varies by project and can differ per issue
 type. `jira-setup` auto-detects this field per issue type and caches it in
-`.jira-workflow.cache.json` under `story_points_field[<issue type>]`.
+`.jira-workflow.cache.json` under `fields[<project>][<issue type>].points`.
 
 Skills read that cache first instead of guessing a field ID. On a cache
 miss, they fall back to trying known candidate fields (`customfield_10016`,

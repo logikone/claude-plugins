@@ -147,15 +147,22 @@ Associate this issue? (yes / search instead)"
 
 Once an issue is selected:
 
-1. Show a brief issue summary: key, summary, status, assignee, sprint.
+1. Show a brief issue summary: key, summary, status, assignee, sprint. The
+   sprint lives in a custom field, so resolve it with
+   `jw-cache.sh sprint-field get <project>` and name it in `fields`. On a miss,
+   see "Discovering the sprint field" in
+   `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Show the entry whose
+   `state` is `active`.
 2. If the branch name has no project key, suggest renaming it or note the
    association for this session.
 3. Offer to run `jira-start` if the issue is not yet In Progress.
 
 ## Skip Logic (Context Monitor)
 
-If the user selects "Skip for now" in the picker, the context monitor hook
-is suppressed for the remainder of the session.
+The "Skip for now" option belongs to the session-start offer, not to this
+picker. Selecting it creates `$TMPDIR/jira-skip-session`, and the context
+monitor then stays silent until someone deletes that file. This skill never
+creates the file.
 
 ## Reference Files
 

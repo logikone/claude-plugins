@@ -7,7 +7,7 @@ description: >
   continues into planning and implementation unless you elect to stop.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Agent"]
+allowed-tools: ["Bash", "Read", "Write", "Agent", "Skill"]
 ---
 
 # Jira Start Work

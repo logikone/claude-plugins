@@ -48,10 +48,13 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 Default query:
 ```jql
 project = {project}
-AND status in (Backlog, "In Progress")
+AND status = Backlog
 AND sprint is EMPTY
 ORDER BY priority DESC, created DESC
 ```
+
+With `--all`, use `status in (Backlog, "In Progress")` in place of
+`status = Backlog`.
 
 This filter is name-based on purpose — do not "fix" it to
 `statusCategory = "To Do"`. Grooming targets accepted, unscheduled work, and

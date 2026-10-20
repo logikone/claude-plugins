@@ -65,7 +65,7 @@ project list. Run `/jira-workflow:jira-setup` to migrate to the new fields when 
 | `projects`          | No       | `{}`                | Per-project overrides; see below                                          |
 | `require_epic_link` | No       | `true`              | Whether "linked to a parent Epic" is a DoR criterion                      |
 | `sprint_auto_add`   | No       | `false`             | Silently add issues to active sprint on `jira-start`                      |
-| `branch_excludes`   | No       | `["main","master"]` | Branch names/globs that skip all hook checks                              |
+| `branch_excludes`   | No       | `["main","master"]` | Branch names/globs that the commit trailer check and branch detector skip |
 | `github_repo`       | No       | —                   | GitHub repository URL; used by `jira-routine` for remote git context      |
 
 ### `issue_types`
@@ -156,9 +156,11 @@ entry should not break every skill in the repo.
 
 ### `branch_excludes`
 
-Branches matching any of these patterns are ignored by all hooks (commit
-trailer check, branch detector, context monitor). Use standard glob
-syntax: `*` matches any characters, `?` matches one character.
+Branches matching any of these patterns are ignored by the commit trailer
+check and the branch detector. The session-start hook and the context monitor
+run on every branch, and a context monitor opt-out uses the skip file instead
+(see the README). Use standard glob syntax: `*` matches any characters, `?`
+matches one character.
 
 ```json
 "branch_excludes": ["main", "master", "develop", "release/*", "chore/*"]
@@ -211,7 +213,9 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 
 Per-developer, gitignored, and fully machine-generated — don't hand-edit it. It stores
 Jira metadata that would otherwise mean a live API call every time a skill needs it:
-valid workflow transitions and the story-points custom field.
+valid workflow transitions, the field role registry (story points, sprint, and epic
+link), the sprints of each project, a snapshot of each issue's parent and status, and
+the Atlassian cloud ID.
 
 `jira-setup` creates and seeds this file. Other skills read it before falling back to a
 live Jira lookup, and write back anything they discover, so the cache fills in over
