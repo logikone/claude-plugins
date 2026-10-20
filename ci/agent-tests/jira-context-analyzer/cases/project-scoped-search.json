@@ -5,6 +5,7 @@
     "jira_projects": ["PROJ", "OTHER"]
   },
   "project": "PROJ",
+  "key_pattern": "(PROJ|OTHER)-[0-9]+",
   "signals": {
     "branch": "main",
     "commits": [],

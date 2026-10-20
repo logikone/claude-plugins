@@ -71,11 +71,18 @@ project (optional)
   One configured project key. Limits the JQL search to that project. The
   caller has already checked it against jira_projects. Omitted: the search
   covers every configured project.
+
+key_pattern (optional)
+  A regex that matches an issue key in any configured project, for example
+  (WEB|API)-[0-9]+. The caller reads it with jw-config.sh key-pattern. When it
+  is given, use it and skip the config read below. The caller passes it
+  because this agent's shell may not resolve ${CLAUDE_PLUGIN_ROOT}.
 ```
 
 **Context Gathering Process:**
 
-First, read the project configuration:
+If `key_pattern` was not given, read the project configuration first. With
+`key_pattern` given, skip this read:
 
 ```bash
 # jw-config.sh owns config resolution: the file merge, the worktree root, the
@@ -105,9 +112,10 @@ git diff --cached --name-only 2>/dev/null
 
 **Key Extraction (Priority Order — authoritative):**
 
-Use `$jira_projects` from the config read above to build the key pattern. It
-is an alternation of every configured project (e.g. if `jira_projects=WEB|API`,
-the pattern is `(WEB|API)-[0-9]+`).
+Use `key_pattern` when the caller gave it. Otherwise build the pattern from
+`$jira_projects` in the config read above. It is an alternation of every
+configured project (e.g. if `jira_projects=WEB|API`, the pattern is
+`(WEB|API)-[0-9]+`).
 
 1. **Branch name** — grep `({jira_projects})-[0-9]+` from the branch name. If
    found, this is authoritative. Set `confidence: high` and `primary_key`

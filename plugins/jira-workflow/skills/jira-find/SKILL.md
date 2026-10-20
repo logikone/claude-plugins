@@ -33,13 +33,16 @@ all available context signals.
 
 ## Workflow
 
-### 1. Resolve the Project
+### 1. Resolve the Project and the Key Pattern
 
 `resolve-project` returns the argument if one was given, otherwise
-`default_project`, and exits 2 if the project is not in `jira_projects`:
+`default_project`, and exits 2 if the project is not in `jira_projects`.
+`key-pattern` prints a regex that matches an issue key in any configured
+project:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern
 ```
 
 ### 2. Summarize the Conversation
@@ -60,6 +63,8 @@ Invoke the `jira-context-analyzer` agent with:
 - `free_text`: the user's argument, verbatim. Omit it when the user gave no argument.
 - `conversation_summary`: the text from step 2, when you wrote one.
 - `project`: the key from step 1. It limits the search to that project.
+- `key_pattern`: the regex from step 1. The agent uses it to find keys in the
+  branch name and the commit trailers.
 
 The agent returns JSON. Read `primary_key`, `extracted_keys`, `confidence`,
 `should_suggest`, `jql_query`, and `reason`. The agent owns the signal
