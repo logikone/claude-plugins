@@ -1,6 +1,6 @@
 {
   "name": "jira-workflow",
-  "version": "0.13.14",
+  "version": "0.13.15",
   "description": "Full Jira lifecycle management with Agile/Scrum best practices — issue discovery, quality gates, sprint management, and scrum master ceremonies.",
   "author": {
     "name": "logikone",

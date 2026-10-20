@@ -98,8 +98,9 @@ nothing.
 
 Invoke the `jira-quality-checker` agent with the issue data — including
 `issuetype` (both `name` and `hierarchyLevel`) and `assignee` (both already
-in Fetch 1) — the agile stance, and the `require_epic_link` value, and the
-`points_scale` **resolved for this issue's type** in Step 1. The agent checks every enabled DoR criterion that
+in Fetch 1) — the agile stance, the `require_epic_link` value, `cache_path`
+(from `jw-cache.sh path`), and the `points_scale` **resolved for this issue's
+type** in Step 1. The agent checks every enabled DoR criterion that
 applies to the issue type and returns a structured gap report. A criterion
 that does not apply is omitted from the report rather than passed: that
 covers `require_epic_link: false`, `points_scale: none`, and the

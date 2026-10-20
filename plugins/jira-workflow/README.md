@@ -215,7 +215,8 @@ in `scripts/tests/` and run as part of `ci/validate-plugins.sh`.
 The plugin ships two specialized subagents under `agents/`:
 
 - `jira-context-analyzer` — analyzes branch, commit, and diff context to
-  surface the most likely Jira issue association.
+  surface the most likely Jira issue association. No skill dispatches it
+  today: `jira-find` runs the same steps inline.
 - `jira-quality-checker` — evaluates a Jira issue against DoR / INVEST and
   reports gaps.
 

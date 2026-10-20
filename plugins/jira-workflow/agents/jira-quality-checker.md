@@ -59,9 +59,8 @@ You receive a Jira issue object (JSON), the current agile stance, the
 this issue's type**. The scale is configurable per issue type, so it can
 differ from the project-wide setting. You have Read-only tools and cannot do
 that lookup. Use the value as given. The calling skill
-reads all three settings from `.jira-workflow.json` /
-`.jira-workflow.local.json` and passes them in — you have Read-only tools and
-do not resolve config yourself. When a setting is absent from the dispatch,
+resolves all three settings with `jw-config.sh` and passes them in — you have
+Read-only tools and do not resolve config yourself. When a setting is absent from the dispatch,
 read it the conservative way — the way that evaluates the criterion rather
 than skipping it: `require_epic_link` is `true`, and `points_scale` is
 anything but `none`. Only a literal `points_scale: "none"` turns the
@@ -69,6 +68,13 @@ story-points criterion off; every other value, including an unrecognized
 one, leaves it on. The issue object includes at minimum: key,
 summary, description, assignee, status, `issuetype` (its `name` and
 `hierarchyLevel`), story points field(s), and epic link field(s).
+
+The calling skill also passes `cache_path`, the path of
+`.jira-workflow.cache.json` from `jw-cache.sh path`. Read that file for the
+cached field ids. A linked worktree has no cache of its own, so a guess at the
+working directory's project root misses there. When `cache_path` is absent
+from the dispatch, look for `.jira-workflow.cache.json` at the project root,
+and treat a missing file as a cache miss.
 
 `issuetype` decides which criteria apply. See "Issue-Type Carve-Outs" below.
 
@@ -133,8 +139,8 @@ Check each criterion in order:
      issue-type reason: it is structural, and it holds even if the team turns
      estimation back on.
    - The issue key's prefix is its project (e.g. `API-42` → project `API`). Read
-     `.jira-workflow.cache.json` at the project root, if it exists, and look up
-     the `points` role — see "Reading the cache" below.
+     the cache file named by `cache_path`, if it exists, and look up the
+     `points` role — see "Reading the cache" below.
    - **Cache hit:** check only the cached `field_id` for a non-null value
      (non-zero if `type: "number"`; any matched entry in `values` if
      `type: "option"`).
@@ -250,6 +256,7 @@ display:
   "issue_key": "PROJ-1234",
   "summary": "Fix payment processor routing",
   "overall": "PASS" | "WARN" | "FAIL",
+  "agile_stance": "pragmatic",
   "gaps": [
     {
       "criterion": "acceptance_criteria",
@@ -260,7 +267,7 @@ display:
     }
   ],
   "ready_count": 3,
-  "total_criteria": 5,
+  "total_criteria": 4,
   "skipped_criteria": [
     {
       "criterion": "story_points",

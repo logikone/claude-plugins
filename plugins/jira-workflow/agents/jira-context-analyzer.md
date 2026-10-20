@@ -2,9 +2,9 @@
 name: jira-context-analyzer
 description: >
   Use this agent when work context needs to be analyzed to find or suggest
-  a relevant Jira issue. Triggered by the jira-find skill and by the
-  UserPromptSubmit context monitor hook when work appears to be in progress
-  without a known Jira association. Examples:
+  a relevant Jira issue. Use it when work appears to be in progress without a
+  known Jira association, or when a plain-text description needs to become a
+  Jira search query. Examples:
 
   <example>
   Context: User invokes jira-find with no arguments while on a feature branch.
@@ -73,20 +73,10 @@ conversation_summary (optional)
 First, read the project configuration:
 
 ```bash
-# jw-config.sh root owns this rule. A linked worktree has its own toplevel but
-# shares the main checkout's .git directory, and the config sits beside that
-# directory, so `git rev-parse --show-toplevel` finds no config in a worktree.
-project_root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
-shared_content=$(cat "$project_root/.jira-workflow.json" 2>/dev/null)
-[ -z "$shared_content" ] && shared_content='{}'
-local_content=$(cat "$project_root/.jira-workflow.local.json" 2>/dev/null)
-[ -z "$local_content" ] && local_content='{}'
-jira_projects=$(jq -rn --argjson shared "$shared_content" --argjson local "$local_content" '
-  ($shared // {}) * ($local // {}) |
-  if (.jira_projects | type == "array" and length > 0) then .jira_projects | join("|")
-  elif (.jira_project | type == "string" and length > 0) then .jira_project
-  else "MYPROJ" end
-' 2>/dev/null || echo "MYPROJ")
+# jw-config.sh owns config resolution: the file merge, the worktree root, the
+# legacy jira_project key, and the MYPROJ placeholder. Never read the config
+# files directly. `get` prints one project per line.
+jira_projects=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get jira_projects | paste -sd'|' -)
 jira_projects_comma_separated=$(echo "$jira_projects" | tr '|' ',')
 ```
 

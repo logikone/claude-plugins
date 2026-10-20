@@ -107,8 +107,15 @@ stance in, together with the `require_epic_link` value from Step 1:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
+Get the cache path for the agent, which cannot find it from a linked
+worktree:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" path
+```
+
 Invoke the `jira-quality-checker` agent with the full issue JSON (including
-`issuetype`), the agile stance, `require_epic_link`, and the `points_scale`
+`issuetype`), the agile stance, `require_epic_link`, `cache_path`, and the `points_scale`
 **resolved for this issue's type** in Step 1 — not the project-wide key. The
 agent has Read-only tools and cannot resolve config itself, so it cannot do
 the per-type lookup. It evaluates each enabled DoR criterion and returns a
