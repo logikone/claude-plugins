@@ -42,16 +42,25 @@ _jw_find_root() {
   echo "$root"
 }
 
+# Prints the file's JSON when it holds one object. Prints {} for a missing,
+# empty, unparseable, or non-object file. A hook must never fail on a bad
+# config, so every such file reads as no settings.
+_jw_read_object() {
+  local file="$1" content
+  if [ -f "$file" ] && content=$(jq -sec 'if length == 1 and (.[0] | type) == "object" then .[0] else empty end' "$file" 2>/dev/null); then
+    printf '%s' "$content"
+  else
+    printf '{}'
+  fi
+}
+
 _jw_load() {
   local root
   root=$(_jw_find_root)
-  local shared="$root/.jira-workflow.json"
-  local local_file="$root/.jira-workflow.local.json"
 
-  local shared_json="{}"
-  local local_json="{}"
-  [ -f "$shared" ]     && shared_json=$(cat "$shared")
-  [ -f "$local_file" ] && local_json=$(cat "$local_file")
+  local shared_json local_json
+  shared_json=$(_jw_read_object "$root/.jira-workflow.json")
+  local_json=$(_jw_read_object "$root/.jira-workflow.local.json")
 
   # Project-wide settings — local config cannot override these
   # jira_projects (new schema) wins if present; jira_project (legacy, single
@@ -80,6 +89,14 @@ _jw_load() {
       end
     '
   )
+  # True only when the shared config names a project. The MYPROJ placeholder
+  # above is a fallback, not a project, so a hook that nags must check this.
+  JIRA_CONFIGURED=$(
+    printf '%s' "$shared_json" | jq -r '
+      if ((.jira_projects // []) | length) > 0 or ((.jira_project // "") | length) > 0
+      then "true" else "false" end
+    '
+  )
   JIRA_STANCE=$(printf '%s' "$shared_json"     | jq -r '.agile_stance    // "pragmatic"')
   JIRA_POINTS=$(printf '%s' "$shared_json"     | jq -r '.points_scale    // "tshirt"')
   JIRA_SPRINT_AUTO=$(printf '%s' "$shared_json"| jq -r '.sprint_auto_add // false')
@@ -95,7 +112,48 @@ _jw_load() {
       '($s.branch_excludes // ["main","master"]) + ($l.branch_excludes // []) | unique | .[]'
   )
 
-  export JIRA_PROJECTS JIRA_DEFAULT_PROJECT JIRA_STANCE JIRA_POINTS JIRA_SPRINT_AUTO JIRA_USER_PREFIX JIRA_BRANCH_EXCLUDES
+  export JIRA_PROJECTS JIRA_DEFAULT_PROJECT JIRA_CONFIGURED JIRA_STANCE JIRA_POINTS JIRA_SPRINT_AUTO JIRA_USER_PREFIX JIRA_BRANCH_EXCLUDES
+}
+
+# Runs a command under a time limit, as timeout(1) does: exit 124 on expiry.
+# Stock macOS has no timeout. Homebrew coreutils installs it as timeout or as
+# gtimeout, so use either, and fall back to a watchdog when neither exists.
+jw_timeout() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$@"
+  elif command -v gtimeout >/dev/null 2>&1; then
+    gtimeout "$@"
+  else
+    _jw_timeout_fallback "$@"
+  fi
+}
+
+# The watchdog sends SIGTERM at the limit. Its output goes to /dev/null so it
+# cannot hold open a pipe that the caller reads after the command ends. A
+# command that dies of SIGTERM for another reason also reads as 124.
+_jw_timeout_fallback() {
+  local secs="$1" pid watcher rc
+  shift
+  "$@" &
+  pid=$!
+  ( sleep "$secs"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+  watcher=$!
+  # The group redirect also hides the shell's "Terminated" notice.
+  { wait "$pid"; } 2>/dev/null && rc=0 || rc=$?
+  kill "$watcher" 2>/dev/null || true
+  { wait "$watcher"; } 2>/dev/null || true
+  [ "$rc" -eq 143 ] && rc=124
+  return "$rc"
+}
+
+# Prints the output of a PostToolUse Bash payload: stdout, a newline, stderr.
+# Claude Code puts a Bash result in tool_response.{stdout,stderr}. The payload
+# has no tool_result key, so a hook that reads that key sees nothing. Prints an
+# empty line when the payload has no tool_response.
+jw_tool_output() {
+  printf '%s' "$1" \
+    | jq -r '[.tool_response.stdout?, .tool_response.stderr?] | map(. // "") | join("\n")' 2>/dev/null \
+    || true
 }
 
 # Prints the ref to compare against HEAD, for example "origin/main".

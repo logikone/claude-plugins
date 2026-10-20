@@ -89,6 +89,20 @@ Jira-Issue: $key"
   )
 }
 
+# Build a bin directory that holds the tools the hooks use and no timeout.
+# Stock macOS has no timeout, but Linux and Homebrew do, so shadowing it with a
+# stub would not match that host. Echoes the directory. Use it as HOOK_PATH.
+make_bin_without_timeout() {
+  local bin tool path
+  bin=$(mktemp -d)
+  TMP_DIRS+=("$bin")
+  for tool in git jq grep sort tr sed cat cut mkdir dirname find head rm sleep; do
+    path=$(command -v "$tool") || continue
+    case "$path" in /*) ln -s "$path" "$bin/$tool" ;; esac
+  done
+  echo "$bin"
+}
+
 # ── Hook invokers ───────────────────────────────────────────────────────
 
 # Run a hook script with optional stdin. Captures stdout, stderr, exit.
@@ -109,15 +123,21 @@ run_hook() {
     start_ms=$(python3 -c 'import time; print(int(time.time()*1000))')
   fi
 
+  # Reset first. The assignments below run only on failure, so without this a
+  # non-zero exit from one scenario leaks into every scenario after it.
+  HOOK_EXIT=0
   local script="$HOOK_DIR/$hook_name"
+  # HOOK_PATH, when set, replaces PATH for the hook alone. The runner keeps its
+  # own tools. "$BASH" is absolute, so the lookup does not depend on HOOK_PATH.
+  local -a path_env=()
+  [ -n "${HOOK_PATH:-}" ] && path_env=(PATH="$HOOK_PATH")
   if [ -n "$stdin_payload" ]; then
-    ( cd "$project_dir" && CLAUDE_PROJECT_DIR="$project_dir" bash "$script" ) <<<"$stdin_payload" \
+    ( cd "$project_dir" && CLAUDE_PROJECT_DIR="$project_dir" env ${path_env[@]+"${path_env[@]}"} "$BASH" "$script" ) <<<"$stdin_payload" \
       >"$out_f" 2>"$err_f" || HOOK_EXIT=$?
   else
-    ( cd "$project_dir" && CLAUDE_PROJECT_DIR="$project_dir" bash "$script" ) </dev/null \
+    ( cd "$project_dir" && CLAUDE_PROJECT_DIR="$project_dir" env ${path_env[@]+"${path_env[@]}"} "$BASH" "$script" ) </dev/null \
       >"$out_f" 2>"$err_f" || HOOK_EXIT=$?
   fi
-  HOOK_EXIT=${HOOK_EXIT:-0}
 
   HOOK_WALL_MS=0
   if [ "${TIME_THIS_HOOK:-0}" = "1" ]; then

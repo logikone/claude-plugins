@@ -6,16 +6,19 @@ set -euo pipefail
 # shellcheck source=load-config.sh
 source "$(dirname "$0")/load-config.sh" || exit 0
 
+# A repo with no Jira project in its config has no trailer to require.
+[ "$JIRA_CONFIGURED" = "true" ] || exit 0
+
 input=$(cat) || exit 0
 tool_name=$(echo "$input" | jq -r '.tool_name // ""' 2>/dev/null) || exit 0
 tool_input_cmd=$(echo "$input" | jq -r '.tool_input.command // ""' 2>/dev/null) || true
-tool_result=$(echo "$input" | jq -r '.tool_result // ""' 2>/dev/null) || true
+tool_output=$(jw_tool_output "$input")
 
 [ "$tool_name" != "Bash" ] && exit 0
 
 echo "$tool_input_cmd" | grep -q 'git commit' || exit 0
 
-echo "$tool_result" | grep -qE '\[.+[[:space:]][a-f0-9]+\]' || exit 0
+echo "$tool_output" | grep -qE '\[.+[[:space:]][a-f0-9]+\]' || exit 0
 
 branch=$(git branch --show-current 2>/dev/null || echo "")
 

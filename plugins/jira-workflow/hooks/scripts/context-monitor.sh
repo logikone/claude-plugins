@@ -24,7 +24,7 @@ issue_in_branch=$(echo "$branch" | grep -oE "$key_pattern" | head -1 || echo "")
 # Read the default branch from the repo. See load-config.sh.
 default_branch=$(jw_default_branch)
 commit_keys=$(
-  timeout 5 git log "${default_branch}..HEAD" --format="%B" 2>/dev/null \
+  jw_timeout 5 git log "${default_branch}..HEAD" --format="%B" 2>/dev/null \
     | grep -oE "Jira-Issue:[[:space:]]*${key_pattern}" \
     | grep -oE "$key_pattern" \
     | sort -u \
@@ -69,7 +69,10 @@ else
   jira_status="no key detected"
 fi
 
-context=$(cat <<EOF
+# The message sits in a function, not in $(cat <<EOF ...). Bash 3.2, the stock
+# macOS bash, cannot parse an apostrophe inside a heredoc nested in $(...).
+_context_update() {
+  cat <<EOF
 [Jira context update — address the user's request first]
 Branch: ${branch:-none} | ${jira_status}
 
@@ -79,7 +82,8 @@ If no key is detected and meaningful work appears in progress, /jira-find
 can take a short summary of recent conversation to suggest matching issues
 — pass that summary as the free-text argument.
 EOF
-)
+}
+context=$(_context_update)
 
 printf '{"continue": true, "suppressOutput": true, "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": %s}}' \
   "$(printf '%s' "$context" | jq -Rs .)"

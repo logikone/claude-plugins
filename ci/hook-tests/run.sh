@@ -1,6 +1,6 @@
 #!/bin/bash
 # Layer 6 hook contract tests. Verifies stdin/env/exit/JSON contracts.
-# Targets: session-start.sh, context-monitor.sh, branch-detector.sh.
+# Targets: session-start.sh, context-monitor.sh, branch-detector.sh, commit-validator.sh.
 
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -321,6 +321,16 @@ STUB
     [ "$TESTS_FAILED" -eq 0 ] && pass
 fi
 
+scenario "context-monitor no-timeout: a host without timeout still reads the commit trailers"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/cleanup"
+  add_commit_with_trailer "$proj" "PROJ-9"
+  run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
+  HOOK_PATH=$(make_bin_without_timeout) run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
+  assert_exit 0
+  assert_empty_stdout
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
 scenario "context-monitor skip-flag: TMPDIR/jira-skip-session suppresses output"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
@@ -344,11 +354,13 @@ echo ""
 echo "branch-detector.sh:"
 
 mk_bash_input() {
-  # Helper: build the hook stdin payload as JSON.
+  # Helper: build the PostToolUse stdin payload the way Claude Code sends it.
+  # A Bash result sits in tool_response.{stdout,stderr}. The payload has no tool_result key.
   local cmd="$1"
-  local result="${2:-}"
-  jq -n --arg c "$cmd" --arg r "$result" \
-    '{tool_name:"Bash", tool_input:{command:$c}, tool_result:$r}'
+  local stdout="${2:-}"
+  local stderr="${3:-}"
+  jq -n --arg c "$cmd" --arg o "$stdout" --arg e "$stderr" \
+    '{tool_name:"Bash", tool_input:{command:$c}, tool_response:{stdout:$o, stderr:$e, interrupted:false}}'
 }
 
 scenario "branch-detector with-key: extracts PROJ-1234 from feat/PROJ-1234-foo"
@@ -399,7 +411,9 @@ scenario "branch-detector unrelated-bash: ignores non-branch git commands"
 
 scenario "branch-detector failed-checkout: ignores when result has 'fatal'"
   proj=$(make_fake_project "$CONFIG_BASIC")
-  payload=$(mk_bash_input "git checkout -b feat/PROJ-1234-foo" "fatal: A branch named 'feat/PROJ-1234-foo' already exists.")
+  # Sit on a branch that is not excluded. On main the hook is silent anyway.
+  checkout_branch "$proj" "feat/PROJ-1234-foo"
+  payload=$(mk_bash_input "git checkout -b feat/PROJ-1234-foo" "" "fatal: A branch named 'feat/PROJ-1234-foo' already exists.")
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
@@ -412,6 +426,105 @@ scenario "branch-detector git-switch-c: handles 'git switch -c' as branch creati
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_json_field_contains '.systemMessage' "PROJ-5678"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "branch-detector error-in-branch-name: a branch named for error handling still announces"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "fix/PROJ-12-error-handling"
+  payload=$(mk_bash_input "git checkout -b fix/PROJ-12-error-handling" "" "Switched to a new branch 'fix/PROJ-12-error-handling'")
+  run_hook branch-detector.sh "$proj" "$payload"
+  assert_exit 0
+  assert_json_field_contains '.systemMessage' "PROJ-12"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "branch-detector invalid-config: an unreadable config fails open"
+  for bad_config in "[]" '"str"' "{not json"; do
+    proj=$(make_fake_project "$bad_config")
+    checkout_branch "$proj" "feat/cleanup"
+    payload=$(mk_bash_input "git checkout -b feat/cleanup" "" "Switched to a new branch 'feat/cleanup'")
+    run_hook branch-detector.sh "$proj" "$payload"
+    assert_exit 0
+    [ -z "$HOOK_STDERR" ] || fail "config '$bad_config' wrote to stderr: $HOOK_STDERR"
+  done
+  # A zero-byte file is a separate case: make_fake_project skips an empty arg.
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  : > "$proj/.jira-workflow.json"
+  checkout_branch "$proj" "feat/cleanup"
+  run_hook branch-detector.sh "$proj" "$payload"
+  assert_exit 0
+  [ -z "$HOOK_STDERR" ] || fail "empty config wrote to stderr: $HOOK_STDERR"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+# ──────────────────────────────────────────────────────────────────────
+# commit-validator.sh
+# ──────────────────────────────────────────────────────────────────────
+
+echo ""
+echo "commit-validator.sh:"
+
+scenario "commit-validator no-trailer: warns and suggests the key from the branch"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/PROJ-1234-foo"
+  ( cd "$proj" && git commit -q --allow-empty -m "Add feature" )
+  payload=$(mk_bash_input "git commit -m 'Add feature'" "[feat/PROJ-1234-foo abc1234] Add feature")
+  run_hook commit-validator.sh "$proj" "$payload"
+  assert_exit 0
+  assert_json_field_contains '.systemMessage' "No Jira-Issue trailer"
+  assert_json_field_contains '.systemMessage' "Jira-Issue: PROJ-1234"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "commit-validator with-trailer: silent when the commit carries Jira-Issue"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/PROJ-1234-foo"
+  add_commit_with_trailer "$proj" "PROJ-1234"
+  payload=$(mk_bash_input "git commit -m 'Add feature'" "[feat/PROJ-1234-foo abc1234] Add feature")
+  run_hook commit-validator.sh "$proj" "$payload"
+  assert_exit 0
+  assert_empty_stdout
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "commit-validator failed-commit: silent when the output has no commit line"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/PROJ-1234-foo"
+  payload=$(mk_bash_input "git commit -m 'Add feature'" "" "nothing to commit, working tree clean")
+  run_hook commit-validator.sh "$proj" "$payload"
+  assert_exit 0
+  assert_empty_stdout
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "commit-validator unconfigured: silent when the repo names no Jira project"
+  proj=$(make_fake_project "")
+  checkout_branch "$proj" "feat/cleanup"
+  ( cd "$proj" && git commit -q --allow-empty -m "Add feature" )
+  payload=$(mk_bash_input "git commit -m 'Add feature'" "[feat/cleanup abc1234] Add feature")
+  run_hook commit-validator.sh "$proj" "$payload"
+  assert_exit 0
+  assert_empty_stdout
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "commit-validator unrelated-bash: ignores commands that are not git commit"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  payload=$(mk_bash_input "git status" "On branch main")
+  run_hook commit-validator.sh "$proj" "$payload"
+  assert_exit 0
+  assert_empty_stdout
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+# ──────────────────────────────────────────────────────────────────────
+# Shell dialect
+# ──────────────────────────────────────────────────────────────────────
+
+echo ""
+echo "shell dialect:"
+
+# macOS ships bash 3.2 as /bin/bash, and a user without Homebrew bash runs the
+# hooks under it (hooks.json starts each one with plain `bash`). Bash 3.2
+# cannot parse an apostrophe inside a heredoc nested in $(...). On Linux this
+# is an ordinary syntax check, so only a macOS run can fail it.
+scenario "jira-workflow shell scripts parse under /bin/bash"
+  for script in "$HOOK_DIR"/*.sh "$HOOK_DIR/../../scripts"/*.sh; do
+    syntax_err=$(/bin/bash -n "$script" 2>&1) || fail "$(basename "$script") does not parse under /bin/bash: $syntax_err"
+  done
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
 # ──────────────────────────────────────────────────────────────────────

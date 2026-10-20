@@ -119,7 +119,8 @@ Four hooks fire automatically:
 - **Commit validator** (`PostToolUse/Bash`) — After a `git commit`, warns if
   the commit body has no `Jira-Issue: PROJ-XXXX` trailer. Suggests the key
   extracted from your branch name. Skips branches listed in
-  `branch_excludes`. Produces visible output.
+  `branch_excludes`. Stays silent in a repo whose shared config names no Jira
+  project. Produces visible output.
 - **Branch detector** (`PostToolUse/Bash`) — After `git checkout -b` or
   `git branch`, extracts any project key from the branch name and suggests
   running `jira-start` to start the full workflow. Produces visible output.

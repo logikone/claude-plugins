@@ -4,18 +4,20 @@
 set -euo pipefail
 
 # shellcheck source=load-config.sh
-source "$(dirname "$0")/load-config.sh"
+source "$(dirname "$0")/load-config.sh" || exit 0
 
 input=$(cat)
 tool_name=$(echo "$input" | jq -r '.tool_name // ""')
 tool_input_cmd=$(echo "$input" | jq -r '.tool_input.command // ""')
-tool_result=$(echo "$input" | jq -r '.tool_result // ""')
+tool_output=$(jw_tool_output "$input")
 
 [ "$tool_name" != "Bash" ] && exit 0
 
 echo "$tool_input_cmd" | grep -qE 'git (checkout -b|switch -c|branch[[:space:]]+[^-])' || exit 0
 
-echo "$tool_result" | grep -qi 'error\|already exists\|fatal' && exit 0
+# Git starts a failure line with "fatal:" or "error:". Match the line start, so
+# a branch named fix/error-handling does not read as a failure.
+echo "$tool_output" | grep -qE '^(fatal|error):' && exit 0
 
 new_branch=$(git branch --show-current 2>/dev/null || echo "")
 [ -z "$new_branch" ] && exit 0

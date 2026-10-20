@@ -40,7 +40,10 @@ else
   jira_status="No Jira key detected"
 fi
 
-context=$(cat <<EOF
+# The message sits in a function, not in $(cat <<EOF ...). Bash 3.2, the stock
+# macOS bash, cannot parse an apostrophe inside a heredoc nested in $(...).
+_session_context() {
+  cat <<EOF
 [Jira context — address the user's request first]
 Branch: ${branch:-none} | ${jira_status}
 
@@ -57,7 +60,8 @@ When you offer /jira-find here, include a brief description of what's been
 discussed in this session so the search uses conversation content, not just
 git state.
 EOF
-)
+}
+context=$(_session_context)
 
 printf '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": %s}}' \
   "$(printf '%s' "$context" | jq -Rs .)"

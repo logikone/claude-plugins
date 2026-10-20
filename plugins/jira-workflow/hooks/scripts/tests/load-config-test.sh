@@ -23,6 +23,8 @@ run_with_config() {
   local tmpdir
   tmpdir=$(mktemp -d)
   printf '%s' "$json" > "$tmpdir/.jira-workflow.json"
+  # A third argument, even an empty one, also writes the local config file.
+  if [[ $# -ge 3 ]]; then printf '%s' "$3" > "$tmpdir/.jira-workflow.local.json"; fi
   (
     cd "$tmpdir" || exit 1
     CLAUDE_PROJECT_DIR="$tmpdir" bash -c "
@@ -53,6 +55,54 @@ assert_eq "MYPROJ" "$out" "JIRA_PROJECTS falls back to the MYPROJ placeholder wh
 
 out=$(run_with_config '{}' JIRA_DEFAULT_PROJECT)
 assert_eq "MYPROJ" "$out" "JIRA_DEFAULT_PROJECT falls back to the MYPROJ placeholder when unset"
+
+# --- Unreadable config reads as {} ---
+# A hook must never fail on a bad config file. Each of these reads as an empty
+# object, so the settings fall back to their defaults.
+for bad in '' '[]' '"str"' 'null' '{not json' '{"a":1}{"b":2}'; do
+  out=$(run_with_config "$bad" JIRA_PROJECTS)
+  assert_eq "MYPROJ" "$out" "JIRA_PROJECTS falls back to the placeholder for shared config '$bad'"
+done
+
+out=$(run_with_config '{}' JIRA_BRANCH_EXCLUDES '[]')
+assert_eq $'main\nmaster' "$out" "JIRA_BRANCH_EXCLUDES keeps the defaults when the local config is not an object"
+
+# --- JIRA_CONFIGURED ---
+# The hooks that nag about a missing trailer stay silent unless the repo names
+# a Jira project. The MYPROJ placeholder is not a project.
+out=$(run_with_config '{"jira_projects": ["WEB"]}' JIRA_CONFIGURED)
+assert_eq "true" "$out" "JIRA_CONFIGURED is true when jira_projects names a project"
+
+out=$(run_with_config '{"jira_project": "WEB"}' JIRA_CONFIGURED)
+assert_eq "true" "$out" "JIRA_CONFIGURED is true when the legacy jira_project names a project"
+
+for unconfigured in '{}' '{"agile_stance": "textbook"}' '{"jira_projects": []}' '[]' '{not json'; do
+  out=$(run_with_config "$unconfigured" JIRA_CONFIGURED)
+  assert_eq "false" "$out" "JIRA_CONFIGURED is false for shared config '$unconfigured'"
+done
+
+# --- _jw_timeout_fallback ---
+# Stock macOS has no timeout. The fallback must cap a hung command, release
+# the pipe once the command ends, and pass the exit code through.
+run_fallback() {
+  bash -c "source '$SCRIPTS_DIR/load-config.sh'; _jw_timeout_fallback $*"
+}
+
+start=$SECONDS
+run_fallback 1 sleep 10 >/dev/null 2>&1
+rc=$?
+elapsed=$((SECONDS - start))
+assert_eq "124/fast" "$rc/$([[ $elapsed -lt 5 ]] && echo fast || echo "${elapsed}s")" \
+  "_jw_timeout_fallback stops a command that outlives its limit and exits 124, as timeout does"
+
+start=$SECONDS
+out=$(run_fallback 5 echo hi | cat)
+elapsed=$((SECONDS - start))
+assert_eq "hi/fast" "$out/$([[ $elapsed -lt 3 ]] && echo fast || echo "${elapsed}s")" \
+  "_jw_timeout_fallback releases the pipe when the command ends first"
+
+run_fallback 5 sh -c "'exit 3'" >/dev/null 2>&1
+assert_eq "3" "$?" "_jw_timeout_fallback passes the command's exit code through"
 
 # --- jw_default_branch ---
 # Each case builds a throwaway repo and writes remote-tracking refs by hand,
