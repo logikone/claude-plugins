@@ -10,6 +10,7 @@ TESTS_RUN=0
 TESTS_FAILED=0
 FAILED_TESTS=()
 SCENARIO_NAME=""
+SCENARIO_FAILED=0
 
 # Resolve repo paths once.
 LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -225,18 +226,29 @@ assert_under_ms() {
 
 scenario() {
   SCENARIO_NAME="$1"
+  SCENARIO_FAILED=0
   TESTS_RUN=$((TESTS_RUN + 1))
 }
 
+# Records a failure and returns 0. A non-zero return would stop the whole run
+# under `set -e`, which hides every scenario after the first failure. A
+# scenario counts once however many of its assertions fail; each failed
+# assertion still prints its own line.
 fail() {
-  TESTS_FAILED=$((TESTS_FAILED + 1))
+  if [ "$SCENARIO_FAILED" -eq 0 ]; then
+    SCENARIO_FAILED=1
+    TESTS_FAILED=$((TESTS_FAILED + 1))
+  fi
   FAILED_TESTS+=("$SCENARIO_NAME: $*")
   printf "  ✗ %s — %s\n" "$SCENARIO_NAME" "$*" >&2
-  return 1
+  return 0
 }
 
+# Reports a pass only when no assertion in this scenario failed.
 pass() {
-  printf "  ✓ %s\n" "$SCENARIO_NAME"
+  if [ "$SCENARIO_FAILED" -eq 0 ]; then
+    printf "  ✓ %s\n" "$SCENARIO_NAME"
+  fi
 }
 
 print_summary() {

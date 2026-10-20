@@ -25,7 +25,7 @@ scenario "session-start happy-path: branch with key emits additionalContext"
   assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-1234"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "feat/PROJ-1234-foo"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "session-start no-key: branch without project key still emits additionalContext"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -34,7 +34,7 @@ scenario "session-start no-key: branch without project key still emits additiona
   assert_exit 0
   assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "No Jira key detected"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "session-start on-main: emits additionalContext (no longer excluded)"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -46,7 +46,7 @@ scenario "session-start on-main: emits additionalContext (no longer excluded)"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "No Jira key detected"
   state_file="$proj/.git/jira-workflow/state-sess-main"
   [ -f "$state_file" ] || fail "state file $state_file should be written on main"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "session-start multi-project: detects a non-default project's issue key via CONFIG_MULTI"
   proj=$(make_fake_project "$CONFIG_MULTI")
@@ -55,7 +55,7 @@ scenario "session-start multi-project: detects a non-default project's issue key
   assert_exit 0
   assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "OTHER-42"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "session-start on-release-branch: emits additionalContext (no longer excluded)"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -64,7 +64,7 @@ scenario "session-start on-release-branch: emits additionalContext (no longer ex
   assert_exit 0
   assert_json_field '.hookSpecificOutput.hookEventName' "SessionStart"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "release/2026-q2"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "session-start state-file: writes git state snapshot for context-monitor"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -76,7 +76,7 @@ scenario "session-start state-file: writes git state snapshot for context-monito
   else
     grep -q "PROJ-1234" "$state_file" || fail "state file missing PROJ-1234"
   fi
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "session-start per-session: writes state to per-session path from stdin session_id"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -90,7 +90,7 @@ scenario "session-start per-session: writes state to per-session path from stdin
   if [ -f "$old_state_file" ]; then
     fail "old shared state file at $old_state_file should not exist after per-session change"
   fi
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "session-start stale-state-file: overwrites pre-existing snapshot from prior session"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -107,7 +107,7 @@ scenario "session-start stale-state-file: overwrites pre-existing snapshot from 
   if ! grep -q "PROJ-1234" "$state_file"; then
     fail "state file missing current PROJ-1234 — session-start did not write fresh state"
   fi
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "session-start cleanup: removes state files older than 30 days"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -128,7 +128,7 @@ scenario "session-start cleanup: removes state files older than 30 days"
   if [ ! -f "$recent_file" ]; then
     fail "recent state file $recent_file should NOT have been removed"
   fi
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 # ──────────────────────────────────────────────────────────────────────
 # context-monitor.sh
@@ -150,7 +150,7 @@ scenario "context-monitor no-state-file: emits current state when no prior state
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-1234"
   state_file="$proj/.git/jira-workflow/state-sess-1"
   [ -f "$state_file" ] || fail "state file not written after first emission"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor no-change: silent exit when state unchanged since session-start"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -159,7 +159,7 @@ scenario "context-monitor no-change: silent exit when state unchanged since sess
   run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor state-changed: emits additionalContext on branch switch"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -172,7 +172,7 @@ scenario "context-monitor state-changed: emits additionalContext on branch switc
   assert_json_field '.suppressOutput' "true"
   assert_json_field '.hookSpecificOutput.hookEventName' "UserPromptSubmit"
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-9999"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor same-key-new-branch: silent when the branch changes but the key does not"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -186,7 +186,7 @@ scenario "context-monitor same-key-new-branch: silent when the branch changes bu
   state_file="$proj/.git/jira-workflow/state-sess-1"
   grep -q "feat/PROJ-1234-foo-worktree" "$state_file" \
     || fail "state file should advance to the new branch even on a silent run"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor worktree-cwd: silent when the cwd is under .claude/worktrees"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -197,7 +197,7 @@ scenario "context-monitor worktree-cwd: silent when the cwd is under .claude/wor
     '{"session_id":"sess-1","hook_event_name":"UserPromptSubmit","prompt":"","cwd":"/repo/.claude/worktrees/wt-1"}'
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor on-main-then-switch: emits when branch goes main → feat"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -208,7 +208,7 @@ scenario "context-monitor on-main-then-switch: emits when branch goes main → f
   run_hook context-monitor.sh "$proj" '{"session_id":"sess-mts","hook_event_name":"UserPromptSubmit","prompt":""}'
   assert_exit 0
   assert_json_field_contains '.hookSpecificOutput.additionalContext' "PROJ-7777"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor on-main: silent when nothing has changed since session-start"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -217,7 +217,7 @@ scenario "context-monitor on-main: silent when nothing has changed since session
   run_hook context-monitor.sh "$proj" '{"session_id":"sess-stillmain","hook_event_name":"UserPromptSubmit","prompt":""}'
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor concurrent-sessions: two sessions maintain independent state"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -233,7 +233,7 @@ scenario "context-monitor concurrent-sessions: two sessions maintain independent
   b_stdout="$HOOK_STDOUT"
   printf '%s' "$a_stdout" | grep -q "PROJ-4242" || fail "session A did not emit context for branch switch"
   printf '%s' "$b_stdout" | grep -q "PROJ-4242" || fail "session B did not emit context for branch switch"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 # REGRESSION: memory 960 — context-monitor must not use systemMessage
 scenario "context-monitor regression-960: never emits systemMessage (uses additionalContext)"
@@ -245,7 +245,7 @@ scenario "context-monitor regression-960: never emits systemMessage (uses additi
   assert_exit 0
   assert_stdout_not_contains '"systemMessage"'
   assert_stdout_contains '"additionalContext"'
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 # REGRESSION: memory 963 — context-monitor must complete within timeout budget
 # even if `git log` is artificially slow.
@@ -265,7 +265,7 @@ scenario "context-monitor regression-963a: source still wraps git log in timeout
   else
     fail "context-monitor.sh no longer contains 'timeout 5' guard around git log"
   fi
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor regression-963b: functional — fast stub git completes well under budget"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -291,7 +291,7 @@ STUB
   if [ "${HOOK_WALL_MS:-0}" -gt 1500 ]; then
     fail "context-monitor unexpectedly slow: ${HOOK_WALL_MS}ms (expected ≤ 1500ms with stub git sleep 0.1)"
   fi
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 # Opt-in slow integration test for the original memory 963 setup.
 # Off by default to keep the PR-CI suite under 10s; run locally with SLOW=1.
@@ -318,7 +318,7 @@ STUB
     if [ "${HOOK_WALL_MS:-0}" -gt 8000 ]; then
       fail "context-monitor hung past timeout: ${HOOK_WALL_MS}ms (expected ≤ 8000ms)"
     fi
-    [ "$TESTS_FAILED" -eq 0 ] && pass
+    pass
 fi
 
 scenario "context-monitor no-timeout: a host without timeout still reads the commit trailers"
@@ -329,7 +329,7 @@ scenario "context-monitor no-timeout: a host without timeout still reads the com
   HOOK_PATH=$(make_bin_without_timeout) run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "context-monitor skip-flag: TMPDIR/jira-skip-session suppresses output"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -343,7 +343,7 @@ scenario "context-monitor skip-flag: TMPDIR/jira-skip-session suppresses output"
   rm -f "$flag"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -372,7 +372,7 @@ scenario "branch-detector with-key: extracts PROJ-1234 from feat/PROJ-1234-foo"
   assert_json_field '.continue' "true"
   assert_json_field_contains '.systemMessage' "PROJ-1234"
   assert_json_field_contains '.systemMessage' "/jira-workflow:jira-start"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector no-key: emits jira-find suggestion"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -382,7 +382,7 @@ scenario "branch-detector no-key: emits jira-find suggestion"
   assert_exit 0
   assert_json_field_contains '.systemMessage' "jira-find"
   assert_json_field_contains '.systemMessage' "PROJ"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector excluded-branch: main is silent"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -391,7 +391,7 @@ scenario "branch-detector excluded-branch: main is silent"
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector non-bash: ignores non-Bash tool calls"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -399,7 +399,7 @@ scenario "branch-detector non-bash: ignores non-Bash tool calls"
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector unrelated-bash: ignores non-branch git commands"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -407,7 +407,7 @@ scenario "branch-detector unrelated-bash: ignores non-branch git commands"
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector failed-checkout: ignores when result has 'fatal'"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -417,7 +417,7 @@ scenario "branch-detector failed-checkout: ignores when result has 'fatal'"
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector git-switch-c: handles 'git switch -c' as branch creation"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -426,7 +426,7 @@ scenario "branch-detector git-switch-c: handles 'git switch -c' as branch creati
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_json_field_contains '.systemMessage' "PROJ-5678"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector git-branch-name: announces the branch it made, not the one checked out"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -437,7 +437,7 @@ scenario "branch-detector git-branch-name: announces the branch it made, not the
   assert_exit 0
   assert_json_field_contains '.systemMessage' "PROJ-77"
   assert_stdout_not_contains "PROJ-1-current"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector git-branch-name-on-main: an excluded checkout does not hide the new branch"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -446,7 +446,7 @@ scenario "branch-detector git-branch-name-on-main: an excluded checkout does not
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_json_field_contains '.systemMessage' "PROJ-77"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector error-in-branch-name: a branch named for error handling still announces"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -455,7 +455,7 @@ scenario "branch-detector error-in-branch-name: a branch named for error handlin
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   assert_json_field_contains '.systemMessage' "PROJ-12"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "branch-detector invalid-config: an unreadable config fails open"
   for bad_config in "[]" '"str"' "{not json"; do
@@ -473,7 +473,7 @@ scenario "branch-detector invalid-config: an unreadable config fails open"
   run_hook branch-detector.sh "$proj" "$payload"
   assert_exit 0
   [ -z "$HOOK_STDERR" ] || fail "empty config wrote to stderr: $HOOK_STDERR"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 # ──────────────────────────────────────────────────────────────────────
 # commit-validator.sh
@@ -491,7 +491,7 @@ scenario "commit-validator no-trailer: warns and suggests the key from the branc
   assert_exit 0
   assert_json_field_contains '.systemMessage' "No Jira-Issue trailer"
   assert_json_field_contains '.systemMessage' "Jira-Issue: PROJ-1234"
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "commit-validator with-trailer: silent when the commit carries Jira-Issue"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -501,7 +501,7 @@ scenario "commit-validator with-trailer: silent when the commit carries Jira-Iss
   run_hook commit-validator.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "commit-validator failed-commit: silent when the output has no commit line"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -510,7 +510,7 @@ scenario "commit-validator failed-commit: silent when the output has no commit l
   run_hook commit-validator.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "commit-validator unconfigured: silent when the repo names no Jira project"
   proj=$(make_fake_project "")
@@ -520,7 +520,7 @@ scenario "commit-validator unconfigured: silent when the repo names no Jira proj
   run_hook commit-validator.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 scenario "commit-validator unrelated-bash: ignores commands that are not git commit"
   proj=$(make_fake_project "$CONFIG_BASIC")
@@ -528,7 +528,7 @@ scenario "commit-validator unrelated-bash: ignores commands that are not git com
   run_hook commit-validator.sh "$proj" "$payload"
   assert_exit 0
   assert_empty_stdout
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 # ──────────────────────────────────────────────────────────────────────
 # Shell dialect
@@ -545,7 +545,7 @@ scenario "jira-workflow shell scripts parse under /bin/bash"
   for script in "$HOOK_DIR"/*.sh "$HOOK_DIR/../../scripts"/*.sh; do
     syntax_err=$(/bin/bash -n "$script" 2>&1) || fail "$(basename "$script") does not parse under /bin/bash: $syntax_err"
   done
-  [ "$TESTS_FAILED" -eq 0 ] && pass
+  pass
 
 # ──────────────────────────────────────────────────────────────────────
 # Summary
