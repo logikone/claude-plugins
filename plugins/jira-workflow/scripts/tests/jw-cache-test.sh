@@ -277,6 +277,35 @@ jq '.sprints.DEMO.known |= map(.state = "active" | del(.endDate))'   "$WORK/.jir
 out=$(cache sprints active DEMO); RC=$?
 assert_eq "1" "$RC" "an active entry with no endDate is not trusted"
 
+# Jira's Agile API writes dates with the board's UTC offset, for example
+# 2026-05-08T17:00:00.000+10:00. The freshness bound compares instants, so an
+# offset must shift the value and not just sort as text.
+# end_in_zone SECONDS-FROM-NOW HOURS-FROM-UTC OFFSET: the instant now+SECONDS,
+# written as the local time in a zone HOURS from UTC, with that offset.
+end_in_zone() {
+  jq -rn --argjson s "$1" --argjson h "$2" --arg z "$3" \
+    '((now + $s + $h * 3600) | strftime("%Y-%m-%dT%H:%M:%S")) + ".000" + $z'
+}
+put_active_sprint() {
+  cache sprints put DEMO "[{\"id\":7,\"name\":\"Week 7\",\"state\":\"active\",\"endDate\":\"$1\"}]" >/dev/null
+}
+
+put_active_sprint "$(end_in_zone -10800 14 +14:00)"
+out=$(cache sprints active DEMO); RC=$?
+assert_eq "1" "$RC" "an end 3h past, written 14h ahead of UTC, is not served from cache"
+
+put_active_sprint "$(end_in_zone 10800 -10 -10:00)"
+out=$(cache sprints active DEMO | jq -r '.id'); RC=$?
+assert_eq "7" "$out" "an end 3h ahead, written 10h behind UTC, is served from cache"
+
+put_active_sprint "2099-01-01T00:00:00Z"
+out=$(cache sprints active DEMO | jq -r '.id'); RC=$?
+assert_eq "7" "$out" "an endDate without milliseconds is read"
+
+put_active_sprint "soon"
+out=$(cache sprints active DEMO); RC=$?
+assert_eq "1" "$RC" "an endDate that is not a timestamp is not trusted"
+
 cache sprints put WEB '[]' >/dev/null
 cache forget sprints DEMO >/dev/null; RC=$?
 out=$(cache sprints get DEMO); RC=$?

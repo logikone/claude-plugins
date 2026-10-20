@@ -364,15 +364,27 @@ case "${1:-}" in
         # rediscovers. state is the only authoritative liveness signal and only
         # Jira has it, so the cache cannot invalidate itself. That costs one
         # query per sprint, at the boundary, and nothing in between.
-        _get_path -c --arg p "$3" \
-          --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" '
+        #
+        # endDate is compared as an instant, not as text. Jira writes it with
+        # the board's UTC offset (2026-05-08T17:00:00.000+10:00), and a text
+        # compare against a UTC clock is wrong by up to the offset. A value
+        # that is not a timestamp reads as a miss, the safe direction.
+        _get_path -c --arg p "$3" '
+          def epoch:
+            capture("^(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})$")
+            | (.t + "Z" | fromdateiso8601) as $t
+            | (if .z == "Z" then 0
+               else (if .z[0:1] == "-" then -1 else 1 end)
+                    * ((.z[1:3] | tonumber) * 3600 + (.z[-2:] | tonumber) * 60) end) as $off
+            | $t - $off;
           (.sprints[$p].known? // [])
           | map(select(.state == "active"))
           | first
           | if . == null then empty
-            elif ((.endDate // "") == "") then empty
-            elif (.endDate > $now) then .
-            else empty end
+            else . as $sprint
+              | ($sprint.endDate // "" | tostring | epoch) as $end
+              | if $end > now then $sprint else empty end
+            end
         '
         ;;
       *) _usage ;;

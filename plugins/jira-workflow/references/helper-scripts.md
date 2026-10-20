@@ -325,6 +325,10 @@ routinely runs late. One observed sprint closed 22 hours after its `endDate`.
 Past `endDate` the command reports a miss. The caller asks Jira. The answer is
 usually the same sprint. That costs one query per sprint, at the boundary.
 
+The command compares `endDate` as an instant. Jira writes it with the board's
+UTC offset, so a text compare would be wrong by up to the offset. A value that
+is not a timestamp also reports a miss.
+
 Do not select by the sprint whose date window holds *now*. That reports no
 active sprint during the gap.
 
