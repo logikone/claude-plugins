@@ -249,6 +249,15 @@ jw_state_file_path() {
   printf '%s/state-%s' "$(jw_state_dir)" "$session_id"
 }
 
+# Returns the path of the "Skip for now" flag for one session. The flag is per
+# session, so a skip in one session or repo does not silence another. Prints
+# nothing when the session id is empty: with no id there is no flag to name.
+jw_skip_flag_path() {
+  local session_id="${1:-}"
+  [ -n "$session_id" ] || return 0
+  printf '%s/jira-skip-%s' "${TMPDIR:-/tmp}" "$session_id"
+}
+
 # Removes state files older than $1 days (default 30) from the state dir.
 # No-op if the dir doesn't exist. Bounded by the file count in the dir.
 jw_cleanup_stale_state() {

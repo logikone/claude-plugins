@@ -139,9 +139,10 @@ No Jira issue detected — what would you like to do?
   + Other (type a description to search by)
 ```
 
-Selecting "Skip for now" creates `$TMPDIR/jira-skip-session`. The context
-monitor then stays silent in every session that shares that `$TMPDIR`, until
-you delete the file or the system clears `$TMPDIR`.
+Selecting "Skip for now" creates `$TMPDIR/jira-skip-<session_id>`. The context
+monitor then stays silent in that session only. Other sessions and other repos
+are not affected. The offer names the exact file, so Claude does not guess the
+session id. A payload with no session id offers no skip.
 
 ## Commit Convention
 

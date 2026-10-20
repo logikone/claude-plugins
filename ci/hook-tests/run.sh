@@ -331,18 +331,56 @@ scenario "context-monitor no-timeout: a host without timeout still reads the com
   assert_empty_stdout
   pass
 
-scenario "context-monitor skip-flag: TMPDIR/jira-skip-session suppresses output"
+# The "Skip for now" flag is per session: $TMPDIR/jira-skip-<session_id>. A skip
+# in one session must not silence another session, or another repo.
+run_with_skip_flag() {
+  # run_with_skip_flag FLAG-NAME: with that flag present, run the monitor for
+  # session sess-1 after a branch change that would normally make it speak.
+  local flag_name="$1" proj flag
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
   run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
   checkout_branch "$proj" "feat/PROJ-9999-bar"
-  flag="${TMPDIR:-/tmp}/jira-skip-session"
+  flag="${TMPDIR:-/tmp}/$flag_name"
   touch "$flag"
   TMP_DIRS+=("$flag")
   run_hook context-monitor.sh "$proj" "$PAYLOAD_SESS1"
   rm -f "$flag"
+}
+
+scenario "context-monitor skip-flag: TMPDIR/jira-skip-<session_id> suppresses output"
+  run_with_skip_flag "jira-skip-sess-1"
   assert_exit 0
   assert_empty_stdout
+  pass
+
+scenario "context-monitor skip-flag-other-session: another session's flag does not suppress"
+  run_with_skip_flag "jira-skip-sess-2"
+  assert_exit 0
+  assert_stdout_contains "PROJ-9999"
+  pass
+
+scenario "context-monitor skip-flag-legacy: the old machine-wide flag no longer suppresses"
+  run_with_skip_flag "jira-skip-session"
+  assert_exit 0
+  assert_stdout_contains "PROJ-9999"
+  pass
+
+scenario "session-start skip-option: names the exact flag file for this session"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/cleanup"
+  run_hook session-start.sh "$proj" "$SS_PAYLOAD_SESS1"
+  assert_exit 0
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "jira-skip-sess-1"
+  assert_stdout_not_contains "jira-skip-session"
+  pass
+
+scenario "session-start skip-option-no-session: a payload with no session id offers no skip"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "feat/cleanup"
+  run_hook session-start.sh "$proj" '{}'
+  assert_exit 0
+  assert_stdout_not_contains "Skip for now"
   pass
 
 

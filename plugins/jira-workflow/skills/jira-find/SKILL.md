@@ -160,9 +160,9 @@ Once an issue is selected:
 ## Skip Logic (Context Monitor)
 
 The "Skip for now" option belongs to the session-start offer, not to this
-picker. Selecting it creates `$TMPDIR/jira-skip-session`, and the context
-monitor then stays silent until someone deletes that file. This skill never
-creates the file.
+picker. Selecting it creates `$TMPDIR/jira-skip-<session_id>`, and the context
+monitor then stays silent in that session only. This skill never creates the
+file.
 
 ## Reference Files
 

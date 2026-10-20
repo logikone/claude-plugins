@@ -52,8 +52,7 @@ or very early exchange) AND no Jira issue is yet associated, offer to help
 after addressing the user's primary request. When you do, use AskUserQuestion
 with these options:
   - Find or create using current context
-  - I have the key (they type ${JIRA_DEFAULT_PROJECT}-XXXX)
-  - Skip for now (write to \$TMPDIR/jira-skip-session)
+  - I have the key (they type ${JIRA_DEFAULT_PROJECT}-XXXX)${skip_option}
   + Other / free-text (automatic — user types a description to search by)
 If a Jira key is already known, note it passively and do not ask again.
 When you offer /jira-find here, include a brief description of what's been
@@ -61,6 +60,12 @@ discussed in this session so the search uses conversation content, not just
 git state.
 EOF
 }
+skip_flag=$(jw_skip_flag_path "$session_id")
+if [ -n "$skip_flag" ]; then
+  skip_option=$'\n'"  - Skip for now (create the file ${skip_flag})"
+else
+  skip_option=""
+fi
 context=$(_session_context)
 
 printf '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": %s}}' \

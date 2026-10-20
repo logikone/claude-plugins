@@ -11,7 +11,8 @@ payload=$(cat 2>/dev/null || echo '')
 session_id=$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null || true)
 cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null || true)
 
-[ -f "${TMPDIR:-/tmp}/jira-skip-session" ] && exit 0
+skip_flag=$(jw_skip_flag_path "$session_id")
+[ -n "$skip_flag" ] && [ -f "$skip_flag" ] && exit 0
 
 state_dir=$(jw_state_dir)
 mkdir -p "$state_dir"
