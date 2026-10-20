@@ -344,6 +344,77 @@ out=$(cache issue get DEMO-997); RC=$?
 assert_eq "0" "$RC" "forget issue leaves another key intact"
 rm -rf "$WORK"
 
+# --- a cache file that is not a usable object -------------------------------
+# The cache is a performance layer. A blank, truncated, or wrong-shaped file
+# reads as a miss, and the next put replaces it. Before the fix a blank file
+# made every put a silent no-op, so the cache never warmed again.
+
+for bad in '' '   ' '[]' '"x"' 'null' '{not json' '{"a":1}{"b":2}'; do
+  new_root
+  printf '%s' "$bad" > "$WORK/.jira-workflow.cache.json"
+  out=$(cache cloud-id get); RC=$?
+  assert_eq "1/" "$RC/$out" "a cache holding '$bad' reads as a miss"
+  cache cloud-id put abc >/dev/null; RC=$?
+  out=$(cache cloud-id get)
+  assert_eq "0/abc" "$RC/$out" "put replaces a cache holding '$bad'"
+  rm -rf "$WORK"
+done
+
+# --- concurrent writers -----------------------------------------------------
+# Worktree sessions share the main checkout's cache, so two writers can overlap.
+# Each put is a read-modify-write. Without a lock the later mv drops the
+# earlier writer's key.
+
+new_root
+for i in $(seq 1 16); do
+  cache issue set-status "WEB-$i" Done >/dev/null &
+done
+wait
+out=$(jq '.issues | length' "$WORK/.jira-workflow.cache.json")
+assert_eq "16" "$out" "16 parallel writers each keep their key"
+[[ ! -e "$WORK/.jira-workflow.cache.json.lock" ]]; RC=$?
+assert_eq "0" "$RC" "the lock is released once the writers finish"
+rm -rf "$WORK"
+
+# A writer waits for a live holder, then writes once the holder lets go.
+new_root
+sleep 30 &
+holder=$!
+mkdir "$WORK/.jira-workflow.cache.json.lock"
+printf '%s' "$holder" > "$WORK/.jira-workflow.cache.json.lock/pid"
+cache cloud-id put blocked >/dev/null &
+writer=$!
+sleep 0.5
+before=$(cache cloud-id get)
+rm -rf "$WORK/.jira-workflow.cache.json.lock"
+wait "$writer"
+after=$(cache cloud-id get)
+kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+assert_eq "/blocked" "$before/$after" "a put waits while a live process holds the lock"
+rm -rf "$WORK"
+
+# A holder that died leaves its lock behind. The next writer must reclaim it
+# instead of waiting on it forever.
+new_root
+sleep 0 &
+dead=$!
+wait "$dead"
+mkdir "$WORK/.jira-workflow.cache.json.lock"
+printf '%s' "$dead" > "$WORK/.jira-workflow.cache.json.lock/pid"
+cache cloud-id put reclaimed >/dev/null; RC=$?
+out=$(cache cloud-id get)
+assert_eq "0/reclaimed" "$RC/$out" "a put reclaims a lock whose holder died"
+rm -rf "$WORK"
+
+# A holder that died between mkdir and the pid write leaves a lock with no pid.
+new_root
+mkdir "$WORK/.jira-workflow.cache.json.lock"
+touch -t 200001010000 "$WORK/.jira-workflow.cache.json.lock"
+cache cloud-id put reclaimed >/dev/null; RC=$?
+out=$(cache cloud-id get)
+assert_eq "0/reclaimed" "$RC/$out" "a put reclaims an old lock that has no pid"
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

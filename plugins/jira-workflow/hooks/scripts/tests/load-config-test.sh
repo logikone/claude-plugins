@@ -67,6 +67,11 @@ done
 out=$(run_with_config '{}' JIRA_BRANCH_EXCLUDES '[]')
 assert_eq $'main\nmaster' "$out" "JIRA_BRANCH_EXCLUDES keeps the defaults when the local config is not an object"
 
+# default_project is a member of jira_projects. A leftover legacy jira_project
+# must not outrank the list.
+out=$(run_with_config '{"jira_project": "OLD", "jira_projects": ["WEB", "API"]}' JIRA_DEFAULT_PROJECT)
+assert_eq "WEB" "$out" "JIRA_DEFAULT_PROJECT is the first listed project when both schemas are set"
+
 # --- JIRA_CONFIGURED ---
 # The hooks that nag about a missing trailer stay silent unless the repo names
 # a Jira project. The MYPROJ placeholder is not a project.

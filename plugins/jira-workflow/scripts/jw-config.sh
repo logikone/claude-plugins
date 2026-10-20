@@ -42,12 +42,27 @@ _shared="$_root/.jira-workflow.json"
 _local="$_root/.jira-workflow.local.json"
 
 # Emits the merged config with the legacy single-project schema normalized away.
-# Callers can rely on jira_projects always being a non-empty array and
-# default_project always being a member of it.
+# Callers can rely on jira_projects always being a non-empty array. The first
+# listed project is the default unless the config sets default_project. A
+# default_project outside the list is a config error, and resolve-project
+# reports it.
+# Prints one config file's JSON, or {} when the file is absent. A file that is
+# not exactly one JSON object stops the run with exit 2. A skill writes to
+# Jira, so it must not guess a project from a config it cannot read. The hooks
+# read the same file as {} instead, because a hook must never fail.
+_read_config_file() {
+  local file="$1"
+  [ -f "$file" ] || { printf '{}'; return 0; }
+  jq -sec 'if length == 1 and (.[0] | type) == "object" then .[0] else empty end' \
+    "$file" 2>/dev/null && return 0
+  echo "jw-config: $file is not a JSON object" >&2
+  exit 2
+}
+
 jw_merged_config() {
-  local shared_json="{}" local_json="{}"
-  if [ -f "$_shared" ]; then shared_json=$(cat "$_shared"); fi
-  if [ -f "$_local" ]; then local_json=$(cat "$_local"); fi
+  local shared_json local_json
+  shared_json=$(_read_config_file "$_shared")
+  local_json=$(_read_config_file "$_local")
 
   jq -n --argjson s "$shared_json" --argjson l "$local_json" '
     # Full merge, local wins. branch_excludes is the one exception: it is
@@ -59,7 +74,6 @@ jw_merged_config() {
        elif (($m.jira_project // "") | length) > 0 then [$m.jira_project]
        else ["MYPROJ"] end) as $projects
     | (if (($m.default_project // "") | length) > 0 then $m.default_project
-       elif (($m.jira_project // "") | length) > 0 then $m.jira_project
        else $projects[0] end) as $default
     | $m
     + {

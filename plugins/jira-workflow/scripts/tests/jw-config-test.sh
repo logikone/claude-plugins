@@ -300,6 +300,24 @@ assert_eq "linear" "$out" "a non-object projects entry falls back instead of err
 out=$(run_cfg '{"user_prefix":"dev","projects":{"WEB":{"user_prefix":"other"}}}' '-' get user_prefix WEB); RC=$?
 assert_eq "dev" "$out" "an unscoped key ignores the projects block"
 
+# A config that sets both schemas must not let the legacy key outrank the list.
+# default_project is a member of jira_projects, or resolve-project rejects it.
+out=$(run_cfg '{"jira_project":"OLD","jira_projects":["WEB","API"]}' '-' get default_project); RC=$?
+assert_eq "WEB" "$out" "the first listed project is the default when both schemas are set"
+out=$(run_cfg '{"jira_project":"OLD","jira_projects":["WEB","API"]}' '-' resolve-project); RC=$?
+assert_eq "0/WEB" "$RC/$out" "resolve-project accepts the default when both schemas are set"
+
+# A config file that is not one JSON object stops the skill with a message that
+# names the file. Skills write to Jira, so they must not guess a project.
+for bad in '' '[]' '"str"' '{not json'; do
+  tmpdir=$(mktemp -d)
+  printf '%s' "$bad" > "$tmpdir/.jira-workflow.json"
+  err=$(CLAUDE_PROJECT_DIR="$tmpdir" bash "$JW_CONFIG" points-scale Story WEB 2>&1 >/dev/null); RC=$?
+  rm -rf "$tmpdir"
+  assert_eq "2/named" "$RC/$([[ "$err" == *".jira-workflow.json is not a JSON object"* ]] && echo named || echo "$err")" \
+    "shared config '$bad' stops jw-config with exit 2 and names the file"
+done
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

@@ -30,6 +30,11 @@ never read `jira_project` directly.
 `get` prints array values one per line and exits 1 if the key has no value.
 A falsy value like `sprint_auto_add: false` is a value, not a miss.
 
+A config file that is not exactly one JSON object stops every subcommand with
+exit 2 and a message that names the file. A skill writes to Jira, so it must
+not guess a project from a config it cannot read. The hooks read the same file
+as `{}` instead, because a hook must never fail.
+
 `resolve-project [KEY]` returns KEY if given, otherwise `default_project`,
 and exits 2 if the project is not in `jira_projects`. Use it for every
 project-key argument — it is the rejection guard, not only a lookup.
@@ -193,8 +198,9 @@ The project argument is optional and defaults to `default_project`. Pass it
 whenever the skill has one, which is always: the same value already goes to
 `points-field get`.
 
-Always exits 0. An issue type the config never names is not an error. It is
-the common case, and it means "use the default".
+An issue type the config never names is not an error. It is the common case,
+and it means "use the default". The script exits 2 only when a config file is
+not a JSON object.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale Story DEMO
@@ -319,8 +325,15 @@ lookup resolves a miss, call `put` to record it; `put` merges into the
 existing file, creates it when absent, and refreshes `cached_at`. To record
 several transitions at once, loop `put`.
 
-A missing or corrupt cache file reads as a miss rather than an error. The
-cache is a performance layer — every caller keeps its live-Jira fallback.
+A missing or unusable cache file reads as a miss rather than an error. A blank
+file, invalid JSON, and JSON that is not one object all count as unusable, and
+the next `put` replaces the file. The cache is a performance layer — every
+caller keeps its live-Jira fallback.
+
+Each `put` holds a lock directory, `.jira-workflow.cache.json.lock`, across its
+read and write, so two sessions that share a checkout do not lose a key. The
+lock never blocks long: a writer reclaims the lock of a dead holder at once,
+and takes over any lock that outlives 5 seconds.
 
 ## `jw-resolve.sh` — the bundled type resolution
 

@@ -28,7 +28,8 @@
 # this type — the same skip a skill already makes before calling jw-cache.sh
 # directly.
 #
-# Exit codes: 0 always, once arguments parse. 2 usage error.
+# Exit codes: 0 once the arguments and the config parse. 2 usage error, or a
+# config file that is not a JSON object (jw-config.sh names the file).
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CACHE="$SCRIPT_DIR/jw-cache.sh"

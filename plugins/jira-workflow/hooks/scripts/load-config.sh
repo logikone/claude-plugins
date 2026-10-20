@@ -80,10 +80,10 @@ _jw_load() {
     printf '%s' "$shared_json" | jq -r '
       if ((.default_project // "") | length) > 0 then
         .default_project
-      elif ((.jira_project // "") | length) > 0 then
-        .jira_project
       elif ((.jira_projects // []) | length) > 0 then
         .jira_projects[0]
+      elif ((.jira_project // "") | length) > 0 then
+        .jira_project
       else
         "MYPROJ"
       end

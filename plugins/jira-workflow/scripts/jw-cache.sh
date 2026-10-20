@@ -94,24 +94,68 @@ _usage() {
 }
 
 _read_cache() {
-  # A missing or corrupt cache reads as empty rather than failing. The cache is
-  # a performance layer; every caller has a live-Jira fallback.
+  # A missing or unusable cache reads as empty rather than failing. The cache is
+  # a performance layer; every caller has a live-Jira fallback. Unusable means
+  # a blank file, invalid JSON, or JSON that is not exactly one object. The
+  # next put replaces such a file.
   [ -f "$CACHE" ] || { echo '{}'; return 0; }
-  jq '.' "$CACHE" 2>/dev/null || echo '{}'
+  jq -sec 'if length == 1 and (.[0] | type) == "object" then .[0] else empty end' \
+    "$CACHE" 2>/dev/null || echo '{}'
+}
+
+# One writer at a time. Worktree sessions share the main checkout's cache, and
+# each put is a read-modify-write, so two overlapping puts would lose one key.
+# mkdir is the lock because flock does not exist on macOS.
+#
+# The lock never blocks a skill for long. A holder that died leaves its lock
+# behind, so a waiter reclaims a lock whose pid is gone, or a pid-less lock
+# older than a minute. A lock that outlives 5 seconds is taken over: a put
+# takes milliseconds, so such a holder is hung. Taking over can in rare cases
+# let two writers overlap. That loses a cache key, which costs one live fetch.
+_LOCK="${CACHE}.lock"
+
+_lock() {
+  local tries=0 holder
+  until mkdir "$_LOCK" 2>/dev/null; do
+    holder=$(cat "$_LOCK/pid" 2>/dev/null || true)
+    if [ -n "$holder" ]; then
+      kill -0 "$holder" 2>/dev/null || { rm -rf "$_LOCK"; continue; }
+    elif [ -n "$(find "$_LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
+      rm -rf "$_LOCK"
+      continue
+    fi
+    tries=$((tries + 1))
+    if [ "$tries" -gt 100 ]; then
+      rm -rf "$_LOCK"
+      tries=0
+      continue
+    fi
+    sleep 0.05
+  done
+  printf '%s' "$$" > "$_LOCK/pid" 2>/dev/null || true
+  trap _unlock EXIT
+}
+
+_unlock() {
+  rm -rf "$_LOCK"
+  trap - EXIT
 }
 
 # Read-modify-write. Takes a jq filter that receives the current cache as `.`
-# and returns the updated object. Writes via mktemp + mv so a concurrent
-# reader never sees a half-written file, and refreshes cached_at.
+# and returns the updated object. Holds the lock across the read and the write.
+# Writes via mktemp + mv so a concurrent reader never sees a half-written file,
+# and refreshes cached_at.
 _write_cache() {
   local filter="$1"; shift
   local tmp updated
+  _lock
   updated=$(_read_cache | jq \
     --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     "$filter | .cached_at = \$now" "$@")
   tmp=$(mktemp "${CACHE}.XXXXXX")
   printf '%s\n' "$updated" > "$tmp"
   mv "$tmp" "$CACHE"
+  _unlock
 }
 
 # Prints the value at a path, or exits 1 with empty stdout on a miss.
