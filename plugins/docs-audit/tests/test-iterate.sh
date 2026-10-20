@@ -84,6 +84,39 @@ test_start_subsequent() {
 echo "TEST: iterate.sh start (subsequent call)"
 test_start_subsequent
 
+# Scenario 2b: start reuses the run dir on a host whose stat is GNU stat.
+# GNU stat reads -f as "filesystem status". `stat -f %m FILE` then prints a
+# multi-line report on stdout and exits non-zero, so a script that tries the BSD
+# form first reads that report as the mtime. A stub stands in for GNU stat, so
+# macOS can reproduce what the Linux CI runner does.
+test_start_gnu_stat() {
+  local repo; repo=$(setup_repo)
+  local saved_pwd="$PWD"
+  local stub; stub=$(mktemp -d)
+  cat > "$stub/stat" <<'STUB'
+#!/bin/bash
+if [ "${1:-}" = "-f" ]; then
+  echo "  File: \"${3:-}\""
+  echo "    ID: 0 Namelen: 255 Type: ext2/ext3"
+  exit 1
+fi
+if [ "${1:-}" = "-c" ]; then date +%s; exit 0; fi
+exit 1
+STUB
+  chmod +x "$stub/stat"
+  cd "$repo"
+  PATH="$stub:$PATH" bash "$ITERATE" start >/dev/null
+  local run_dir; run_dir=$(ls -d .docs-audit/state/run-* | head -1)
+  echo '{"findings_count":0,"auto_fixed_count":0}' > "$run_dir/iteration-1/summary.json"
+  local out; out=$(PATH="$stub:$PATH" bash "$ITERATE" start 2>&1)
+  local iter; iter=$(echo "$out" | grep '^ITERATION=' | cut -d= -f2)
+  assert_eq "start_gnu_stat: ITERATION=2 with GNU stat" "2" "$iter"
+  cd "$saved_pwd"
+  rm -rf "$repo" "$stub"
+}
+echo "TEST: iterate.sh start (GNU stat host)"
+test_start_gnu_stat
+
 # Scenario 3: apply-fixes gates operational paths
 test_apply_fixes_gate() {
   local repo; repo=$(setup_repo)

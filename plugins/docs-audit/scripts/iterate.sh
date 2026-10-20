@@ -23,8 +23,12 @@ cmd_start() {
   # invocation to a stale directory.
   if [[ -n "$existing" ]] && [[ -f "$existing/run-meta.json" ]]; then
     local mtime
-    mtime=$(stat -f %m "$existing/run-meta.json" 2>/dev/null \
-         || stat -c %Y "$existing/run-meta.json" 2>/dev/null \
+    # Try GNU stat first. GNU reads `-f` as "filesystem status", so `stat -f %m`
+    # exits non-zero but still prints a multi-line report to stdout, and the
+    # report would become the mtime. BSD stat rejects `-c`, prints nothing, and
+    # falls through to its own `-f %m` form.
+    mtime=$(stat -c %Y "$existing/run-meta.json" 2>/dev/null \
+         || stat -f %m "$existing/run-meta.json" 2>/dev/null \
          || date +%s)
     local meta_age=$(( $(date +%s) - mtime ))
     if (( meta_age > 86400 )); then
