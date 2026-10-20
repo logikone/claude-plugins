@@ -151,6 +151,19 @@ else
 fi
 rm -rf "$T"
 
+# Test 11: a failing helper test fails the run even when its file is not executable.
+# The guard once tested -x, so a test committed with mode 100644 was skipped
+# and its failures never reached CI.
+T=$(mktemp -d)
+make_plugin "$T" "valid-plugin"
+mkdir -p "$T/valid-plugin/scripts/tests"
+printf '#!/bin/bash\necho "FAIL: planted failure"\nexit 1\n' > "$T/valid-plugin/scripts/tests/planted-test.sh"
+chmod 644 "$T/valid-plugin/scripts/tests/planted-test.sh"
+out=$(run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 1 $rc "a failing helper test exits 1 even when its file is not executable"
+assert_output "planted failure" "$out" "the non-executable helper test actually ran"
+rm -rf "$T"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

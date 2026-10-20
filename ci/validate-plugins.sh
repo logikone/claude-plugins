@@ -129,12 +129,12 @@ main() {
   # jira-workflow multi-project unit tests: load-config.sh's config-merge
   # fallback chain and jw_key_pattern's multi-project alternation.
   local jira_load_config_test="$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/load-config-test.sh"
-  if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$jira_load_config_test" ]]; then
+  if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$jira_load_config_test" ]]; then
     bash "$jira_load_config_test" || FAILED=$((FAILED+1))
   fi
 
   local jira_key_pattern_test="$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/key-pattern-test.sh"
-  if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$jira_key_pattern_test" ]]; then
+  if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$jira_key_pattern_test" ]]; then
     bash "$jira_key_pattern_test" || FAILED=$((FAILED+1))
   fi
 
@@ -142,7 +142,9 @@ main() {
   # config-merge and read-modify-write logic skills call instead of inlining.
   local helper_test
   for helper_test in "$PLUGINS_DIR"/*/scripts/tests/*-test.sh; do
-    if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$helper_test" ]]; then
+    # -f, not -x. The test runs through bash, so its mode is irrelevant, and an
+    # -x guard silently skipped any test committed without the executable bit.
+    if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$helper_test" ]]; then
       bash "$helper_test" || FAILED=$((FAILED+1))
     fi
   done

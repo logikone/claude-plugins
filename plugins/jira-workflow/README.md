@@ -226,8 +226,8 @@ prompt to a skill, so trigger-rate accuracy matters. Layer 2 of the
 testing strategy (`plans/02-description-triggering.md`) measures it
 empirically using `skill-creator`'s `run_loop.py`.
 
-Eval sets live in `plans-workspace/triggering/<skill>/eval-set.json` at
-the repo root. Each set has 20 prompts: ~10 should-trigger and ~10
+Eval sets live in `plans-workspace/triggering/<skill>/eval-set.json` in
+this plugin directory. Each set has 20 prompts: ~10 should-trigger and ~10
 near-miss should-not-trigger.
 
 **Skills with authored eval sets** (priority pairs, highest user-facing

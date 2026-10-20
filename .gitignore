@@ -7,10 +7,10 @@
 
 # Triggering-eval run outputs — eval-set.json files are committed but
 # per-iteration run artifacts (transient, large) are not. See
-# plans-workspace/triggering/README.md.
-plans-workspace/triggering/*/iteration-*/
-plans-workspace/triggering/*/report.html
-plans-workspace/triggering/*/best_description.json
-plans-workspace/triggering/*/run.log
+# plugins/jira-workflow/plans-workspace/triggering/README.md.
+plugins/jira-workflow/plans-workspace/triggering/*/iteration-*/
+plugins/jira-workflow/plans-workspace/triggering/*/report.html
+plugins/jira-workflow/plans-workspace/triggering/*/best_description.json
+plugins/jira-workflow/plans-workspace/triggering/*/run.log
 
 !CONTEXT.md
