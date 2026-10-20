@@ -77,6 +77,8 @@ JW="${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"
 JIRA_PROJECTS=$(bash "$JW" get jira_projects | paste -sd, -)
 DEFAULT_PROJECT=$(bash "$JW" resolve-project)
 GITHUB_REPO=$(bash "$JW" get github_repo)
+ROUTINE_ENV=$(bash "$JW" get routine_environment_id)
+ROUTINE_MODEL=$(bash "$JW" get routine_model)
 ```
 
 - Resolve the target project:
@@ -96,6 +98,21 @@ GITHUB_REPO=$(bash "$JW" get github_repo)
   optional — offer to skip it.
 
 If `--repo` was passed, it overrides `github_repo` from config.
+
+- `routine_environment_id` and `routine_model`: both belong to your own
+  account, so no value ships with this skill. Each command above exits 1 when
+  its key is unset. Resolve each unset value in this order:
+  1. Load `RemoteTrigger` via `ToolSearch select:RemoteTrigger`. Call
+     `{action: "list"}`. Read `job_config.ccr.environment_id` and
+     `job_config.ccr.session_context.model` from the routines that come back.
+     If they all hold one value, use it. If they differ, ask the user which
+     one to use.
+  2. If no routine exists, ask the user for the value. A model id must be one
+     that the routine environment accepts.
+
+  Set both keys in `.jira-workflow.local.json` to skip the lookup. Keep them
+  out of the shared file, because a teammate's account has a different
+  environment.
 
 **Step 2 — Parse schedule**
 
@@ -150,7 +167,8 @@ Routine: jira-{skill}-{frequency}
 Schedule: {human-readable} ({UTC cron})
 Repo: {github_repo or "none — Jira-only"}
 MCP: Atlassian (auto-included)
-Model: claude-sonnet-4-6
+Model: {routine_model}
+Environment: {routine_environment_id}
 Prompt preview:
   {first 4 lines of prompt}
   ...
@@ -179,9 +197,9 @@ Call `{action: "create"}` with this body:
   ],
   "job_config": {
     "ccr": {
-      "environment_id": "env_EXAMPLE",
+      "environment_id": "<routine_environment_id>",
       "session_context": {
-        "model": "claude-sonnet-4-6",
+        "model": "<routine_model>",
         "sources": [
           {"git_repository": {"url": "<github_repo>"}}
         ],

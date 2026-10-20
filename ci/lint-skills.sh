@@ -45,7 +45,8 @@ DEFERRED_TOOLS_FILE="${DEFERRED_TOOLS_FILE:-$SCRIPT_DIR/deferred-tools.txt}"
 
 # Canonical config keys. Used to flag near-miss typos like `branch_exclude`.
 CONFIG_KEYS=(jira_projects default_project jira_project github_repo agile_stance points_scale require_epic_link
-            issue_types projects sprint_auto_add branch_excludes user_prefix)
+            issue_types projects sprint_auto_add branch_excludes user_prefix
+            routine_environment_id routine_model)
 
 require_jq
 

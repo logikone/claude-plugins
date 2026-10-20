@@ -191,16 +191,18 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 
 ### Options
 
-| Key                 | Description                                                                    |
-| ------------------- | ------------------------------------------------------------------------------ |
-| `user_prefix`       | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`) |
-| `branch_excludes`   | Additional branches to skip. Merged with, not replacing, the project list      |
-| `agile_stance`      | Personal override for quality gate behavior (skills only — see note below)     |
-| `points_scale`      | Personal override for story point scale (skills only — see note below)         |
-| `require_epic_link` | Personal override for the epic-link DoR criterion (skills only)                |
-| `sprint_auto_add`   | Personal override for sprint auto-add behavior (skills only — see note below)  |
-| `issue_types`       | Personal per-issue-type overrides; merges per type with the shared map         |
-| `projects`          | Personal per-project overrides; merges per project with the shared map         |
+| Key                      | Description                                                                                         |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| `user_prefix`            | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`)                      |
+| `branch_excludes`        | Additional branches to skip. Merged with, not replacing, the project list                           |
+| `agile_stance`           | Personal override for quality gate behavior (skills only — see note below)                          |
+| `points_scale`           | Personal override for story point scale (skills only — see note below)                              |
+| `require_epic_link`      | Personal override for the epic-link DoR criterion (skills only)                                     |
+| `sprint_auto_add`        | Personal override for sprint auto-add behavior (skills only — see note below)                       |
+| `issue_types`            | Personal per-issue-type overrides; merges per type with the shared map                              |
+| `projects`               | Personal per-project overrides; merges per project with the shared map                              |
+| `routine_environment_id` | Your cloud environment id for `jira-routine`. Unset: the skill reads it from an existing routine    |
+| `routine_model`          | The model id `jira-routine` gives a new routine. Unset: the skill reads it from an existing routine |
 
 > **Hooks vs. skills:** Same distinction as at the top of this doc. Hooks
 > (`commit-validator`, `branch-detector`, `context-monitor`) ignore local

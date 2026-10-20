@@ -318,6 +318,14 @@ for bad in '' '[]' '"str"' '{not json'; do
     "shared config '$bad' stops jw-config with exit 2 and names the file"
 done
 
+# jira-routine reads the cloud environment and model from config. Both belong to
+# one developer's account, so the local file supplies them. A key that is not
+# set reads as a miss (exit 1), so the skill can look elsewhere.
+out=$(run_cfg "$BOTH" '{"routine_environment_id":"env_abc123"}' get routine_environment_id); RC=$?
+assert_eq "0/env_abc123" "$RC/$out" "a routine_environment_id in the local file is readable"
+out=$(run_cfg "$BOTH" '-' get routine_model); RC=$?
+assert_eq "1/" "$RC/$out" "routine_model is a miss when unset"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]
