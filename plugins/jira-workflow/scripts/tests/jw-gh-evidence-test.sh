@@ -49,10 +49,16 @@ evidence() {
 # --- gh missing ---------------------------------------------------------------
 
 new_root
-# A minimal PATH with no gh anywhere on it — /usr/bin:/bin has bash and the
-# other builtins the script needs but never carries a homebrew/local gh.
-out=$(PATH="/usr/bin:/bin" bash "$EVIDENCE" PROJ-1 2>/dev/null); RC=$?
-assert_eq "2" "$RC" "an absent gh is exit 2, not exit 1"
+# Build a PATH that holds the tools the script needs and no gh. Hosts differ on
+# where gh lives (CI runners ship it in /usr/bin), so a fixed PATH is not enough.
+mkdir -p "$WORK/nogh"
+for tool in jq git cat rm mktemp dirname; do
+  path=$(command -v "$tool") || continue
+  case "$path" in /*) ln -s "$path" "$WORK/nogh/$tool" ;; esac
+done
+err=$(PATH="$WORK/nogh" "$BASH" "$EVIDENCE" PROJ-1 2>&1 >/dev/null); RC=$?
+assert_eq "2/missing" "$RC/$([[ "$err" == *"gh not installed"* ]] && echo missing || echo "$err")" \
+  "an absent gh is exit 2 with a 'not installed' message, not exit 1"
 rm -rf "$WORK"
 
 # --- issue-key search finds a merged PR ---------------------------------------
