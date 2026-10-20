@@ -19,7 +19,15 @@ echo "$tool_input_cmd" | grep -qE 'git (checkout -b|switch -c|branch[[:space:]]+
 # a branch named fix/error-handling does not read as a failure.
 echo "$tool_output" | grep -qE '^(fatal|error):' && exit 0
 
-new_branch=$(git branch --show-current 2>/dev/null || echo "")
+# checkout -b and switch -c move HEAD onto the new branch. git branch NAME only
+# creates it and leaves HEAD where it was, so read that name from the command.
+if echo "$tool_input_cmd" | grep -qE 'git (checkout -b|switch -c)'; then
+  new_branch=$(git branch --show-current 2>/dev/null || echo "")
+else
+  new_branch=$(echo "$tool_input_cmd" \
+    | sed -nE 's/.*git branch[[:space:]]+([^-[:space:]][^[:space:]]*).*/\1/p' \
+    | head -1 | tr -d "'\"")
+fi
 [ -z "$new_branch" ] && exit 0
 
 # Skip excluded branches

@@ -428,6 +428,26 @@ scenario "branch-detector git-switch-c: handles 'git switch -c' as branch creati
   assert_json_field_contains '.systemMessage' "PROJ-5678"
   [ "$TESTS_FAILED" -eq 0 ] && pass
 
+scenario "branch-detector git-branch-name: announces the branch it made, not the one checked out"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "chris/PROJ-1-current"
+  git -C "$proj" branch feat/PROJ-77-bar
+  payload=$(mk_bash_input "git branch feat/PROJ-77-bar" "")
+  run_hook branch-detector.sh "$proj" "$payload"
+  assert_exit 0
+  assert_json_field_contains '.systemMessage' "PROJ-77"
+  assert_stdout_not_contains "PROJ-1-current"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
+scenario "branch-detector git-branch-name-on-main: an excluded checkout does not hide the new branch"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  git -C "$proj" branch feat/PROJ-77-bar
+  payload=$(mk_bash_input "git branch feat/PROJ-77-bar" "")
+  run_hook branch-detector.sh "$proj" "$payload"
+  assert_exit 0
+  assert_json_field_contains '.systemMessage' "PROJ-77"
+  [ "$TESTS_FAILED" -eq 0 ] && pass
+
 scenario "branch-detector error-in-branch-name: a branch named for error handling still announces"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "fix/PROJ-12-error-handling"
