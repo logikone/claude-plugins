@@ -486,6 +486,18 @@ scenario "branch-detector git-branch-name-on-main: an excluded checkout does not
   assert_json_field_contains '.systemMessage' "PROJ-77"
   pass
 
+scenario "branch-detector git-branch-listing: a pipe or a redirect is not a new branch"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  checkout_branch "$proj" "chris/PROJ-1-current"
+  for cmd in "git branch | grep PROJ" "git branch 2>/dev/null"; do
+    payload=$(mk_bash_input "$cmd" "  main
+* chris/PROJ-1-current")
+    run_hook branch-detector.sh "$proj" "$payload"
+    assert_exit 0
+    assert_empty_stdout
+  done
+  pass
+
 scenario "branch-detector error-in-branch-name: a branch named for error handling still announces"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "fix/PROJ-12-error-handling"

@@ -27,6 +27,9 @@ else
   new_branch=$(echo "$tool_input_cmd" \
     | sed -nE 's/.*git branch[[:space:]]+([^-[:space:]][^[:space:]]*).*/\1/p' \
     | head -1 | tr -d "'\"")
+  # The first word after git branch is not always a name. A pipe or a redirect
+  # (git branch | grep x) is not one, so announce only a branch that exists.
+  git show-ref --verify --quiet "refs/heads/$new_branch" 2>/dev/null || exit 0
 fi
 [ -z "$new_branch" ] && exit 0
 
