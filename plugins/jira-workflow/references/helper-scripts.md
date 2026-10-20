@@ -35,6 +35,14 @@ exit 2 and a message that names the file. A skill writes to Jira, so it must
 not guess a project from a config it cannot read. The hooks read the same file
 as `{}` instead, because a hook must never fail.
 
+The same stop applies to a value of the wrong type in `jira_projects`,
+`jira_project`, `default_project`, or `branch_excludes`. `jira_projects` and
+`branch_excludes` take an array of strings. `jira_project` and
+`default_project` take a string. The message names the file and the key. A
+`null` value counts as unset. The hooks drop such a value and read the key as
+unset. `projects` and `issue_types` are not checked: a wrong type there falls
+back to the defaults.
+
 `resolve-project [KEY]` returns KEY if given, otherwise `default_project`,
 and exits 2 if the project is not in `jira_projects`. Use it for every
 project-key argument — it is the rejection guard, not only a lookup.
@@ -215,7 +223,7 @@ whenever the skill has one, which is always: the same value already goes to
 
 An issue type the config never names is not an error. It is the common case,
 and it means "use the default". The script exits 2 only when a config file is
-not a JSON object.
+not a JSON object, or a project or branch key has the wrong type.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale Story PROJ

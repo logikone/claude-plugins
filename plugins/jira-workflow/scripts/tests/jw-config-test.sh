@@ -326,6 +326,33 @@ assert_eq "0/env_abc123" "$RC/$out" "a routine_environment_id in the local file 
 out=$(run_cfg "$BOTH" '-' get routine_model); RC=$?
 assert_eq "1/" "$RC/$out" "routine_model is a miss when unset"
 
+# A structural key of the wrong type stops the skill with a message that names
+# the file and the key. Without the check, a string jira_projects crashes jq
+# with exit 5. projects and issue_types are not checked: they fall back on
+# purpose, which the tests above pin.
+# expect_type_error FILE-NAME JSON MESSAGE: seeds FILE-NAME with JSON.
+expect_type_error() {
+  local name="$1" json="$2" msg="$3" tmpdir err
+  tmpdir=$(mktemp -d)
+  [[ "$name" == ".jira-workflow.local.json" ]] && printf '{"jira_projects":["WEB"]}' > "$tmpdir/.jira-workflow.json"
+  printf '%s' "$json" > "$tmpdir/$name"
+  err=$(CLAUDE_PROJECT_DIR="$tmpdir" bash "$JW_CONFIG" resolve-project 2>&1 >/dev/null); RC=$?
+  rm -rf "$tmpdir"
+  assert_eq "2/named" "$RC/$([[ "$err" == *"$name: $msg"* ]] && echo named || echo "$err")" \
+    "$name $json stops jw-config with exit 2 and names the key"
+}
+S=.jira-workflow.json
+expect_type_error "$S" '{"jira_projects":"WEB"}' "jira_projects must be an array of strings"
+expect_type_error "$S" '{"jira_projects":[5,"WEB"]}' "jira_projects must be an array of strings"
+expect_type_error "$S" '{"jira_project":7}' "jira_project must be a string"
+expect_type_error "$S" '{"jira_projects":["WEB"],"default_project":["WEB"]}' "default_project must be a string"
+expect_type_error "$S" '{"jira_projects":["WEB"],"branch_excludes":"main"}' "branch_excludes must be an array of strings"
+expect_type_error .jira-workflow.local.json '{"branch_excludes":"scratch"}' "branch_excludes must be an array of strings"
+
+# null means unset, the same as a missing key.
+out=$(run_cfg '{"jira_projects":["WEB"],"default_project":null,"branch_excludes":null,"projects":null,"issue_types":null}' '-' resolve-project); RC=$?
+assert_eq "0/WEB" "$RC/$out" "a null structural key reads as unset"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

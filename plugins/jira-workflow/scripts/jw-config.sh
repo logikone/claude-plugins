@@ -50,13 +50,37 @@ _local="$_root/.jira-workflow.local.json"
 # not exactly one JSON object stops the run with exit 2. A skill writes to
 # Jira, so it must not guess a project from a config it cannot read. The hooks
 # read the same file as {} instead, because a hook must never fail.
+#
+# The project and branch keys must also have their documented type. A string
+# where a list belongs crashes jq with exit 5 and no hint of the key, and a
+# number or list where a project key belongs would pick the wrong project. Each
+# stops the run with exit 2 and names the file and the key. A null value counts
+# as unset. A non-object projects or issue_types is not checked here: those two
+# fall back to the defaults on purpose, and the tests pin that.
 _read_config_file() {
-  local file="$1"
+  local file="$1" json problem
   [ -f "$file" ] || { printf '{}'; return 0; }
-  jq -sec 'if length == 1 and (.[0] | type) == "object" then .[0] else empty end' \
-    "$file" 2>/dev/null && return 0
-  echo "jw-config: $file is not a JSON object" >&2
-  exit 2
+  json=$(jq -sec 'if length == 1 and (.[0] | type) == "object" then .[0] else empty end' \
+    "$file" 2>/dev/null) || {
+    echo "jw-config: $file is not a JSON object" >&2
+    exit 2
+  }
+  problem=$(printf '%s' "$json" | jq -r '
+    def strings: type == "array" and all(.[]; type == "string");
+    [ (if .jira_projects != null and (.jira_projects | strings | not)
+       then "jira_projects must be an array of strings" else empty end),
+      (if .jira_project != null and (.jira_project | type) != "string"
+       then "jira_project must be a string" else empty end),
+      (if .default_project != null and (.default_project | type) != "string"
+       then "default_project must be a string" else empty end),
+      (if .branch_excludes != null and (.branch_excludes | strings | not)
+       then "branch_excludes must be an array of strings" else empty end)
+    ] | first // empty')
+  if [ -n "$problem" ]; then
+    echo "jw-config: $file: $problem" >&2
+    exit 2
+  fi
+  printf '%s' "$json"
 }
 
 jw_merged_config() {

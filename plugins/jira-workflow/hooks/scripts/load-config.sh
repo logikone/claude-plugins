@@ -46,10 +46,20 @@ _jw_find_root() {
 
 # Prints the file's JSON when it holds one object. Prints {} for a missing,
 # empty, unparseable, or non-object file. A hook must never fail on a bad
-# config, so every such file reads as no settings.
+# config, so every such file reads as no settings. A project or branch key of
+# the wrong type, such as a string jira_projects, is dropped and reads as unset.
+# jw-config.sh stops the skill with an error for the same value.
 _jw_read_object() {
   local file="$1" content
-  if [ -f "$file" ] && content=$(jq -sec 'if length == 1 and (.[0] | type) == "object" then .[0] else empty end' "$file" 2>/dev/null); then
+  if [ -f "$file" ] && content=$(jq -sec '
+    def strings: type == "array" and all(.[]; type == "string");
+    if length == 1 and (.[0] | type) == "object" then
+      .[0]
+      | if .jira_projects != null and (.jira_projects | strings | not) then del(.jira_projects) else . end
+      | if .jira_project != null and (.jira_project | type) != "string" then del(.jira_project) else . end
+      | if .default_project != null and (.default_project | type) != "string" then del(.default_project) else . end
+      | if .branch_excludes != null and (.branch_excludes | strings | not) then del(.branch_excludes) else . end
+    else empty end' "$file" 2>/dev/null); then
     printf '%s' "$content"
   else
     printf '{}'

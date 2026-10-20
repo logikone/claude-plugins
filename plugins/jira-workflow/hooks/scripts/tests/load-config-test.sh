@@ -79,6 +79,20 @@ assert_eq "WEB API" "$out" "JIRA_PROJECTS drops empty entries from jira_projects
 out=$(run_with_config '{"jira_projects": ["", ""], "jira_project": "WEB"}' JIRA_PROJECTS)
 assert_eq "WEB" "$out" "a list of only empty entries falls back to the legacy jira_project"
 
+# A value of the wrong type reads as unset, and stderr stays clean. A hook must
+# not fail, and a jq error on stderr would reach the user as hook output. Each
+# call merges stderr into the capture, so the assertion also proves it is empty.
+out=$(run_with_config '{"jira_projects": "WEB"}' JIRA_CONFIGURED 2>&1)
+assert_eq "false" "$out" "a string jira_projects reads as unset"
+out=$(run_with_config '{"jira_projects": "WEB"}' JIRA_PROJECTS 2>&1)
+assert_eq "MYPROJ" "$out" "a string jira_projects leaves the placeholder, with no jq noise"
+out=$(run_with_config '{"jira_projects": [5, "WEB"]}' JIRA_CONFIGURED 2>&1)
+assert_eq "false" "$out" "a jira_projects list with a non-string entry reads as unset"
+out=$(run_with_config '{"jira_projects": ["WEB"], "branch_excludes": "main"}' JIRA_BRANCH_EXCLUDES 2>&1)
+assert_eq $'main\nmaster' "$out" "a string branch_excludes keeps the defaults, with no jq noise"
+out=$(run_with_config '{"jira_projects": ["WEB"], "default_project": ["API"]}' JIRA_DEFAULT_PROJECT 2>&1)
+assert_eq "WEB" "$out" "an array default_project falls back to the first listed project"
+
 # --- JIRA_CONFIGURED ---
 # The hooks that nag about a missing trailer stay silent unless the repo names
 # a Jira project. The MYPROJ placeholder is not a project.
