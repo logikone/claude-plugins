@@ -348,7 +348,7 @@ caller keeps its live-Jira fallback.
 Each `put` holds a lock directory, `.jira-workflow.cache.json.lock`, across its
 read and write, so two sessions that share a checkout do not lose a key. The
 lock never blocks long: a writer reclaims the lock of a dead holder at once,
-and takes over any lock that outlives 5 seconds.
+and takes over any lock that outlives 10 seconds.
 
 ## `jw-resolve.sh` — the bundled type resolution
 

@@ -110,9 +110,14 @@ _read_cache() {
 #
 # The lock never blocks a skill for long. A holder that died leaves its lock
 # behind, so a waiter reclaims a lock whose pid is gone, or a pid-less lock
-# older than a minute. A lock that outlives 5 seconds is taken over: a put
+# older than a minute. A lock that outlives 10 seconds is taken over: a put
 # takes milliseconds, so such a holder is hung. Taking over can in rare cases
 # let two writers overlap. That loses a cache key, which costs one live fetch.
+#
+# A holder that finishes cleanly removes its own lock and then exits. A waiter
+# that read its pid can find the pid dead while a third writer already holds a
+# fresh lock. Removing "the stale lock" then deletes a live one. So a waiter
+# reclaims only when the same pid is still on file after the liveness check.
 _LOCK="${CACHE}.lock"
 
 _lock() {
@@ -120,13 +125,16 @@ _lock() {
   until mkdir "$_LOCK" 2>/dev/null; do
     holder=$(cat "$_LOCK/pid" 2>/dev/null || true)
     if [ -n "$holder" ]; then
-      kill -0 "$holder" 2>/dev/null || { rm -rf "$_LOCK"; continue; }
+      if ! kill -0 "$holder" 2>/dev/null; then
+        [ "$(cat "$_LOCK/pid" 2>/dev/null || true)" = "$holder" ] && rm -rf "$_LOCK"
+        continue
+      fi
     elif [ -n "$(find "$_LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
       rm -rf "$_LOCK"
       continue
     fi
     tries=$((tries + 1))
-    if [ "$tries" -gt 100 ]; then
+    if [ "$tries" -gt 200 ]; then
       rm -rf "$_LOCK"
       tries=0
       continue
