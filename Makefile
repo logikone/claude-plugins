@@ -3,14 +3,15 @@
 # These targets are not run in PR CI — they invoke external tooling or
 # subagent dispatches that take real time, cost paid LLM API calls, or
 # depend on stochastic LLM behavior. Run them locally on description /
-# skill-body changes or before a release. See plugins/jira-workflow/plans/02-description-triggering.md,
+# skill-body changes or before a release. See dev/jira-workflow/plans/02-description-triggering.md,
 # 03-discipline-gates.md, and 06-hooks-and-agents.md in that directory for context.
 
 SKILL_CREATOR := $(HOME)/.claude/plugins/marketplaces/claude-plugins-official/plugins/skill-creator/skills/skill-creator
 RUN_LOOP := $(SKILL_CREATOR)/scripts/run_loop.py
 PLUGIN_DIR := plugins/jira-workflow
-WORKSPACE := $(PLUGIN_DIR)/plans-workspace/triggering
-DISCIPLINE_DIR := $(PLUGIN_DIR)/plans-workspace/discipline
+DEV_DIR := dev/jira-workflow
+WORKSPACE := $(DEV_DIR)/plans-workspace/triggering
+DISCIPLINE_DIR := $(DEV_DIR)/plans-workspace/discipline
 AGENT_TESTS_DIR := ci/agent-tests
 MODEL ?= claude-opus-4-7
 MAX_ITERATIONS ?= 5

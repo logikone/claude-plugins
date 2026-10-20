@@ -3,7 +3,7 @@
 #
 # Catches malformed SKILL.md/agent files, placeholder leaks, and broken
 # cross-references before any LLM-based validation runs. See
-# plans/01-structural-lint.md for the full rationale.
+# dev/jira-workflow/plans/01-structural-lint.md for the full rationale.
 #
 # Scope:
 #   plugins/<plugin>/skills/<skill>/SKILL.md

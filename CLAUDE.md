@@ -26,6 +26,8 @@ plugins/
     *.local.example.json         # Per-developer config template
     settings.example.md          # Configuration documentation
     README.md
+dev/
+  <plugin-name>/                 # Test plans and eval data. Not shipped with the plugin
 ```
 
 ## Adding a new plugin

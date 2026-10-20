@@ -61,7 +61,7 @@ Seventeen assertions from the spec's `Behavioral assertions` table. Each names a
 
 A reviewer reads the row, opens the named section, and confirms the assertion is stated there. A missing section is the failure.
 
-Note the two meanings of "plans" this layer touches. `plugins/jira-workflow/plans/` holds the plugin's own layer plans, including this file. `docs/superpowers/plans/` in a consuming repo holds the plan artifacts `jira-work` writes.
+Note the two meanings of "plans" this layer touches. `dev/jira-workflow/plans/` holds the plugin's own layer plans, including this file. `docs/superpowers/plans/` in a consuming repo holds the plan artifacts `jira-work` writes.
 
 ## Acceptance
 
