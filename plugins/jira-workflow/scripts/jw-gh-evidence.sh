@@ -28,17 +28,31 @@ key="$1"
 
 command -v gh >/dev/null 2>&1 || { echo "$SCRIPT_NAME: gh not installed" >&2; exit 2; }
 
+# stderr goes to a file, not into the answer. A warning that gh prints on
+# success must not corrupt the JSON on stdout.
+_ERR=$(mktemp)
+trap 'rm -f "$_ERR"' EXIT
+
 _search() {
-  gh pr list "$@" --state merged --limit 1 --json number,title,url 2>&1
+  gh pr list "$@" --state merged --limit 1 --json number,title,url 2>"$_ERR"
 }
 
-out=$(_search --search "$key")
-rc=$?
-[ $rc -eq 0 ] || { echo "$SCRIPT_NAME: gh pr list --search failed: $out" >&2; exit 2; }
-if [ "$(jq 'length' <<<"$out" 2>/dev/null)" = "1" ]; then
+# Runs one lookup. Prints the PR JSON and returns 0 when it found one, returns
+# 1 when it found none, and exits 2 when gh failed or answered with something
+# that is not a JSON array. $1 names the lookup for the error message.
+_lookup() {
+  local what="$1"; shift
+  local out rc count
+  out=$(_search "$@")
+  rc=$?
+  [ $rc -eq 0 ] || { echo "$SCRIPT_NAME: gh pr list $what failed: $(cat "$_ERR")" >&2; exit 2; }
+  count=$(jq 'if type == "array" then length else error("not an array") end' <<<"$out" 2>/dev/null) \
+    || { echo "$SCRIPT_NAME: gh pr list $what did not return a JSON array: $out" >&2; exit 2; }
+  [ "$count" = "1" ] || return 1
   jq -c '.[0]' <<<"$out"
-  exit 0
-fi
+}
+
+_lookup search --search "$key" && exit 0
 
 # The branch fallback only makes sense inside a git repo with a checked-out
 # branch. Neither condition holding is not a gh failure — skip straight to
@@ -46,13 +60,7 @@ fi
 if git rev-parse --show-toplevel >/dev/null 2>&1; then
   branch=$(git branch --show-current 2>/dev/null)
   if [ -n "$branch" ]; then
-    out=$(_search --head "$branch")
-    rc=$?
-    [ $rc -eq 0 ] || { echo "$SCRIPT_NAME: gh pr list --head failed: $out" >&2; exit 2; }
-    if [ "$(jq 'length' <<<"$out" 2>/dev/null)" = "1" ]; then
-      jq -c '.[0]' <<<"$out"
-      exit 0
-    fi
+    _lookup head --head "$branch" && exit 0
   fi
 fi
 

@@ -101,6 +101,26 @@ out=$(evidence PROJ-1); RC=$?
 assert_eq "2" "$RC" "a failed gh call is exit 2, never mistaken for exit 1"
 rm -rf "$WORK"
 
+# --- gh succeeds but its output is not usable ---------------------------------
+# A warning on stderr is not part of the answer. Reading stderr as JSON turned
+# a found PR into "no merged PR", the opposite of the truth.
+
+new_root
+stub_gh '
+echo "warning: a newer gh release is available" >&2
+if [[ "$*" == *"--search"* ]]; then
+  echo '"'"'[{"number":42,"title":"Fix thing","url":"https://example/pr/42"}]'"'"'
+fi'
+out=$(evidence PROJ-1); RC=$?
+assert_eq "0/42" "$RC/$(jq -r '.number' <<<"$out" 2>/dev/null)" "a stderr warning does not hide a merged PR"
+rm -rf "$WORK"
+
+new_root
+stub_gh 'echo "this is not json"'
+out=$(cd "$WORK" && PATH="$WORK/bin:$PATH" bash "$EVIDENCE" PROJ-1 2>/dev/null); RC=$?
+assert_eq "2/" "$RC/$out" "gh output that is not a JSON array is exit 2, not exit 1"
+rm -rf "$WORK"
+
 # --- outside a git repo: branch fallback is skipped, not an error ------------
 
 new_root
