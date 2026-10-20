@@ -68,11 +68,6 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
   ```
 
-**Fetch 2 — custom fields.** Call `getJiraIssue` again. Name each resolved id
-in `fields`, plus `parent` for the epic link. Use `fields: ["*all"]` on a
-cache miss, so the fallback candidates are present to scan. Skip this fetch
-when it would request nothing.
-
 **Resolve the epic-link field too**, unless the epic criterion is off:
 
 ```bash
@@ -97,7 +92,20 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type
   Recording the outcome is the point: without it every later run repeats the
   `*all` fetch, since a plain miss cannot say "already looked".
 
+**Fetch 2 — custom fields.** Run it after both resolutions above, because it
+names the ids they return. Call `getJiraIssue` again. Name each resolved id
+in `fields`, plus `parent` for the epic link. Use `fields: ["*all"]` on a
+cache miss, so the fallback candidates are present to scan. Skip this fetch
+when it would request nothing.
+
 ### Step 2 — Run Quality Agent
+
+Read the stance. The agent has Read-only tools, so this skill passes the
+stance in, together with the `require_epic_link` value from Step 1:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+```
 
 Invoke the `jira-quality-checker` agent with the full issue JSON (including
 `issuetype`), the agile stance, `require_epic_link`, and the `points_scale`
@@ -145,9 +153,10 @@ Ask the user to describe the acceptance criteria. Draft it, confirm it, then
 call `mcp__claude_ai_Atlassian__editJiraIssue` to add the AC section to the
 description.
 
-**Missing story points:** (only when `points_scale` is not `none` — the
-criterion is absent from the report otherwise, so there is nothing to fix)
-Show the T-shirt scale picker:
+**Missing story points:** (only when the scale resolved in Step 1 is not
+`none` — the criterion is absent from the report otherwise, so no gap needs a
+fix)
+Show a picker for the scale resolved for this issue's type. For `tshirt`:
 ```
 "What's the estimated size of PROJ-1234?"
 ○ XS (trivial, < 1 hour)
@@ -156,10 +165,17 @@ Show the T-shirt scale picker:
 ○ L (2–3 days)
 ○ XL (full sprint — consider splitting)
 ```
-Map the size to Fibonacci. Write it with `editJiraIssue` using the
-story-points field resolved in Step 1: for a `type: "number"` field, write
-the Fibonacci value; for a `type: "option"` field, write the `id` of the
-matching entry in `values`, not the label.
+For `fibonacci`, offer 1, 2, 3, 5, 8, 13, and 21. For `linear`, offer 1
+through 10. The pick is the value to write. Do not convert it to another
+scale.
+
+Write it with `editJiraIssue` using the story-points field resolved in Step 1.
+The scale and the field type must agree: `tshirt` needs a `type: "option"`
+field, and a numeric scale needs a `type: "number"` field. For an option
+field, write the `id` of the matching entry in `values`, not the label. For a
+number field, write the number. When they disagree, write nothing. Report the
+mismatch and point to the per-type scale in
+`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
 
 **Missing assignee:**
 Ask who to assign. Look up the account ID with

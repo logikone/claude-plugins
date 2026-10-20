@@ -120,13 +120,26 @@ field.
 
 ### Step 5 — Check Sprint Capacity (textbook stance only)
 
-If `agile_stance: textbook`, after adding the issue, fetch all issues in
-the sprint and sum story points. If the total exceeds
-(team_velocity × 0.85), warn: "Sprint may be overloaded. Current total:
-X points."
+Read the stance. Skip this step under any other value:
 
-**Resolving story points:** run this per issue type — a sprint can mix issue
-types with different fields:
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+```
+
+Under `textbook`, after adding the issue, fetch the sprint's issues with
+`sprint = {sprint id}` and total their story points. Build `fields` as
+`jira-sprint-plan` Step 2 does, and name every id from
+`jw-cache.sh field ids <project>`.
+
+**Resolve the scale per issue type first.** A sprint can mix issue types with
+different scales:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
+```
+
+A type on `none` has no points. Count those issues and never sum them. Then
+resolve the field for every other type:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
@@ -135,6 +148,15 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
 On exit 0, read the issue's value at the returned `field_id`; if `type` is
 `option`, map the id/value against `values` to get the T-shirt label. On exit
 1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
+
+Report one total per scale, each labeled. Never add across scales. See
+"Totals Across Mixed Scales" in `$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
+
+The capacity is the 3-sprint average velocity × 0.85, computed as
+`jira-sprint-plan` Step 4 does. Warn "Sprint may be overloaded. Current total:
+X points." only when the sprint holds one scale and the velocity uses that
+scale. Otherwise show the totals beside the capacity, and give no verdict. If
+the velocity cannot be computed, say so and skip the comparison.
 
 `points-field get` never writes, so the capacity check adds no self-heal
 write of its own; that write belongs to jira-quality and jira-create. This

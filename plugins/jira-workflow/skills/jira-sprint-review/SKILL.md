@@ -43,15 +43,6 @@ given, otherwise `default_project`, and exits 2 if the project is not in
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 
-Fetch all issues:
-```jql
-project = {project} AND sprint = "Sprint 12"
-ORDER BY status, priority
-```
-
-For each issue, collect: status, resolution, story points, assignee, type,
-and the sprint field.
-
 Resolve which sprint to review from the sprint field, not from a board
 call. This tool surface has no `/rest/agile/1.0` route. Resolve the sprint
 field once:
@@ -83,6 +74,36 @@ The sprint field is also the issue's **sprint history**. A carried-over
 issue holds one entry per sprint it has been in. Step 3's spillover rule
 reads that same array. It is not a separate lookup.
 
+Fetch the sprint's issues with the id resolved above:
+```jql
+project = {project} AND sprint = {sprint id}
+ORDER BY status, priority
+```
+
+Name the custom fields in the call's `fields` argument.
+`searchJiraIssuesUsingJql` returns a fixed default field set that holds no
+custom field, so a value would read as missing on every issue that has one.
+The call runs before any result names an issue type, so build `fields` first:
+
+- the built-ins the report displays;
+- `parent`, when the report covers the epic link, because `parent` is neither
+  cached nor a default field;
+- every id from `jw-cache.sh field ids`. On exit 1 nothing is cached, so name
+  the fallback candidates instead: `customfield_10016`, `customfield_10028`,
+  and `story_points`.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids <project>
+```
+
+Each result carries its own `issuetype`. Resolve the scale and the field per
+type with the commands below, and read the value at the `field_id` that
+resolves. See "Fetching Custom Fields" in
+`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+
+For each issue, collect: status, resolution, story points, assignee, type,
+and the sprint field.
+
 **Resolving story points:** resolve the scale per issue type first. A sprint
 can hold a type that estimates and a type that does not:
 
@@ -103,12 +124,6 @@ On exit 0, read the issue's value at the returned `field_id`; if `type` is
 1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
 
 
-Name every resolved `field_id` in the JQL call's `fields` argument, alongside
-each built-in the report displays — and `parent` as well when the report
-covers the epic link, since `parent` is neither cached nor a default field. `searchJiraIssuesUsingJql` returns a fixed
-default field set when `fields` is absent, and no custom field is in it — the
-value would read as missing on every issue that has one. See "Fetching Custom
-Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
 `points-field get` never writes, so this skill makes no Jira write of any
 kind. The points self-heal write belongs to jira-quality and jira-create.

@@ -127,6 +127,9 @@ Atlassian MCP renders this correctly in Jira.
 The scale is per issue type. Read it once the type is chosen, before
 drafting. Under `none` the draft carries no `Story Points:` line. This type is
 not estimated, so there is no size to propose and nothing to ask for.
+Propose the size on the resolved scale: a label from `XS` to `XL` under
+`tshirt`, one of 1, 2, 3, 5, 8, 13, and 21 under `fibonacci`, a whole number
+from 1 to 10 under `linear`. The example above uses `tshirt`.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
@@ -166,9 +169,14 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
 ```
 
 **Exit 0:** use the returned `field_id` to write story points in Step 6.
-- `type: "number"`: write the Fibonacci value directly.
-- `type: "option"`: map the T-shirt label to the matching entry in `values`
-  and write that entry's `id`, not the label.
+- `type: "number"`: write the number.
+- `type: "option"`: match the size to the entry in `values` and write that
+  entry's `id`, not the label.
+
+The scale and the field type must agree: `tshirt` needs a `type: "option"`
+field, and a numeric scale needs `type: "number"`. When they disagree, do not
+convert. Create the issue without points, and tell the user to set a per-type
+scale. See `$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
 
 **Exit 1:** fall back to guessing. Try `customfield_10016`,
 `customfield_10028`, or `story_points` (confirm with
@@ -188,9 +196,9 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
   own list, exactly as Jira reported it
 - `summary`: from draft
 - `description`: markdown-style prose body (per the formatting rules above)
-- The story-points field resolved in Step 5: story points (T-shirt →
-  Fibonacci map, or the mapped option id for a `type: "option"` field).
-  Omit this field entirely under `points_scale: none`
+- The story-points field resolved in Step 5: the size as a number, or the
+  matching option id for a `type: "option"` field. Omit this field entirely
+  under `points_scale: none`
 - The epic link, when one is given. Resolve the field first:
 
   ```bash
@@ -239,9 +247,9 @@ After the issue is created:
 
 2. Print the new issue key and URL.
 3. Offer to run `jira-start PROJ-XXXX` to begin work now.
-4. If no epic was linked and `agile_stance: textbook`, warn that the issue
-   needs an epic before it can enter a sprint — unless the epic criterion is
-   off:
+4. Read the stance with `jw-config.sh get agile_stance <project>`. If no epic
+   was linked and the stance is `textbook`, warn that the issue needs an epic
+   before it can enter a sprint — unless the epic criterion is off:
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
@@ -249,18 +257,6 @@ After the issue is created:
 
    On `false`, skip the warning. The project does not track an epic layer,
    so the warning would name a gap that will never be filled.
-
-## T-Shirt → Fibonacci Mapping
-
-When writing story points to Jira, convert:
-
-| T-Shirt | Fibonacci |
-| ------- | --------- |
-| XS      | 1         |
-| S       | 2         |
-| M       | 3         |
-| L       | 5         |
-| XL      | 8         |
 
 ## Reference Files
 

@@ -61,6 +61,27 @@ if the project calls its accepted backlog something else. See
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
 link, DoR status.
 
+Name the custom fields in the call's `fields` argument.
+`searchJiraIssuesUsingJql` returns a fixed default field set that holds no
+custom field, so a value would read as missing on every issue that has one.
+The call runs before any result names an issue type, so build `fields` first:
+
+- the built-ins the report displays;
+- `parent`, when the report covers the epic link, because `parent` is neither
+  cached nor a default field;
+- every id from `jw-cache.sh field ids`. On exit 1 nothing is cached, so name
+  the fallback candidates instead: `customfield_10016`, `customfield_10028`,
+  and `story_points`.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids <project>
+```
+
+Each result carries its own `issuetype`. Resolve the scale and the field per
+type with the commands below, and read the value at the `field_id` that
+resolves. See "Fetching Custom Fields" in
+`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+
 **Resolving story points:** the scale is per issue type. Resolve it per type,
 not once for the sprint:
 
@@ -83,12 +104,6 @@ On exit 0, read the issue's value at the returned `field_id`; if `type` is
 This skill is read-only, and `points-field get` never writes. The self-heal
 write belongs to jira-quality and jira-create.
 
-Name every resolved `field_id` in the JQL call's `fields` argument, alongside
-each built-in the report displays — and `parent` as well when the report
-covers the epic link, since `parent` is neither cached nor a default field. `searchJiraIssuesUsingJql` returns a fixed
-default field set when `fields` is absent, and no custom field is in it — the
-value would read as missing on every issue that has one. See "Fetching Custom
-Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
 
 ### Step 3 — Filter by DoR
@@ -108,18 +123,38 @@ Run a quick DoR check on each backlog issue (inline, no agent):
 Mark each issue Ready or Not Ready. Exclude Not Ready issues from sprint
 recommendations unless the user overrides.
 
-Apply `agile_stance`:
+Read the stance, then apply it:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+```
+
 - `textbook`: only Ready issues are eligible
 - `pragmatic`: show all issues; flag Not Ready ones with a warning
 - `structural`: enforce description quality only; skip other DoR fields
 
 ### Step 4 — Estimate Capacity
 
-If `--capacity` is not provided, use the 3-sprint rolling velocity:
+If `--capacity` is not provided, use the 3-sprint rolling velocity.
+
+First find the three latest closed sprints. This tool surface has no board
+endpoint, so read them off the sprint field of recent issues. Resolve the
+sprint field with `jw-cache.sh sprint-field get <project>`, and discover it
+when it misses (see "Discovering the sprint field" in
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`). Then query, bounded:
 ```jql
-project = {project} AND sprint in closedSprints() ORDER BY sprint DESC
+project = {project} AND sprint in closedSprints() ORDER BY updated DESC
 ```
-Average the story points **completed** across the last 3 sprints. Use the
+Pass `maxResults: 20` and the sprint field id in `fields`. Collect the
+entries with `state` `closed` from every returned sprint array, merge
+duplicates by `id`, sort by `completeDate` descending, and keep three. When
+fewer than three are found, raise `maxResults` to 50 once. If fewer than
+three still turn up, use those and say how many.
+
+Then fetch each kept sprint's issues with `sprint = {sprint id}`. Build
+`fields` the way Step 2 does, and add `resolution` and `status`.
+
+Average the story points **completed** across those sprints. Use the
 three-bucket split that `jira-sprint-review` Step 2 defines. Count only
 issues in the Done category with a delivery resolution (`Done`, `Fixed`).
 Descoped work (`Won't Do`, `Duplicate`, `Working as Intended`) leaves the

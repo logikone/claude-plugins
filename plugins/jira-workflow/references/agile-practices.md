@@ -21,14 +21,14 @@ If a DoR item is missing, flag it. Offer to fix it before you pull the issue int
 Two criteria describe how a team tracks work, not whether the work is
 understood. Turn either off in `.jira-workflow.json`:
 
-| Criterion    | Key                  | Off means                                 |
-| ------------ | -------------------- | ----------------------------------------- |
-| Story points | `points_scale: none` | Skip point validation for that issue type |
+| Criterion    | Key                        | Off means                                              |
+| ------------ | -------------------------- | ------------------------------------------------------ |
+| Story points | `points_scale: none`       | Skip point validation for that issue type              |
+| Epic link    | `require_epic_link: false` | Skip the epic-link criterion in every quality check    |
 
 The stance and the DoR toggles resolve per project, and the point scale also
 resolves per issue type. A repo tracking two projects can run `textbook` on one and
 `pragmatic` on the other. See `settings.example.md`.
-| Epic link    | `require_epic_link: false`   | Skip the epic-link criterion in every quality check    |
 
 Many teams run a flat backlog with no epic layer. Others organize with
 labels or components. On those projects the epic criterion can never pass.
@@ -72,14 +72,14 @@ Good issues are:
 - **N**egotiable — scope can change; not a rigid contract
 - **V**aluable — delivers value to the user or system
 - **E**stimable — the team can assign story points with confidence
-- **S**mall — completes within one sprint (≤ L/8 points); split if larger
+- **S**mall — completes within one sprint (an L, 5 points, or less); split an XL (8 points) or larger
 - **T**estable — you can verify acceptance criteria objectively
 
 ## Sprint Hygiene
 
 - **WIP limit**: no more than 2 in-progress issues per person at once
 - **Sprint goal**: every sprint has one unifying goal
-- **Capacity**: don't load a sprint above 80% of team velocity
+- **Capacity**: don't load a sprint above 85% of team velocity
 - **Carryover**: roll unfinished issues back to backlog with a carryover label. Re-estimate before you re-add them to a sprint
 - **Overloading**: flag the sprint if total points exceed (team_velocity × 0.85)
 

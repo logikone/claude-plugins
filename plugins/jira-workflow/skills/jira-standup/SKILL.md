@@ -53,6 +53,9 @@ ORDER BY updated DESC
 Call `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql`.
 
 If `--all` is set, remove the `assignee` filter.
+If `--sprint N` is set, resolve that sprint the way `jira-sprint-review`
+Step 1 does, and replace `sprint in openSprints()` with
+`sprint = {sprint id}`.
 If a specific issue key was given, fetch only that issue.
 
 ### Step 2 — Gather Git Activity

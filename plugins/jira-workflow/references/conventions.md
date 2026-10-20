@@ -143,9 +143,12 @@ fetch" pass therefore cannot work.
 Skip a resolution when its criterion is off for that type. Then leave the
 field out of `fields`. Skip fetch 2 when it would request nothing.
 
-A JQL search needs one call. Each result carries its own `issuetype`. Build
-`fields` before the query: union every `field_id` the cache holds for the
-projects in scope.
+A JQL search needs one call. Each result carries its own `issuetype`, but the
+query runs before the results name any type. Build `fields` before the query:
+the built-ins the skill displays, `parent` when the epic link is in scope, and
+every id from `jw-cache.sh field ids <project>` for each project in scope. On
+exit 1 nothing is cached, so name the fallback candidates from step 4 instead.
+Resolve the scale and the field per type after the results arrive.
 
 ### Do not reach for JQL instead
 

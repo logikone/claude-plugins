@@ -32,6 +32,7 @@
 #   jw-cache.sh transition  put <project> <type> <from> <to> <id>
 #   jw-cache.sh field       get <project> <type> <role>
 #   jw-cache.sh field       put <project> <type> <role> <json>
+#   jw-cache.sh field       ids <project>                  Every cached field id, one per line
 #   jw-cache.sh points-field get <project> <type>          Alias for role points
 #   jw-cache.sh points-field put <project> <type> <json>
 #   jw-cache.sh sprint-field get <project>                 Alias for role sprint
@@ -264,6 +265,19 @@ case "${1:-}" in
         _check_json "field put" object "$6"
         _write_cache 'setpath(["fields",$p,$t,$r]; $v)' \
           --arg p "$3" --arg t "$4" --arg r "$5" --argjson v "$6"
+        ;;
+      ids)
+        # The union across every issue type and role, plus the pre-registry
+        # sections. A listing skill cannot know the types in its results
+        # before it queries, so it requests all of these up front. A role
+        # recorded as absent has no id and adds nothing.
+        [ $# -eq 3 ] || _usage
+        _get_path --arg p "$3" '
+          [ (.fields[$p] // {} | .[]? | .[]? | .field_id?),
+            (.story_points_field[$p] // {} | .[]? | .field_id?),
+            (.sprint_field[$p].field_id?) ]
+          | map(select(. != null and . != "")) | unique | .[]
+        '
         ;;
       *) _usage ;;
     esac

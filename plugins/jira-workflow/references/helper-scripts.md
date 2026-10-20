@@ -68,6 +68,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get WEB
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field put WEB '{"field_id":"customfield_10020","field_name":"Sprint"}'
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get WEB Story epic_link
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":"customfield_10014"}'
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids WEB
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints get DEMO
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active DEMO
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get DEMO-1007
@@ -131,6 +132,20 @@ Lazy discovery cannot converge without this. A project with no epic-link field
 has nothing to write, so a plain miss sends the next run back through the
 `fields: ["*all"]` fetch, forever. The absence marker is the only way to
 remember that the answer was already looked up and was "none".
+
+### Listing every cached field id
+
+`field ids <project>` prints every field id the cache holds for the project,
+one per line, sorted and without duplicates. It covers every issue type and
+every role, and it reads the pre-registry sections too. A role recorded as
+absent has no id and adds nothing. Exit 1 with empty stdout means the project
+has no cached field.
+
+A list skill needs this before its first query. `searchJiraIssuesUsingJql`
+returns no custom field unless `fields` names it, and the skill cannot know
+the issue types in the results until the query returns. The skill names every
+cached id up front, then resolves the scale and the field per type from the
+results. See "Fetching Custom Fields" in `references/conventions.md`.
 
 ### `forget <section>`
 

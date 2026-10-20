@@ -344,6 +344,36 @@ out=$(cache issue get DEMO-997); RC=$?
 assert_eq "0" "$RC" "forget issue leaves another key intact"
 rm -rf "$WORK"
 
+# --- field ids: the union a listing skill requests before its first query ----
+# A JQL search returns a fixed default field set, so a list skill names every
+# cached custom field id in `fields` up front. The ids can sit under any issue
+# type and any role, and under the pre-registry sections.
+
+new_root
+out=$(cache field ids WEB); RC=$?
+assert_eq "1/" "$RC/$out" "field ids is a miss when the project has no cached field"
+
+cache field put WEB Story points '{"field_id":"customfield_10016","type":"number"}' >/dev/null
+cache field put WEB Bug points '{"field_id":"customfield_10016","type":"number"}' >/dev/null
+cache field put WEB Story epic_link '{"field_id":"parent"}' >/dev/null
+cache field put WEB '*' sprint '{"field_id":"customfield_10020"}' >/dev/null
+cache field put WEB Task epic_link '{"field_id":null}' >/dev/null
+cache field put API Story points '{"field_id":"customfield_20001","type":"number"}' >/dev/null
+out=$(cache field ids WEB | tr '\n' ' '); RC=$?
+assert_eq "customfield_10016 customfield_10020 parent" "$out" "field ids lists each id once, sorted, across types and roles, and skips a role recorded as absent"
+out=$(cache field ids API | tr '\n' ' ')
+assert_eq "customfield_20001" "$out" "field ids stays inside one project"
+rm -rf "$WORK"
+
+new_root
+cat > "$WORK/.jira-workflow.cache.json" <<'JSON'
+{"story_points_field":{"WEB":{"Story":{"field_id":"customfield_10048","type":"number"}}},
+ "sprint_field":{"WEB":{"field_id":"customfield_10020"}}}
+JSON
+out=$(cache field ids WEB | tr '\n' ' ')
+assert_eq "customfield_10020 customfield_10048" "$out" "field ids also reads the pre-registry sections"
+rm -rf "$WORK"
+
 # --- a cache file that is not a usable object -------------------------------
 # The cache is a performance layer. A blank, truncated, or wrong-shaped file
 # reads as a miss, and the next put replaces it. Before the fix a blank file

@@ -63,6 +63,27 @@ status is not named `Backlog`, change the name here. See
 
 Fetch up to 100 issues. Apply the epic filter if `--epic` is set.
 
+Name the custom fields in the call's `fields` argument.
+`searchJiraIssuesUsingJql` returns a fixed default field set that holds no
+custom field, so a value would read as missing on every issue that has one.
+The call runs before any result names an issue type, so build `fields` first:
+
+- the built-ins the report displays;
+- `parent`, when the report covers the epic link, because `parent` is neither
+  cached nor a default field;
+- every id from `jw-cache.sh field ids`. On exit 1 nothing is cached, so name
+  the fallback candidates instead: `customfield_10016`, `customfield_10028`,
+  and `story_points`.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids <project>
+```
+
+Each result carries its own `issuetype`. Resolve the scale and the field per
+type with the commands below, and read the value at the `field_id` that
+resolves. See "Fetching Custom Fields" in
+`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+
 ### Step 2 — Evaluate Each Issue
 
 For each issue, check all DoR criteria and INVEST flags.
@@ -90,12 +111,6 @@ For each issue, check all DoR criteria and INVEST flags.
     bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
     ```
 
-Name every resolved `field_id` in the JQL call's `fields` argument, alongside
-each built-in the report displays — and `parent` as well when the report
-covers the epic link, since `parent` is neither cached nor a default field. `searchJiraIssuesUsingJql` returns a fixed
-default field set when `fields` is absent, and no custom field is in it — the
-value would read as missing on every issue that has one. See "Fetching Custom
-Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 - Epic linked — skip this check when the epic criterion is off:
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
@@ -105,6 +120,12 @@ Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 - Assignee set
 
 Check dependencies (the 6th DoR item) manually — see jira-quality.
+
+Read the stance. The INVEST checks below run only under `textbook`:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+```
 
 **INVEST checks (textbook stance only):**
 - Too large: XL with no subtasks. Suggest splitting.
