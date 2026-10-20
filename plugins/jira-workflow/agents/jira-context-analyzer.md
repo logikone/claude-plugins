@@ -66,6 +66,11 @@ conversation_summary (optional)
   Used as a search-term source. The main agent passes this whenever it
   invokes the analyzer with no resolved primary_key, so the search can use
   conversation content alongside git state.
+
+project (optional)
+  One configured project key. Limits the JQL search to that project. The
+  caller has already checked it against jira_projects. Omitted: the search
+  covers every configured project.
 ```
 
 **Context Gathering Process:**
@@ -169,14 +174,14 @@ Return structured JSON:
 
 **JQL Construction:**
 
-When no direct key is found, build a JQL query from the keyword set. Use the
-single configured project if only one exists. If multiple are configured,
-search across all of them.
+When no direct key is found, build a JQL query from the keyword set.
 
-This discovery search scans every configured project. Action skills such as
-`jira-find` limit search to one project, to avoid acting on the wrong issue.
-The analyzer only finds candidates and takes no action, so that limit does
-not apply here:
+When `project` is given, search that project only, with `project = {project}`.
+A caller that acts on the result, such as `jira-find`, passes it, to avoid
+acting on the wrong issue. When `project` is omitted, use the single configured
+project if only one exists. If multiple are configured, search across all of
+them. The analyzer only finds candidates and takes no action, so that wider
+search is safe:
 
 ```jql
 project in ({jira_projects_comma_separated})

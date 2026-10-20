@@ -17,6 +17,8 @@ Strict assertion grader for jira-context-analyzer agent output.
 | `extracted_keys_must_include`  | Each listed key must appear in agent's `extracted_keys` array.                |
 | `must_have_search_terms`       | If true, agent's `search_terms` must be non-empty.                            |
 | `must_have_jql_query`          | If true, agent's `jql_query` must be a non-empty string.                      |
+| `jql_must_contain`             | Agent's `jql_query` must contain this text.                                   |
+| `jql_must_not_contain`         | Agent's `jql_query` must not contain this text.                               |
 | `should_suggest_in`            | Agent's `should_suggest` (bool) must be one of the listed values.             |
 | `reason_must_signal`           | A keyword that must appear (case-insensitive) in agent's `reason` string.     |
 

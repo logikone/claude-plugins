@@ -231,6 +231,27 @@ check_result() {
     fi
   fi
 
+  # ── jql_must_contain / jql_must_not_contain ──
+  local q_jql; q_jql=$(jq -r '.jql_query // ""' "$result_file")
+  if jq -e '.expected.jql_must_contain' "$f" >/dev/null 2>&1; then
+    local needle; needle=$(jq -r '.expected.jql_must_contain' "$f")
+    if printf '%s' "$q_jql" | grep -qF -- "$needle"; then
+      printf "PASS: jql_query contains '%s'\n" "$needle"
+    else
+      printf "FAIL: jql_query missing '%s' (got: %s)\n" "$needle" "$q_jql"
+      fail_count=$((fail_count+1))
+    fi
+  fi
+  if jq -e '.expected.jql_must_not_contain' "$f" >/dev/null 2>&1; then
+    local needle; needle=$(jq -r '.expected.jql_must_not_contain' "$f")
+    if printf '%s' "$q_jql" | grep -qF -- "$needle"; then
+      printf "FAIL: jql_query contains '%s' (got: %s)\n" "$needle" "$q_jql"
+      fail_count=$((fail_count+1))
+    else
+      printf "PASS: jql_query omits '%s'\n" "$needle"
+    fi
+  fi
+
   # ── should_suggest_in ──
   # jq's `// ""` triggers on null OR false, so bool fields need a different
   # extraction path. Use `if has(...) then tostring else "" end` to coerce.

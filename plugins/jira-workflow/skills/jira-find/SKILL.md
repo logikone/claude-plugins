@@ -9,15 +9,17 @@ description: >
   progress without a Jira issue association.
 version: 0.1.0
 argument-hint: "[project-key] [search text | PROJ-KEY]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "Agent"]
 ---
 
 # Jira Find Issue
 
-Finds the Jira issue most relevant to the current work.
-Uses all available signals: branch name, commit trailers, modified files,
-and an optional free-text description.
-Shows matches in a picker, and offers to create a new issue if none fit.
+Finds the Jira issue most relevant to the current work. The
+`jira-context-analyzer` agent reads the git signals — branch name, commit
+trailers, modified files — and returns either an issue key or a search query.
+This skill keeps the user-facing steps: it passes the agent what only the main
+session knows, shows matches in a picker, and offers to create a new issue if
+none fit.
 
 ## Invocation
 
@@ -26,102 +28,59 @@ Shows matches in a picker, and offers to create a new issue if none fit.
 /jira-workflow:jira-find "delta processor hardware replacement"
 ```
 
-An optional plain-text argument narrows the search. If omitted, use all
-available context signals.
+An optional plain-text argument narrows the search. If omitted, the agent uses
+all available context signals.
 
-## Context Gathering
+## Workflow
 
-Gather context in this priority order.
+### 1. Resolve the Project
 
-### 1. Branch Name (highest confidence)
-
-```bash
-git branch --show-current
-```
-
-Build a key pattern matching any configured project and extract a key from
-the branch name:
-
-```bash
-git branch --show-current | grep -oE "$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern)"
-```
- If found, fetch the issue directly and skip the JQL search.
-The branch name is authoritative.
-
-### 2. Commit Trailers (high confidence)
-
-```bash
-# The base branch is derived, never assumed. A repo whose default branch is
-# master, develop, or trunk makes an origin/main comparison fail into an empty
-# result, so the trailer search would silently find nothing.
-base=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
-git rev-parse --verify --quiet "$base" >/dev/null 2>&1 || base=origin/main
-git log "$base..HEAD" --format="%B"
-```
-
-Grep the full commit bodies for a `Jira-Issue:` trailer that matches any
-configured project's key pattern. Do not use `--oneline`. The trailer lives
-in the body. Collect all unique keys found.
-
-### 3. Modified Files (medium confidence)
-
-```bash
-git diff --name-only HEAD
-git diff --cached --name-only
-```
-
-Map file paths to likely issue domains. Extract directory and file name
-components as search terms. Build a JQL query from those path keywords.
-
-### 4. Conversation Summary (when no direct key resolved)
-
-If the session discussed work not yet reflected in git — files mentioned
-but not modified, errors discussed, a feature being designed — write a
-1–3 sentence summary. Mention the domain, filenames, errors, and action
-verbs. Add the summary's noun phrases to the JQL keyword set alongside
-file-path keywords and free-text. This is the `conversation_summary` input
-the analyzer expects.
-
-Skip this step if a project key was already resolved from the branch or
-commit trailers — they are authoritative.
-
-### 5. Free-Text Argument (user-provided)
-
-If the user gave a plain-text argument, use it directly as a search term
-alongside the other context signals.
-
-## Search
-
-Build a JQL query combining the signals.
-
-Resolve the target project — `resolve-project` returns the argument if one was
-given, otherwise `default_project`, and exits 2 if the project is not in
-`jira_projects`:
+`resolve-project` returns the argument if one was given, otherwise
+`default_project`, and exits 2 if the project is not in `jira_projects`:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 
-Substitute below:
+### 2. Summarize the Conversation
 
-```
-project = {project}
-AND statusCategory != Done
-AND (
-  summary ~ "delta processor"
-  OR description ~ "delta processor"
-)
-ORDER BY updated DESC
-```
+The agent cannot see this session, so write the summary yourself. If the
+session discussed work that git does not show yet — files mentioned but not
+modified, errors discussed, a feature being designed — write 1–3 sentences.
+Name the domain, the filenames, the errors, and the action verbs.
 
-`statusCategory != Done` rather than `status != Done`: `statusCategory` is a
-built-in three-value field (To Do / In Progress / Done) that every project
-has, so terminal statuses under other names — Declined, Won't Do, Rejected —
-are excluded too. Filtering on the literal name leaves them surfacing as live
-candidates.
+If the session has nothing relevant, pass no summary. The agent ignores the
+summary when a branch name or commit trailer yields a key, because those are
+authoritative.
 
-Call `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with the query,
-limit 10 results.
+### 3. Run the Analyzer
+
+Invoke the `jira-context-analyzer` agent with:
+
+- `free_text`: the user's argument, verbatim. Omit it when the user gave no argument.
+- `conversation_summary`: the text from step 2, when you wrote one.
+- `project`: the key from step 1. It limits the search to that project.
+
+The agent returns JSON. Read `primary_key`, `extracted_keys`, `confidence`,
+`should_suggest`, `jql_query`, and `reason`. The agent owns the signal
+priority, the key extraction, and the JQL. Do not repeat that work here.
+
+If the agent fails or returns no usable JSON, say so, and ask the user for the
+issue key or a description. Do not gather the signals inline.
+
+### 4. Act on the Result
+
+- **`primary_key` is set.** The branch name or a commit trailer named an
+  issue. Fetch each key in `extracted_keys` with
+  `mcp__claude_ai_Atlassian__getJiraIssue`. Skip the search. One key means a
+  confirmation. More than one means a picker, and `reason` names the
+  ambiguity.
+- **`should_suggest` is true.** Call
+  `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with `jql_query`, limit
+  10 results. Show the matches in a picker.
+- **Neither.** `confidence` is `low` or `none`, so the agent found no usable
+  signal. Tell the user what `reason` says. Ask for a description, or offer to
+  create a new issue.
 
 ## Present Results
 
@@ -170,3 +129,5 @@ file.
   and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Branch naming,
   commit trailer format, signal priority rules
+- **`$CLAUDE_PLUGIN_ROOT/agents/jira-context-analyzer.md`** — The analyzer's
+  inputs, JSON output, and confidence levels

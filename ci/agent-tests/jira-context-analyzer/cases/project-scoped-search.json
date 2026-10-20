@@ -1,0 +1,22 @@
+{
+  "case_id": "project-scoped-search",
+  "description": "Two projects are configured, and the caller passes project: PROJ. The JQL search must cover PROJ only. Without the project input the analyzer searches every configured project.",
+  "config": {
+    "jira_projects": ["PROJ", "OTHER"]
+  },
+  "project": "PROJ",
+  "signals": {
+    "branch": "main",
+    "commits": [],
+    "modified_files": [],
+    "conversation_summary": "Refactoring the retry logic in the payment processor module because customers are reporting duplicate charges in the past week"
+  },
+  "expected": {
+    "primary_key_in": [null, ""],
+    "confidence_in": ["medium"],
+    "must_have_jql_query": true,
+    "jql_must_contain": "project = PROJ",
+    "jql_must_not_contain": "OTHER",
+    "should_suggest_in": [true]
+  }
+}
