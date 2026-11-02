@@ -69,7 +69,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 
 Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
 
-- On exit 3, fetch again with `fields: ["*all"]` and run `check --fetched all`.
+- When `fields` printed `["*all"]`, run `check --fetched all` at once. On exit
+  3, fetch again with `fields: ["*all"]` and run `check --fetched all`.
 - Review a gap that carries `second_opinion: true`. Accept it only under the
   rule there, and show the quoted lines.
 - Record each entry in `discovered` in the cache.
@@ -94,8 +95,9 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 ```
 
 On exit 1, discover and record it now — see "Discovering the sprint field" in
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. The Step 1 response does
-not hold the field then, so read it from that discovery fetch.
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. A Step 1 fetch of `["*all"]`
+holds the field already. Any other Step 1 response does not, so read it from
+the discovery fetch.
 
 Resolve the active sprint:
 

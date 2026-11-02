@@ -123,9 +123,20 @@ def need($c): {criterion: $c, status: "need"};
          else
            ([$present[] | select(. as $k | $f[$k] | has_value)] | first) as $hit
            | if $hit != null then
-               pass("story_points")
-               + (if ($f[$hit] | type) == "number"
-                  then {discovered: {field_id: $hit, type: "number"}} else {} end)
+               # The scale and the field type must agree on a scan too. Otherwise
+               # the verdict flips once the cache records the field.
+               (if ($f[$hit] | type) == "number" then "number" else "option" end) as $ptype
+               | (if $ptype == "number" then {discovered: {field_id: $hit, type: "number"}} else {} end) as $disc
+               | if ($scale == "tshirt" and $ptype == "number") then
+                   skip("story_points"; "Not evaluated: points_scale is tshirt but the resolved field is numeric; no mapping is configured") + $disc
+                 elif ($scale != "tshirt" and $ptype == "option") then
+                   skip("story_points"; "Not evaluated: points_scale is \($scale) but the resolved field is an option list; no mapping is configured")
+                 elif $ptype == "option" then
+                   # The cache needs the option list to write a size back, and a
+                   # scan cannot supply it. Record nothing and say so.
+                   pass("story_points")
+                   + {note: "Points were read from the option field \($hit). The cache has no option list for it: run jira-setup to record the field."}
+                 else pass("story_points") + $disc end
              else gap("story_points"; "FAIL";
                       "Story points are not set (checked: \($present | join(", ")))";
                       "Pick an estimate on the \($scale) scale") end
@@ -172,7 +183,8 @@ def need($c): {criterion: $c, status: "need"};
 | ((if (($st.name // "") | ascii_downcase) == "done" or ($st.statusCategory.key // "") == "done"
     then ["Issue is already Done; evaluated anyway"] else [] end)
    + (if any($rs[]; .accepted == true)
-      then ["Acceptance criteria accepted on review: no label or Given/When/Then matched"] else [] end)) as $notes
+      then ["Acceptance criteria accepted on review: no label or Given/When/Then matched"] else [] end)
+   + [$rs[] | .note // empty]) as $notes
 
 | if ($pending | length) > 0 then
     # The caller fetched a named field list and the cache cannot say which

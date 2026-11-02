@@ -172,7 +172,8 @@ needed. `references/helper-scripts.md` holds the contract.
 Derive the project from the key prefix. Run `jw-dor.sh fields <project>` and
 pass its output as `fields` to `getJiraIssue`, with `responseContentFormat:
 "markdown"`. The array names the built-ins, `parent`, and every cached field
-id, so a warm cache needs no second fetch. A cold cache gets `["*all"]`.
+id, so a warm cache needs no second fetch. A cold cache gets `["*all"]`. That
+fetch already holds every field, so run `check --fetched all` on it at once.
 
 ### 2. Write the issue to a file and check it
 
@@ -197,7 +198,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 - **3:** the report is partial, because a field the cache could not name is
   missing from the issue. Fetch again with `fields: ["*all"]`, write the file
   again, and run `check --fetched all "$f"`. Never read gaps from a partial
-  report.
+  report. A cold-cache fetch used `["*all"]` already, so it never gets exit 3.
 - **2:** the input or the config is wrong. Show the message and fix the input.
   Stop on a config error. Never guess a verdict.
 

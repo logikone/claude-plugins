@@ -59,7 +59,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 
 Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
 
-- On exit 3, fetch again with `fields: ["*all"]` and run `check --fetched all`.
+- When `fields` printed `["*all"]`, run `check --fetched all` at once. On exit
+  3, fetch again with `fields: ["*all"]` and run `check --fetched all`.
 - Review a gap that carries `second_opinion: true`. Accept it only under the
   rule there, and show the quoted lines.
 - Record each entry in `discovered` in the cache.

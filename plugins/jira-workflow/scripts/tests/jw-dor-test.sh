@@ -39,7 +39,7 @@ assert_jq() {
 
 new_root() {
   WORK=$(mktemp -d)
-  printf '%s' '{"jira_projects":["PROJ"],"default_project":"PROJ"}' \
+  printf '%s' '{"jira_projects":["PROJ"],"default_project":"PROJ","points_scale":"fibonacci"}' \
     > "$WORK/.jira-workflow.json"
 }
 
@@ -135,13 +135,13 @@ rm -rf "$WORK"
 # --- the report is the contract jira-start, jira-quality, jira-work read ------
 
 new_root
-cfg '{"jira_projects":["PROJ"],"default_project":"PROJ","agile_stance":"textbook"}'
+cfg '{"jira_projects":["PROJ"],"default_project":"PROJ","agile_stance":"textbook","points_scale":"fibonacci"}'
 out=$(issue '{"assignee":null}' 'del(.fields.description)' | check); RC=$?
 assert_eq "0" "$RC" "a failing report still exits 0"
 assert_eq "PROJ-1" "$(jq -r '.issue_key' <<<"$out")" "issue_key is the key"
 assert_eq "Add thing" "$(jq -r '.summary' <<<"$out")" "summary is carried"
 assert_eq "textbook" "$(jq -r '.agile_stance' <<<"$out")" "agile_stance is the resolved stance"
-assert_eq "tshirt" "$(jq -r '.resolved.points_scale' <<<"$out")" "resolved carries the scale the fix flow needs"
+assert_eq "fibonacci" "$(jq -r '.resolved.points_scale' <<<"$out")" "resolved carries the scale the fix flow needs"
 assert_eq "FAIL" "$(jq -r '.overall' <<<"$out")" "a FAIL gap makes overall FAIL"
 assert_eq "2" "$(jq -r '.ready_count' <<<"$out")" "ready_count counts passes"
 assert_eq "5" "$(jq -r '.total_criteria' <<<"$out")" "total_criteria counts evaluated criteria"
@@ -317,6 +317,45 @@ assert_jq "a per-type scale of none skips points for that type" "$out" \
   '[.skipped_criteria[].criterion] | index("story_points") != null'
 out=$(issue '{"customfield_10016":null}' | check)
 assert_jq "other types still evaluate points" "$out" '[.gaps[].criterion] | index("story_points") != null'
+rm -rf "$WORK"
+
+# The same issue must get the same answer before and after the cache learns the
+# field. The default scale is tshirt, and a numeric field is the common setup.
+new_root
+cfg '{"jira_projects":["PROJ"],"default_project":"PROJ"}'
+cache field put PROJ Story epic_link '{"field_id":"customfield_10014"}'
+first=$(issue '{"customfield_10016":3}' | check)
+assert_jq "scan: a numeric field under a tshirt scale is not evaluable" "$first" \
+  '([.gaps[].criterion] | index("story_points")) == null and ([.skipped_criteria[] | select(.criterion == "story_points") | .reason | test("tshirt") and test("numeric")] == [true])'
+assert_eq "customfield_10016" "$(jq -r '.discovered.points.field_id' <<<"$first")" "scan: the field is still reported for the cache"
+cache points-field put PROJ Story "$(jq -c '.discovered.points' <<<"$first")"
+second=$(issue '{"customfield_10016":3}' | check)
+assert_eq "$(jq -c '[.skipped_criteria, .gaps, .overall]' <<<"$first")" "$(jq -c '[.skipped_criteria, .gaps, .overall]' <<<"$second")" \
+  "tshirt: run one and run two give the same verdict"
+
+cfg '{"jira_projects":["PROJ"],"default_project":"PROJ","points_scale":"fibonacci"}'
+rm -f "$WORK/.jira-workflow.cache.json"
+cache field put PROJ Story epic_link '{"field_id":"customfield_10014"}'
+first=$(issue '{"customfield_10016":3}' | check)
+cache points-field put PROJ Story "$(jq -c '.discovered.points' <<<"$first")"
+second=$(issue '{"customfield_10016":3}' | check)
+assert_eq "PASS" "$(jq -r '.overall' <<<"$first")" "fibonacci: run one passes"
+assert_eq "$(jq -c '[.skipped_criteria, .gaps, .overall]' <<<"$first")" "$(jq -c '[.skipped_criteria, .gaps, .overall]' <<<"$second")" \
+  "fibonacci: run one and run two give the same verdict"
+rm -rf "$WORK"
+
+# An option value found by the scan reads as points under tshirt. The cache holds
+# no option list for it, so the check records nothing and points at jira-setup.
+new_root
+cfg '{"jira_projects":["PROJ"],"default_project":"PROJ","points_scale":"tshirt"}'
+out=$(issue '{"customfield_10016":{"id":"1","value":"M"}}' | check)
+assert_jq "scan: an option value passes under tshirt" "$out" '[.gaps[].criterion] | index("story_points") == null'
+assert_jq "scan: an option field is not reported for the cache" "$out" '(.discovered // {}).points == null'
+assert_jq "scan: an option field points at jira-setup" "$out" '.notes | map(test("jira-setup")) | any'
+cfg '{"jira_projects":["PROJ"],"default_project":"PROJ","points_scale":"fibonacci"}'
+out=$(issue '{"customfield_10016":{"id":"1","value":"M"}}' | check)
+assert_jq "scan: an option value under a numeric scale is not evaluable" "$out" \
+  '[.skipped_criteria[] | select(.criterion == "story_points") | .reason | test("option")] == [true]'
 rm -rf "$WORK"
 
 # --- epic link ------------------------------------------------------------------

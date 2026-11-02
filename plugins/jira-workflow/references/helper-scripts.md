@@ -420,7 +420,7 @@ project in the issue key and the issue type. It never writes the cache.
 **`fields <project>`** prints the JSON array to pass as `fields` to
 `getJiraIssue`: `summary`, `description`, `status`, `issuetype`, `assignee`,
 `parent`, and every field id the cache holds for the project. On a cold cache
-it prints `["*all"]`. Pass `responseContentFormat: "markdown"` too, so the
+it prints `["*all"]`, and the caller runs `check --fetched all` on that fetch. Pass `responseContentFormat: "markdown"` too, so the
 description arrives as a plain string. The script also reads an ADF object.
 
 **`check`** reads `{"key": ..., "fields": {...}}` from the file argument, or
@@ -469,9 +469,11 @@ Story points and the epic link skip, and drop out of `total_criteria`, when:
 - the cache records no field for the role (`{"field_id":null}`);
 - the cached field is absent from the issue object (the caller did not
   request it);
-- a numeric scale meets an option field, or `tshirt` meets a numeric field.
-  The script converts nothing. This is a config mismatch for a person to
-  resolve.
+- a numeric scale meets an option field, or `tshirt` meets a numeric field,
+  whether the field came from the cache or from the fallback scan. The script
+  converts nothing. This is a config mismatch for a person to resolve. The
+  same issue must get the same verdict before and after the cache records the
+  field.
 
 Each skip adds an entry to `skipped_criteria` with its reason. Dependencies is
 the sixth DoR criterion. The script does not evaluate it, because it needs
@@ -496,7 +498,9 @@ then run `check --fetched all`. Never read gaps from a partial report.
 
 **`discovered`** lists a field the fallback scan found when the cache missed:
 `points` as `{"field_id":...,"type":"number"}` and `epic_link` as
-`{"field_id":...}`. Record each with `jw-cache.sh points-field put` or `field
+`{"field_id":...}`. A points value in an option field is not reported: writing
+a size back needs the option list, so the report adds a note to run
+`jira-setup`. Record each with `jw-cache.sh points-field put` or `field
 put ... epic_link`, so the next run hits the cache. The script records
 nothing itself. It also never records an absence. A scan that finds no field on
 one issue does not prove the project has none: a team-managed orphan Story
