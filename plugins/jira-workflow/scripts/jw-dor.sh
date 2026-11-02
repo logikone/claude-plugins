@@ -6,7 +6,8 @@
 #   jw-dor.sh fields <project>               Print the fields array for the fetch
 #
 # check reads one issue as {"key": ..., "fields": {...}} from FILE, or from
-# stdin when FILE is absent or "-". fields must carry summary, description,
+# stdin when FILE is absent or "-". It also takes the getJiraIssue response
+# as is: {"issues": {"nodes": [issue]}}. fields must carry summary, description,
 # status, issuetype (name and hierarchyLevel), assignee, and each custom field
 # the criteria read. `fields <project>` prints exactly that list for the
 # getJiraIssue call.
@@ -119,6 +120,11 @@ cmd_check() {
     issue=$(cat)
   fi
 
+  # getJiraIssue wraps its issue as {issues:{nodes:[issue]}}. Take the node, so
+  # a caller can pipe the response through unchanged.
+  issue=$(printf '%s' "$issue" \
+    | jq -c 'if (.issues.nodes? | type) == "array" then .issues.nodes[0] else . end' 2>/dev/null) \
+    || { echo "jw-dor.sh: input is not JSON" >&2; exit 2; }
   printf '%s' "$issue" \
     | jq -e 'type == "object" and (.fields | type == "object")' >/dev/null 2>&1 \
     || { echo "jw-dor.sh: input must be one issue object with a fields object" >&2; exit 2; }

@@ -439,6 +439,15 @@ out=$(check "$WORK/issue.json"); RC=$?
 assert_eq "0" "$RC" "a file argument works"
 assert_eq "PASS" "$(jq -r '.overall' <<<"$out")" "a file argument reads the issue"
 
+# The Atlassian tool wraps the issue as {issues:{nodes:[issue]}}. A caller that
+# pipes the response through unchanged gets the same report.
+wrapped=$(issue | jq -c '{issues: {nodes: [.]}}')
+out=$(printf '%s' "$wrapped" | check); RC=$?
+assert_eq "0" "$RC" "a wrapped getJiraIssue response is accepted"
+assert_eq "PROJ-1" "$(jq -r '.issue_key' <<<"$out")" "a wrapped response reads the first node"
+out=$(printf '%s' '{"issues":{"nodes":[]}}' | check); RC=$?
+assert_eq "2" "$RC" "a wrapped response with no node is a usage error"
+
 out=$(printf '%s' 'not json' | check); RC=$?
 assert_eq "2" "$RC" "invalid JSON is a usage error"
 out=$(printf '%s' '{"key":"PROJ-1"}' | check); RC=$?

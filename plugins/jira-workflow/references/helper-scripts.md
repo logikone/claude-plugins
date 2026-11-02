@@ -424,11 +424,16 @@ it prints `["*all"]`. Pass `responseContentFormat: "markdown"` too, so the
 description arrives as a plain string. The script also reads an ADF object.
 
 **`check`** reads `{"key": ..., "fields": {...}}` from the file argument, or
-from stdin. Hand it only what the check reads: the fields listed above, with
-`assignee` set to `null` when the issue has none. A `fields` key that is
-missing is not the same as one that is `null`. The script reads a missing
-`description` or `assignee` as empty, and a missing points or epic field as
-not evaluable. It exits 2 when the input is not an issue object, has no
+from stdin. It also takes the `getJiraIssue` response as returned,
+`{"issues":{"nodes":[issue]}}`, and reads the first node. The response carries
+avatar URLs and status links, so write only what the check reads: the fields
+listed above, with `assignee` set to `null` when the issue has none. The
+`accountId` alone is enough for a set assignee.
+
+A `fields` key that is missing is not the same as one that is `null`. Jira
+returns a requested field that is empty as an explicit `null`, so a missing key
+means the caller did not ask for it. The script reads a missing `description`
+or `assignee` as empty, and a missing points or epic field as not evaluable. It exits 2 when the input is not an issue object, has no
 project-prefixed `key`, or has no `fields.issuetype.name`.
 
 | Criterion             | Rule                                                                                          |

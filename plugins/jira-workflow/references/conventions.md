@@ -177,9 +177,11 @@ id, so a warm cache needs no second fetch. A cold cache gets `["*all"]`.
 ### 2. Write the issue to a file and check it
 
 Keep only what the check reads: `summary`, `description`, `assignee` (`null`
-when unset), `status`, `issuetype` (`name` and `hierarchyLevel`), `parent`, and
-each custom field the array named. Drop the rest, and pass the description as
-received. A file lets a rerun read the issue without writing it again.
+when unset, else the `accountId` alone), `status`, `issuetype` (`name` and
+`hierarchyLevel`), `parent`, and each custom field the array named. Drop the
+rest, and pass the description as received. The response nests the issue under
+`issues.nodes[0]`. The script accepts that shape, but its avatar URLs and
+status links make it long to write out. A file lets a rerun read the issue without writing it again.
 
 ```bash
 f="${TMPDIR:-/tmp}/jira-dor-PROJ-1234.json"
