@@ -172,10 +172,10 @@ history. The disposition line states the mismatch where the next reader sees it.
 
 ### Acceptance-criteria amendment
 
-Input is the quality checker's `gaps[]` entries with `fixable: true` and
+Input is the DoR report's `gaps[]` entries with `fixable: true` and
 `criterion: acceptance_criteria`, plus anything planning discovered from the
 code. Wording comes from each gap's `message` and `fix_hint`, so an amendment
-reads like the checker's original complaint.
+reads like the check's original complaint.
 
 **Guard: read, then compare.** Re-read the current description before writing:
 
@@ -185,8 +185,8 @@ reads like the checker's original complaint.
 
 The read populates the confirm prompt, so it costs no extra round-trip. It
 matters because code-informed gaps recur. "AC #3 says 200 but the endpoint
-returns 202" is invisible to the checker, so a re-plan would rediscover it and
-append a near-duplicate. Waiting for the checker to go quiet is not a guard for
+returns 202" is invisible to the check, so a re-plan would rediscover it and
+append a near-duplicate. Waiting for the check to go quiet is not a guard for
 those.
 
 ## Step 7d — Implement

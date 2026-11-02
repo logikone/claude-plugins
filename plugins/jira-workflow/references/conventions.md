@@ -150,12 +150,93 @@ every id from `jw-cache.sh field ids <project>` for each project in scope. On
 exit 1 nothing is cached, so name the fallback candidates from step 4 instead.
 Resolve the scale and the field per type after the results arrive.
 
+A skill that runs the DoR check fetches once instead. `jw-dor.sh` resolves the
+type after the fetch, so the skill names every cached id up front. See
+"Running the DoR Check".
+
 ### Do not reach for JQL instead
 
 JQL carries the same default set, so it needs the same explicit `fields`. For
 a read-after-write it is worse: the search index lags writes by seconds and
 can return a stale value. Use `getJiraIssue` with `fields` for a known key.
 Use JQL only to find keys.
+
+## Running the DoR Check
+
+`jira-start` and `jira-quality` run the Definition of Ready check with
+`jw-dor.sh`. The rules are mechanical, so a script runs them and no agent is
+needed. `references/helper-scripts.md` holds the contract.
+
+### 1. Fetch once
+
+Derive the project from the key prefix. Run `jw-dor.sh fields <project>` and
+pass its output as `fields` to `getJiraIssue`, with `responseContentFormat:
+"markdown"`. The array names the built-ins, `parent`, and every cached field
+id, so a warm cache needs no second fetch. A cold cache gets `["*all"]`.
+
+### 2. Write the issue to a file and check it
+
+Keep only what the check reads: `summary`, `description`, `assignee` (`null`
+when unset), `status`, `issuetype` (`name` and `hierarchyLevel`), `parent`, and
+each custom field the array named. Drop the rest, and pass the description as
+received. A file lets a rerun read the issue without writing it again.
+
+```bash
+f="${TMPDIR:-/tmp}/jira-dor-PROJ-1234.json"
+cat > "$f" <<'JSON'
+{"key":"PROJ-1234","fields":{ ... }}
+JSON
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
+```
+
+### 3. Handle the exit code
+
+- **0:** read the report.
+- **3:** the report is partial, because a field the cache could not name is
+  missing from the issue. Fetch again with `fields: ["*all"]`, write the file
+  again, and run `check --fetched all "$f"`. Never read gaps from a partial
+  report.
+- **2:** the input or the config is wrong. Show the message and fix the input.
+  Stop on a config error. Never guess a verdict.
+
+### 4. Review an acceptance-criteria gap
+
+The label match is strict on purpose. A gap with `second_opinion: true` gets a
+second reading. Read the description you already hold, and answer one
+question: does it state explicit, testable conditions that define done, in a
+form the match missed?
+
+Accept it when the description holds one of these:
+
+- a list of testable conditions under a heading the match does not know, such
+  as `Done when`, `Success criteria`, `Expected behavior`, or `Requirements`;
+- an inline `AC:` line that states a testable condition.
+
+Do not accept it when:
+
+- the summary or the title only implies the criteria;
+- the criteria live in a linked document, a comment, or the parent epic;
+- the text states a goal, such as "should work well", with no condition a
+  reviewer can check.
+
+When in doubt, keep the gap. When you accept, run `check --accept
+acceptance_criteria "$f"`, with `--fetched all` if step 3 needed it. Show the
+lines you relied on in the report, under the label "accepted on review", so
+the user can overrule you. The script adds a note to the report.
+
+### 5. Record what the scan found
+
+Write each entry in `discovered` to the cache, so the next run hits it:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put PROJ Story '{"field_id":"customfield_10028","type":"number"}'
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put PROJ Story epic_link '{"field_id":"parent"}'
+```
+
+Do not write an absence after this check. A scan that finds no field on one
+issue does not show that the project has none. A team-managed orphan Story
+carries neither `parent` nor `customfield_10014`, and a cached
+`{"field_id":null}` would switch the criterion off for the whole type.
 
 ## Commit Message Convention
 

@@ -7,7 +7,7 @@ description: >
   or "what's missing from PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Edit", "Agent"]
+allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
 # Jira Issue Quality Check
@@ -32,94 +32,40 @@ If no issue key is given, extract it from the current branch name.
 
 ### Step 1 — Load Issue
 
-Fetch twice. The cached field ids are keyed by issue type, and only the issue
-supplies its type. See "Fetching Custom Fields" in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
-
-**Fetch 1 — built-ins.** Call `mcp__claude_ai_Atlassian__getJiraIssue` with no
-`fields` argument. It returns:
-
-- `summary`, `description`, `assignee`, `status`
-- `issuetype` — pass both `name` and `hierarchyLevel` to the agent.
-  `hierarchyLevel > 0` marks an epic-tier issue. Those are exempt from the
-  story-points and epic-link criteria.
-
-**Resolve — per issue type.** Read the scale first. One project can estimate
-stories in numbers and size support work in T-shirts:
+Derive the project from the issue key's prefix (`API-42` → `API`). Fetch once.
+The `fields` array comes from the script, so it names every cached field id:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" fields <project>
 ```
 
-On `none`, skip the points field and the points read. The criterion is off for
-this type, so the field would feed a check that never runs. Otherwise:
+Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key, that array as
+`fields`, and `responseContentFormat: "markdown"`. See "Running the DoR Check"
+in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+
+### Step 2 — Run the Check
+
+Write the issue to a file, keeping only the fields the check reads, and run
+the script. It reads the stance, the scale for this issue type, and
+`require_epic_link` itself, and it skips each criterion that does not apply:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+f="${TMPDIR:-/tmp}/jira-dor-<PROJ-KEY>.json"
+cat > "$f" <<'JSON'
+{"key":"<PROJ-KEY>","fields":{ ... }}
+JSON
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 ```
 
-- **Exit 0:** request the returned `field_id` in fetch 2. If `type` is
-  `option`, match the returned id or value against `values` to get the
-  T-shirt label.
-- **Exit 1:** no id to request. Fetch `*all` and check `customfield_10016`,
-  `customfield_10028`, and `story_points`. The name varies by Jira setup.
-  Record the one that succeeds, so later checks skip the guess:
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
-  ```
+Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
 
-**Resolve the epic-link field too**, unless the epic criterion is off:
+- On exit 3, fetch again with `fields: ["*all"]` and run `check --fetched all`.
+- Review a gap that carries `second_opinion: true`. Accept it only under the
+  rule there, and show the quoted lines.
+- Record each entry in `discovered` in the cache.
 
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
-```
-
-- **Exit 0 with a `field_id`:** request it in fetch 2. The value is often
-  `parent`, which is a resolved id like any other and belongs in `fields`.
-- **Exit 0 with `field_id: null`:** neither a custom field nor `parent` holds
-  the epic link for this type. Request nothing and report the criterion as
-  not evaluable. Do not rediscover.
-- **Exit 1:** fetch `*all` and check `customfield_10014`, `customfield_10008`,
-  `parent`, then `epic`. Record what the scan found:
-
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put <project> <issue type> epic_link '{"field_id":"parent"}'
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put <project> <issue type> epic_link '{"field_id":null}'
-  ```
-
-  Write the second form only when no candidate matched, `parent` included.
-  Recording the outcome is the point: without it every later run repeats the
-  `*all` fetch, since a plain miss cannot say "already looked".
-
-**Fetch 2 — custom fields.** Run it after both resolutions above, because it
-names the ids they return. Call `getJiraIssue` again. Name each resolved id
-in `fields`, plus `parent` for the epic link. Use `fields: ["*all"]` on a
-cache miss, so the fallback candidates are present to scan. Skip this fetch
-when it would request nothing.
-
-### Step 2 — Run Quality Agent
-
-Read the stance. The agent has Read-only tools, so this skill passes the
-stance in, together with the `require_epic_link` value from Step 1:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
-```
-
-Get the cache path for the agent, which cannot find it from a linked
-worktree:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" path
-```
-
-Invoke the `jira-quality-checker` agent with the full issue JSON (including
-`issuetype`), the agile stance, `require_epic_link`, `cache_path`, and the `points_scale`
-**resolved for this issue's type** in Step 1 — not the project-wide key. The
-agent has Read-only tools and cannot resolve config itself, so it cannot do
-the per-type lookup. It evaluates each enabled DoR criterion and returns a
-structured report.
+The report holds `resolved`: the scale and the cached fields for this issue
+type. Step 4 reads them, so it makes no second lookup.
 
 ### Step 3 — Display Gap Report
 
@@ -139,7 +85,7 @@ DoR Checklist:
 2 gaps found.
 ```
 
-Render only the criteria the agent evaluated. Every entry in the report's
+Render only the criteria the script evaluated. Every entry in the report's
 `skipped_criteria` gets one line at the end, not a checklist row — a skipped
 criterion has no ✓ or ✗ to give:
 
@@ -149,7 +95,7 @@ Not evaluated: story points (points_scale: none)
 ```
 
 Report the count as `ready_count` of `total_criteria` when you show a ratio.
-Both come from the agent and already exclude skipped criteria.
+Both come from the report and already exclude skipped criteria.
 
 ### Step 4 — Offer Fixes
 
@@ -160,10 +106,10 @@ Ask the user to describe the acceptance criteria. Draft it, confirm it, then
 call `mcp__claude_ai_Atlassian__editJiraIssue` to add the AC section to the
 description.
 
-**Missing story points:** (only when the scale resolved in Step 1 is not
-`none` — the criterion is absent from the report otherwise, so no gap needs a
-fix)
-Show a picker for the scale resolved for this issue's type. For `tshirt`:
+**Missing story points:** (only when `resolved.points_scale` in the report is
+not `none` — the criterion is absent from the report otherwise, so no gap needs
+a fix)
+Show a picker for `resolved.points_scale`. For `tshirt`:
 ```
 "What's the estimated size of PROJ-1234?"
 ○ XS (trivial, < 1 hour)
@@ -176,8 +122,9 @@ For `fibonacci`, offer 1, 2, 3, 5, 8, 13, and 21. For `linear`, offer 1
 through 10. The pick is the value to write. Do not convert it to another
 scale.
 
-Write it with `editJiraIssue` using the story-points field resolved in Step 1.
-The scale and the field type must agree: `tshirt` needs a `type: "option"`
+Write it with `editJiraIssue` using `resolved.points_field`, or the field in
+`discovered.points` when `resolved.points_field` is null. The scale and the
+field type must agree: `tshirt` needs a `type: "option"`
 field, and a numeric scale needs a `type: "number"` field. For an option
 field, write the `id` of the matching entry in `values`, not the label. For a
 number field, write the number. When they disagree, write nothing. Report the
@@ -190,7 +137,7 @@ Ask who to assign. Look up the account ID with
 
 **Missing epic:** (only when `require_epic_link` is true — the criterion is
 absent from the report otherwise, so there is nothing to fix)
-Ask which epic to link. Use the project from Step 1.
+Ask which epic to link. Use the project from the issue key.
 Search with JQL:
 `project = {project} AND issuetype = Epic AND statusCategory != Done`.
 Use `statusCategory`, not `status != Done` — an epic parked under a terminal
@@ -246,4 +193,5 @@ If a new rationalization appears in the wild, add it here and re-test under
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guidance
 - **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — AC format requirements
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
-  field per project/issue type; read in Step 1, self-healed on a cache miss
+  field per project/issue type; read by `jw-dor.sh`, self-healed from its
+  `discovered` entries

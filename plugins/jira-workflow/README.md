@@ -212,6 +212,9 @@ writing the config and cache files by hand:
   snapshots, and the Atlassian cloud ID. Each write holds a lock
 - `jw-resolve.sh` — bundles the scale, points field, epic-link field, and
   sprint field for one project and issue type into one JSON object
+- `jw-dor.sh` — checks one issue against the Definition of Ready and prints a
+  gap report. `jira-start` and `jira-quality` run it. It replaces the
+  `jira-quality-checker` agent, because the rules are mechanical
 - `jw-parent-walk.sh` — walks an issue's parent chain through the cache, for
   `jira-done`
 - `jw-gh-evidence.sh` — finds the merged PR that proves an issue is done, and
@@ -223,13 +226,13 @@ in `scripts/tests/` and run as part of `ci/validate-plugins.sh`.
 
 ## Agents
 
-The plugin ships two specialized subagents under `agents/`:
+The plugin ships one subagent under `agents/`:
 
 - `jira-context-analyzer` — analyzes branch, commit, and diff context to
   surface the most likely Jira issue association. `jira-find` dispatches it
   and presents the result.
-- `jira-quality-checker` — evaluates a Jira issue against DoR / INVEST and
-  reports gaps.
+
+The Definition of Ready check is a script, `scripts/jw-dor.sh`, not an agent.
 
 ## Description Triggering Evals
 

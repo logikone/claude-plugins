@@ -30,7 +30,7 @@ help:
 	@echo "  make discipline-test-list                 List gate skills with discipline scenarios."
 	@echo "  make agent-test AGENT=<agent-name>        Print agent contract test cases and Agent prompt"
 	@echo "                                            templates for an operator to dispatch in Claude Code."
-	@echo "                                            e.g. make agent-test AGENT=jira-quality-checker"
+	@echo "                                            e.g. make agent-test AGENT=jira-context-analyzer"
 	@echo "  make agent-test-list                      List agents with contract test cases."
 	@echo "  make docs-audit-test                      Run docs-audit plugin unit + smoke tests."
 	@echo "  make test-deep                            Run deep plugin validation tests."
@@ -139,7 +139,7 @@ agent-test-list:
 
 agent-test:
 	@if [ -z "$(AGENT)" ]; then \
-	  echo "Error: AGENT=<agent-name> required (e.g. make agent-test AGENT=jira-quality-checker)"; \
+	  echo "Error: AGENT=<agent-name> required (e.g. make agent-test AGENT=jira-context-analyzer)"; \
 	  exit 2; \
 	fi
 	@if [ ! -d "$(AGENT_TESTS_DIR)/$(AGENT)" ]; then \

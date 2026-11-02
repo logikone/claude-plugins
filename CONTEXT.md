@@ -55,7 +55,7 @@ _Avoid_: strictness, enforcement level, mode
 
 **Gap**:
 One failed or warned Definition-of-Ready criterion for an issue, as reported by
-`jira-quality-checker`.
+the DoR check (`jw-dor.sh`).
 _Avoid_: issue, violation, finding
 
 **Inherited gap**:

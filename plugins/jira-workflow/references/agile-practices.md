@@ -12,7 +12,7 @@ An issue is ready to enter a sprint only when ALL of the following are true:
 - [ ] Assignee is set
 - [ ] Dependencies are identified and linked
 
-All six items are part of DoR. The jira-quality-checker agent auto-evaluates the first five. Check dependencies manually — automatic detection needs cross-issue link inspection, which is too costly at audit scale.
+All six items are part of DoR. The `jw-dor.sh` script auto-evaluates the first five. Check dependencies manually — automatic detection needs cross-issue link inspection, which is too costly at audit scale.
 
 If a DoR item is missing, flag it. Offer to fix it before you pull the issue into a sprint.
 

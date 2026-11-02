@@ -7,7 +7,7 @@ description: >
   continues into planning and implementation unless you elect to stop.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Agent", "Skill"]
+allowed-tools: ["Bash", "Read", "Write", "Skill"]
 ---
 
 # Jira Start Work
@@ -37,83 +37,44 @@ Run these steps in order. Pause to show a draft summary before any Jira write.
 
 ### Step 1 — Load the Issue
 
-Fetch twice. The cached field ids are keyed by issue type, and only the issue
-supplies its type. See "Fetching Custom Fields" in
+Derive the project from the issue key's prefix (e.g. `API-42` → project
+`API`). Fetch once. The `fields` array comes from the script, so it names every
+cached field id, the sprint field included:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" fields <project>
+```
+
+Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key, that array as
+`fields`, and `responseContentFormat: "markdown"`. The response holds
+`summary`, `description`, `assignee`, `status`, `issuetype`, `parent`, and each
+cached custom field. See "Running the DoR Check" in
 `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
-
-**Fetch 1 — built-ins.** Call `mcp__claude_ai_Atlassian__getJiraIssue` with the
-issue key and no `fields` argument. It returns `summary`, `description`,
-`assignee`, `status`, and `issuetype`.
-
-**Resolve — per issue type.** Read the scale first. One project can estimate
-stories in numbers and size support work in T-shirts:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
-```
-
-On `none`, skip the points field and the points read. Step 2 has no points
-criterion for this type, so the field would feed a check that never runs.
-Otherwise:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
-```
-
-- **Exit 0:** request the returned `field_id` in fetch 2.
-- **Exit 1:** no id to request. Fetch `*all` and check `customfield_10016`,
-  `customfield_10028`, and `story_points`. The name varies by Jira setup.
-  Record the one that succeeds:
-
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
-  ```
-
-Resolve the epic-link field, unless the epic criterion is off for this type:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
-```
-
-A returned `field_id` goes into fetch 2. It is often `parent`, which is a
-resolved id like any other. A `field_id` of `null` is a recorded outcome, not
-a miss: nothing on this type holds the epic link. Skip the criterion.
-
-On exit 1, fetch `*all`, scan `customfield_10014`, `customfield_10008`,
-`parent`, then `epic`, and record what matched. Record `'{"field_id":null}'`
-only when nothing did.
-
-Resolve the sprint field too, unless this run has no sprint step:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
-```
-
-**Fetch 2 — custom fields.** Call `getJiraIssue` again. Name each resolved id
-in `fields`, plus `parent` when the epic criterion is on. Use
-`fields: ["*all"]` on a cache miss. Skip this fetch when it would request
-nothing.
 
 ### Step 2 — Check Quality
 
-Invoke the `jira-quality-checker` agent with the issue data — including
-`issuetype` (both `name` and `hierarchyLevel`) and `assignee` (both already
-in Fetch 1) — the agile stance, the `require_epic_link` value, `cache_path`
-(from `jw-cache.sh path`), and the `points_scale` **resolved for this issue's
-type** in Step 1. The agent checks every enabled DoR criterion that
-applies to the issue type and returns a structured gap report. A criterion
-that does not apply is omitted from the report rather than passed: that
-covers `require_epic_link: false`, `points_scale: none`, and the
-story-points and epic-link criteria on an epic-tier issue
-(`hierarchyLevel > 0`), which are exempt because points live on the children
-and an epic has no parent epic.
-
-Read the remaining settings. Step 1 already resolved the scale:
+Write the issue to a file, keeping only the fields the check reads, and run
+the script. It reads the stance, the scale for this issue type, and
+`require_epic_link` itself. It omits a criterion that does not apply, rather
+than passing it: the story-points and epic-link criteria on an epic-tier issue
+(`hierarchyLevel > 0`), `points_scale: none`, and `require_epic_link: false`.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+f="${TMPDIR:-/tmp}/jira-dor-<PROJ-KEY>.json"
+cat > "$f" <<'JSON'
+{"key":"<PROJ-KEY>","fields":{ ... }}
+JSON
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 ```
+
+Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
+
+- On exit 3, fetch again with `fields: ["*all"]` and run `check --fetched all`.
+- Review a gap that carries `second_opinion: true`. Accept it only under the
+  rule there, and show the quoted lines.
+- Record each entry in `discovered` in the cache.
+
+Read `overall` and `agile_stance` from the report, and apply the stance:
 
 - `textbook`: block the workflow if any DoR gap is flagged. Offer to fix
   each gap before proceeding. Do not transition until all gaps are resolved.
@@ -126,9 +87,15 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 
 Derive the project from the issue key's prefix (e.g. `API-42` → project `API`).
 
-Step 1 already resolved the sprint field. On an exit 1 there, discover and
-record it now — see "Discovering the sprint field" in
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
+Resolve the sprint field. The Step 1 fetch names it when the cache holds it:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+```
+
+On exit 1, discover and record it now — see "Discovering the sprint field" in
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. The Step 1 response does
+not hold the field then, so read it from that discovery fetch.
 
 Resolve the active sprint:
 

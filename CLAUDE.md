@@ -123,6 +123,13 @@ it, so past that the lookup reports a miss and the caller re-queries. Every acti
 (`ORDER BY created DESC`, `maxResults: 1`) because the sprint field carries an issue's whole sprint history —
 see "Resolving the active sprint" in `references/helper-scripts.md`.
 
+**The DoR check is a script, not an agent**: `scripts/jw-dor.sh` evaluates the five auto-evaluable Definition of
+Ready criteria in jq and prints the report `jira-start`, `jira-quality`, and `jira-work` read. The rules are
+mechanical, so no model call is needed. A strict label match decides acceptance criteria, and a gap on a
+non-empty description carries `second_opinion: true` so the calling skill can accept the text on review and re-run
+with `--accept`. The script never writes the cache and never records an absence. `jira-groom` keeps its own
+inline rubric, which cites the script's contract in `references/helper-scripts.md`.
+
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).
 

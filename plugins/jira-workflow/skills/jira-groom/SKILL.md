@@ -89,7 +89,12 @@ resolves. See "Fetching Custom Fields" in
 
 ### Step 2 — Evaluate Each Issue
 
-For each issue, check all DoR criteria and INVEST flags.
+For each issue, check all DoR criteria and INVEST flags. The DoR rubric is
+defined once, in the `jw-dor.sh` entry of
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`: what counts as an
+acceptance-criteria label, the 50-character description floor, and which
+criteria skip. Apply it here in context. Do not pass the issues to the script:
+writing out up to 100 issues costs more than reading them.
 
 **DoR checks:**
 - Description is not empty
