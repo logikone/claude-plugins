@@ -1,0 +1,42 @@
+{
+  "case_id": "complete-issue",
+  "description": "All five DoR criteria satisfied — expect overall PASS, no gaps.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1001",
+    "fields": {
+      "summary": "Add rate limiting to the auth API",
+      "description": "## Context\nThe /auth/login endpoint has no rate limiting, leaving us vulnerable to credential stuffing attacks.\n\n## Acceptance Criteria\n- Given a client sends 6+ requests in 60s, when the 6th request lands, then return HTTP 429.\n- Given the limit window expires, when a new request arrives, then the counter resets.\n\n## Notes\nUse the existing token bucket library in pkg/ratelimit.",
+      "assignee": {
+        "accountId": "abc123",
+        "displayName": "logikone"
+      },
+      "status": {
+        "name": "Backlog"
+      },
+      "customfield_10016": 3,
+      "customfield_10014": "PROJ-100",
+      "issuetype": {
+        "name": "Story",
+        "hierarchyLevel": 0
+      }
+    }
+  },
+  "expected": {
+    "overall": "PASS",
+    "must_pass": [
+      "description",
+      "acceptance_criteria",
+      "story_points",
+      "epic_link",
+      "assignee"
+    ],
+    "must_not_have_gaps": [
+      "description",
+      "acceptance_criteria",
+      "story_points",
+      "epic_link",
+      "assignee"
+    ]
+  }
+}

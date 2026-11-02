@@ -1,0 +1,37 @@
+{
+  "case_id": "missing-epic",
+  "description": "All four epic-link fields are null — expect FAIL on epic_link.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1006",
+    "fields": {
+      "summary": "Update OpenAPI generator to v7.0",
+      "description": "## Context\nWe pin to v6.0 of the OpenAPI generator. v7.0 fixes a generator bug that causes nil-pointer panics in the Go client when a `oneOf` schema includes a nullable variant.\n\n## Acceptance Criteria\n- Given the generator is upgraded, when the build runs, then no Go compile errors are produced.\n- Given the upgrade is in place, when an integration test exercises a `oneOf` schema, then the client does not panic.",
+      "assignee": {
+        "accountId": "abc123",
+        "displayName": "logikone"
+      },
+      "status": {
+        "name": "Backlog"
+      },
+      "customfield_10016": 3,
+      "customfield_10014": null,
+      "customfield_10008": null,
+      "parent": null,
+      "epic": null,
+      "issuetype": {
+        "name": "Story",
+        "hierarchyLevel": 0
+      }
+    }
+  },
+  "expected": {
+    "overall": "FAIL",
+    "must_have_gaps": [
+      "epic_link"
+    ],
+    "must_have_severity": {
+      "epic_link": "FAIL"
+    }
+  }
+}

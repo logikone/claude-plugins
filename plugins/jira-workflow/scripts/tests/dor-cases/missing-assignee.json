@@ -1,0 +1,31 @@
+{
+  "case_id": "missing-assignee",
+  "description": "Assignee is null — expect FAIL on assignee.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1007",
+    "fields": {
+      "summary": "Backfill historical metric for Q1",
+      "description": "## Context\nWe added the `request_processed_total` metric in Q2 but the dashboard expects Q1 history.\n\n## Acceptance Criteria\n- Given the backfill job has run, when the dashboard is loaded, then Q1 data is visible.\n- Given the backfill job is re-run, when it encounters existing data points, then it skips them rather than double-counting.",
+      "assignee": null,
+      "status": {
+        "name": "Backlog"
+      },
+      "customfield_10016": 2,
+      "customfield_10014": "PROJ-100",
+      "issuetype": {
+        "name": "Story",
+        "hierarchyLevel": 0
+      }
+    }
+  },
+  "expected": {
+    "overall": "FAIL",
+    "must_have_gaps": [
+      "assignee"
+    ],
+    "must_have_severity": {
+      "assignee": "FAIL"
+    }
+  }
+}

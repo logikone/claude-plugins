@@ -1,0 +1,34 @@
+{
+  "case_id": "missing-ac",
+  "description": "Description is detailed but contains no acceptance criteria section.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1004",
+    "fields": {
+      "summary": "Refactor payment processor",
+      "description": "## Context\nThe payment processor module has accumulated a lot of dead code over the past year. We should clean it up to make future bug fixes easier.\n\n## Notes\nRoughly 800 lines of code can be removed based on a quick scan of go-staticcheck output. The team has been adding new code on top of this without revisiting the older paths, and the result is that bug investigation often takes longer than it should.",
+      "assignee": {
+        "accountId": "abc123",
+        "displayName": "logikone"
+      },
+      "status": {
+        "name": "Backlog"
+      },
+      "customfield_10016": 5,
+      "customfield_10014": "PROJ-200",
+      "issuetype": {
+        "name": "Story",
+        "hierarchyLevel": 0
+      }
+    }
+  },
+  "expected": {
+    "overall": "FAIL",
+    "must_have_gaps": [
+      "acceptance_criteria"
+    ],
+    "must_have_severity": {
+      "acceptance_criteria": "FAIL"
+    }
+  }
+}

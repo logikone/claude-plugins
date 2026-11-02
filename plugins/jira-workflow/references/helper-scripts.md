@@ -8,9 +8,10 @@ cache write is a read-modify-write that is easy to get wrong.
 `jw-resolve.sh`, `jw-gh-evidence.sh`, and `jw-parent-walk.sh` below bundle
 common call sequences against these two, for the same reason: a hand-rolled
 sequence drifts, and a skill that repeats a fallback chain inline is a
-second place to get the exit-code contract wrong.
+second place to get the exit-code contract wrong. `jw-dor.sh` runs the
+Definition of Ready check on top of them.
 
-All five need `Bash` in the skill's `allowed-tools`.
+All six need `Bash` in the skill's `allowed-tools`.
 
 ## `jw-config.sh` — resolved settings
 
@@ -372,8 +373,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-resolve.sh" WEB Epic --no-sprint --no-epi
 jira-start, jira-groom, and jira-sprint-plan each resolve the same four
 values before their first live Jira fetch: `points-scale`, `points-field
 get`, `field get epic_link`, and `sprint-field get`. They make those four
-calls separately today. No skill calls `jw-resolve.sh` yet. It makes the same
-four calls once and prints one object:
+calls separately today. `jw-resolve.sh` makes the same four calls once and
+prints one object. `jw-dor.sh` calls it:
 
 ```json
 {
@@ -397,6 +398,111 @@ run has no sprint step, or the epic criterion is off for this issue type,
 the same skip a skill already makes before calling `jw-cache.sh` directly.
 Skipping still returns the key, as a bare `null`, so a caller can destructure
 the object the same way regardless of which flags it passed.
+
+## `jw-dor.sh` — the Definition of Ready check
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" fields PROJ
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check <<'JSON'
+{"key":"PROJ-1234","fields":{"summary":"...","description":"...","assignee":null,
+ "status":{"name":"Backlog"},"issuetype":{"name":"Story","hierarchyLevel":0},
+ "customfield_10016":3,"parent":null}}
+JSON
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --fetched all issue.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --accept acceptance_criteria issue.json
+```
+
+The DoR check is a set of rules, so a script runs it and no model call is
+needed. `check` takes one issue and prints a gap report. It resolves the scale,
+the stance, `require_epic_link`, and the cached field ids itself, from the
+project in the issue key and the issue type. It never writes the cache.
+
+**`fields <project>`** prints the JSON array to pass as `fields` to
+`getJiraIssue`: `summary`, `description`, `status`, `issuetype`, `assignee`,
+`parent`, and every field id the cache holds for the project. On a cold cache
+it prints `["*all"]`. Pass `responseContentFormat: "markdown"` too, so the
+description arrives as a plain string. The script also reads an ADF object.
+
+**`check`** reads `{"key": ..., "fields": {...}}` from the file argument, or
+from stdin. Hand it only what the check reads: the fields listed above, with
+`assignee` set to `null` when the issue has none. A `fields` key that is
+missing is not the same as one that is `null`. The script reads a missing
+`description` or `assignee` as empty, and a missing points or epic field as
+not evaluable. It exits 2 when the input is not an issue object, has no
+project-prefixed `key`, or has no `fields.issuetype.name`.
+
+| Criterion             | Rule                                                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| `description`         | FAIL when empty. WARN under 50 characters.                                                    |
+| `acceptance_criteria` | A label alone on its line, or Given/When/Then. See below.                                     |
+| `story_points`        | The cached field, else `customfield_10016`, `customfield_10028`, `story_points`, or `points`. |
+| `epic_link`           | The cached field, else `customfield_10014`, `customfield_10008`, `parent`, or `epic`.         |
+| `assignee`            | FAIL when null.                                                                               |
+
+A label is `Acceptance` with or without `Criteria`, `Definition of Done`,
+`DoD`, or `AC` with a colon. It counts only as the whole content of a line, in
+a heading, in bold, or plain, with or without a trailing colon. A sentence that
+mentions acceptance criteria is not a label. Given/When/Then counts without a
+label when a line opens with Given and a Then follows on that line or a later
+one. The script prints each ADF block on its own line, so a heading never
+fuses with the next paragraph.
+
+**Second opinion.** The label match is strict on purpose. An
+`acceptance_criteria` gap on a non-empty description carries
+`second_opinion: true`. The calling skill reads the description and applies
+the review rule in "Running the DoR check" (`references/conventions.md`). When
+the review accepts the text, run `check` again with
+`--accept acceptance_criteria`. The script then counts the criterion as a pass
+and adds a note, so the counts stay its own arithmetic. Only that criterion can
+be accepted, and an empty description cannot.
+
+Story points and the epic link skip, and drop out of `total_criteria`, when:
+
+- the issue is epic-tier: `issuetype.hierarchyLevel` above 0, or the name
+  `Epic` when `hierarchyLevel` is absent;
+- `points_scale` is `none` (points), or `require_epic_link` is `false` (epic);
+- the cache records no field for the role (`{"field_id":null}`);
+- the cached field is absent from the issue object (the caller did not
+  request it);
+- a numeric scale meets an option field, or `tshirt` meets a numeric field.
+  The script converts nothing. This is a config mismatch for a person to
+  resolve.
+
+Each skip adds an entry to `skipped_criteria` with its reason. Dependencies is
+the sixth DoR criterion. The script does not evaluate it, because it needs
+cross-issue lookups. Verify it by hand.
+
+**The report** keeps the shape `jira-start`, `jira-quality`, and `jira-work`
+read: `issue_key`, `summary`, `overall` (`PASS`, `WARN`, or `FAIL`),
+`agile_stance`, `gaps[]` (`criterion`, `severity`, `message`, `fixable`,
+`fix_hint`), `ready_count`, `total_criteria`, `skipped_criteria[]`, and
+`notes[]`. It adds `issue_type`, `resolved`, `needs_full_fetch`, and
+`discovered`. `resolved` is the `jw-resolve.sh` object for the issue's type. A
+fix flow reads the scale and the points field from it, so it makes no second
+call. The stance does not change the report. The calling skill decides what
+blocks.
+
+**Exit 3 means refetch.** A named `fields` list holds no custom field the
+cache did not name. When the cache has no field for a role and the issue
+carries no candidate for it, the script cannot tell a missing field from an
+empty one. It prints a partial report with `needs_full_fetch: true` and
+`overall: null`, and exits 3. Fetch the issue again with `fields: ["*all"]`,
+then run `check --fetched all`. Never read gaps from a partial report.
+
+**`discovered`** lists a field the fallback scan found when the cache missed:
+`points` as `{"field_id":...,"type":"number"}` and `epic_link` as
+`{"field_id":...}`. Record each with `jw-cache.sh points-field put` or `field
+put ... epic_link`, so the next run hits the cache. The script records
+nothing itself. It also never records an absence. A scan that finds no field on
+one issue does not prove the project has none: a team-managed orphan Story
+carries neither `parent` nor `customfield_10014`.
+
+A config the skills cannot read exits 2 and prints no report, the same as
+`jw-config.sh`.
+
+`jira-groom` keeps its own inline rubric. Handing 100 issues to the script
+costs more output than checking them in context. The rubric above is the
+definition, and `jira-groom` follows it.
 
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence
 

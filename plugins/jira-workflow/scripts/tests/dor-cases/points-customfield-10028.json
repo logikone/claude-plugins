@@ -1,0 +1,35 @@
+{
+  "case_id": "points-customfield-10028",
+  "description": "Positive case for the alternate story-points field. Some Jira projects use customfield_10028 instead of customfield_10016. Agent should detect points in either field per spec, so this case verifies the fallback path produces overall PASS, not a story_points gap.",
+  "agile_stance": "pragmatic",
+  "issue": {
+    "key": "PROJ-1011",
+    "fields": {
+      "summary": "Add request_id correlation across services",
+      "description": "## Context\nWe propagate request_id in HTTP headers between services but the metric and log fields use inconsistent names (`req_id`, `request-id`, `requestId`).\n\n## Acceptance Criteria\n- Given a request enters service A, when it forwards to service B, then both emit logs with the same `request_id` field name.\n- Given a request_id is generated upstream, when it crosses service boundaries, then the same value appears in all hops.",
+      "assignee": {
+        "accountId": "abc123",
+        "displayName": "logikone"
+      },
+      "status": {
+        "name": "Backlog"
+      },
+      "customfield_10016": null,
+      "customfield_10028": 5,
+      "customfield_10014": "PROJ-100",
+      "issuetype": {
+        "name": "Story",
+        "hierarchyLevel": 0
+      }
+    }
+  },
+  "expected": {
+    "overall": "PASS",
+    "must_pass": [
+      "story_points"
+    ],
+    "must_not_have_gaps": [
+      "story_points"
+    ]
+  }
+}
