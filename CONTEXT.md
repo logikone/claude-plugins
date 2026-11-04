@@ -78,6 +78,35 @@ A change `jira-work` makes to the Jira issue as a result of what planning
 revealed, always drafted and confirmed before sending.
 _Avoid_: sync, update, push
 
+### Hierarchy
+
+**Container**:
+An issue of a type that can hold other issues: an Epic, or any type above it.
+_Avoid_: parent issue, epic-tier
+
+**Chain**:
+The path of parent links from an issue up to the last parent it has.
+_Avoid_: ancestry, hierarchy path
+
+**Chain top**:
+The highest issue in a chain. An issue with no parent has no chain top.
+_Avoid_: anchor ancestor, root, anchor
+
+**Anchor level**:
+The hierarchy level at which a chain counts as complete. A chain whose top sits
+below it is incomplete.
+_Avoid_: top level, goal level
+
+**Conflict**:
+A judgment that one quoted out-of-scope line of a container plainly covers an
+issue.
+_Avoid_: violation, out-of-scope hit
+
+**Weak fit**:
+A judgment that an issue's summary does not match the purpose or scope of its
+container. It asks for a look and never changes the issue's rank.
+_Avoid_: drift, mismatch, creep
+
 ## Language — deep
 
 **Run**:
@@ -133,6 +162,9 @@ _Avoid_: secondary artifact, extra research
   it only floors the **depth election**'s recommendation.
 - **Stop here** is an **election row**, not an absence of election — the
   election is always asked.
+- A **chain** runs from an issue to its **chain top**; the chain counts as
+  complete only when the **chain top** sits at or above the **anchor level**.
+- Only a **container** can be a **chain top**.
 - A **run** has exactly one **manifest**, and the **manifest** is the authority
   on the run — not the conversation that produced it.
 - A **run** has one **primary source** and zero or more **supporting sources**,

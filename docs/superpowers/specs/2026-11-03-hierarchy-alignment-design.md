@@ -67,17 +67,35 @@ The maintainer decided these. They are not open.
 - **Same answer for everyone.** See "The same-answer guarantee".
 - **Never hide.** A wrong verdict that hides something important is the worst
   failure. See "Never-hide rules".
+- **Ties print as ties.** The team does not rank containers in Jira, and the
+  priority field is flat. Issues with equal sort keys share one `order` number.
+  v1 reads no Jira rank.
+- **Anchor by type name.** The team sets `hierarchy.anchor_type` in the shared
+  file. On the target site the team sets it to Program, so a chain that ends at a
+  Program counts as complete.
+- **Creep needs a check, not only a rule.** The judgment layer reports
+  `weak fit` as well as `conflict`. See "Judgment layer".
+- **High is a hard signal.** The default `hierarchy.hard_signals.priorities` is
+  `["Highest", "High"]`. On the target site `Highest` is unused, and a default of
+  `Highest` alone would match nothing. A team that uses `High` as routine removes
+  it in the shared file.
+- **Intake types.** The team sets `hierarchy.intake_types` in its shared file to
+  Support, Incident, Vulnerability, and Discovery. Bug and Operations need a
+  parent. The shipped default stays `["Support", "Incident"]`.
+- **Dates live in `duedate`.** The script reads the standard `duedate` field on
+  containers. It reads no Plans date field. See "Order" and the flag
+  `ancestor_overdue`.
 - **Templates and reference documents** exist for each issue type. They state
   when to use the type and what information it needs.
 - **The definitions.** The team adopts these as its standard. They are the
   plugin's generic defaults too, and a repository can override them.
 
-| Type                 | Answers                                         | Ends when                                   |
-| -------------------- | ----------------------------------------------- | ------------------------------------------- |
-| Strategic Initiative | Why we invest. Has an owner and a go/no-go.      | The objective is met or dropped             |
-| Program              | Which long-running outcome, measured by KPIs     | The KPI target is met or it stops mattering |
+| Type                 | Answers                                           | Ends when                                   |
+| -------------------- | ------------------------------------------------- | ------------------------------------------- |
+| Strategic Initiative | Why we invest. Has an owner and a go/no-go.       | The objective is met or dropped             |
+| Program              | Which long-running outcome, measured by KPIs      | The KPI target is met or it stops mattering |
 | Project              | One delivery milestone with a deliverable, a date | It ships                                    |
-| Epic                 | One capability, multi-sprint, one lead           | Its issues are done                         |
+| Epic                 | One capability, multi-sprint, one lead            | Its issues are done                         |
 
 When the type is unclear, use the lower one. The Strategic Initiative row is the
 maintainer's acceptance of a proposed definition. The source material did not
@@ -98,10 +116,10 @@ reports `skips_level` when a parent is more than one level up.
 
 ### Two layers
 
-| Layer      | What it does                                                          | Runs as            | Same for everyone |
-| ---------- | --------------------------------------------------------------------- | ------------------ | ----------------- |
-| Mechanical | Walks the chain, reads status and priority, extracts template sections, applies the hard-signal rules, computes the order | `jw-align.sh`, jq | Yes, by construction |
-| Judgment   | Suggests a parent for an orphan. Checks work against an explicit out-of-scope line. | `jira-align` skill | No. Output is labeled a suggestion and is never stored. |
+| Layer      | What it does                                                                                                              | Runs as            | Same for everyone                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------- |
+| Mechanical | Walks the chain, reads status and priority, extracts template sections, applies the hard-signal rules, computes the order | `jw-align.sh`, jq  | Yes, by construction                                    |
+| Judgment   | Suggests a parent for an orphan. Checks work against an explicit out-of-scope line.                                       | `jira-align` skill | No. Output is labeled a suggestion and is never stored. |
 
 The split follows the DoR script. A rule that is mechanical belongs in a tested
 script, not in a model's reading.
@@ -115,13 +133,15 @@ fetches the data and pipes it in, as it does for `jw-dor.sh`.
 
 - `issues`: the pile, as a compact projection. Each entry carries `key` and
   `fields`: `summary`, `status` (with `statusCategory`), `issuetype` (`name`,
-  `hierarchyLevel`), `priority`, `assignee` (display only), `parent` (the nested
-  object Jira returns, trimmed to `key`, `issuetype`, `status`, and `priority`),
-  `duedate`, and `issuelinks`. The script never reads a pile issue's
-  description.
-- `ancestors`: every container ancestor inside the project, with `description`
-  and `updated` added. The nested `parent` object does not carry the
-  description or the next parent, so the skill fetches ancestors level by level.
+  `hierarchyLevel`), `priority`, `assignee` (display only), `labels`, `parent`
+  (the nested object Jira returns, trimmed to `key`, `issuetype`, `status`, and
+  `priority`), `duedate`, and `issuelinks`. The script never reads a pile
+  issue's description.
+- `ancestors`: every ancestor inside the project, with `description`, `updated`,
+  and `duedate` added. The nested `parent` object does not carry these fields or
+  the next parent, so the skill fetches ancestors level by level. A Sub-task's
+  parent is a Story, so `ancestors` can hold a level 0 entry. Only containers get
+  cards.
 - `types`: the project's issue types with `hierarchyLevel`, from
   `getJiraProjectIssueTypesMetadata`. The script uses it to find the highest
   level the project defines.
@@ -132,16 +152,30 @@ default is the system date. Tests always pass it.
 
 **How the data reaches the script.** A shell script cannot call an MCP tool, so
 the skill re-types the projection into the script's input. That costs output
-tokens and risks a dropped issue. Three rules limit the risk:
+tokens and risks a dropped issue. Four rules limit the risk:
 
 - The projection is compact: about one short JSON line per issue.
-- A run takes at most 150 pile issues. Above that, the skill asks the user to
-  narrow the pile. `jira-sprint-plan` already bounds candidates at 50, so the
-  assigned issues plus the candidates fit.
-- The script checks its input. `--expect <n>` makes it exit 3 when the issue
-  count differs from the count the search reported. It also exits 3, and lists
-  the keys, when a parent key has no entry in `ancestors` or `issues`. The skill
-  fetches the missing keys and runs again.
+- The skill runs `jw-align.sh check` on chunks. The pile already comes from two
+  queries, the assigned issues and the sprint candidates. Each query is one
+  chunk. A chunk of more than 75 issues splits by search page, which holds at
+  most 100. Every chunk run gets the same `ancestors` and `types`.
+  `jw-align.sh merge` takes the chunk reports, unions the issues by key, and
+  ranks them again. An issue in two chunks counts once. `sort_key` depends only
+  on one issue and the configuration, so the merged ranks do not depend on how
+  the skill chunked the pile. Above 300 issues the skill stops and says so. That
+  limit guards against a runaway query.
+- `merge` checks its input against the server. The skill runs count queries
+  (`searchResultMode: "count"`) on the union of the chunk queries, so Jira counts
+  and the model does not. It passes the results to `merge` as named counts:
+  `--expect total=<n>`, `--expect no_parent=<n>` (the same JQL plus
+  `parent is EMPTY`), and one `--expect priority:<name>=<n>` for each
+  hard-signal priority. `merge` counts the same things across the chunk reports.
+  A mismatch exits 3 and names each count that differs. This catches a dropped
+  issue, a dropped `parent`, and a changed hard-signal priority. It does not
+  catch a swap such as Medium to Low, which cannot hide work.
+- `check` exits 3, and lists the keys, when a parent key has no entry in
+  `ancestors` or `issues`. After any exit 3 the skill fetches again and retries
+  once. A second failure stops the run with a message.
 
 **Output.** One JSON report with these parts:
 
@@ -150,26 +184,32 @@ tokens and risks a dropped issue. Three rules limit the risk:
   priority), `chain_top_level`, `verdict`, `flags[]`, `hard_signals[]`,
   `sort_key`, and `order`.
 - `cards{}`, one entry per container ancestor: type, level, status, priority,
-  `updated`, `sections{}` holding the verbatim text of each template section
-  found, and `missing[]`.
+  `updated`, `duedate`, `sections{}` holding the verbatim text of each template
+  section found, and `missing[]`.
 - `summary`: counts per verdict and per flag, and `count_in`, which equals the
-  number of input issues.
+  number of input issues. `merge` recomputes it over the union, and it prints the
+  noise warning from that union.
 
 **Verdicts.** Each issue gets one verdict. The first rule that matches wins:
 
 1. `intake`: the type is in `intake_types`. Intake work is never parented, so it
    is never an orphan.
-2. `anchor`: the issue's own level is at or above `anchor_level`. It tops its
+2. `anchor`: the issue's own level is at or above the anchor level. It tops its
    own chain and needs no parent.
 3. `orphan`: the issue has no parent.
 4. `external`: the issue's first parent is in a different Jira project.
 5. `stale`: an ancestor is in the Done status category and the issue is not.
    An external ancestor counts, by the status in its nested object.
-6. `partial`: the chain stops below `anchor_level`.
+6. `partial`: the chain stops below the anchor level.
 7. `aligned`: none of the above.
 
-`anchor_level` defaults to the highest level in `types`. A site that wants
-Programs to count as the anchor sets it.
+The anchor level comes from `hierarchy.anchor_type`, a type name that the script
+resolves to a level through `types`. When the key is unset, the anchor level is
+the highest level in `types`. On a site with no Strategic Initiatives yet, that
+default marks nearly every chain `partial`. The report guards against this: when
+more than half the pile is `partial`, it prints one line, "Most chains stop below
+the anchor level. Check `hierarchy.anchor_type`." An `anchor_type` that names no
+type in `types` exits 2.
 
 **Where the chain leaves the project.** The script follows `parent` only inside
 the issue's project. When a later hop points at another project, the chain ends
@@ -187,21 +227,25 @@ check already accepts an unparented issue there.
 **Flags** carry the secondary facts and never change the verdict:
 `ancestor_not_started` (an ancestor is in the To Do category while the issue is
 In Progress), `ancestor_card_incomplete` (lists the missing sections),
-`ancestor_has_out_of_scope_text`, `chain_leaves_project`, and `skips_level`.
+`ancestor_has_out_of_scope_text`, `ancestor_overdue` (an open container in the
+chain has a `duedate` in the past), `chain_leaves_project`, `skips_level`, and
+`fit_reviewed` (the issue carries the label `fit-ok-<key>`, and `<key>` is its
+current parent). An external container carries no date, so it never raises
+`ancestor_overdue`.
 
 **Cards.** The script extracts template sections from each ancestor
 description. A heading, a bold line, or a plain line counts as a section label
 only when it owns its whole line, as in `jw-dor.jq`. Section keys and the
 heading aliases that map to them:
 
-| Key            | Accepted headings                                          |
-| -------------- | ---------------------------------------------------------- |
-| `purpose`      | Purpose, Objective, Motivation, Problem, Why, Deliverable  |
-| `kpis`         | KPIs, Success Metrics, Key Outcomes, Outcomes              |
-| `in_scope`     | Scope, In scope                                            |
-| `out_of_scope` | Out of scope, Not in scope, Not doing, Non-goals           |
-| `decisions`    | Decisions, Key Decisions                                   |
-| `ends_when`    | Ends when, Definition of Done, Exit criteria               |
+| Key            | Accepted headings                                         |
+| -------------- | --------------------------------------------------------- |
+| `purpose`      | Purpose, Objective, Motivation, Problem, Why, Deliverable |
+| `kpis`         | KPIs, Success Metrics, Key Outcomes, Outcomes             |
+| `in_scope`     | Scope, In scope                                           |
+| `out_of_scope` | Out of scope, Not in scope, Not doing, Non-goals          |
+| `decisions`    | Decisions, Key Decisions                                  |
+| `ends_when`    | Ends when, Definition of Done, Exit criteria              |
 
 The aliases let existing issues count without a rewrite. The script copies
 section text verbatim. It never summarizes, so every teammate reads the same
@@ -226,24 +270,39 @@ that this issue blocks. A link counts when its type's outward phrase is in
 demotes such an issue.
 
 **Order.** Sort keys, in turn: has a hard signal; verdict group (`aligned`,
-`anchor`, `partial`, `stale`, `external`, `intake`, `orphan`); the anchor
-ancestor's priority; the anchor ancestor's status (In Progress before To Do);
-the issue's own priority; the key, as a stable tie-break.
+`anchor`, `partial`, `stale`, `external`, `intake`, `orphan`); the chain top's
+priority; the chain top's status (In Progress before To Do); the soonest
+`duedate` among the open containers in the chain, earliest first; the issue's own
+priority.
 
-- The anchor ancestor is the highest ancestor in `chain`. An issue with no
-  ancestor, such as an orphan, ranks after those that have one and sorts on its
-  own priority.
+- The chain top is the highest ancestor in `chain`. An issue with no ancestor,
+  such as an orphan, ranks after those that have one and sorts on its own
+  priority.
 - Priority names are site-defined, so `hierarchy.priority_order` lists them from
   most to least urgent. A name outside the list sorts after the listed names, by
   name.
 - `sort_key` is a string that depends only on one issue and the configuration.
-  `order` is the rank of that string within the input, so the same pile gives
-  the same ranks.
+  `order` is the dense rank of that string within the input. Issues with equal
+  sort keys share one `order` number, so the same pile gives the same ranks.
+- The issue key is not part of the rank. It only fixes the print order of tied
+  issues, so the output bytes stay stable.
+- A date can only move a chain earlier. A chain with no date sorts after dated
+  chains in the same group, in the way that a default-priority issue sorts after
+  a Highest one. A hard signal still sorts ahead of both. On the target site no
+  container has a `duedate` today, so the key changes nothing until the team
+  fills it.
+
+Priority on the target site is nearly flat, so most issues in one verdict group
+tie. The report says so. Issues with a hard signal print first, in one block.
+After that block the report groups the ranked list by chain top. It shows each
+chain top's status and issue count. For a group whose issues share one rank, it
+prints "N tied, no priority signal". A reader must not take key order as
+importance. v1 reads no Jira rank, because the team does not rank containers.
 
 The order is a suggestion. The report prints the attention list before the
 ranked list. The attention list holds every issue with the verdict `partial`,
-`stale`, `external`, or `orphan`, and every issue with a `conflict` or `can't
-tell` result. A low group position never hides an issue.
+`stale`, `external`, or `orphan`, and every issue with a `conflict`, `weak fit`,
+or `can't tell` result. A low group position never hides an issue.
 
 ### Judgment layer: the `jira-align` skill
 
@@ -256,9 +315,10 @@ The skill name is a placeholder the builder may change.
    `parent`, `duedate`, and `issuelinks`. Then fetch the ancestors with one JQL
    query per level, `key in (...)`, in markdown, chunked to the query limit.
    Fetch the project's types once.
-3. **Run the script.** Re-type the compact projection into
-   `jw-align.sh check --expect <total>`, where the total is the count the search
-   reported. On exit 3, fetch what the script names and run again.
+3. **Run the script.** Run the count queries. Then re-type each chunk's compact
+   projection into `jw-align.sh check`. Pass the chunk reports and the `--expect`
+   counts to `jw-align.sh merge`. On exit 3, fetch what the script names and run
+   again, once.
 4. **Judge, within strict limits.**
    - Group the pile by nearest container. Read each container once, not each
      issue.
@@ -269,27 +329,43 @@ The skill name is a placeholder the builder may change.
    - Where a card has out-of-scope text, check the issue against it. Say
      `conflict` only when one quoted out-of-scope line plainly covers the
      issue. Otherwise say `can't tell`.
+   - Where a card has `purpose` or `in_scope` text, compare each issue's summary
+     with it. Say `weak fit` when the summary does not match. Quote the purpose
+     or scope line, and state the mismatch in one sentence. Skip an issue with
+     the `fit_reviewed` flag. Without `purpose` or `in_scope` text, say
+     `can't tell`. Read issue summaries only, and each container once.
    - The skill may read ancestor comments here. The script never does.
    - A judgment never changes a mechanical verdict.
 5. **Print.** The attention list first: `stale`, `orphan`, `partial`,
-   `external`, `conflict`, `can't tell`. Then the ranked list, each row with its
-   chain.
+   `external`, `conflict`, `weak fit`, `can't tell`. Then the ranked list, each
+   row with its chain. Label every judgment line "model judgment, may differ per
+   run".
 6. **Offer the write.** For each suggestion the user accepts, draft the parent
    change and confirm it, as the plugin does for every Jira write. Set it with
    `editJiraIssue`. Then record it with `jw-cache.sh issue set-parent`, because
    `jira-done` reads a cached `parent: null` as settled. Re-run for that issue
-   afterward.
+   afterward. When the user says a `weak fit` is fine, draft one write: add the
+   label `fit-ok-<parent key>` to the issue, and confirm it. The label names the
+   parent, so a later re-parent voids it.
 
 ### The same-answer guarantee
 
+`docs/adr/0004-alignment-judgment-is-advisory-and-unstored.md` records why
+judgment stays unstored.
+
 - The script is a pure function of the Jira data, the configuration, and
-  `--today`. Ties break on the issue key.
+  `--today`. Tied issues share a rank. The issue key fixes only their print
+  order.
 - v1 keeps no local cache of cards. Ancestors are few and each level costs one
   query, so the script reads them live. A per-user cache of distilled text would
   let two teammates drift apart.
 - Judgment output is never stored. When a person accepts a suggestion, the skill
   writes a Jira parent link. Jira then carries the answer for everyone, and the
-  number of judgment calls shrinks.
+  number of judgment calls shrinks. A dismissed `weak fit` becomes a
+  `fit-ok-<parent key>` label, so Jira carries that answer too.
+- Judgment can differ between runs and between teammates. The report labels it
+  "model judgment, may differ per run". The mechanical report is the shared
+  answer.
 - `hierarchy.*` settings come from the shared `.jira-workflow.json` only. A
   local override would break the guarantee. `jw-config.sh` may need a
   shared-only read for these keys. Hooks already read the shared file this way.
@@ -300,12 +376,14 @@ Each rule has a test.
 
 1. The report holds every input issue exactly once.
 2. A hard-signal issue sorts before every issue without one.
-3. `conflict` requires a quoted out-of-scope line and the ancestor's key. Without
-   both, the answer is `can't tell`.
+3. `conflict` requires a quoted out-of-scope line and the ancestor's key.
+   `weak fit` requires a quoted purpose or scope line and the ancestor's key.
+   Without both, the answer is `can't tell`.
 4. Silence in ancestor text never lowers an issue's order. Missing sections raise
    `ancestor_card_incomplete` and nothing else.
 5. Every judgment carries a quote and its source key.
 6. A flag adds information. It never removes an issue from a list.
+7. A judgment never changes `order` or a verdict.
 
 ### Templates and reference documents
 
@@ -325,18 +403,19 @@ practice, and marks each draft for the maintainer's review.
 section labels in the alias table, so the template is the contract the script
 checks. Defaults:
 
-| Level                | Required sections                                        |
-| -------------------- | -------------------------------------------------------- |
-| Strategic Initiative | purpose, kpis, out_of_scope, decisions                   |
-| Program              | purpose, kpis, in_scope, out_of_scope, decisions         |
-| Project              | purpose, in_scope, out_of_scope, ends_when               |
-| Epic                 | purpose                                                  |
-| Any other container  | purpose                                                  |
+| Level                | Required sections                                |
+| -------------------- | ------------------------------------------------ |
+| Strategic Initiative | purpose, kpis, out_of_scope, decisions           |
+| Program              | purpose, kpis, in_scope, out_of_scope, decisions |
+| Project              | purpose, in_scope, out_of_scope, ends_when       |
+| Epic                 | purpose                                          |
+| Any other container  | purpose                                          |
 
 Owners and dates live in Jira fields, not in sections. A Strategic Initiative's
 owner is its assignee, and its go/no-go goes under `decisions`. A Project's
 deliverable goes under `purpose`, where `Deliverable` is an accepted heading,
-and its dates go in the date fields.
+and its ship date goes in the standard `duedate` field. Any container with a
+target date uses `duedate` too, because the script reads that field.
 
 The templates tell authors to record scope changes in the description, not only
 in a comment, because the script reads descriptions.
@@ -352,17 +431,17 @@ first.
 All keys live in `.jira-workflow.json`. Defaults make an unconfigured repository
 work. `jw-config.sh` resolves them, and a bad file exits 2 as it does today.
 
-| Key                                   | Default                                   | Effect                                              |
-| ------------------------------------- | ----------------------------------------- | --------------------------------------------------- |
-| `hierarchy.anchor_level`              | highest level in the project's types      | Level at which a chain counts as anchored           |
-| `hierarchy.required_sections`         | the table above                           | Required sections per type name                     |
-| `hierarchy.hard_signals.priorities`   | `["Highest"]`                             | Priorities that never demote                        |
-| `hierarchy.hard_signals.types`        | `["Incident"]`                            | Types that never demote                             |
-| `hierarchy.hard_signals.due_soon_days`| `7`                                       | Due-date window                                     |
-| `hierarchy.hard_signals.blocks_phrases`| `["blocks"]`                             | Outward link phrases that mean "this issue blocks"  |
-| `hierarchy.priority_order`            | `["Highest","High","Medium","Low","Lowest"]` | Priority names, most urgent first                |
-| `hierarchy.intake_types`              | `["Support", "Incident"]`                 | Types never judged for parentage                    |
-| `type_guide_dir`                      | unset                                     | Directory of type guides that override the shipped ones |
+| Key                                     | Default                                      | Effect                                                                           |
+| --------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| `hierarchy.anchor_type`                 | the highest level in the project's types     | Type name at which a chain counts as anchored. The script resolves it to a level |
+| `hierarchy.required_sections`           | the table above                              | Required sections per type name                                                  |
+| `hierarchy.hard_signals.priorities`     | `["Highest", "High"]`                        | Priorities that never demote                                                     |
+| `hierarchy.hard_signals.types`          | `["Incident"]`                               | Types that never demote                                                          |
+| `hierarchy.hard_signals.due_soon_days`  | `7`                                          | Due-date window                                                                  |
+| `hierarchy.hard_signals.blocks_phrases` | `["blocks"]`                                 | Outward link phrases that mean "this issue blocks"                               |
+| `hierarchy.priority_order`              | `["Highest","High","Medium","Low","Lowest"]` | Priority names, most urgent first                                                |
+| `hierarchy.intake_types`                | `["Support", "Incident"]`                    | Types never judged for parentage                                                 |
+| `type_guide_dir`                        | unset                                        | Directory of type guides that override the shipped ones                          |
 
 Hooks do not read these keys.
 
@@ -384,8 +463,8 @@ Each stage is useful alone and ships as its own commit with a version bump.
 
 1. **Documents.** The type guides, the hierarchy reference, the templates, the
    configuration keys, and the `conventions.md` hierarchy section. No code.
-2. **The script.** `jw-align.sh`, `jw-align.jq`, fixtures, and a hermetic test
-   suite, built test-first.
+2. **The script.** `jw-align.sh` with its `check` and `merge` subcommands,
+   `jw-align.jq`, fixtures, and a hermetic test suite, built test-first.
 3. **The skill.** `jira-align`, with its judgment rules and the confirm-and-link
    flow.
 4. **Wiring.** `jira-sprint-plan`, `jira-groom`, `jira-start`, `jira-create`,
@@ -407,15 +486,22 @@ Each stage is useful alone and ships as its own commit with a version bump.
 - **Script.** One fixture per verdict, flag, and card case. Every heading alias.
   Required-section checks per type. Section boundaries, including nested labels
   and empty sections. A chain that leaves the project. Order tests: hard signals
-  first, group order, stable tie-break. The wrapped-response shape. Bad input
-  exits 2. An `--expect` mismatch and a missing ancestor each exit 3.
+  first, group order, tied issues share one rank. The wrapped-response shape. Bad
+  input exits 2, including an `anchor_type` that names no type. Each `--expect`
+  count mismatch in `merge` and a missing ancestor in `check` exit 3. An issue
+  that appears in two chunks counts once. The `fit_reviewed` flag, with a
+  label that matches the parent and one that does not. The noise warning above
+  half `partial`. The `ancestor_overdue` flag, and the date sort key with dated
+  and undated chains.
 - **Determinism.** The same input twice gives identical bytes. Shuffling the
-  input order gives the same `order` values.
+  input order gives the same `order` values. Splitting one pile into different
+  chunks gives the same merged report.
 - **Never-hide.** The input count equals the output count. A hard-signal issue
   never sorts below an issue without one. Removing every out-of-scope section
   never lowers an order.
 - **Skill.** Pressure scenarios in the repository's skill-test format, covering
-  the "conflict needs a quote" rule and the confirm-before-write rule.
+  the "conflict and weak fit need a quote" rule, the confirm-before-write rule,
+  and the label dismissal.
 - **Live smoke.** One read-only run against a real hierarchy. Keep the output
   out of the repository.
 
@@ -444,18 +530,19 @@ the maintainer made.
 - `hierarchy.*` reads from the shared file only.
 - `jira-start` warns and never blocks.
 - The Strategic Initiative definition.
-- Input handling: a compact projection, a cap of 150 pile issues, and the
-  `--expect` check.
+- Input handling: a compact projection, chunks of at most 75 issues merged by
+  `jw-align.sh merge`, a stop at 300 issues, and the `--expect` check.
 - The `anchor` verdict, and silence where nothing sits above Epic or
   `require_epic_link` is false.
-- The default `anchor_level` is the highest level. A chain that ends at a
-  Program therefore reads `partial` until a Strategic Initiative sits above it.
-  The maintainer may prefer Program as the default anchor.
+- The unset default for `hierarchy.anchor_type` is the highest level. The
+  maintainer's team overrides it with Program.
 - A chain that leaves the project mid-chain ends there, with a flag.
 - The strict section rule: a label must own its line.
 - Orphan suggestions draw on up to 50 open containers one level up.
 - The default priority order, Highest to Lowest, and the default blocks phrase.
 - Writing the new parent to the cache after a confirmed edit.
+- The `fit-ok-<parent key>` label name and the 50% noise-warning threshold.
+- The `--expect` count set: total, no parent, and each hard-signal priority.
 - Drafts of the eight type guides that have no agreed definition.
 
 ## Risks
@@ -467,13 +554,16 @@ the maintainer made.
 - **Missing `hierarchyLevel`.** Some responses omit it. The script falls back to
   the type name `Epic` for level 1, as the DoR check does, and otherwise treats
   the issue as level 0.
-- **Large piles.** A few hundred candidates is fine. A pile of thousands needs
-  chunked ancestor queries and may hit rate limits.
+- **Large piles.** Chunks and `merge` remove the daily limit. The stop at 300
+  issues guards against a runaway query. A pile of thousands needs chunked
+  ancestor queries and may hit rate limits.
 - **Level numbers differ between sources.** Read levels from the metadata at run
   time. Never hard-code them.
 - **Older cross-project parents.** Existing Projects that point at a Program in
   another project show as `external`. This is accepted.
 - **Re-typing.** The skill re-types data into the script, as `jira-groom`'s
-  design already warns. The compact projection, the cap, and the `--expect` and
-  missing-ancestor checks catch a dropped issue. They cannot catch an altered
-  field. The DoR check carries the same risk for one issue.
+  design already warns. The compact projection, the cap, the server-side
+  `--expect` counts, and the missing-ancestor check catch a dropped issue, a
+  dropped `parent`, and a changed hard-signal priority. They cannot catch an
+  altered field outside those counts, such as Medium to Low. The DoR check
+  carries the same risk for one issue.
