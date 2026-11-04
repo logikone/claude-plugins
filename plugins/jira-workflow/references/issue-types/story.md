@@ -26,7 +26,7 @@ Write the Story in the User Story Format in `issue-templates.md`. It needs the "
 
 ## Parent and children
 
-A Story needs a parent, normally an Epic. A team that does not parent Stories lists Story in `hierarchy.intake_types`. A Story may hold Sub-tasks. Use them sparingly.
+A Story needs a parent, normally an Epic. A project that does not parent Stories sets `require_epic_link` to false, and the alignment warnings stay silent there. A Story may hold Sub-tasks. Use them sparingly.
 
 ## Ends when
 

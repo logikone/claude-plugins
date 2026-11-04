@@ -26,7 +26,7 @@ State what to do, how to tell that it is done, and a link to the runbook if one 
 
 ## Parent and children
 
-An Operations issue needs a parent. Toil that a Program or Epic aims to remove can attach there. A team that does not parent Operations issues lists Operations in `hierarchy.intake_types`. It has no children.
+An Operations issue needs a parent. Toil that a Program or Epic aims to remove can attach there. A project that does not parent Operations issues sets `require_epic_link` to false, and the alignment warnings stay silent there. It has no children.
 
 ## Ends when
 
