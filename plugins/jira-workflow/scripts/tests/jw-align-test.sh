@@ -85,6 +85,35 @@ for k in issuetype status priority; do
   assert_eq "2/yes" "$RC/$(named PROJ-16 "$k")" "a nested external parent without $k exits 2 and names the key and the field"
 done
 
+# A duplicate key in ancestors exits 2, in either order. Without the check the
+# last entry wins, and the verdict then depends on the order of the input.
+EP_OPEN=$(issue PROJ-4 Epic 1 indeterminate PROJ-3 '{"description":"## Purpose\nP"}')
+EP_DONE=$(issue PROJ-4 Epic 1 done PROJ-3)
+chk "$(pile "$(arr "$ST")" "$(arr "$PG" "$PJ" "$EP_OPEN" "$EP_DONE")")"
+assert_eq "2/yes" "$RC/$(named PROJ-4 ancestors)" "a duplicate key in ancestors exits 2 and names the key"
+chk "$(pile "$(arr "$ST")" "$(arr "$PG" "$PJ" "$EP_DONE" "$EP_OPEN")")"
+assert_eq "2/yes" "$RC/$(named PROJ-4 ancestors)" "a duplicate key in ancestors exits 2 with the entries reversed"
+chk "$(pile "$(arr "$ST")" "$(arr "$PG" "$PJ" "$EP" "$EP")")"
+assert_eq "2" "$RC" "an identical duplicate key in ancestors exits 2 too"
+
+# A required key of the wrong type exits 2. The skill re-types the projection,
+# and a flattened value, such as a bare status name, would otherwise change a
+# verdict or drop a hard signal with exit 0.
+for spec in 'labels|"fit-ok-PROJ-4"' 'issuelinks|{"type":{"outward":"blocks"}}' 'status|"Done"' 'duedate|5' 'issuetype|"Story"'; do
+  k=${spec%%|*}
+  v=${spec#*|}
+  chk "$(printf '%s' "$STD_PILE" | jq -c --arg k "$k" --argjson v "$v" '.issues[0].fields[$k] = $v')"
+  assert_eq "2/yes" "$RC/$(named PROJ-10 "$k")" "a pile issue with a wrong-typed $k exits 2 and names the key and the field"
+done
+for spec in 'status|"Done"' 'duedate|5' 'priority|7'; do
+  k=${spec%%|*}
+  v=${spec#*|}
+  chk "$(printf '%s' "$STD_PILE" | jq -c --arg k "$k" --argjson v "$v" '.ancestors[2].fields[$k] = $v')"
+  assert_eq "2/yes" "$RC/$(named PROJ-4 "$k")" "an ancestor with a wrong-typed $k exits 2 and names the key and the field"
+done
+chk "$(pile "$(arr "$(issue PROJ-10 Story 0 new PROJ-4 '{"priority":"High"}')")" "$ANC")"
+assert_eq "0" "$RC" "a bare priority name is accepted"
+
 chk "$(pile "$(arr "$(issue PROJ-10 Story 0 new PROJ-4 '{"priority":null,"duedate":null,"labels":[],"issuelinks":[]}')")" \
   "$(arr "$(issue PROJ-4 Epic 1 new null '{"description":null,"updated":null,"priority":null}')")")"
 assert_eq "0" "$RC" "null and empty values pass"

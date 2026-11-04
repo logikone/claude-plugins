@@ -568,7 +568,10 @@ time.
 A required key must be present. Its value may be `null`, or `[]` for `labels`
 and `issuelinks`. A missing key exits 2 and names the issue and the key. A
 dropped field would otherwise lose a verdict, a flag, or a hard signal in
-silence. Jira returns a requested field that is empty as an explicit `null`, so
+silence. A value of the wrong type exits 2 for the same reason: `labels` and
+`issuelinks` take an array, `status` and `issuetype` take an object, `priority`
+takes an object or a name, and `duedate` takes a string. A flattened value, such
+as a bare status name, is therefore an error and not an open issue. Jira returns a requested field that is empty as an explicit `null`, so
 the skill can always write the key.
 
 | Entry                              | Required keys                                                                    |
@@ -699,9 +702,9 @@ because that swap cannot hide work.
 ### Exit codes
 
 - `0`: a report was printed.
-- `2`: a usage error, input that cannot be read, a missing required key, an
-  unresolvable level, a parent cycle, a duplicate key in `issues`, invalid
-  settings, or reports that cannot merge.
+- `2`: a usage error, input that cannot be read, a missing or wrong-typed
+  required key, an unresolvable level, a parent cycle, a duplicate key in
+  `issues` or `ancestors`, invalid settings, or reports that cannot merge.
 - `3`: a retryable failure. Stdout holds `{"error": <name>, ...}` and stderr
   holds one line. The name is one of four.
 

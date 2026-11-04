@@ -19,6 +19,18 @@ def PILE_REQ: ["status", "issuetype", "priority", "labels", "parent", "duedate",
 def ANCESTOR_REQ: ["status", "issuetype", "priority", "parent", "duedate", "description", "updated"];
 def NESTED_REQ: ["issuetype", "status", "priority"];
 
+# The JSON types that a key may hold when it is present. The skill re-types the
+# projection, and a flattened value, such as a bare status name, would otherwise
+# change a verdict or drop a hard signal with exit 0.
+def TYPE_RULES: [
+  {f: "labels", ok: ["null", "array"], say: "null or an array"},
+  {f: "issuelinks", ok: ["null", "array"], say: "null or an array"},
+  {f: "status", ok: ["null", "object"], say: "null or an object"},
+  {f: "issuetype", ok: ["null", "object"], say: "null or an object"},
+  {f: "priority", ok: ["null", "object", "string"], say: "null, an object, or a string"},
+  {f: "duedate", ok: ["null", "string"], say: "null or a string"}
+];
+
 def VERDICTS: ["aligned", "anchor", "external", "intake", "orphan", "partial", "stale"];
 def FLAGS: [
   "ancestor_card_incomplete", "ancestor_has_out_of_scope_text", "ancestor_not_started",
@@ -210,6 +222,12 @@ def check_entry($required):
   | reduce $required[] as $r (.;
       if (.fields | has($r)) then .
       else die("\($k): missing required key \($r)") end)
+  | reduce TYPE_RULES[] as $t (.;
+      if (.fields | has($t.f)) then
+        (.fields[$t.f] | type) as $ty
+        | if ($t.ok | any(. == $ty)) then .
+          else die("\($k): \($t.f) must be \($t.say)") end
+      else . end)
   | (.fields.parent) as $p
   | if $p == null then .
     elif ($p | isobj | not) or (($p.key | keyok) | not) then
@@ -466,6 +484,8 @@ def check_main:
   | ($in.ancestors | as_list("ancestors") | map(check_entry(ANCESTOR_REQ))) as $ancestors
   | (($issues | map(.key) | group_by(.) | map(select(length > 1)) | .[0][0]) as $dup
      | if $dup != null then die("duplicate key \($dup) in issues") else . end)
+  | (($ancestors | map(.key) | group_by(.) | map(select(length > 1)) | .[0][0]) as $adup
+     | if $adup != null then die("duplicate key \($adup) in ancestors") else . end)
   | { A: (INDEX($ancestors[]; .key)),
       I: (INDEX($issues[]; .key)),
       tmap: $tmap,
