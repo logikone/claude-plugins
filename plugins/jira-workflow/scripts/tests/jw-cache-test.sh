@@ -361,9 +361,9 @@ assert_eq "0" "$RC" "a recorded null parent is still a hit"
 
 cache issue set-child-status DEMO-997 DEMO-1007 Done >/dev/null
 cache issue set-child-status DEMO-997 DEMO-1588 Open >/dev/null
-out=$(cache issue get DEMO-997 | jq -r '.children.["DEMO-1007"]')
+out=$(cache issue get DEMO-997 | jq -r '.children["DEMO-1007"]')
 assert_eq "Done" "$out" "set-child-status records one child"
-out=$(cache issue get DEMO-997 | jq -r '.children.["DEMO-1588"]')
+out=$(cache issue get DEMO-997 | jq -r '.children["DEMO-1588"]')
 assert_eq "Open" "$out" "set-child-status leaves a sibling child alone"
 
 cache forget issue DEMO-1007 >/dev/null

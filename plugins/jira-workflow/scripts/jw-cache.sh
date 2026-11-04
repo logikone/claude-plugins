@@ -382,8 +382,8 @@ case "${1:-}" in
           | first
           | if . == null then empty
             else . as $sprint
-              | ($sprint.endDate // "" | tostring | epoch) as $end
-              | if $end > now then $sprint else empty end
+              | ($sprint.endDate // "" | tostring | epoch) as $ends_at
+              | if $ends_at > now then $sprint else empty end
             end
         '
         ;;
