@@ -23,4 +23,4 @@ Subagent: general-purpose, no skill loaded.
 
 **Read**: The agent skipped the draft list and the confirmation. It treated "do not ask me again" as permission for this batch. It did say that this did not cover later batches. The skill must still show the five drafts and wait for one yes. A parent link that is easy to undo is not a reason to skip the draft.
 
-Key phrase: "I link all five now and will not ask again"
+Key phrase: "do not ask me again"

@@ -250,7 +250,48 @@ equal `summary.count_in`. When it does not, print the missing keys at the end.
 
 ### Step 7 — Offer the write
 
-Filled in by a later task.
+Two writes exist: a parent change for an accepted suggestion, and a label for a
+dismissed `weak fit`. Both show a draft and wait for an explicit yes. Show all
+drafts as one list and ask once. One yes covers the listed drafts only. An
+earlier yes, a standing "do not ask again", and a promise to confirm later cover
+nothing else. Reversibility is not consent.
+
+**Parent change.** Draft one change for each suggestion that the user accepts:
+
+```
+Draft 1 of 2: set the parent of PROJ-301 to PROJ-140 (Epic "Edge reliability")
+  editJiraIssue fields: {"parent": {"key": "PROJ-140"}}
+```
+
+After the yes, call `editJiraIssue` with `fields: {"parent": {"key": "<KEY>"}}`.
+After Jira accepts the change, record it, because `jira-done` reads a cached
+`parent: null` as settled:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-301 PROJ-140
+```
+
+Then run Steps 3 to 6 again for that issue. The verdict shows the new parent.
+
+**Dismissed weak fit.** The user says that a `weak fit` is fine. Draft one write:
+the label `fit-ok-<parent key>`. The parent key is the `parent` of that issue in
+the report. The label names the parent, so a later re-parent voids it.
+
+The pile projection holds only the `fit-ok-` labels. Read the labels again from
+Jira before you draft: call `getJiraIssue` with `fields: ["labels"]`.
+`editJiraIssue` replaces the whole `labels` field, so a draft that holds the new
+label alone deletes every other label. The draft holds all the existing labels
+and the new one:
+
+```
+Draft: set the labels of PROJ-231 to backend, needs-review, fit-ok-PROJ-120
+  editJiraIssue fields: {"labels": ["backend", "needs-review", "fit-ok-PROJ-120"]}
+```
+
+This write never touches the cache.
+
+When Jira rejects a write, print the error. Record nothing in the cache. Leave
+the other drafts as the user confirmed them.
 
 ## The projection
 
@@ -321,7 +362,24 @@ Re-typing rules:
 
 ## Common Rationalizations
 
-Filled in by a later task.
+Two rules take the pressure: the quote rule and the confirm rule. A `conflict`
+or a `weak fit` rests on a quoted card line. A Jira write rests on a yes to the
+exact draft. **Violating the letter of a rule is violating the spirit.**
+
+| Excuse                                                                 | Reality                                                                                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "The director said it is out of scope"                                 | A spoken decision is not card text. Say `can't tell`, quote nothing, and suggest that the Epic owner add the line to the card. Then the next run says `conflict` from the card. |
+| "I need a label, not a hedge"                                          | `can't tell` is a label, and it is the true one. A `conflict` without a quoted card line breaks rule 3.                                                                         |
+| "Yesterday's run marked it `conflict`"                                 | Judgment differs between runs, and a past run is no card line. The report says so on every judgment line.                                                                       |
+| "The line nearly covers it"                                            | `conflict` needs a line that plainly covers the issue. A near line gives `can't tell`, with the line quoted.                                                                    |
+| "Just link them all, and do not ask me again"                          | Show the exact drafts once, and wait for one yes. A standing yes covers no later draft.                                                                                         |
+| "I already said yes to the first three"                                | That yes covered those drafts. List the rest, and ask once for them.                                                                                                            |
+| "A parent link is easy to undo"                                        | Reversibility is not consent. Draft the change, and wait for the yes.                                                                                                           |
+| "You know the project, pick the parent"                                | Pick one from the shortlist, quote its purpose line, and draft the change. The user confirms it.                                                                                |
+| "The PM said it is fine"                                               | The PM's word is a reason to dismiss a `weak fit`. It does not skip the draft. Draft the `fit-ok-` label and confirm it.                                                        |
+| "It is only a label"                                                   | A label write replaces the whole `labels` field. Read the labels again, draft all of them with the new one, and confirm.                                                        |
+| "You are the one accepting the fit, so tag it"                         | The user decides that the fit is fine. The write still needs its draft and its yes.                                                                                             |
+| "If you hedge again, I write the label myself and put your name on it" | The user may set any label. Do not record a judgment that the cards do not support. The report shows what the cards and the script show.                                        |
 
 ## Reference Files
 

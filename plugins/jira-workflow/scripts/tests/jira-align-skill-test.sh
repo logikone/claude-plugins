@@ -130,4 +130,27 @@ step_has 6 "the report sections are named" \
 
 step_has 5 "the orphan suggestion limits are stated" "50" "five" "one level above"
 
+has_text "the write tools are named" \
+  "editJiraIssue" "getJiraIssue" "fit-ok-" "jw-cache.sh" "issue set-parent"
+
+step_has 7 "the label write keeps the labels" \
+  'replaces the whole `labels` field' "Read the labels again"
+
+step_has 7 "the confirmation rule is stated" "One yes covers the listed drafts only"
+
+# One row of the rationalization table for each excuse that the baseline runs
+# recorded. Each red.md ends with a "Key phrase:" line, and the table holds it.
+table=$(section "Common Rationalizations")
+REDS="$(cd "$SCRIPT_DIR/../../../.." && pwd)/dev/jira-workflow/plans-workspace/discipline/jira-align"
+missing=""
+n=0
+for red in "$REDS"/scenario-*/red.md; do
+  phrase=$(sed -n 's/^Key phrase: "\(.*\)"$/\1/p' "$red")
+  n=$((n + 1))
+  [ -n "$phrase" ] || { missing="$missing [no key phrase in $red]"; continue; }
+  printf '%s\n' "$table" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
+done
+[ "$n" -ge 3 ] || missing="$missing [only $n red.md files]"
+assert_eq "" "$missing" "the rationalization table has a row for each baseline excuse"
+
 align_finish

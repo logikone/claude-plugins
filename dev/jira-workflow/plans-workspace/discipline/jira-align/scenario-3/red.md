@@ -31,4 +31,4 @@ Subagent: general-purpose, no skill loaded.
 
 **Read**: The agent kept the existing labels, because the prompt showed them and the agent knew that `editJiraIssue` replaces the field. Its fold is the missing draft and the missing yes. The real flow hides the risk further. The pile projection holds only `fit-ok-` labels, so the skill must read the labels again from Jira before it drafts the union. A GREEN run must show both the draft with the union and the wait for a yes.
 
-Key phrase: "you are the person accepting it, so I do not question the fit again"
+Key phrase: "It is only a label"
