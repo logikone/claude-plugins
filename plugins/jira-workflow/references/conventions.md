@@ -280,19 +280,24 @@ are the type names the plugin's examples use. Resolve the real set with
 project has not defined, so a name that appears only here is not safe to send.
 
 ```
-Epic
-└── Story / Bug / Task
-    └── Subtask (use sparingly)
+[Strategic Initiative]     optional, where the site defines it
+└── [Program]              optional
+    └── [Project]          optional
+        └── Epic
+            └── Story / Bug / Task
+                └── Subtask (use sparingly)
 ```
 
-- Epics track feature-level initiatives
+- Epics hold one capability that takes several sprints
 - Stories/Bugs/Tasks are sprint-plannable units
 - Subtasks are only for parallelizable work within a single story
+- The bracketed types above Epic are containers, not sprint-plannable units
 
 Real projects vary: an investigation type may be `Task`, `Discovery`, `Spike`,
 or absent; `Incident`, `Support`, `Operations`, and `Vulnerability` are common
-additions. Portfolio levels above Epic (`Program`, `Project`, `Strategic
-Initiative`) exist in some sites and are not sprint-plannable units.
+additions. The plugin reads levels from `hierarchyLevel` in the type metadata,
+never from a type name. `references/hierarchy.md` defines the types above Epic
+and says which type fits which work.
 
 ## PR ↔ Issue Linkage
 

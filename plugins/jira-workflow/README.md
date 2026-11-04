@@ -192,7 +192,9 @@ Default scale is T-shirt sizing:
 The `references/` directory holds the canonical knowledge the plugin uses:
 
 - `agile-practices.md` — DoR, DoD, INVEST, standup format, velocity, retro signals
-- `issue-templates.md` — User story, bug, task, epic templates + Jira formatting rules
+- `issue-templates.md` — User story, bug, task, epic, and container templates + Jira formatting rules
+- `hierarchy.md` — Issue types above Epic, which type fits which work, and the sections a container must hold
+- `issue-types/` — One guide per issue type: when to use it and what it must contain
 - `point-scale.md` — T-shirt sizing guide and estimation principles
 - `conventions.md` — State names, commit trailer format, branch naming
 - `helper-scripts.md` — `jw-config.sh` / `jw-cache.sh` contracts for skill authors

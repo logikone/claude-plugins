@@ -85,6 +85,62 @@ Out of scope:
 [Links added as issues are created]
 ```
 
+## Strategic Initiative Format
+
+```
+## Purpose
+[Why we invest in this area, in one or two sentences]
+
+## KPIs
+- [Measurable outcome and its target]
+
+## Out of scope
+- [What this initiative will not do]
+
+## Decisions
+[Each go/no-go decision, who made it, and when]
+```
+
+## Program Format
+
+```
+## Purpose
+[The long-running outcome this program pursues]
+
+## KPIs
+- [KPI and its target]
+
+## In scope
+- [Work the program covers]
+
+## Out of scope
+- [Work the program does not cover]
+
+## Decisions
+[Key decisions, who made them, and when]
+```
+
+## Project Format
+
+```
+## Purpose
+[Why this milestone matters]
+
+## Deliverable
+[What ships. Set the ship date in the Due date field.]
+
+## In scope
+- [Work the project covers]
+
+## Out of scope
+- [Work the project does not cover]
+
+## Ends when
+[The condition that closes the project]
+```
+
+These three formats follow the container rules in `hierarchy.md`. Put each label on its own line, because `Out of scope: text` on one line does not count. Record scope changes in the description, not only in a comment. Set the Due date field. The owner is the assignee.
+
 ## Jira Formatting Rules
 
 `createJiraIssue`/`editJiraIssue` render body text as CommonMark

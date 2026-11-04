@@ -67,6 +67,8 @@ project list. Run `/jira-workflow:jira-setup` to migrate to the new fields when 
 | `sprint_auto_add`   | No       | `false`             | Silently add issues to active sprint on `jira-start`                      |
 | `branch_excludes`   | No       | `["main","master"]` | Branch names/globs that the commit trailer check and branch detector skip |
 | `github_repo`       | No       | —                   | GitHub repository URL; used by `jira-routine` for remote git context      |
+| `hierarchy`         | No       | `{}`                | Hierarchy alignment settings; see below                                   |
+| `type_guide_dir`    | No       | —                   | Directory of type guides that override the shipped ones                   |
 
 ### `issue_types`
 
@@ -174,6 +176,47 @@ matches one character.
 | `pragmatic`  | Surfaces gaps as warnings. Never blocks. *(default)* |
 | `structural` | Enforces issue format only. Relaxed about process.   |
 
+### `hierarchy`
+
+Settings for hierarchy alignment, which compares each issue with the Programs, Projects, and Epics above it. These keys take effect with the `jira-align` skill, which a later release adds. Until then they do no harm.
+
+Only this shared file supplies them. The local file ignores them, so every teammate gets the same answer.
+
+| Key                           | Default                                      | Effect                                             |
+| ----------------------------- | -------------------------------------------- | -------------------------------------------------- |
+| `anchor_type`                 | the highest level in the project's types     | Type name where a chain counts as complete         |
+| `required_sections`           | the table in `references/hierarchy.md`       | Sections each container type must hold; see below  |
+| `hard_signals.priorities`     | `["Highest", "High"]`                        | Priorities that never demote an issue              |
+| `hard_signals.types`          | `["Incident"]`                               | Types that never demote an issue                   |
+| `hard_signals.due_soon_days`  | `7`                                          | Due-date window, in days                           |
+| `hard_signals.blocks_phrases` | `["blocks"]`                                 | Outward link phrases that mean "this issue blocks" |
+| `priority_order`              | `["Highest","High","Medium","Low","Lowest"]` | Priority names, most urgent first                  |
+| `intake_types`                | `["Support", "Incident"]`                    | Types that never need a parent                     |
+
+`anchor_type` is a type name, such as `Program`. The script resolves it to a level through the project's issue types. A name that matches no type is an error.
+
+```json
+"hierarchy": {
+  "anchor_type": "Program",
+  "intake_types": ["Support", "Incident", "Vulnerability"]
+}
+```
+
+`required_sections` maps a type name to an array of section keys:
+
+```json
+"required_sections": { "Program": ["purpose", "kpis", "in_scope"], "*": ["purpose", "ends_when"] }
+```
+
+- Each array holds only `purpose`, `kpis`, `in_scope`, `out_of_scope`, `decisions`, and `ends_when`. An unknown key is a config error.
+- A listed type replaces its own default whole. Unlisted types keep their defaults.
+- The key `"*"` sets the rule for any container with no entry of its own. Its built-in default is `["purpose"]`.
+- An empty array requires nothing.
+
+### `type_guide_dir`
+
+A directory, relative to the repository root. A file there with the same name as a shipped guide in `references/issue-types/` replaces that guide whole. See `references/hierarchy.md`.
+
 ---
 
 ## Local Config (`.jira-workflow.local.json`)
@@ -201,8 +244,11 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 | `sprint_auto_add`        | Personal override for sprint auto-add behavior (skills only — see note below)                       |
 | `issue_types`            | Personal per-issue-type overrides; merges per type with the shared map                              |
 | `projects`               | Personal per-project overrides; merges per project with the shared map                              |
+| `type_guide_dir`         | A personal guide directory. The local value wins, as for other keys                                 |
 | `routine_environment_id` | Your cloud environment id for `jira-routine`. Unset: the skill reads it from an existing routine    |
 | `routine_model`          | The model id `jira-routine` gives a new routine. Unset: the skill reads it from an existing routine |
+
+The local file ignores the `hierarchy` block, so a personal setting cannot split the team's results.
 
 > **Hooks vs. skills:** Same distinction as at the top of this doc. Hooks
 > (`commit-validator`, `branch-detector`, `context-monitor`) ignore local
