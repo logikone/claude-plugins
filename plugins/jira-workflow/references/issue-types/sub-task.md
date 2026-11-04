@@ -1,19 +1,17 @@
 # Sub-task
 
-> **Draft.** Awaiting maintainer review.
-
 ## Use when
 
-Use a Sub-task sparingly. Use it only for a part of one Story that someone else can do in parallel.
+Use a Sub-task sparingly. Use it only for a part of one Story or Bug that someone else can do in parallel.
 
 ## Do not use when
 
 - The part has its own value, or a different sprint could carry it. Use a Story.
-- You want to split every Story into steps. A checklist in the Story serves that need.
+- You want to split every Story or Bug into steps. A checklist in the parent serves that need.
 
 ## Scale and duration
 
-A Sub-task is smaller than its Story. It has no value of its own.
+A Sub-task is smaller than its parent. It has no value of its own.
 
 ## Owner
 
@@ -25,11 +23,11 @@ State what to do, and the condition that shows the part is done.
 
 ## Parent and children
 
-A Sub-task's parent is a Story. A Sub-task has no children. The alignment check reads the chain through the Story.
+A Sub-task's parent is a Story or a Bug. A Sub-task has no children. The alignment check reads the chain through the parent.
 
 ## Ends when
 
-Its part is done. The Story ends when all its parts are done.
+Its part is done. The parent ends when all its parts are done.
 
 ## Examples
 
@@ -38,6 +36,6 @@ Its part is done. The Story ends when all its parts are done.
 
 ## Common mistakes
 
-- Splitting every Story into Sub-tasks. This adds overhead and hides the real unit of work.
-- Giving a Sub-task a parent that is not a Story.
-- Planning a Sub-task into a different sprint from its Story.
+- Splitting every Story or Bug into Sub-tasks. This adds overhead and hides the real unit of work.
+- Giving a Sub-task a parent that is not a Story or a Bug.
+- Planning a Sub-task into a different sprint from its parent.

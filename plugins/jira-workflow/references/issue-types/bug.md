@@ -1,7 +1,5 @@
 # Bug
 
-> **Draft.** Awaiting maintainer review.
-
 ## Use when
 
 Use a Bug when something that worked, or that a specification promised, does not behave as expected.
@@ -26,7 +24,7 @@ Write the Bug in the Bug Report Format in `issue-templates.md`. It needs a summa
 
 ## Parent and children
 
-A Bug needs a parent, normally the Epic of the feature it belongs to. A project that does not parent Bugs sets `require_epic_link` to false, and the alignment warnings stay silent there. A Bug has no children.
+A Bug needs a parent, normally the Epic of the feature it belongs to. A project that does not parent Bugs sets `require_epic_link` to false, and the alignment warnings stay silent there. A Bug may hold Sub-tasks. Use them sparingly.
 
 ## Ends when
 

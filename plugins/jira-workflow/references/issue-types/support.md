@@ -1,7 +1,5 @@
 # Support
 
-> **Draft.** Awaiting maintainer review.
-
 ## Use when
 
 Use Support when someone asks the team for help or information, such as a question, an access request, or a data pull.

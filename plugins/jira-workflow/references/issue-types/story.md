@@ -1,7 +1,5 @@
 # Story
 
-> **Draft.** Awaiting maintainer review.
-
 ## Use when
 
 Use a Story for one piece of user-visible value that fits in one sprint. A Story is a sprint-plannable unit.

@@ -1,7 +1,5 @@
 # Operations
 
-> **Draft.** Awaiting maintainer review.
-
 ## Use when
 
 Use Operations for an operational task that is repeatable toil, such as rotating a certificate or running a manual data cleanup.

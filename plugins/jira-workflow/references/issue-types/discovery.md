@@ -1,7 +1,5 @@
 # Discovery
 
-> **Draft.** Awaiting maintainer review.
-
 ## Use when
 
 Use a Discovery when the main output is new knowledge, such as a research spike. A Discovery often comes before an Epic, an upgrade, or a plan.

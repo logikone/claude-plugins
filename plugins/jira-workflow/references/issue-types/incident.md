@@ -1,7 +1,5 @@
 # Incident
 
-> **Draft.** Awaiting maintainer review.
-
 ## Use when
 
 Use an Incident when a service is down or degraded now, and users feel the effect.

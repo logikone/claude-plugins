@@ -597,9 +597,9 @@ names the key and the type. A status with an unknown category reads as open.
 **Every container parent needs an `ancestors` entry**, even when `issues` holds
 it too. A container is an Epic or any type above it. Only an `ancestors` entry
 carries a description, so `check` exits 3 and names a container that only
-`issues` holds. A Story above a Sub-task is not a container. `issues` may hold
+`issues` holds. The parent of a Sub-task is not a container. `issues` may hold
 it, and it gets no card. Under chunking, the chunk of a Sub-task may not hold
-its Story. Put the Story in `ancestors` too, or expect one `missing_ancestors`
+its parent. Put the parent in `ancestors` too, or expect one `missing_ancestors`
 retry.
 
 When `issues` and `ancestors` both hold a key, the two entries must agree on the
