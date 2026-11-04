@@ -52,6 +52,24 @@ usage() {
   exit 2
 }
 
+# calendar_ok YYYY-MM-DD: succeed when the day exists in that month. The date
+# pattern alone accepts 2026-02-30.
+calendar_ok() {
+  local y=$((10#${1:0:4})) m=$((10#${1:5:2})) d=$((10#${1:8:2})) dim
+  case "$m" in
+    4|6|9|11) dim=30 ;;
+    2)
+      if { [ $((y % 4)) -eq 0 ] && [ $((y % 100)) -ne 0 ]; } || [ $((y % 400)) -eq 0 ]; then
+        dim=29
+      else
+        dim=28
+      fi
+      ;;
+    *) dim=31 ;;
+  esac
+  [ "$d" -le "$dim" ]
+}
+
 # run_program <mode> <today> <cfg> <expect> <input>: run jw-align.jq on the input
 # text and map the result to the exit codes above. A program error that starts
 # with "jw-align: " is bad input and exits 2. A result with an error key exits 3.
@@ -106,7 +124,8 @@ cmd_check() {
   done
 
   if [ -n "$today" ]; then
-    [[ "$today" =~ $DATE_RE ]] || { echo "jw-align.sh: --today must be YYYY-MM-DD, got '$today'" >&2; exit 2; }
+    [[ "$today" =~ $DATE_RE ]] && calendar_ok "$today" \
+      || { echo "jw-align.sh: --today must be a calendar date, YYYY-MM-DD, got '$today'" >&2; exit 2; }
   else
     today=$(date +%Y-%m-%d)
   fi

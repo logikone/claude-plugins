@@ -429,6 +429,10 @@ expect_h_error '{"hierarchy":{"hard_signals":{"priorities":"High"}}}' 'hierarchy
 expect_h_error '{"hierarchy":{"intake_types":"Support"}}' 'hierarchy.intake_types'
 expect_h_error '{"hierarchy":{"priority_order":["High",5]}}' 'hierarchy.priority_order'
 
+# A day count written as 7.0 prints as 7 on every jq.
+out=$(run_cfg '{"hierarchy":{"hard_signals":{"due_soon_days":7.0}}}' '-' hierarchy); RC=$?
+assert_eq "7" "$(printf '%s' "$out" | jq -c '.hard_signals.due_soon_days')" "a due_soon_days of 7.0 prints as 7"
+
 # The local file never sets hierarchy.*
 out=$(run_cfg '{"hierarchy":{"anchor_type":"Program"}}' '{"hierarchy":{"anchor_type":"Epic"}}' hierarchy); RC=$?
 assert_eq "Program" "$(printf '%s' "$out" | jq -r '.anchor_type')" "the local file cannot set hierarchy"

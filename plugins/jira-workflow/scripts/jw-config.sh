@@ -357,7 +357,8 @@ case "${1:-}" in
     fi
     printf '%s' "$shared_json" | jq -S -c --argjson defaults "$_HIERARCHY_DEFAULTS" \
       "$_JQ_HIERARCHY"'
-      $defaults * (user | strip_nulls)'
+      $defaults * (user | strip_nulls)
+      | .hard_signals.due_soon_days |= floor'
     ;;
 
   *)

@@ -39,9 +39,11 @@ def FLAGS: [
 
 # --- Normalizers -------------------------------------------------------------
 
-# A hierarchy level as a number, from a number or a numeric string. Else null.
+# A hierarchy level as a whole number, from a number or a numeric string. Else
+# null. Arithmetic builds a new number, so a level that Jira writes as 1.0 prints
+# as 1 on every jq. A newer jq would keep the literal if it passed through.
 def lvl:
-  if type == "number" then .
+  if type == "number" then (if . == floor then floor else null end)
   elif type == "string" and test("^-?[0-9]+$") then tonumber
   else null end;
 
@@ -87,9 +89,22 @@ def pname:
   elif type == "string" then .
   else null end;
 
-# A valid due date. An invalid one counts as no date.
+# A number from digits that may carry leading zeros. Some jq versions read
+# "08" as a bad number, so strip the zeros first.
+def num: sub("^0+(?=[0-9])"; "") | tonumber;
+
+def leap($y): ($y % 4 == 0 and $y % 100 != 0) or $y % 400 == 0;
+def dim($y; $m):
+  if $m == 2 then (if leap($y) then 29 else 28 end)
+  elif ($m | IN(4, 6, 9, 11)) then 30
+  else 31 end;
+
+# A valid due date: the pattern, and a day that the month has. An invalid one
+# counts as no date.
 def vdate:
-  type == "string" and test("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+  type == "string"
+  and test("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
+  and ((.[8:10] | num) <= dim((.[0:4] | num); (.[5:7] | num)));
 
 # --- Cards -------------------------------------------------------------------
 
@@ -293,10 +308,6 @@ def walk_up($e; $ctx):
 
 # --- Dates -------------------------------------------------------------------
 
-# A number from digits that may carry leading zeros. Some jq versions read
-# "08" as a bad number, so strip the zeros first.
-def num: sub("^0+(?=[0-9])"; "") | tonumber;
-
 # The day number of a valid YYYY-MM-DD date, by integer arithmetic. The C library
 # date functions differ between machines, so the program does not use them.
 def days:
@@ -338,6 +349,15 @@ def hard_signals($e):
          | select((.outwardIssue.fields.status | cat) != "done")
          | .outwardIssue.key ]
        | unique | .[] | "blocks:" + .) ];
+
+# The fields that an issue in the pile and its entry in ancestors must agree on.
+# Both come from separate fetches, so this compares what the check reads and
+# nothing that one projection carries and the other does not.
+def shared:
+  { category: (.fields.status | cat),
+    type: (.fields.issuetype | tname),
+    priority: (.fields.priority | pname),
+    parent: (.fields.parent | if . == null then null else .key end) };
 
 # --- One issue ---------------------------------------------------------------
 
@@ -493,7 +513,11 @@ def check_main:
       cfg: $cfg } as $ctx
   | ($issues | map(analyze(.; $ctx))) as $res
   | ($res | map(.missing) | add // [] | unique) as $missing
-  | if ($missing | length) > 0 then {error: "missing_ancestors", keys: $missing}
+  | ([$issues[] | . as $i | ($ctx.A[$i.key] // null) as $a
+      | select($a != null and ($a | shared) != ($i | shared))
+      | $i.key] | unique) as $disagree
+  | if ($disagree | length) > 0 then {error: "conflicting_issues", keys: $disagree}
+    elif ($missing | length) > 0 then {error: "missing_ancestors", keys: $missing}
     else
       ($res | map(.entry)) as $base
       | ([$base[].chain[] | select(is_container) | .key] | unique) as $ckeys

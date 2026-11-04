@@ -549,7 +549,8 @@ The check applies only where the site defines a type above the Epic level.
 
 `check [--today YYYY-MM-DD] [FILE]` reads one JSON object from FILE, or from
 stdin when FILE is absent or `-`. `--today` pins the date for the overdue and
-due-soon rules. The default is the system date. Tests always pass it.
+due-soon rules. It must be a calendar date, so `2026-02-30` exits 2. The default
+is the system date. Tests always pass it.
 
 The object holds three keys:
 
@@ -593,6 +594,10 @@ it too. A container is an Epic or any type above it. Only an `ancestors` entry
 carries a description, so `check` exits 3 and names a container that only
 `issues` holds. A Story above a Sub-task is not a container. `issues` may hold
 it, and it gets no card.
+
+When `issues` and `ancestors` both hold a key, the two entries must agree on the
+status category, the type, the priority, and the parent. A difference exits 3,
+because two fetches saw two states of one issue.
 
 **The report** is one JSON object with five parts.
 
@@ -708,12 +713,12 @@ because that swap cannot hide work.
 - `3`: a retryable failure. Stdout holds `{"error": <name>, ...}` and stderr
   holds one line. The name is one of four.
 
-| Error                | Command | Meaning                                                                                    |
-| -------------------- | ------- | ------------------------------------------------------------------------------------------ |
-| `missing_ancestors`  | `check` | `keys` lists each parent that no input holds, and each container that only `issues` holds. |
-| `conflicting_issues` | `merge` | `keys` lists keys that two reports describe differently. `order` alone does not count.     |
-| `conflicting_cards`  | `merge` | `keys` lists cards that two reports describe differently.                                  |
-| `expect_mismatch`    | `merge` | `mismatches` lists each wrong count as `name`, `expected`, and `actual`.                   |
+| Error                | Command          | Meaning                                                                                                                                                                                                                                       |
+| -------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `missing_ancestors`  | `check`          | `keys` lists each parent that no input holds, and each container that only `issues` holds.                                                                                                                                                    |
+| `conflicting_issues` | `check`, `merge` | `keys` lists keys that two inputs describe differently. In `merge` these are two reports, and `order` alone does not count. In `check` they are an issue and its `ancestors` entry that differ on status category, type, priority, or parent. |
+| `conflicting_cards`  | `merge`          | `keys` lists cards that two reports describe differently.                                                                                                                                                                                     |
+| `expect_mismatch`    | `merge`          | `mismatches` lists each wrong count as `name`, `expected`, and `actual`.                                                                                                                                                                      |
 
 After `missing_ancestors`, fetch the named keys into `ancestors` and run again
 once. After any other exit 3, fetch the whole pile again, run `check` on every

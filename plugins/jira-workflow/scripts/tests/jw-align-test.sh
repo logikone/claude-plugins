@@ -65,6 +65,14 @@ expect_rc2 "an unknown flag" "$STD_PILE" --bogus
 expect_rc2 "an unreadable FILE" "$STD_PILE" /nonexistent/pile.json
 align check --today 2026-13-40 <<<"$STD_PILE"
 assert_eq "2" "$RC" "--today 2026-13-40 exits 2"
+for bad in 2026-02-30 2026-02-29 2026-04-31 2100-02-29; do
+  align check --today "$bad" <<<"$STD_PILE"
+  assert_eq "2/yes" "$RC/$(named "$bad")" "--today $bad is not a calendar date, so it exits 2 and names it"
+done
+for good in 2024-02-29 2000-02-29 2026-04-30 2026-12-31; do
+  align check --today "$good" <<<"$STD_PILE"
+  assert_eq "0" "$RC" "--today $good is a calendar date"
+done
 expect_rc2 "a key 123" "$(pile "$(arr "$(issue 123 Story 0 new null)")" '[]')"
 expect_rc2 "a key proj-1x" "$(pile "$(arr "$(issue proj-1x Story 0 new null)")" '[]')"
 expect_rc2 "a duplicate key in issues" \
@@ -173,6 +181,16 @@ assert_eq "5" "$(lvl_of '{"name":"Program","hierarchyLevel":5}')" "a present hie
 assert_eq "3" "$(lvl_of '{"name":"Program"}')" "a missing hierarchyLevel resolves through types by name"
 SMALL_TYPES='[{"name":"Story","hierarchyLevel":0},{"name":"Program","hierarchyLevel":3}]'
 assert_eq "1" "$(lvl_of '{"name":"Epic"}' "$SMALL_TYPES")" "a type named Epic that types does not list gives 1"
+
+# A level that Jira writes as 1.0 prints as 1 on every jq. A newer jq keeps the
+# literal, so the program must not pass it through.
+FLOAT_PILE=$(printf '%s' "$STD_PILE" | sed 's/"hierarchyLevel":1}/"hierarchyLevel":1.0}/; s/"hierarchyLevel":3}/"hierarchyLevel":3.0}/g')
+chk "$FLOAT_PILE"
+assert_eq "1/3" "$(printf '%s' "$OUT" | jq -c '.issues[0].chain[0].level')/$(printf '%s' "$OUT" | jq -c '.issues[0].chain_top_level')" \
+  "a level written as 1.0 prints as 1"
+FLOAT_TYPES=$(types_json | sed 's/"hierarchyLevel":3,/"hierarchyLevel":3.0,/')
+chk "$(pile "$(arr "$ST")" "$ANC" "$FLOAT_TYPES")"
+assert_eq "3" "$(printf '%s' "$OUT" | jq -c '.meta.anchor_level')" "a type level written as 3.0 gives an anchor level of 3"
 
 EXT_NOLVL=$(issue PROJ-16 Story 0 new null "$(parent_ext OTHER-5 Program 3 indeterminate)")
 chk "$(pile "$(arr "$EXT_NOLVL" | jq -c 'del(.[0].fields.parent.fields.issuetype.hierarchyLevel)')" '[]')"
@@ -303,6 +321,18 @@ assert_jq "a container found only in issues exits 3 with missing_ancestors" "$OU
 assert_eq "3" "$RC" "a container found only in issues exits 3"
 chk "$(pile "$(arr "$EPI" "$ST10")" "$(arr "$EPI")")"
 assert_eq "0" "$RC" "the same container in ancestors exits 0"
+
+# The same key in issues and ancestors must agree on status category, type,
+# priority, and parent. Two views of one issue would print two answers.
+EP_IN_PILE=$(issue PROJ-4 Epic 1 indeterminate PROJ-3 '{"priority":{"name":"High"}}')
+EP_AS_ANC=$(issue PROJ-4 Epic 1 new PROJ-3 '{"priority":{"name":"Low"}}')
+chk "$(pile "$(arr "$EP_IN_PILE" "$ST")" "$(arr "$PG" "$PJ" "$EP_AS_ANC")")"
+assert_eq "3" "$RC" "the same key with different data in issues and ancestors exits 3"
+assert_jq "the conflict is conflicting_issues and names the key" "$OUT" '.error == "conflicting_issues" and .keys == ["PROJ-4"]'
+assert_eq "yes" "$(named PROJ-4 conflicting_issues)" "stderr names the conflict and the key"
+EP_SAME_CAT=$(issue PROJ-4 Epic 1 indeterminate PROJ-3 '{"priority":{"name":"High"},"description":"## Purpose\nP","status":{"name":"In Review","statusCategory":{"key":"indeterminate"}}}')
+chk "$(pile "$(arr "$EP_IN_PILE" "$ST")" "$(arr "$PG" "$PJ" "$EP_SAME_CAT")")"
+assert_eq "0" "$RC" "the same key with the same data, a different status name, and a description passes"
 
 chk "$(pile "$(arr "$(issue PROJ-31 Story 0 new PROJ-99)" "$(issue PROJ-32 Story 0 new PROJ-99)" "$(issue PROJ-33 Story 0 new PROJ-98)")" '[]')"
 assert_eq "3" "$RC" "a missing parent exits 3"
@@ -498,6 +528,7 @@ assert_eq "none" "$(overdue_of 2026-11-03 done)" "ancestor_overdue does not fire
 assert_eq "none" "$(overdue_of 2026-11-04)" "ancestor_overdue does not fire for a container due today"
 assert_eq "none" "$(overdue_of 2026-11-05)" "ancestor_overdue does not fire for a future due date"
 assert_eq "none" "$(overdue_of 2026-13-45)" "ancestor_overdue does not fire for an invalid date"
+assert_eq "none" "$(overdue_of 2026-02-30)" "ancestor_overdue does not fire for a date that is not on the calendar"
 chk "$(pile "$(arr "$STX1")" '[]')"
 assert_eq "none" "$(fk PROJ-14 ancestor_overdue)" "ancestor_overdue does not fire for an external ancestor"
 
@@ -548,6 +579,9 @@ assert_eq '["due_soon:2026-01-04"]/[]' "$(due_sigs 2026-01-04 2025-12-28)/$(due_
   "the window crosses a year end"
 assert_eq '["overdue:2024-02-29"]' "$(due_sigs 2024-02-29 2024-03-01)" "a leap day is overdue after it"
 assert_eq '[]/[]' "$(due_sigs 2026-13-45 2026-11-04)/$(due_sigs 'next week' 2026-11-04)" "an invalid due date gives no signal"
+assert_eq '[]/[]/[]' "$(due_sigs 2026-02-30 2026-11-04)/$(due_sigs 2026-02-29 2026-11-04)/$(due_sigs 2026-06-31 2026-11-04)" \
+  "a due date that is not a calendar date gives no signal"
+assert_eq '["overdue:2024-02-29"]' "$(due_sigs 2024-02-29 2026-11-04)" "a real leap day is a due date"
 
 # link_out PHRASE KEY CAT and link_in PHRASE KEY CAT: an issue link.
 link_out() {
