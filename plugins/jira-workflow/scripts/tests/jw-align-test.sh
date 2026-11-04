@@ -484,4 +484,185 @@ verdicts_with() {
 assert_eq "$(verdicts_with $'## Purpose\nP\n## Out of scope\n- no widgets')" \
   "$(verdicts_with $'## Purpose\nP')" "removing every out-of-scope section never changes a verdict"
 
+# --- Hard signals ----------------------------------------------------------
+
+# sigs FIELDS_JSON [TODAY]: the hard_signals of a Story that has these fields.
+sigs() {
+  align check --today "${2:-$TODAY}" <<<"$(pile "$(arr "$(issue PROJ-10 Story 0 new null "$1")")" '[]')"
+  printf '%s' "$OUT" | jq -c '.issues[0].hard_signals'
+}
+# due_sigs DUE TODAY: the hard_signals of a Story with this due date.
+due_sigs() { sigs "{\"duedate\":\"$1\"}" "$2"; }
+
+assert_eq '["priority:High"]' "$(sigs '{"priority":{"name":"High"}}')" "a priority in the list is a signal"
+assert_eq '[]' "$(sigs '{"priority":{"name":"Medium"}}')" "a priority outside the list gives no signal"
+INC60=$(issue PROJ-60 Incident 0 new PROJ-4)
+chk "$(pile "$(arr "$INC60")" "$ANC")"
+assert_eq '["type:Incident"]' "$(printf '%s' "$OUT" | jq -c '.issues[0].hard_signals')" "a type in the list is a signal"
+hier '{"anchor_type":"Program","hard_signals":{"types":[]}}'
+chk "$(pile "$(arr "$INC60")" "$ANC")"
+assert_eq '[]' "$(printf '%s' "$OUT" | jq -c '.issues[0].hard_signals')" "an empty types list removes the type signal"
+new_root
+
+assert_eq '["due_soon:2026-11-04"]' "$(due_sigs 2026-11-04 2026-11-04)" "a due date of today is due soon"
+assert_eq '["due_soon:2026-11-11"]' "$(due_sigs 2026-11-11 2026-11-04)" "a due date on the last day of the window is due soon"
+assert_eq '[]' "$(due_sigs 2026-11-12 2026-11-04)" "a due date past the window gives no signal"
+hier '{"anchor_type":"Program","hard_signals":{"due_soon_days":0}}'
+assert_eq '["due_soon:2026-11-04"]/[]' "$(due_sigs 2026-11-04 2026-11-04)/$(due_sigs 2026-11-05 2026-11-04)" \
+  "with due_soon_days 0 only today is due soon"
+new_root
+assert_eq '["overdue:2026-11-03"]' "$(due_sigs 2026-11-03 2026-11-04)" "a past due date is overdue, and not due soon"
+assert_eq '["overdue:2024-03-01"]' "$(due_sigs 2024-03-01 2026-11-04)" "an old due date is overdue"
+assert_eq '["due_soon:2024-02-29"]/[]' "$(due_sigs 2024-02-29 2024-02-22)/$(due_sigs 2024-03-01 2024-02-22)" \
+  "the window crosses a leap day"
+assert_eq '["due_soon:2026-01-04"]/[]' "$(due_sigs 2026-01-04 2025-12-28)/$(due_sigs 2026-01-05 2025-12-28)" \
+  "the window crosses a year end"
+assert_eq '["overdue:2024-02-29"]' "$(due_sigs 2024-02-29 2024-03-01)" "a leap day is overdue after it"
+assert_eq '[]/[]' "$(due_sigs 2026-13-45 2026-11-04)/$(due_sigs 'next week' 2026-11-04)" "an invalid due date gives no signal"
+
+# link_out PHRASE KEY CAT and link_in PHRASE KEY CAT: an issue link.
+link_out() {
+  jq -nc --arg ph "$1" --arg k "$2" --arg c "$3" \
+    '{type: {name: "Blocks", inward: "is blocked by", outward: $ph},
+      outwardIssue: {key: $k, fields: {status: {statusCategory: {key: $c}}}}}'
+}
+link_in() {
+  jq -nc --arg ph "$1" --arg k "$2" --arg c "$3" \
+    '{type: {name: "Blocks", inward: "is blocked by", outward: $ph},
+      inwardIssue: {key: $k, fields: {status: {statusCategory: {key: $c}}}}}'
+}
+links_sigs() { sigs "{\"issuelinks\": $1}"; }
+assert_eq '["blocks:PROJ-90"]' "$(links_sigs "$(arr "$(link_out blocks PROJ-90 new)")")" "an outward blocks link to an open issue is a signal"
+assert_eq '[]' "$(links_sigs "$(arr "$(link_out blocks PROJ-90 done)")")" "a link to a Done issue gives no signal"
+assert_eq '["blocks:PROJ-90"]' "$(links_sigs "$(arr "$(link_out Blocks PROJ-90 indeterminate)")")" "the phrase match ignores case"
+assert_eq '[]' "$(links_sigs "$(arr "$(link_in blocks PROJ-90 new)")")" "an inward link gives no signal"
+hier '{"anchor_type":"Program","hard_signals":{"blocks_phrases":["gates"]}}'
+assert_eq '["blocks:PROJ-90"]/[]' \
+  "$(links_sigs "$(arr "$(link_out gates PROJ-90 new)")")/$(links_sigs "$(arr "$(link_out blocks PROJ-90 new)")")" \
+  "blocks_phrases decides which phrase counts"
+new_root
+
+ALL_SIGS=$(issue PROJ-60 Incident 0 new PROJ-4 "$(jq -nc --argjson l "$(arr "$(link_out blocks PROJ-91 new)" "$(link_out blocks PROJ-90 new)")" \
+  '{priority: {name: "High"}, duedate: "2026-11-06", issuelinks: $l}')")
+chk "$(pile "$(arr "$ALL_SIGS")" "$ANC")"
+assert_eq '["priority:High","type:Incident","due_soon:2026-11-06","blocks:PROJ-90","blocks:PROJ-91"]' \
+  "$(printf '%s' "$OUT" | jq -c '.issues[0].hard_signals')" "signals list in the pinned order"
+
+# --- Order -----------------------------------------------------------------
+
+# ord KEY: the order of one issue. skey KEY: its sort_key.
+ord() { printf '%s' "$OUT" | jq -r --arg k "$1" '.issues[] | select(.key == $k) | .order'; }
+skey() { printf '%s' "$OUT" | jq -r --arg k "$1" '.issues[] | select(.key == $k) | .sort_key'; }
+# orders KEY...: the orders of these issues, comma separated.
+orders() { local k out=""; for k in "$@"; do out="$out${out:+,}$(ord "$k")"; done; printf '%s' "$out"; }
+# epic_p KEY PRIORITY [CAT [FIELDS_JSON]]: an Epic with no parent. PRIORITY - is none.
+epic_p() {
+  local extra="${4:-}"
+  [ -n "$extra" ] || extra='{}'
+  issue "$1" Epic 1 "${3:-indeterminate}" null \
+    "$(jq -nc --arg p "$2" --argjson x "$extra" '(if $p == "-" then {priority: null} else {priority: {name: $p}} end) + $x')"
+}
+# under_epics KEY=EPIC...: Stories, one per Epic, in a pile with those Epics.
+# Usage: ordered_by_epics EPIC_JSON...; prints the orders of PROJ-9N under each.
+ordered_by_epics() {
+  local epics=("$@") stories=() i=0 e k
+  for e in "${epics[@]}"; do
+    k=$(printf '%s' "$e" | jq -r .key)
+    stories+=("$(issue "PROJ-9$i" Story 0 new "$k")")
+    i=$((i + 1))
+  done
+  chk "$(pile "$(arr "${stories[@]}")" "$(arr "${epics[@]}")")"
+  local keys=() j
+  for ((j = 0; j < i; j++)); do keys+=("PROJ-9$j"); done
+  orders "${keys[@]}"
+}
+
+assert_eq '1,1' "$(ordered_by_epics "$(epic_p PROJ-81 Medium)" "$(epic_p PROJ-82 Medium)")" "equal chains share one order"
+
+ORD_HARD=$(issue PROJ-60 Story 0 new null '{"priority":{"name":"High"}}')
+chk "$(pile "$(arr "$ORD_HARD" "$ST")" "$ANC")"
+assert_jq "an orphan with a hard signal sorts before an aligned issue without one" "$OUT" \
+  '(.issues[] | select(.key == "PROJ-60") | .order) < (.issues[] | select(.key == "PROJ-10") | .order)'
+
+chk "$MIXED"
+assert_eq "1,2,3,4,5,6,7" "$(orders PROJ-10 PROJ-20 PROJ-25 PROJ-18 PROJ-14 PROJ-12 PROJ-11)" \
+  "group order is aligned, anchor, partial, stale, external, intake, orphan"
+assert_eq '["PROJ-10","PROJ-20","PROJ-25","PROJ-18","PROJ-14","PROJ-12","PROJ-11"]' "$(printf '%s' "$OUT" | jq -c '[.issues[].key]')" \
+  "issues print in order"
+
+assert_eq '1,2' "$(ordered_by_epics "$(epic_p PROJ-81 High)" "$(epic_p PROJ-82 Low)")" "a chain topped by High sorts before one topped by Low"
+assert_eq '2,1' "$(ordered_by_epics "$(epic_p PROJ-81 Low)" "$(epic_p PROJ-82 High)")" "the chain top priority, not the order of input, decides"
+assert_eq '1,2,3,4' "$(ordered_by_epics "$(epic_p PROJ-81 Lowest)" "$(epic_p PROJ-82 -)" "$(epic_p PROJ-83 Alpha)" "$(epic_p PROJ-84 Zeta)")" \
+  "unlisted priorities sort after the listed ones by name, and a missing one sorts before a named one"
+assert_eq '2,1' "$(ordered_by_epics "$(epic_p PROJ-81 Foobar)" "$(epic_p PROJ-82 Foo)")" "Foo sorts before Foobar"
+hier '{"anchor_type":"Program","priority_order":["Low","High"]}'
+assert_eq '1,2' "$(ordered_by_epics "$(epic_p PROJ-81 Low)" "$(epic_p PROJ-82 High)")" "config priority_order changes the rank"
+new_root
+assert_eq '1,2' "$(ordered_by_epics "$(epic_p PROJ-81 Medium indeterminate)" "$(epic_p PROJ-82 Medium new)")" "an in-progress chain top sorts before a to-do one"
+
+assert_eq '2,1,3' "$(ordered_by_epics "$(epic_p PROJ-81 Medium indeterminate '{"duedate":"2026-12-01"}')" \
+  "$(epic_p PROJ-82 Medium indeterminate '{"duedate":"2026-11-20"}')" "$(epic_p PROJ-83 Medium)")" \
+  "the earlier open container date sorts first, and a dated chain sorts before an undated one"
+DONE_E1=$(epic_p PROJ-81 Medium done '{"duedate":"2026-11-01"}')
+DONE_E2=$(epic_p PROJ-82 Medium done)
+chk "$(pile "$(arr "$(issue PROJ-91 Story 0 done PROJ-81)" "$(issue PROJ-92 Story 0 done PROJ-82)")" "$(arr "$DONE_E1" "$DONE_E2")")"
+assert_eq "$(skey PROJ-92)" "$(skey PROJ-91)" "a Done container's date is ignored"
+chk "$MID"
+assert_eq "9999-12-31" "$(skey PROJ-15 | jq -Rr 'split("\u0001") | .[4]')" "an external ancestor adds no date"
+
+chk "$(pile "$(arr "$PG" "$PG2")" "$(arr "$SI")")"
+assert_eq "2,1" "$(orders PROJ-2 PROJ-20)" "an issue with no ancestor sorts after one with an ancestor in its group"
+
+chk "$(pile "$(arr "$(issue PROJ-71 Story 0 new null)" "$(issue PROJ-72 Story 0 new null '{"priority":{"name":"Low"}}')")" '[]')"
+assert_eq "1,2" "$(orders PROJ-71 PROJ-72)" "the own priority breaks the last tie"
+
+TIES=$(arr "$(issue PROJ-71 Story 0 new null)" "$(issue PROJ-72 Story 0 new null)" "$(issue PROJ-73 Story 0 new null)" \
+  "$(issue PROJ-74 Story 0 new null '{"priority":{"name":"Low"}}')" "$(issue PROJ-75 Story 0 new null '{"priority":{"name":"Lowest"}}')")
+chk "$(pile "$TIES" '[]')"
+assert_eq "[1,1,1,2,3]" "$(printf '%s' "$OUT" | jq -c '[.issues[].order]')" "equal keys share one order, and orders are dense"
+
+chk "$(pile "$(arr "$(issue PROJ-10 Story 0 new null)" "$(issue PROJ-9 Story 0 new null)")" '[]')"
+assert_eq "$(skey PROJ-9)/$(ord PROJ-9)/PROJ-9" "$(skey PROJ-10)/$(ord PROJ-10)/$(printf '%s' "$OUT" | jq -r '.issues[0].key')" \
+  "the key is not in the sort_key, and the key orders ties for print"
+
+chk "$(pile "$(arr "$ST")" "$ANC")"
+assert_jq "the sort_key layout holds six components for an aligned Story" "$OUT" \
+  '.issues[0].sort_key == "1\u00010\u0001102\u00010\u00019999-12-31\u0001102"'
+chk "$(pile "$(arr "$OR")" '[]')"
+assert_jq "the sort_key layout holds six components for an orphan" "$OUT" \
+  '.issues[0].sort_key == "1\u00016\u00013\u00013\u00019999-12-31\u0001102"'
+
+chk "$MIXED"; FORWARD="$OUT"
+chk "$(printf '%s' "$MIXED" | jq -c '.issues |= reverse')"
+assert_eq "$FORWARD" "$OUT" "order does not depend on input order"
+chk "$MIXED"
+assert_eq "$FORWARD" "$OUT" "the same input twice gives identical bytes"
+
+# --- Never hide ------------------------------------------------------------
+
+EPO2=$(issue PROJ-7 Epic 1 indeterminate null)
+TWELVE=$(pile "$(arr "$ST" "$OR" "$SU" "$STX1" "$STD" "$PG2" "$(issue PROJ-25 Story 0 new PROJ-7)" \
+  "$(issue PROJ-61 Story 0 new null '{"priority":{"name":"High"}}')" \
+  "$(issue PROJ-62 Incident 0 new PROJ-4)" \
+  "$(issue PROJ-63 Story 0 new PROJ-7 '{"duedate":"2026-11-01"}')" \
+  "$(issue PROJ-64 Story 0 indeterminate PROJ-6 "$(jq -nc --argjson l "$(arr "$(link_out blocks PROJ-90 new)")" '{issuelinks: $l}')")" \
+  "$(issue PROJ-65 Story 0 new PROJ-4 '{"duedate":"2026-11-06"}')")" \
+  "$(arr "$PG" "$PJ" "$EP" "$EPD" "$SI" "$EPO2")")
+chk "$TWELVE"
+assert_eq "0" "$RC" "the twelve-issue pile exits 0"
+assert_jq "every input key appears exactly once" "$OUT" \
+  '([.issues[].key] | sort) == (["PROJ-10","PROJ-11","PROJ-12","PROJ-14","PROJ-18","PROJ-20","PROJ-25","PROJ-61","PROJ-62","PROJ-63","PROJ-64","PROJ-65"] | sort)'
+assert_jq "a hard-signal issue never sorts below an issue without one" "$OUT" \
+  '([.issues[] | select(.hard_signals | length > 0) | .order] | max)
+   < ([.issues[] | select(.hard_signals | length == 0) | .order] | min)'
+assert_jq "the pile holds five hard-signal issues" "$OUT" '[.issues[] | select(.hard_signals | length > 0)] | length == 5'
+
+sort_keys_with() {
+  local oos="$1"
+  chk "$(printf '%s' "$TWELVE" | jq -c --arg d "$oos" '.ancestors |= map(.fields.description = $d)')"
+  printf '%s' "$OUT" | jq -c '[.issues[] | {key, sort_key}]'
+}
+assert_eq "$(sort_keys_with $'## Purpose\nP\n## Out of scope\n- no widgets')" "$(sort_keys_with $'## Purpose\nP')" \
+  "removing every out-of-scope section never changes a sort_key"
+
 align_finish
