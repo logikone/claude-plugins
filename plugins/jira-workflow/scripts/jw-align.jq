@@ -493,6 +493,54 @@ def check_main:
           warnings: warnings($entries) }
     end;
 
+# --- merge -------------------------------------------------------------------
+
+# The union of the reports of several check runs, ranked again. The input is the
+# array of reports. Each must carry the same meta, so the chunks ran against the
+# same ancestors, types, settings, and date. Entries for one key must match,
+# ignoring order, because order depends on the whole pile. Cards and the order,
+# the summary, and the warnings come from the union, so the result equals the
+# report of one check over the whole pile.
+def merge_main:
+  (if length == 0 then die("merge needs at least one report") else . end) as $reports
+  | (if ($reports | all(isobj and (.meta | isobj) and (.issues | type) == "array"
+                        and (.cards | isobj) and (.summary | isobj)))
+     then . else die("an input is not a check report") end)
+  | ($reports[0].meta) as $m0
+  | ([$reports[1:][] as $r
+      | ([($m0 | keys[]), ($r.meta | keys[])] | unique)[]
+      | . as $k
+      | select($m0[$k] != $r.meta[$k])] | .[0]) as $diff
+  | (if $diff != null then die("the reports differ in meta.\($diff)") else . end)
+  | ($reports | map(.issues[]) | group_by(.key)) as $groups
+  | ($reports | map(.cards | to_entries[]) | group_by(.key)) as $cardgroups
+  | ([$groups[] | select((map(del(.order)) | unique | length) > 1) | .[0].key] | unique) as $iconf
+  | ([$cardgroups[] | select((map(.value) | unique | length) > 1) | .[0].key] | unique) as $cconf
+  | if ($iconf | length) > 0 then {error: "conflicting_issues", keys: $iconf}
+    elif ($cconf | length) > 0 then {error: "conflicting_cards", keys: $cconf}
+    else
+      ($groups | map(.[0] | del(.order)) | rank_issues) as $entries
+      | (reduce ($cardgroups[] | .[0]) as $c ({}; .[$c.key] = $c.value)) as $cards
+      | ($expect | to_entries
+         | map(.key as $n
+               | .value as $want
+               | (if $n == "total" then ($entries | length)
+                  elif $n == "no_parent" then ([$entries[] | select(.parent == null)] | length)
+                  else ($n | ltrimstr("priority:")) as $p
+                       | ([$entries[] | select(.priority == $p)] | length) end) as $got
+               | select($got != $want)
+               | {name: $n, expected: $want, actual: $got})
+         | sort_by(.name)) as $mis
+      | if ($mis | length) > 0 then {error: "expect_mismatch", mismatches: $mis}
+        else { meta: $m0,
+               issues: $entries,
+               cards: $cards,
+               summary: summarize($entries),
+               warnings: warnings($entries) }
+        end
+    end;
+
 if $mode == "check" then check_main
-else die("mode \($mode) is not implemented")
+elif $mode == "merge" then merge_main
+else die("mode \($mode) is not known")
 end

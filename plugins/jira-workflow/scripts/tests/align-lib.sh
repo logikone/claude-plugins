@@ -132,3 +132,13 @@ run_align() {
   printf '%s' "$OUT"
   return "$RC"
 }
+
+# split_pile PILE_JSON N: print N chunk inputs, one compact JSON object per
+# line. Every chunk keeps the same ancestors and types. The issues go to the
+# chunks round-robin, so any one chunk can hold a mix of verdicts.
+split_pile() {
+  printf '%s' "$1" | jq -c --argjson n "$2" '
+    . as $p
+    | range(0; $n) as $i
+    | $p + {issues: [$p.issues | to_entries[] | select(.key % $n == $i) | .value]}'
+}
