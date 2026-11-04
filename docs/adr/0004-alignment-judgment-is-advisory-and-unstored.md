@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Alignment judgment is advisory and unstored
