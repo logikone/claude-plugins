@@ -153,4 +153,26 @@ done
 [ "$n" -ge 3 ] || missing="$missing [only $n red.md files]"
 assert_eq "" "$missing" "the rationalization table has a row for each baseline excuse"
 
+# The shipped example config shows the hierarchy block, and jw-config.sh reads it.
+EXAMPLE="$PLUGIN_ROOT/jira-workflow.example.json"
+SETTINGS="$PLUGIN_ROOT/settings.example.md"
+LINT="$(cd "$SCRIPT_DIR/../../../.." && pwd)/ci/lint-skills.sh"
+
+anchor=$(jq -r '.hierarchy.anchor_type // empty' "$EXAMPLE" 2>/dev/null)
+cfg_root=$(mktemp -d)
+cp "$EXAMPLE" "$cfg_root/.jira-workflow.json"
+CLAUDE_PROJECT_DIR="$cfg_root" bash "$PLUGIN_ROOT/scripts/jw-config.sh" hierarchy >/dev/null 2>&1
+rc=$?
+rm -rf "$cfg_root"
+assert_eq "Program 0" "${anchor:-none} $rc" "the example config carries a valid hierarchy block"
+
+assert_eq "" "$(grep -n 'later release' "$SETTINGS" | head -2)" "the settings text no longer promises a later release"
+
+keys=$(awk '/^CONFIG_KEYS=\(/ { want = 1 } want { print } want && /\)/ { exit }' "$LINT" | tr -s '() ' '\n\n\n')
+missing=""
+for k in hierarchy type_guide_dir; do
+  printf '%s\n' "$keys" | grep -qx -- "$k" || missing="$missing [$k]"
+done
+assert_eq "" "$missing" "the lint knows the new keys"
+
 align_finish

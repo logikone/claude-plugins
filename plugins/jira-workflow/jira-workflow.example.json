@@ -12,6 +12,10 @@
   },
   "require_epic_link": true,
   "sprint_auto_add": false,
+  "hierarchy": {
+    "anchor_type": "Program",
+    "intake_types": ["Support", "Incident"]
+  },
   "branch_excludes": [
     "main",
     "master",
