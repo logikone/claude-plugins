@@ -9,9 +9,10 @@ cache write is a read-modify-write that is easy to get wrong.
 common call sequences against these two, for the same reason: a hand-rolled
 sequence drifts, and a skill that repeats a fallback chain inline is a
 second place to get the exit-code contract wrong. `jw-dor.sh` runs the
-Definition of Ready check on top of them.
+Definition of Ready check on top of them. `jw-align.sh` runs the hierarchy
+alignment check the same way.
 
-All six need `Bash` in the skill's `allowed-tools`.
+All seven need `Bash` in the skill's `allowed-tools`.
 
 ## `jw-config.sh` — resolved settings
 
@@ -21,6 +22,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance   # one value
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project WEB # validate a project key
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern        # (WEB|API)-[0-9]+
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root                # dir that holds the config
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" hierarchy           # alignment settings as JSON
 ```
 
 Full merge of the shared and local files, local wins, resolved from the project
@@ -61,6 +63,16 @@ A worktree that carries its own shared file keeps its own root, and so does a
 worktree of an unconfigured repo. A worktree that holds only
 `.jira-workflow.local.json` resolves to the main checkout, which drops that
 local file.
+
+`hierarchy` prints the resolved `hierarchy` settings as one JSON object: the
+anchor type, the required sections, the hard signals, the priority order, and
+the intake types. The shared file alone supplies them, so every teammate gets
+the same alignment result. A value there replaces its default key by key, and a
+type listed in `required_sections` replaces that type's default whole. A
+`null` value counts as unset. A value of the wrong type, or a section key that
+the check does not know, exits 2 and names the key. A `hierarchy` key in the
+local file draws one warning on stderr and has no other effect. The merged
+config carries the shared `hierarchy` block and drops the local one.
 
 This is not `hooks/scripts/load-config.sh`. That one reads project-wide
 settings from the shared file only, so a developer's local file cannot weaken
@@ -512,6 +524,208 @@ A config the skills cannot read exits 2 and prints no report, the same as
 `jira-groom` keeps its own inline rubric. Handing 100 issues to the script
 costs more output than checking them in context. The rubric above is the
 definition, and `jira-groom` follows it.
+
+## `jw-align.sh` — the hierarchy alignment check
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 pile.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" merge \
+  --expect total=120 --expect no_parent=9 --expect priority:High=4 \
+  chunk-1.json chunk-2.json
+```
+
+The alignment check is a set of rules, so a script runs it and no model call
+is needed. The skill fetches the data and pipes it in. The script makes no Jira
+call and never writes the cache. Its report is a pure function of the input, the
+`hierarchy` settings from `jw-config.sh hierarchy`, and `--today`. Every
+teammate who runs it on the same Jira state gets the same bytes. The script
+never judges whether an issue fits its container. That judgment belongs to the
+skill and stays out of the report.
+
+The check applies only where the site defines a type above the Epic level.
+`meta.applies` is `false` when it does not. The skill then says so and stops.
+
+### `check`
+
+`check [--today YYYY-MM-DD] [FILE]` reads one JSON object from FILE, or from
+stdin when FILE is absent or `-`. `--today` pins the date for the overdue and
+due-soon rules. The default is the system date. Tests always pass it.
+
+The object holds three keys:
+
+- `issues`: the pile, as an array of `{key, fields}`.
+- `ancestors`: every container above the pile, with `description`, `updated`,
+  and `duedate` added.
+- `types`: the project's issue types from `getJiraProjectIssueTypesMetadata`,
+  each with `name` and `hierarchyLevel`.
+
+Each key takes an array, a `{"nodes": [...]}` object, or a whole search
+response, `{"issues": {"nodes": [...]}}`. `types` also takes the metadata
+response, `{"issueTypes": [...]}`. The nested `parent` object does not carry a
+description or the next parent, so the skill fetches ancestors one level at a
+time.
+
+A required key must be present. Its value may be `null`, or `[]` for `labels`
+and `issuelinks`. A missing key exits 2 and names the issue and the key. A
+dropped field would otherwise lose a verdict, a flag, or a hard signal in
+silence. Jira returns a requested field that is empty as an explicit `null`, so
+the skill can always write the key.
+
+| Entry                              | Required keys                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------- |
+| Pile issue                         | `status`, `issuetype`, `priority`, `labels`, `parent`, `duedate`, `issuelinks`   |
+| Ancestor                           | `status`, `issuetype`, `priority`, `parent`, `duedate`, `description`, `updated` |
+| Nested parent from another project | `issuetype`, `status`, `priority`                                                |
+
+`summary` and `assignee` only display, so they are optional. A nested parent is
+`{key, fields: {...}}`, or the same fields flat beside `key`. A parent in the
+same project needs only its `key`, because its own entry carries the data.
+
+An issue type resolves its level from `hierarchyLevel` on the type, then from
+`types` by name, then from the name Epic. When none works, the run exits 2 and
+names the key and the type. A status with an unknown category reads as open.
+
+**Every container parent needs an `ancestors` entry**, even when `issues` holds
+it too. A container is an Epic or any type above it. Only an `ancestors` entry
+carries a description, so `check` exits 3 and names a container that only
+`issues` holds. A Story above a Sub-task is not a container. `issues` may hold
+it, and it gets no card.
+
+**The report** is one JSON object with five parts.
+
+- `meta`: `today`, `applies`, `anchor_type` (the configured name or `null`),
+  `anchor_level`, and `hierarchy` (the resolved settings).
+- `issues[]`, one entry per input issue, exactly once: `key`, `summary`,
+  `issue_type`, `priority`, `parent` (a key or `null`), `chain`,
+  `chain_top_level`, `verdict`, `flags`, `hard_signals`, `sort_key`, and
+  `order`.
+- `cards{}`, one entry per container in some chain.
+- `summary`: `count_in`, `verdicts` (all seven names, with zeros), and `flags`
+  (all seven names, with the count of issues that carry each).
+- `warnings[]`: strings.
+
+`chain[]` lists the ancestors nearest first. Each entry has `key`, `summary`,
+`type`, `level`, `status_category`, and `priority`. A parent in another
+project ends the chain. Its entry reads from the nested parent object and adds
+`external: true`. `chain_top_level` is the level of the last entry, and it is
+`null` when the chain is empty, because an issue with no parent has no chain
+top.
+
+**Verdicts.** Each issue gets one verdict. The first rule that matches wins.
+
+| Verdict    | Rule                                                                   |
+| ---------- | ---------------------------------------------------------------------- |
+| `intake`   | The type is in `intake_types`. Intake work never needs a parent.       |
+| `anchor`   | The issue sits at or above the anchor level. It tops its own chain.    |
+| `orphan`   | The issue has no parent.                                               |
+| `external` | The first parent is in another project.                                |
+| `stale`    | An ancestor is Done and the issue is not. An external ancestor counts. |
+| `partial`  | The chain stops below the anchor level.                                |
+| `aligned`  | None of the above.                                                     |
+
+The anchor level comes from `hierarchy.anchor_type`, a type name that the script
+resolves through `types`. When it is unset, the anchor level is the highest level
+in `types`. A name that no type carries exits 2. When more than half the pile is
+`partial`, `warnings` holds one line that tells the reader to check
+`hierarchy.anchor_type`.
+
+**Flags** carry the secondary facts. A flag adds information. It never changes a
+verdict or an order, and it never removes an issue from a list. Each entry is
+`{flag, keys}`, sorted by flag name, and `keys` lists the ancestors that the flag
+concerns, nearest first.
+
+| Flag                             | Fires when                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `ancestor_not_started`           | The issue is In Progress and an ancestor is To Do. An external one counts. |
+| `ancestor_card_incomplete`       | A container lacks text for a required section.                             |
+| `ancestor_has_out_of_scope_text` | A container's out-of-scope section holds text.                             |
+| `ancestor_overdue`               | An open container has a `duedate` before today. Today is not overdue.      |
+| `chain_leaves_project`           | The chain ends at a parent in another project. `keys` holds that parent.   |
+| `skips_level`                    | A parent sits more than one level above its child.                         |
+| `fit_reviewed`                   | The issue has the label `fit-ok-<key>`, and `<key>` is its first parent.   |
+
+**Cards.** A card holds `type`, `level`, `status`, `status_category`,
+`priority`, `updated`, and `duedate`. It also holds `sections`, a map from
+section key to verbatim text, and `missing`, the required section keys that
+have no text, in the order `purpose`, `kpis`, `in_scope`, `out_of_scope`,
+`decisions`, `ends_when`. The headings that fill each key are in
+`references/hierarchy.md`. Required sections come from
+`hierarchy.required_sections` by type name, then from the `"*"` entry.
+
+A heading, a bold line, or a plain line is a label only when it owns its whole
+line. A section ends at the next markdown heading or the next alias line. A
+heading that the table does not list ends the section and starts a block that
+the card drops. Two sections with one key join in document order with a newline.
+The text stays verbatim, with the outer blank lines removed. A section with no
+text is missing. A description may be a string, an ADF object, or `null`.
+
+**Hard signals.** `hard_signals` lists strings in a fixed order:
+`priority:<name>`, `type:<name>`, one date signal, then `blocks:<key>` for each
+open issue that this one blocks. The date signal is `overdue:<date>` before
+today, or `due_soon:<date>` from today to the end of the `due_soon_days`
+window. An issue with a hard signal sorts before every issue without one.
+
+**Order.** `sort_key` is a string of six parts: whether the issue has a hard
+signal, the verdict group, the priority and the status of the chain top, the
+soonest open container date, and the issue's own priority. It depends on one
+issue and the settings only. `order` is the dense rank of `sort_key` in the
+report. Issues with equal keys share one number. The issue key only fixes the
+print order of ties. A reader must not take key order as importance. Priority is
+flat on many sites, so ties are common. Say so in the output.
+
+### `merge`
+
+`merge [--expect NAME=COUNT]... REPORT_FILE...` reads the output of one or more
+`check` runs and prints the report that `check` would print for the whole pile.
+It unions the issues and cards by key, ranks the union again, and recomputes the
+summary and the warning. An issue in two chunks counts once.
+
+The skill runs `check` on chunks of at most 75 issues, because it re-types the
+projection and a long list risks a dropped issue. Every chunk run gets the same
+`ancestors`, `types`, and `--today`. The reports must agree on `meta`, or
+`merge` exits 2 and names the field. The skill passes one `--today` value to
+every chunk run, so a run that crosses midnight cannot split the reports.
+
+`--expect` takes a count that the server gave, so Jira counts and the model does
+not. `NAME` is `total`, `no_parent` (issues with no parent), or
+`priority:<name>`. The skill runs a count query (`searchResultMode: "count"`) on
+the union of the chunk queries for `total`. It runs the same query plus
+`parent is EMPTY` for `no_parent`, and one query for each hard-signal priority.
+`merge` counts the same things across the reports. A mismatch exits 3 and names
+each count that differs. This catches a dropped issue, a dropped `parent`, and a
+changed hard-signal priority. It does not catch a swap such as Medium to Low,
+because that swap cannot hide work.
+
+### Exit codes
+
+- `0`: a report was printed.
+- `2`: a usage error, input that cannot be read, a missing required key, an
+  unresolvable level, a parent cycle, a duplicate key in `issues`, invalid
+  settings, or reports that cannot merge.
+- `3`: a retryable failure. Stdout holds `{"error": <name>, ...}` and stderr
+  holds one line. The name is one of four.
+
+| Error                | Command | Meaning                                                                                    |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------ |
+| `missing_ancestors`  | `check` | `keys` lists each parent that no input holds, and each container that only `issues` holds. |
+| `conflicting_issues` | `merge` | `keys` lists keys that two reports describe differently. `order` alone does not count.     |
+| `conflicting_cards`  | `merge` | `keys` lists cards that two reports describe differently.                                  |
+| `expect_mismatch`    | `merge` | `mismatches` lists each wrong count as `name`, `expected`, and `actual`.                   |
+
+After `missing_ancestors`, fetch the named keys into `ancestors` and run again
+once. After any other exit 3, fetch the whole pile again, run `check` on every
+chunk, and run `merge` once more. A second failure stops the run with a message.
+
+### Known limits
+
+- Placeholder text counts as section text. An author who leaves the bracketed
+  placeholder of a template in place has written text, so the card does not
+  list that section as missing.
+- Label-like lines inside a fenced code block still count as labels and as
+  section boundaries. A description that shows a template inside a fence
+  therefore changes its own sections.
+- A section label must own its line. `Out of scope: text` on one line does not
+  count.
 
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence
 
