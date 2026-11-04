@@ -443,7 +443,16 @@ work. `jw-config.sh` resolves them, and a bad file exits 2 as it does today.
 | `hierarchy.intake_types`                | `["Support", "Incident"]`                    | Types never judged for parentage                                                 |
 | `type_guide_dir`                        | unset                                        | Directory of type guides that override the shipped ones                          |
 
-Hooks do not read these keys.
+`hierarchy.required_sections` maps a type name to an array of section keys. Each
+array holds only `purpose`, `kpis`, `in_scope`, `out_of_scope`, `decisions`, and
+`ends_when`. An unknown key exits 2, so a typo cannot switch a check off. A
+listed type replaces its own default whole, and unlisted types keep theirs. The
+key `"*"` sets the rule for any container with no entry of its own. An empty
+array requires nothing.
+
+Hooks do not read these keys. `hierarchy.*` reads from the shared file only.
+`type_guide_dir` follows the normal merge, and the local file wins. A guide
+override changes what a developer reads. It cannot change a verdict.
 
 ### Integration with existing skills
 
