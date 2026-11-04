@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Contract test: the jira-align skill text and the scripts and tools it calls
+# agree. A skill is prose, so this test cannot prove the behavior. It pins the
+# parts that can drift without notice: the fixed headings, the script and tool
+# names, and the required keys that the skill re-types for jw-align.sh. The
+# pressure scenarios under dev/ test the behavior.
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=align-lib.sh
+. "$SCRIPT_DIR/align-lib.sh"
+
+PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+SKILL="$PLUGIN_ROOT/skills/jira-align/SKILL.md"
+ALIGN_JQ="$PLUGIN_ROOT/scripts/jw-align.jq"
+
+# has_text DESC PHRASE...: pass when the skill holds every phrase, as fixed text.
+has_text() {
+  local desc="$1" phrase missing=""
+  shift
+  for phrase in "$@"; do
+    grep -qF -- "$phrase" "$SKILL" 2>/dev/null || missing="$missing [$phrase]"
+  done
+  assert_eq "" "$missing" "$desc"
+}
+
+# frontmatter: the text between the first two --- lines.
+frontmatter() { awk '/^---$/ { n++; next } n == 1' "$SKILL"; }
+
+# description: the folded or plain value of the description key, on one line.
+description() {
+  frontmatter | awk '
+    /^description:/ { sub(/^description:[ ]*>?[ ]*/, ""); want = 1; if ($0 != "") out = $0; next }
+    want && /^[A-Za-z_-]+:/ { want = 0 }
+    want { sub(/^[ ]+/, ""); out = (out == "" ? $0 : out " " $0) }
+    END { print out }'
+}
+
+# section HEADING: the lines under a "## HEADING" line, up to the next "## " line.
+section() {
+  awk -v h="## $1" '
+    $0 == h { want = 1; next }
+    want && /^## / { exit }
+    want { print }' "$SKILL"
+}
+
+# prose: the skill with fenced blocks and inline code spans removed.
+prose() {
+  awk '/^```/ { fence = !fence; next } !fence' "$SKILL" | sed 's/`[^`]*`//g'
+}
+
+# req_keys NAME: the keys that jw-align.jq lists in "def NAME: [...];".
+req_keys() {
+  grep -E "^def $1: \[" "$ALIGN_JQ" | sed -e 's/^[^[]*\[//' -e 's/\].*$//' | tr -d '" ' | tr ',' '\n'
+}
+
+assert_eq "yes" "$([ -f "$SKILL" ] && echo yes || echo no)" "the skill exists"
+
+if [ ! -f "$SKILL" ]; then
+  align_finish
+  exit $?
+fi
+
+fm=$(frontmatter)
+desc=$(description)
+fm_problems=""
+printf '%s\n' "$fm" | grep -qE '^name: jira-align$' || fm_problems="$fm_problems [name]"
+printf '%s\n' "$fm" | grep -qE '^version: 0\.1\.0$' || fm_problems="$fm_problems [version]"
+printf '%s\n' "$fm" | grep -qE '^argument-hint: ' || fm_problems="$fm_problems [argument-hint]"
+tools=$(printf '%s\n' "$fm" | grep -E '^allowed-tools:')
+case "$tools" in *'"Bash"'*) ;; *) fm_problems="$fm_problems [allowed-tools Bash]" ;; esac
+case "$tools" in *'"Read"'*) ;; *) fm_problems="$fm_problems [allowed-tools Read]" ;; esac
+case "$desc" in "This skill should be used when"*) ;; *) fm_problems="$fm_problems [description start]" ;; esac
+[ "${#desc}" -lt 1024 ] || fm_problems="$fm_problems [description length ${#desc}]"
+assert_eq "" "$fm_problems" "the frontmatter is well formed"
+
+has_text "every fixed heading is present" \
+  "## Invocation" "## Rules that never bend" "## Workflow" \
+  "### Step 1" "### Step 2" "### Step 3" "### Step 4" "### Step 5" "### Step 6" "### Step 7" \
+  "## The projection" "## Common Rationalizations"
+
+has_text "the skill names the scripts it calls" \
+  "jw-align.sh" "check" "merge" "--expect" "--today" "jw-config.sh" "resolve-project"
+
+has_text "the skill names the Jira tools it calls" \
+  "searchJiraIssuesUsingJql" "getJiraProjectIssueTypesMetadata" "searchResultMode" "responseContentFormat"
+
+# The projection shows every key that the script requires, as a JSON key. A new
+# required key in the script fails this case until the skill names it.
+proj=$(section "The projection")
+missing=""
+for name in PILE_REQ ANCESTOR_REQ NESTED_REQ; do
+  keys=$(req_keys "$name")
+  [ -n "$keys" ] || missing="$missing [no keys read for $name]"
+  for k in $keys; do
+    printf '%s\n' "$proj" | grep -qF "\"$k\":" || missing="$missing [$name $k]"
+  done
+done
+assert_eq "" "$missing" "the projection names every required key"
+
+assert_eq "" "$(prose | grep -iE 'level [0-9]' | head -3)" "the skill states no numeric level"
+
+assert_eq "" "$(grep -nE 'MYPROJ|DEMO-' "$SKILL" | head -3)" "no placeholder leaks"
+
+align_finish
