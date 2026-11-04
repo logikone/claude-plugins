@@ -1,0 +1,23 @@
+[
+  {"query": "which of my open tickets have no parent? i want every orphan listed", "should_trigger": true},
+  {"query": "does PROJ-123 actually fit the Epic it sits under?", "should_trigger": true},
+  {"query": "what is out of scope for the Program that PROJ-123 rolls up to", "should_trigger": true},
+  {"query": "what should i link this orphan story to? it has no Epic", "should_trigger": true},
+  {"query": "check whether my backlog lines up with the Programs and Projects above the Epics", "should_trigger": true},
+  {"query": "which of my tickets sit under a Project that is already Done?", "should_trigger": true},
+  {"query": "run the hierarchy alignment check on the sprint candidates", "should_trigger": true},
+  {"query": "are any of the issues in this Epic outside what the Epic is for?", "should_trigger": true},
+  {"query": "suggest a parent for every ticket in my queue that has none", "should_trigger": true},
+  {"query": "which work in the backlog ties to the strategic initiative and which floats free?", "should_trigger": true},
+  {"query": "is PROJ-123 a weak fit for its Epic? quote the purpose line", "should_trigger": true},
+  {"query": "show me what in my queue has a stale or overdue ancestor", "should_trigger": true},
+  {"query": "which tickets in this Epic have an Epic card with no out-of-scope section to check against?", "should_trigger": true},
+  {"query": "groom the backlog and tell me which tickets are missing acceptance criteria", "should_trigger": false},
+  {"query": "plan the next sprint with a 40 point capacity", "should_trigger": false},
+  {"query": "which Jira ticket is this branch for? the branch name has no key", "should_trigger": false},
+  {"query": "is PROJ-123 ready to start? check the definition of ready", "should_trigger": false},
+  {"query": "create an Epic under the Platform Program for the certificate rotation work", "should_trigger": false},
+  {"query": "report the sprint velocity for the last six sprints", "should_trigger": false},
+  {"query": "transition PROJ-123 to Done and add a closing comment", "should_trigger": false},
+  {"query": "what am i working on today? give me a standup summary", "should_trigger": false}
+]
