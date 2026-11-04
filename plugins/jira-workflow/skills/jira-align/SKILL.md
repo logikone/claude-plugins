@@ -50,8 +50,8 @@ These rules keep the advice from hiding work.
    scope line, and the container's key. Without both, the answer is `can't tell`.
 4. Silence in a card never lowers an issue's place. A missing section is a card
    gap and nothing more.
-5. Every judgment carries its quote, its source key, and the label "(model
-   judgment, may differ per run)".
+5. Every judgment carries its quote, its source key, and the label
+   "(model judgment, may differ per run)".
 6. A flag adds information. It never removes an issue from a list.
 7. A judgment never changes a verdict or an `order`.
 8. The skill reads descriptions and fields. It reads no comment.
@@ -175,11 +175,78 @@ The full contract is in `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`, unde
 
 ### Step 5 — Judge
 
-Filled in by a later task.
+The script's verdicts and flags are final. Judge only how an issue fits its
+container, and stay inside these limits. A judgment never changes a verdict or
+an `order`.
+
+Group the pile by container. An issue's container is the first entry of its
+`chain` that has a card in `cards`. Read each card once, from
+`cards[<key>].sections`, and never read a card again for each issue. Read issue
+summaries only.
+
+Quote a card line exactly as `sections` holds it. A statement from a person, a
+meeting, or a chat is not a card line. Say so, and quote nothing.
+
+**Orphans.** For an issue with the verdict `orphan`, suggest a parent
+one level above the issue's type. Take the level from `types`. Never write the
+level as a number.
+
+1. Query the open containers of that level in the project, newest-updated
+   first, with `maxResults: 50`: `project = {project} AND issuetype in (...) AND
+   statusCategory != Done ORDER BY updated DESC`. Ask for the summaries.
+2. Shortlist at most five by summary.
+3. Fetch the descriptions of the five, with `key in (...)` and
+   `responseContentFormat: "markdown"`.
+4. Suggest one, and quote its purpose line. Say so when none fits.
+
+A suggestion is advice. Step 7 writes it only after a yes.
+
+**Conflict.** Where a card holds out-of-scope text, check the issue against it.
+Say `conflict` only when one quoted out-of-scope line plainly covers the issue,
+and give the container's key. When a line may cover the issue and does not
+plainly do so, say `can't tell`, and quote that line. When no line bears on the
+issue, say nothing.
+
+**Weak fit.** Where a card holds purpose or scope text, compare the summary of
+each issue with it. Say `weak fit` when the summary does not match. Give one
+quoted purpose or scope line and the container's key, and state the mismatch in
+one sentence. Skip an issue that carries the `fit_reviewed` flag.
+
+**Can't tell.** A card with no purpose text and no scope text gives `can't tell`
+for every issue under it. An issue whose parent is in another project is
+reported and never judged. For `can't tell`, name the container and the reason.
+Group the issues of one container on one line.
+
+Each judgment is one line, and it ends with the label that the rules name:
+
+```
+PROJ-231 weak fit against PROJ-120: "Reduce operator errors in the console." The summary names a visual option, not an error. (model judgment, may differ per run)
+PROJ-232 conflict with PROJ-120: "Branding changes and visual redesign of existing pages." (model judgment, may differ per run)
+PROJ-233, PROJ-234 can't tell against PROJ-130: the card has no purpose or scope text. (model judgment, may differ per run)
+```
 
 ### Step 6 — Print the report
 
-Filled in by a later task.
+Print the issues in the order the report lists them. Never sort again. Print, in
+this order:
+
+1. The `warnings` of the report, word for word.
+2. The verdict counts from `summary.verdicts`, with `summary.count_in`.
+3. The attention list. It holds every issue with the verdict `stale`, `orphan`,
+   `partial`, or `external`, and every judgment line from Step 5. An issue in the
+   attention list stays in the ranked list too.
+4. The hard-signal block: every issue with a `hard_signals` entry, in `order`,
+   with its signals.
+5. The ranked list, grouped by chain top. Each group shows the chain top's key,
+   its status, and its issue count. Each row shows the issue's key, summary,
+   verdict, chain, and flags. Issues that share one `order` print as one group
+   with the line "N tied, no priority signal", and their keys follow in the
+   report's order. Priority is flat on many sites, so say so in the output.
+6. The card gaps: one line for each container whose card has a `missing` list.
+   Name the container and the missing sections.
+
+A low position never hides an issue. Count the printed issues. The count must
+equal `summary.count_in`. When it does not, print the missing keys at the end.
 
 ### Step 7 — Offer the write
 

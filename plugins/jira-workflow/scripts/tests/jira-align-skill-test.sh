@@ -102,4 +102,32 @@ assert_eq "" "$(prose | grep -iE 'level [0-9]' | head -3)" "the skill states no 
 
 assert_eq "" "$(grep -nE 'MYPROJ|DEMO-' "$SKILL" | head -3)" "no placeholder leaks"
 
+# step_has N DESC PHRASE...: pass when the text under "### Step N" holds every phrase.
+step_has() {
+  local n="$1" desc="$2" body phrase missing=""
+  shift 2
+  body=$(awk -v h="### Step $n " '
+    index($0, h) == 1 { want = 1; next }
+    want && /^##/ { exit }
+    want { print }' "$SKILL")
+  for phrase in "$@"; do
+    printf '%s\n' "$body" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
+  done
+  assert_eq "" "$missing" "$desc"
+}
+
+has_text "the judgment words are named" '`conflict`' '`weak fit`' "\`can't tell\`"
+
+has_text "every judgment line carries the label" "model judgment, may differ per run"
+
+step_has 5 "the quote rule is stated in the judge step" \
+  "quoted out-of-scope line" "quoted purpose or scope line" "container's key"
+
+step_has 5 "the judge step never lets a judgment change a verdict" "never changes"
+
+step_has 6 "the report sections are named" \
+  "attention list" "ranked list" "tied, no priority signal" "card gaps"
+
+step_has 5 "the orphan suggestion limits are stated" "50" "five" "one level above"
+
 align_finish
