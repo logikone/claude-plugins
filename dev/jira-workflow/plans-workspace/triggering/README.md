@@ -18,16 +18,17 @@ plans-workspace/triggering/
 
 ## Authored eval sets (priority pairs)
 
-| Skill         | Prompts | Confusion sibling           |
-|---------------|---------|------------------------------|
-| jira-quality  | 20      | jira-groom (single vs sweep) |
-| jira-pr       | 20      | jira-transition              |
-| jira-create   | 20      | jira-comment                 |
-| jira-comment  | 20      | jira-create                  |
-| jira-find     | 20      | jira-suggest (cross-plugin)  |
-| jira-done     | 20      | jira-transition              |
-| jira-cron     | 20      | jira-routine (in-session)    |
-| jira-routine  | 20      | jira-cron (cloud)            |
+| Skill        | Prompts | Confusion sibling            |
+| ------------ | ------- | ---------------------------- |
+| jira-quality | 20      | jira-groom (single vs sweep) |
+| jira-pr      | 20      | jira-transition              |
+| jira-create  | 20      | jira-comment                 |
+| jira-comment | 20      | jira-create                  |
+| jira-find    | 20      | jira-suggest (cross-plugin)  |
+| jira-done    | 20      | jira-transition              |
+| jira-align   | 21      | jira-groom, jira-sprint-plan |
+| jira-cron    | 20      | jira-routine (in-session)    |
+| jira-routine | 20      | jira-cron (cloud)            |
 
 ## Skills still needing eval sets
 
