@@ -69,11 +69,13 @@ Resolve the project. `resolve-project` returns the key's project, or
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
-today=$(date +%Y-%m-%d)
+date +%Y-%m-%d
 ```
 
-Take `today` once. Pass it to every `check` run, so a run that crosses midnight
-cannot split its reports.
+Take the date once. Write the printed value, such as `2026-11-04`, into every
+`check` run, so a run that crosses midnight cannot split its reports.
+Shell state does not persist between Bash calls, so a variable that one call sets
+is empty in the next. Write each value into every command that needs it.
 
 Every Jira call here takes the site's `cloudId`. Read it with
 `jw-cache.sh cloud-id get`. On exit 1, call `getAccessibleAtlassianResources` and
@@ -94,9 +96,17 @@ project = {project} AND ({condition}) ORDER BY updated DESC
 ```
 
 Before any fetch, count the pile. Call `searchJiraIssuesUsingJql` with
-`searchResultMode: "count"` and the same condition. A pile above 300 issues is
-too large for one run. Say so, name the count, and ask for `--epic` or
-`--mine`. Fetch nothing. Keep the count as `total` for Step 4.
+`searchResultMode: "count"` and the same condition. Take every count now, so
+that the counts and the fetch see the same pile:
+
+- `total`: the pile condition alone.
+- `no_parent`: the same query plus `AND parent is EMPTY`.
+- `priority:<name>`: the same query plus `AND priority = "<name>"`, once for each
+  name in `jw-config.sh hierarchy`, under `hard_signals.priorities`.
+
+A pile above 300 issues is too large for one run. Say so, name `total`, and ask
+for `--epic` or `--mine`. Fetch nothing. Keep the counts for Step 4. A run for
+one issue takes no counts.
 
 ### Step 2 — Check the types
 
@@ -113,7 +123,10 @@ Fetch the pile with `searchJiraIssuesUsingJql`. Name the fields, because the
 default set holds no `parent`, `duedate`, or `issuelinks`: `summary`, `status`,
 `issuetype`, `priority`, `labels`, `parent`, `duedate`, and `issuelinks`. Use
 `maxResults: 100` and follow `nextPageToken` until it ends. The script reads no
-description from the pile, so fetch none.
+description from the pile, so fetch none. An issue that changes during the fetch
+can arrive on two pages, and the script stops on a duplicate key.
+Keep one entry for each key before you cut chunks. The `total` count still shows
+a missed issue.
 
 Then fetch the ancestors, one level at a time:
 
@@ -130,31 +143,30 @@ whole record, and the script ends the chain there.
 
 Re-type each issue into the shape under "The projection". Cut the pile into
 chunks of at most 75 issues. Every chunk gets the same `ancestors`, the same
-`types`, and the same `--today`. Pipe each chunk to `check` and save the report:
+`types`, and the same `--today`. Make one directory for the reports, and note
+the path that it prints:
 
 ```bash
-dir=$(mktemp -d)
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" check --today "$today" > "$dir/chunk-1.json" <<'JSON'
+mktemp -d
+```
+
+Pipe each chunk to `check` and save the report in that directory. Write the
+literal path into every command:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 > <dir>/chunk-1.json <<'JSON'
 {"issues": [ ... ], "ancestors": [ ... ], "types": { ... }}
 JSON
 ```
 
 Always run `merge` over the saved reports, even for one chunk. Pass the counts
-that Jira gave, so Jira counts and the model does not:
+from Step 1, so Jira counts and the model does not:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" merge \
   --expect total=120 --expect no_parent=9 --expect priority:High=4 \
-  "$dir"/chunk-*.json > "$dir/report.json"
+  <dir>/chunk-*.json > <dir>/report.json
 ```
-
-The counts come from `searchResultMode: "count"` queries over the same pile
-condition:
-
-- `total`: the count from Step 1.
-- `no_parent`: the same query plus `AND parent is EMPTY`.
-- `priority:<name>`: the same query plus `AND priority = "<name>"`, once for each
-  name in `jw-config.sh hierarchy`, under `hard_signals.priorities`.
 
 A run for one issue passes no `--expect`.
 
@@ -166,9 +178,10 @@ The script exits with one of three codes:
   cannot fix it.
 - `3`: a retryable failure. Stdout holds `{"error": ...}`. After
   `missing_ancestors`, fetch the keys it names into `ancestors` and run again.
-  After any other name, fetch the whole pile again, run `check` on every chunk,
-  and run `merge` again. Retry once. A second failure stops the run. Print the
-  error name.
+  After any other name, take the counts again, fetch the whole pile again, run
+  `check` on every chunk, and run `merge` again with the new counts. A pile that
+  changed during the first run would fail the old counts a second time. Retry
+  once. A second failure stops the run. Print the error name.
 
 The full contract is in `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`, under
 `jw-align.sh`.

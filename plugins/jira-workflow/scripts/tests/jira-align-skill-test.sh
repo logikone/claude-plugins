@@ -175,4 +175,20 @@ for k in hierarchy type_guide_dir; do
 done
 assert_eq "" "$missing" "the lint knows the new keys"
 
+# Final review fixes. Each Bash call starts a fresh shell, so the run recipe may
+# not rely on a variable that an earlier call set.
+assert_eq "" "$(grep -nE '\$(\{)?(today|dir)\b' "$SKILL" | head -3)" \
+  "the run recipe sets no shell variable for a later Bash call"
+has_text "the skill says that shell state does not persist" "Shell state does not persist between Bash calls"
+
+# The counts are taken before the fetch, and a retry takes them again, so a pile
+# that changed during the run cannot fail the same count twice.
+step_has 1 "the counts are taken before any fetch" \
+  "parent is EMPTY" 'priority = "<name>"' "Take every count now"
+step_has 4 "a retry takes the counts again" "take the counts again"
+
+# Paging over a changing list can serve one issue twice, and the script exits 2
+# on a duplicate key.
+step_has 3 "the fetched pile is deduplicated by key" "Keep one entry for each key"
+
 align_finish
