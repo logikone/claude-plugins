@@ -345,4 +345,143 @@ chk "$(pile "$(arr "$(issue PROJ-10 Story 0 new null)" "$(issue PROJ-9 Story 0 n
 assert_eq '["OTHER-3","PROJ-1","PROJ-9","PROJ-10"]' "$(printf '%s' "$OUT" | jq -c '[.issues[].key]')" \
   "issues print in natural key order"
 
+# --- Cards and sections ----------------------------------------------------
+
+# desc_anc KEY TYPE LEVEL PARENT DESCRIPTION [FIELDS_JSON]: an open ancestor
+# whose description is DESCRIPTION. FIELDS_JSON merges into its fields.
+desc_anc() {
+  local extra="${6:-}"
+  [ -n "$extra" ] || extra='{}'
+  issue "$1" "$2" "$3" indeterminate "$4" \
+    "$(jq -nc --arg d "$5" --argjson x "$extra" '{description: $d} + $x')"
+}
+# card_of ANCESTOR_JSON: check a Story under the ancestor and print its card.
+card_of() {
+  local key
+  key=$(printf '%s' "$1" | jq -r .key)
+  chk "$(pile "$(arr "$(issue PROJ-10 Story 0 new "$key")")" "$(arr "$1")")"
+  printf '%s' "$OUT" | jq -c --arg k "$key" '.cards[$k]'
+}
+# sec ANCESTOR_JSON KEY: one section of its card, as JSON, or "<none>".
+sec() { card_of "$1" | jq -c --arg s "$2" '.sections[$s] // "<none>"'; }
+# miss ANCESTOR_JSON: the missing list of its card.
+miss() { card_of "$1" | jq -c .missing; }
+# epic DESCRIPTION: an Epic ancestor with this description.
+epic() { desc_anc PROJ-4 Epic 1 null "$1"; }
+
+for lab in '## Purpose' '### purpose' '**Purpose**' '**Purpose:**' 'Purpose' 'Purpose:' 'h2. Purpose'; do
+  assert_eq '"Why it exists."' "$(sec "$(epic "$(printf '%s\nWhy it exists.' "$lab")")" purpose)" \
+    "the label form '$lab' yields a purpose section"
+done
+assert_eq '["purpose"]' "$(miss "$(epic 'Purpose: text on the same line')")" \
+  "a label with text on its own line does not count"
+assert_eq '"P1"/"K1"' \
+  "$(sec "$(epic $'## Purpose\nP1\n## KPIs\nK1')" purpose)/$(sec "$(epic $'## Purpose\nP1\n## KPIs\nK1')" kpis)" \
+  "a section ends at the next heading"
+assert_eq '"P1"/"K1"' \
+  "$(sec "$(epic $'Purpose\nP1\nKPIs\nK1')" purpose)/$(sec "$(epic $'Purpose\nP1\nKPIs\nK1')" kpis)" \
+  "a section ends at the next alias line"
+OWNER=$(epic $'## Purpose\nP1\n## Owner\nsomeone else\n## KPIs\nK1')
+assert_eq '"P1"/"K1"' "$(sec "$OWNER" purpose)/$(sec "$OWNER" kpis)" \
+  "an unknown heading ends a section, and its text joins nothing"
+assert_jq "an unknown heading adds no section" "$(card_of "$OWNER")" '.sections | keys == ["kpis","purpose"]'
+assert_eq '"Line one\n\n- item\n  - nested\n\nLine two"' \
+  "$(sec "$(epic $'## Purpose\n\n\nLine one\n\n- item\n  - nested\n\nLine two\n\n\n## KPIs\nK')" purpose)" \
+  "section text is verbatim, and the outer blank lines go"
+assert_eq '"A\nB"' "$(sec "$(epic $'## Purpose\nA\n## KPIs\nK\n## Why\nB')" purpose)" \
+  "two sections with one key join in document order"
+TEMPLATE_EPIC=$'## Objective\nO\n\n## Success Metrics\n- m\n\n## Scope\nIn scope:\n- a\n\nOut of scope:\n- b\n\n## Child Issues\nlinks'
+assert_eq '"- a"/"- b"/[]' \
+  "$(sec "$(epic "$TEMPLATE_EPIC")" in_scope)/$(sec "$(epic "$TEMPLATE_EPIC")" out_of_scope)/$(miss "$(epic "$TEMPLATE_EPIC")")" \
+  "the Epic template yields in_scope and out_of_scope, and the empty Scope adds nothing"
+assert_eq '["purpose"]' "$(miss "$(epic $'## Purpose\n   \n\n## KPIs\nK')")" \
+  "a whitespace-only section is missing"
+assert_eq '["purpose"]' "$(miss "$(epic '')")" "an empty description leaves purpose missing"
+assert_eq '["purpose"]' "$(miss "$(issue PROJ-4 Epic 1 indeterminate null '{"description":null}')")" \
+  "a null description leaves purpose missing"
+ADF='{"type":"doc","content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Purpose"}]},{"type":"paragraph","content":[{"type":"text","text":"Why it exists."}]}]}'
+ADF_EPIC=$(issue PROJ-4 Epic 1 indeterminate null "$(jq -nc --argjson d "$ADF" '{description: $d}')")
+assert_eq "$(card_of "$(epic $'## Purpose\nWhy it exists.')" | jq -c .sections)" "$(card_of "$ADF_EPIC" | jq -c .sections)" \
+  "an ADF description gives the same sections as its markdown form"
+
+# Required sections: a Purpose-only description against each default.
+req_miss() { miss "$(desc_anc PROJ-4 "$1" "$2" null $'## Purpose\nWhy.')"; }
+assert_eq '["kpis","out_of_scope","decisions"]' "$(req_miss 'Strategic Initiative' 4)" "Strategic Initiative requires four sections"
+assert_eq '["kpis","in_scope","out_of_scope","decisions"]' "$(req_miss Program 3)" "Program requires five sections"
+assert_eq '["in_scope","out_of_scope","ends_when"]' "$(req_miss Project 2)" "Project requires four sections"
+assert_eq '[]' "$(req_miss Epic 1)" "Epic requires only purpose"
+assert_eq '[]' "$(req_miss Theme 5)" "a container of another type name requires only purpose"
+assert_eq '["purpose"]' "$(miss "$(desc_anc PROJ-4 Theme 5 null '')")" "the star entry requires purpose of an unlisted container"
+
+hier '{"anchor_type":"Program","required_sections":{"Program":["purpose"]}}'
+assert_eq '[]/["in_scope","out_of_scope","ends_when"]' "$(req_miss Program 3)/$(req_miss Project 2)" \
+  "config replaces one type whole, and another type keeps its default"
+hier '{"required_sections":{"*":["purpose","ends_when"]}}'
+assert_eq '["ends_when"]' "$(req_miss Theme 5)" "the star entry covers an unlisted container"
+hier '{"required_sections":{"Epic":[]}}'
+assert_eq '[]' "$(miss "$(epic '')")" "an empty array requires nothing"
+hier '{"required_sections":{"Epic":["ends_when","purpose","kpis"]}}'
+assert_eq '["purpose","kpis","ends_when"]' "$(miss "$(epic '')")" "missing lists keys in the canonical order"
+new_root
+
+STORY_ANC=$(issue PROJ-10 Story 0 indeterminate null '{"description":"## Purpose\nP"}')
+chk "$(pile "$(arr "$(issue PROJ-30 Sub-task -1 new PROJ-10)")" "$(arr "$STORY_ANC")")"
+assert_jq "a level-0 ancestor has no card and raises no card flag" "$OUT" \
+  '.cards == {} and ([.issues[0].flags[].flag] | map(select(startswith("ancestor_card") or . == "ancestor_overdue" or . == "ancestor_has_out_of_scope_text")) == [])'
+UNUSED=$(desc_anc PROJ-9 Epic 1 null 'x')
+chk "$(pile "$(arr "$ST")" "$(arr "$PG" "$PJ" "$EP" "$UNUSED")")"
+assert_jq "a card exists only for a container in a chain" "$OUT" \
+  '(.cards | keys) == ["PROJ-2","PROJ-3","PROJ-4"]'
+
+CARD_EPIC=$(desc_anc PROJ-4 Epic 1 null $'## Purpose\nP' \
+  '{"priority":{"name":"High"},"updated":"2026-10-30T10:00:00.000+0000","duedate":"2026-12-01"}')
+assert_jq "a card carries its fields" "$(card_of "$CARD_EPIC")" \
+  '.type == "Epic" and .level == 1 and .status == "In Progress" and .status_category == "indeterminate"
+   and .priority == "High" and .updated == "2026-10-30T10:00:00.000+0000" and .duedate == "2026-12-01"
+   and (.sections | keys) == ["purpose"] and .missing == []'
+
+# --- Card flags ------------------------------------------------------------
+
+EP_OK=$(desc_anc PROJ-4 Epic 1 PROJ-3 $'## Objective\nO')
+PJ_BAD=$(desc_anc PROJ-3 Project 2 null $'## Purpose\nP')
+PJ_FULL=$(desc_anc PROJ-3 Project 2 null $'## Purpose\nP\n## In scope\n- a\n## Out of scope\n- b\n## Ends when\nWhen done.')
+chk "$(pile "$(arr "$ST")" "$(arr "$EP_OK" "$PJ_BAD")")"
+assert_eq '["PROJ-3"]' "$(fk PROJ-10 ancestor_card_incomplete)" "ancestor_card_incomplete lists the ancestors with a missing section"
+chk "$(pile "$(arr "$ST")" "$(arr "$EP_OK" "$PJ_FULL")")"
+assert_eq "none" "$(fk PROJ-10 ancestor_card_incomplete)" "ancestor_card_incomplete stays quiet when every card is complete"
+
+chk "$(pile "$(arr "$ST")" "$(arr "$(desc_anc PROJ-4 Epic 1 null $'## Objective\nO\n## Out of scope\n- no widgets')")")"
+assert_eq '["PROJ-4"]' "$(fk PROJ-10 ancestor_has_out_of_scope_text)" "ancestor_has_out_of_scope_text fires when the section holds text"
+chk "$(pile "$(arr "$ST")" "$(arr "$(desc_anc PROJ-4 Epic 1 null $'## Out of scope\n\n## Objective\nO')")")"
+assert_eq "none" "$(fk PROJ-10 ancestor_has_out_of_scope_text)" "ancestor_has_out_of_scope_text stays quiet for an empty section"
+chk "$(pile "$(arr "$ST")" "$(arr "$(desc_anc PROJ-4 Epic 1 null $'## Objective\nO')")")"
+assert_eq "none" "$(fk PROJ-10 ancestor_has_out_of_scope_text)" "ancestor_has_out_of_scope_text stays quiet with no section"
+
+# overdue_of DUEDATE [CAT]: the ancestor_overdue keys for an Epic with this due date.
+overdue_of() {
+  local e
+  e=$(issue PROJ-4 Epic 1 "${2:-indeterminate}" null "{\"description\":\"## Objective\\nO\",\"duedate\":\"$1\"}")
+  chk "$(pile "$(arr "$ST")" "$(arr "$e")")"
+  fk PROJ-10 ancestor_overdue
+}
+assert_eq '["PROJ-4"]' "$(overdue_of 2026-11-03)" "ancestor_overdue fires for an open container with a past due date"
+assert_eq "none" "$(overdue_of 2026-11-03 done)" "ancestor_overdue does not fire for a Done container"
+assert_eq "none" "$(overdue_of 2026-11-04)" "ancestor_overdue does not fire for a container due today"
+assert_eq "none" "$(overdue_of 2026-11-05)" "ancestor_overdue does not fire for a future due date"
+assert_eq "none" "$(overdue_of 2026-13-45)" "ancestor_overdue does not fire for an invalid date"
+chk "$(pile "$(arr "$STX1")" '[]')"
+assert_eq "none" "$(fk PROJ-14 ancestor_overdue)" "ancestor_overdue does not fire for an external ancestor"
+
+# Silence never changes a verdict: the same pile with and without out-of-scope text.
+verdicts_with() {
+  local oos="$1"
+  chk "$(pile "$(arr "$ST" "$OR" "$STD" "$(issue PROJ-25 Story 0 new PROJ-7)")" \
+    "$(arr "$(desc_anc PROJ-2 Program 3 null "$oos")" "$(desc_anc PROJ-3 Project 2 PROJ-2 "$oos")" \
+      "$(desc_anc PROJ-4 Epic 1 PROJ-3 "$oos")" "$(desc_anc PROJ-6 Epic 1 PROJ-3 "$oos" '{"status":{"name":"Done","statusCategory":{"key":"done","name":"Done"}}}')" \
+      "$(desc_anc PROJ-7 Epic 1 null "$oos")")")"
+  printf '%s' "$OUT" | jq -c '[.issues[] | {key, verdict}]'
+}
+assert_eq "$(verdicts_with $'## Purpose\nP\n## Out of scope\n- no widgets')" \
+  "$(verdicts_with $'## Purpose\nP')" "removing every out-of-scope section never changes a verdict"
+
 align_finish

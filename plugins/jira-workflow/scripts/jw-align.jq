@@ -75,6 +75,114 @@ def pname:
   elif type == "string" then .
   else null end;
 
+# A valid due date. An invalid one counts as no date.
+def vdate:
+  type == "string" and test("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+
+# --- Cards -------------------------------------------------------------------
+
+# The next three definitions are copied from jw-dor.jq, which this file must
+# not edit. Keep them the same.
+def strip: sub("^\\s+"; "") | sub("\\s+$"; "");
+def unwrap: sub("^[*_]+"; "") | sub("[*_]+$"; "");
+
+# Atlassian Document Format to text, one line per block. Joining every text
+# node would fuse a heading with the paragraph after it, and a label counts
+# only when it owns its line.
+def adf_text:
+  if type == "string" then .
+  elif type == "array" then map(adf_text) | join("")
+  elif type != "object" then ""
+  elif .type == "text" then (.text // "")
+  elif .type == "hardBreak" then "\n"
+  elif .type == "mention" then (.attrs.text // "")
+  elif .type == "inlineCard" then (.attrs.url // "")
+  else
+    (if (.content | type) == "array" then (.content | map(adf_text) | join("")) else "" end)
+    + (if (.type // "") | IN("paragraph", "heading", "listItem", "codeBlock", "tableCell", "tableHeader", "rule")
+       then "\n" else "" end)
+  end;
+
+# The canonical order of the section keys.
+def SECTION_KEYS: ["purpose", "kpis", "in_scope", "out_of_scope", "decisions", "ends_when"];
+
+# Each accepted heading, in lower case, and the section key it fills. This is the
+# table in references/hierarchy.md. The contract test keeps the two in step.
+def ALIAS: {
+  "purpose": "purpose", "objective": "purpose", "motivation": "purpose",
+  "problem": "purpose", "why": "purpose", "deliverable": "purpose",
+  "kpis": "kpis", "success metrics": "kpis", "key outcomes": "kpis", "outcomes": "kpis",
+  "scope": "in_scope", "in scope": "in_scope",
+  "out of scope": "out_of_scope", "not in scope": "out_of_scope",
+  "not doing": "out_of_scope", "non-goals": "out_of_scope",
+  "decisions": "decisions", "key decisions": "decisions",
+  "ends when": "ends_when", "definition of done": "ends_when", "exit criteria": "ends_when"
+};
+
+# The section key that a line names, or null. A label owns its whole line: in a
+# heading, in bold, or plain, with or without a trailing colon.
+def label_key:
+  ascii_downcase | strip
+  | sub("^h[1-6]\\.\\s*"; "") | sub("^#+\\s*"; "")
+  | strip | unwrap | strip
+  | sub(":\\s*$"; "") | strip | unwrap | strip
+  | ALIAS[.];
+
+def blank: test("^\\s*$");
+# A markdown heading, or a Jira heading. A bold line is not a heading.
+def heading: test("^\\s*#{1,6}(\\s|$)") or test("^\\s*h[1-6]\\.\\s"; "i");
+
+def trim_blank_lines:
+  until(length == 0 or (.[0] | blank | not); .[1:])
+  | until(length == 0 or (.[-1] | blank | not); .[:-1]);
+
+def desc_text:
+  if type == "string" then .
+  elif type == "object" or type == "array" then adf_text
+  else "" end;
+
+# A section ends at the next heading or the next alias line. An unknown heading
+# ends the section and starts a block that the card drops. Two sections with one
+# key join in document order, and a section with no text adds nothing.
+def sections:
+  def close_section:
+    if .cur == null then .
+    else .out += [{key: .cur, text: (.buf | trim_blank_lines | join("\n"))}] end;
+  (desc_text | split("\n") | map(sub("\r$"; ""))) as $lines
+  | (reduce $lines[] as $l ({cur: null, buf: [], out: []};
+       ($l | label_key) as $k
+       | if $k != null then close_section | .cur = $k | .buf = []
+         elif ($l | heading) then close_section | .cur = null | .buf = []
+         elif .cur != null then .buf += [$l]
+         else . end)
+     | close_section
+     | .out)
+  | reduce .[] as $s ({};
+      if $s.text == "" then .
+      elif has($s.key) then .[$s.key] += "\n" + $s.text
+      else .[$s.key] = $s.text end);
+
+# A container is a chain entry from the project at EPIC_LEVEL or above. Only a
+# container has a card.
+def is_container: (.external != true) and .level >= EPIC_LEVEL;
+
+# The card of one ancestor: its fields, the section texts it holds, and the
+# required sections it lacks, in the canonical order.
+def card($a; $ctx):
+  ($a.fields.issuetype | tname) as $tn
+  | ($ctx.cfg.required_sections // {}) as $rs
+  | ((if $tn == null then null else $rs[$tn] end) // $rs["*"] // []) as $req
+  | ($a.fields.description | sections) as $sec
+  | { type: $tn,
+      level: level($a.key; $a.fields.issuetype; $ctx.tmap),
+      status: ($a.fields.status | if isobj then (.name // null) else null end),
+      status_category: ($a.fields.status | cat),
+      priority: ($a.fields.priority | pname),
+      updated: ($a.fields.updated // null),
+      duedate: ($a.fields.duedate // null),
+      sections: $sec,
+      missing: [SECTION_KEYS[] | select(. as $k | ($req | any(. == $k)) and ($sec | has($k) | not))] };
+
 # --- Keys --------------------------------------------------------------------
 
 def keyok: type == "string" and test("^[A-Za-z][A-Za-z0-9_]*-[0-9]+$");
@@ -211,6 +319,22 @@ def analyze($e; $ctx):
                hard_signals: [] },
       missing: $w.missing };
 
+# --- Card flags --------------------------------------------------------------
+
+# The flags that read cards. A chain entry from another project has no card, so
+# it never raises these. Keys run nearest ancestor first.
+def card_flags($e; $cards):
+  [$e.chain[] | select(is_container)] as $cs
+  | [ {flag: "ancestor_card_incomplete",
+       keys: [$cs[] | select(($cards[.key].missing | length) > 0) | .key]},
+      {flag: "ancestor_has_out_of_scope_text",
+       keys: [$cs[] | select($cards[.key].sections | has("out_of_scope")) | .key]},
+      {flag: "ancestor_overdue",
+       keys: [$cs[] | select(.status_category != "done"
+                             and ($cards[.key].duedate | vdate)
+                             and $cards[.key].duedate < $today) | .key]} ]
+  | map(select(.keys | length > 0));
+
 # --- Summary and warnings ----------------------------------------------------
 
 def summarize($issues):
@@ -259,14 +383,19 @@ def check_main:
   | ($res | map(.missing) | add // [] | unique) as $missing
   | if ($missing | length) > 0 then {error: "missing_ancestors", keys: $missing}
     else
-      ($res | map(.entry) | sort_by(natural_key)) as $entries
+      ($res | map(.entry)) as $base
+      | ([$base[].chain[] | select(is_container) | .key] | unique) as $ckeys
+      | (reduce $ckeys[] as $k ({}; .[$k] = card($ctx.A[$k]; $ctx))) as $cards
+      | ($base
+         | map(. + {flags: ((.flags + card_flags(.; $cards)) | sort_by(.flag))})
+         | sort_by(natural_key)) as $entries
       | { meta: { today: $today,
                   applies: ($tmap | [.[]] | any(. > EPIC_LEVEL)),
                   anchor_type: $at,
                   anchor_level: $anchor,
                   hierarchy: $cfg },
           issues: $entries,
-          cards: {},
+          cards: $cards,
           summary: summarize($entries),
           warnings: warnings($entries) }
     end;
