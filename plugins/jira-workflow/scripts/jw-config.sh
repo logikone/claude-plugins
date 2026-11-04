@@ -21,6 +21,8 @@
 #   jw-config.sh resolve-project [KEY]  Validate and print the target project
 #   jw-config.sh key-pattern            Print a regex matching any project's key
 #   jw-config.sh root                   Print the directory that holds the config
+#   jw-config.sh hierarchy              Print the resolved hierarchy settings
+#                                       (shared file only; defaults fill the gaps)
 #
 # The project argument is optional and trailing. It defaults to
 # default_project. Note that jw-cache.sh takes the project first; these two
@@ -92,7 +94,9 @@ jw_merged_config() {
     # Full merge, local wins. branch_excludes is the one exception: it is
     # additive so a developer can exclude extra branches without dropping the
     # project list. This matches load-config.sh.
-    ($s * $l) as $m
+    # The local file never supplies hierarchy.*. Only the shared file does, so
+    # the alignment check gives every teammate the same answer.
+    ($s * ($l | del(.hierarchy))) as $m
     | ($m.jira_projects // [] | map(select(. != null and . != ""))) as $explicit
     | (if ($explicit | length) > 0 then $explicit
        elif (($m.jira_project // "") | length) > 0 then [$m.jira_project]
@@ -147,6 +151,77 @@ _JQ_SCOPED='
           | if (($entry | type) == "object") and ($entry | has($k))
             then $entry[$k] else null end)
     else null end;
+'
+
+# Defaults for the hierarchy settings. The alignment check reads the resolved
+# block from the hierarchy subcommand and keeps no copy of these values.
+_HIERARCHY_DEFAULTS='{
+  "anchor_type": null,
+  "required_sections": {
+    "Strategic Initiative": ["purpose", "kpis", "out_of_scope", "decisions"],
+    "Program": ["purpose", "kpis", "in_scope", "out_of_scope", "decisions"],
+    "Project": ["purpose", "in_scope", "out_of_scope", "ends_when"],
+    "Epic": ["purpose"],
+    "*": ["purpose"]
+  },
+  "hard_signals": {
+    "priorities": ["Highest", "High"],
+    "types": ["Incident"],
+    "due_soon_days": 7,
+    "blocks_phrases": ["blocks"]
+  },
+  "priority_order": ["Highest", "High", "Medium", "Low", "Lowest"],
+  "intake_types": ["Support", "Incident"]
+}'
+
+# The section keys that hierarchy.required_sections may hold.
+_HIERARCHY_SECTION_KEYS='["purpose","kpis","in_scope","out_of_scope","decisions","ends_when"]'
+
+# jq text for the hierarchy block. `user` is the shared file's block, or {} when
+# it has none. A null value counts as unset, so strip_nulls drops it before the
+# checks run. problems($keys) lists each fault, and the caller prints the first.
+_JQ_HIERARCHY='
+  def strs: type == "array" and all(.[]; type == "string");
+  def strip_nulls:
+    walk(if type == "object" then with_entries(select(.value != null)) else . end);
+  def user: if .hierarchy == null then {} else .hierarchy end;
+  def problems($keys):
+    if type != "object" then ["hierarchy must be an object"]
+    else
+      [ (if has("anchor_type") and (.anchor_type | type) != "string"
+         then "hierarchy.anchor_type must be a string" else empty end),
+        (if has("required_sections") then
+           (.required_sections
+            | if type != "object"
+              then "hierarchy.required_sections must be an object"
+              else (to_entries[]
+                    | if (.value | type) != "array"
+                      then "hierarchy.required_sections.\(.key) must be an array of section keys"
+                      else (.value[] as $k
+                            | select(($k | IN($keys[])) | not)
+                            | "hierarchy.required_sections.\(.key) has an unknown section key: \($k | tojson)")
+                      end)
+              end)
+         else empty end),
+        (if has("hard_signals") then
+           (.hard_signals
+            | if type != "object"
+              then "hierarchy.hard_signals must be an object"
+              else ((("priorities", "types", "blocks_phrases") as $f
+                     | if has($f) and (.[$f] | strs | not)
+                       then "hierarchy.hard_signals.\($f) must be an array of strings"
+                       else empty end),
+                    (if has("due_soon_days")
+                        and ((.due_soon_days | type == "number" and . >= 0 and . == floor) | not)
+                     then "hierarchy.hard_signals.due_soon_days must be a non-negative integer"
+                     else empty end))
+              end)
+         else empty end),
+        ((("priority_order", "intake_types") as $f
+          | if has($f) and (.[$f] | strs | not)
+            then "hierarchy.\($f) must be an array of strings" else empty end))
+      ]
+    end;
 '
 
 _usage() {
@@ -257,6 +332,32 @@ case "${1:-}" in
     # jw_key_pattern omits the trailing newline because hooks interpolate it
     # mid-string. Add one here so shell capture and terminal use both behave.
     printf '%s\n' "$(jw_key_pattern)"
+    ;;
+
+  hierarchy)
+    # The alignment check's settings. Only the shared file supplies them, so
+    # every teammate gets the same answer. A user value replaces a default key
+    # by key: jq `*` merges objects and replaces arrays, so a listed
+    # required_sections type replaces its own default whole.
+    #
+    # A local hierarchy key has no effect. Say so once on stderr, because a
+    # developer who sets one expects it to apply. An unreadable local file is
+    # not this command's concern, so the probe stays silent about it.
+    [ $# -eq 1 ] || _usage
+    shared_json=$(_read_config_file "$_shared")
+    if [ -f "$_local" ] && jq -e 'type == "object" and has("hierarchy")' "$_local" >/dev/null 2>&1; then
+      echo "jw-config: ${_local##*/}: hierarchy is ignored; set it in ${_shared##*/}" >&2
+    fi
+    problem=$(printf '%s' "$shared_json" | jq -r --argjson keys "$_HIERARCHY_SECTION_KEYS" \
+      "$_JQ_HIERARCHY"'
+      user | strip_nulls | problems($keys) | first // empty')
+    if [ -n "$problem" ]; then
+      echo "jw-config: ${_shared}: $problem" >&2
+      exit 2
+    fi
+    printf '%s' "$shared_json" | jq -S -c --argjson defaults "$_HIERARCHY_DEFAULTS" \
+      "$_JQ_HIERARCHY"'
+      $defaults * (user | strip_nulls)'
     ;;
 
   *)

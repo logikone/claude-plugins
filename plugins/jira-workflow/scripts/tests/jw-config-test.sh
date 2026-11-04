@@ -353,6 +353,104 @@ expect_type_error .jira-workflow.local.json '{"branch_excludes":"scratch"}' "bra
 out=$(run_cfg '{"jira_projects":["WEB"],"default_project":null,"branch_excludes":null,"projects":null,"issue_types":null}' '-' resolve-project); RC=$?
 assert_eq "0/WEB" "$RC/$out" "a null structural key reads as unset"
 
+# --- hierarchy subcommand -------------------------------------------------
+# The hierarchy.* settings come from the shared file only, so the alignment
+# check gives every teammate the same answer. A local value never applies.
+
+# Like run_cfg, but prints stderr and drops stdout. The caller reads RC.
+run_cfg_err() {
+  local shared="$1" local_cfg="$2"; shift 2
+  local tmpdir err rc
+  tmpdir=$(mktemp -d)
+  [[ "$shared" != "-" ]] && printf '%s' "$shared" > "$tmpdir/.jira-workflow.json"
+  [[ "$local_cfg" != "-" ]] && printf '%s' "$local_cfg" > "$tmpdir/.jira-workflow.local.json"
+  err=$(CLAUDE_PROJECT_DIR="$tmpdir" bash "$JW_CONFIG" "$@" 2>&1 >/dev/null)
+  rc=$?
+  rm -rf "$tmpdir"
+  printf '%s' "$err"
+  return $rc
+}
+
+DEFAULT_H='{"anchor_type":null,"required_sections":{"Strategic Initiative":["purpose","kpis","out_of_scope","decisions"],"Program":["purpose","kpis","in_scope","out_of_scope","decisions"],"Project":["purpose","in_scope","out_of_scope","ends_when"],"Epic":["purpose"],"*":["purpose"]},"hard_signals":{"priorities":["Highest","High"],"types":["Incident"],"due_soon_days":7,"blocks_phrases":["blocks"]},"priority_order":["Highest","High","Medium","Low","Lowest"],"intake_types":["Support","Incident"]}'
+
+# jcmp DESC EXPECTED_JSON ACTUAL_JSON: equal as sorted compact JSON.
+jcmp() {
+  assert_eq "$(printf '%s' "$2" | jq -S -c .)" "$(printf '%s' "$3" | jq -S -c . 2>/dev/null)" "$1"
+}
+
+# hier_with FILTER: the default object with a jq filter applied.
+hier_with() { printf '%s' "$DEFAULT_H" | jq -S -c "$1"; }
+
+out=$(run_cfg '-' '-' hierarchy); RC=$?
+jcmp "hierarchy with no config file prints the defaults" "$DEFAULT_H" "$out"
+assert_eq "0" "$RC" "hierarchy with no config file exits 0"
+
+out=$(run_cfg '{"hierarchy":{"hard_signals":{"types":["Incident","Outage"]}}}' '-' hierarchy); RC=$?
+jcmp "a partial hard_signals block keeps the other defaults" \
+  "$(hier_with '.hard_signals.types = ["Incident","Outage"]')" "$out"
+
+out=$(run_cfg '{"hierarchy":{"required_sections":{"Program":["purpose","kpis"]}}}' '-' hierarchy); RC=$?
+jcmp "a listed required_sections type replaces its own default whole" \
+  "$(hier_with '.required_sections.Program = ["purpose","kpis"]')" "$out"
+
+out=$(run_cfg '{"hierarchy":{"required_sections":{"*":["purpose","ends_when"]}}}' '-' hierarchy); RC=$?
+jcmp "the star entry replaces the any-other-container rule" \
+  "$(hier_with '.required_sections["*"] = ["purpose","ends_when"]')" "$out"
+
+out=$(run_cfg '{"hierarchy":{"required_sections":{"Epic":[]}}}' '-' hierarchy); RC=$?
+jcmp "an empty array stays empty" "$(hier_with '.required_sections.Epic = []')" "$out"
+
+out=$(run_cfg '{"hierarchy":{"anchor_type":null,"hard_signals":{"priorities":null}}}' '-' hierarchy); RC=$?
+jcmp "a null value counts as unset" "$DEFAULT_H" "$out"
+
+out=$(run_cfg '{"hierarchy":{"extra_key":1}}' '-' hierarchy); RC=$?
+assert_eq "0" "$RC" "an unknown key inside hierarchy is not rejected"
+
+err=$(run_cfg_err '{"hierarchy":{"required_sections":{"Program":["purpose","scope"]}}}' '-' hierarchy); RC=$?
+assert_eq "2/named" "$RC/$([[ "$err" == *"hierarchy.required_sections.Program"* && "$err" == *"scope"* ]] && echo named || echo "$err")" \
+  "an unknown section key exits 2 and names the type and the key"
+
+# expect_h_error JSON PATH: the shared file holds JSON. RC is 2 and stderr
+# names PATH.
+expect_h_error() {
+  local json="$1" path="$2" err
+  err=$(run_cfg_err "$json" '-' hierarchy); RC=$?
+  assert_eq "2/named" "$RC/$([[ "$err" == "jw-config: "*"$path"* ]] && echo named || echo "$err")" \
+    "hierarchy $json exits 2 and names $path"
+}
+expect_h_error '{"hierarchy":"x"}' 'hierarchy'
+expect_h_error '{"hierarchy":{"anchor_type":5}}' 'hierarchy.anchor_type'
+expect_h_error '{"hierarchy":{"required_sections":[]}}' 'hierarchy.required_sections'
+expect_h_error '{"hierarchy":{"required_sections":{"Epic":"purpose"}}}' 'hierarchy.required_sections.Epic'
+expect_h_error '{"hierarchy":{"hard_signals":{"due_soon_days":"7"}}}' 'hierarchy.hard_signals.due_soon_days'
+expect_h_error '{"hierarchy":{"hard_signals":{"due_soon_days":-1}}}' 'hierarchy.hard_signals.due_soon_days'
+expect_h_error '{"hierarchy":{"hard_signals":{"due_soon_days":1.5}}}' 'hierarchy.hard_signals.due_soon_days'
+expect_h_error '{"hierarchy":{"hard_signals":{"priorities":"High"}}}' 'hierarchy.hard_signals.priorities'
+expect_h_error '{"hierarchy":{"intake_types":"Support"}}' 'hierarchy.intake_types'
+expect_h_error '{"hierarchy":{"priority_order":["High",5]}}' 'hierarchy.priority_order'
+
+# The local file never sets hierarchy.*
+out=$(run_cfg '{"hierarchy":{"anchor_type":"Program"}}' '{"hierarchy":{"anchor_type":"Epic"}}' hierarchy); RC=$?
+assert_eq "Program" "$(printf '%s' "$out" | jq -r '.anchor_type')" "the local file cannot set hierarchy"
+out=$(run_cfg '{"hierarchy":{"anchor_type":"Program"}}' '{"hierarchy":{"anchor_type":"Epic"}}'); RC=$?
+assert_eq "Program" "$(printf '%s' "$out" | jq -r '.hierarchy.anchor_type')" "the plain read carries the shared hierarchy, not the local one"
+
+out=$(run_cfg '-' '{"hierarchy":"x"}' hierarchy); RC=$?
+assert_eq "0" "$RC" "an invalid local hierarchy block is ignored"
+jcmp "an invalid local hierarchy block leaves the defaults" "$DEFAULT_H" "$out"
+
+WARN='jw-config: .jira-workflow.local.json: hierarchy is ignored; set it in .jira-workflow.json'
+err=$(run_cfg_err '{"hierarchy":{"anchor_type":"Program"}}' '{"hierarchy":{"anchor_type":"Epic"}}' hierarchy); RC=$?
+assert_eq "0/$WARN" "$RC/$err" "a local hierarchy key warns on stderr and exits 0"
+err=$(run_cfg_err '-' '{"user_prefix":"x"}' hierarchy); RC=$?
+assert_eq "0/" "$RC/$err" "no local hierarchy key gives empty stderr"
+err=$(run_cfg_err '-' '{"hierarchy":{"anchor_type":"Epic"}}'); RC=$?
+assert_eq "0/" "$RC/$err" "the plain read stays quiet with a local hierarchy key"
+
+err=$(run_cfg_err '[]' '-' hierarchy); RC=$?
+assert_eq "2/named" "$RC/$([[ "$err" == *".jira-workflow.json is not a JSON object"* ]] && echo named || echo "$err")" \
+  "a shared file that is not a JSON object still exits 2"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]
