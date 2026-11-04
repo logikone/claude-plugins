@@ -8,7 +8,8 @@ Use an Epic for one capability that takes several sprints and has one lead. Its 
 
 - The work fits in one sprint. Use a Story.
 - The work spans several capabilities with different leads. Split it into Epics under a Project.
-- When the type is unclear, use the lower one.
+
+When the type is unclear, use the lower one.
 
 ## Scale and duration
 

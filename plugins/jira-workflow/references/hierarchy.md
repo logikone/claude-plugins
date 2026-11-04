@@ -88,7 +88,7 @@ Work items:
 - [Vulnerability](issue-types/vulnerability.md)
 - [Sub-task](issue-types/sub-task.md)
 
-A site can rename a type, so a type can have no guide of its own. Read the guide of the nearest type by level. If none fits, use the questions above.
+A site can rename a type, so a type can have no guide of its own. Read the guide of the shipped type that sits at the same place in the hierarchy. If none fits, use the questions above.
 
 ## Overriding a guide
 

@@ -10,7 +10,8 @@ Use a Project for one delivery milestone. It has a deliverable and a date. It gr
 
 - The work is a long-running outcome that KPIs measure. Use a Program.
 - The work is one capability that one lead delivers. Use an Epic.
-- When the type is unclear, use the lower one.
+
+When the type is unclear, use the lower one.
 
 ## Scale and duration
 

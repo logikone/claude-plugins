@@ -77,7 +77,7 @@ if [[ -f "$HIERARCHY_DOC" ]]; then
   done
 
   broken=""
-  for target in $(grep -oE 'issue-types/[a-z-]+\.md' "$HIERARCHY_DOC" | sort -u); do
+  for target in $(grep -oE 'issue-types/[A-Za-z0-9._-]+\.md' "$HIERARCHY_DOC" | sort -u); do
     [[ -f "$PLUGIN_ROOT/references/$target" ]] || broken="$broken $target"
   done
   assert_eq "" "$broken" "every guide link in hierarchy.md resolves"

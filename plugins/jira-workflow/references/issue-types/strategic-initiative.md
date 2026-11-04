@@ -10,7 +10,8 @@ Use a Strategic Initiative to record why the organization invests in an area. It
 
 - The work has a KPI target and runs for a long time, but needs no go/no-go decision. Use a Program.
 - The work ships one deliverable on one date. Use a Project.
-- When the type is unclear, use the lower one.
+
+When the type is unclear, use the lower one.
 
 ## Scale and duration
 
@@ -47,5 +48,5 @@ The objective is met or dropped. Record the outcome under Decisions, then close 
 ## Common mistakes
 
 - Using it for a delivery milestone. A milestone with a date is a Project.
-- Leaving out Out of scope. Without it, nobody can tell when work drifts away from the initiative.
+- Leaving out Out of scope. Without it, nobody can tell when work moves away from the initiative.
 - Recording a go/no-go decision only in a comment. The alignment check does not read comments.

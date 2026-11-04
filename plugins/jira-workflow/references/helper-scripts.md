@@ -72,7 +72,10 @@ type listed in `required_sections` replaces that type's default whole. A
 `null` value counts as unset. A value of the wrong type, or a section key that
 the check does not know, exits 2 and names the key. A `hierarchy` key in the
 local file draws one warning on stderr and has no other effect. The merged
-config carries the shared `hierarchy` block and drops the local one.
+config carries the shared `hierarchy` block and drops the local one. An
+unreadable local file does not stop `hierarchy`, which never needs it. The plain
+read still exits 2 for that file, so `jw-align.sh check` can succeed where
+another skill fails.
 
 This is not `hooks/scripts/load-config.sh`. That one reads project-wide
 settings from the shared file only, so a developer's local file cannot weaken
@@ -572,8 +575,10 @@ dropped field would otherwise lose a verdict, a flag, or a hard signal in
 silence. A value of the wrong type exits 2 for the same reason: `labels` and
 `issuelinks` take an array, `status` and `issuetype` take an object, `priority`
 takes an object or a name, and `duedate` takes a string. A flattened value, such
-as a bare status name, is therefore an error and not an open issue. Jira returns a requested field that is empty as an explicit `null`, so
-the skill can always write the key.
+as a bare status name, is therefore an error and not an open issue. Jira returns most empty fields that the skill requested as an explicit
+`null`, but Jira Cloud leaves out `fields.parent` when an issue has none. The
+skill writes every required key itself, and writes `null` where Jira returns
+nothing.
 
 | Entry                              | Required keys                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------- |
@@ -593,7 +598,9 @@ names the key and the type. A status with an unknown category reads as open.
 it too. A container is an Epic or any type above it. Only an `ancestors` entry
 carries a description, so `check` exits 3 and names a container that only
 `issues` holds. A Story above a Sub-task is not a container. `issues` may hold
-it, and it gets no card.
+it, and it gets no card. Under chunking, the chunk of a Sub-task may not hold
+its Story. Put the Story in `ancestors` too, or expect one `missing_ancestors`
+retry.
 
 When `issues` and `ancestors` both hold a key, the two entries must agree on the
 status category, the type, the priority, and the parent. A difference exits 3,

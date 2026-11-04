@@ -285,7 +285,7 @@ project has not defined, so a name that appears only here is not safe to send.
     └── [Project]          optional
         └── Epic
             └── Story / Bug / Task
-                └── Subtask (use sparingly)
+                └── Sub-task (use sparingly)
 ```
 
 - Epics hold one capability that takes several sprints

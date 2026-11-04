@@ -10,7 +10,8 @@ Use a Program for a long-running outcome that KPIs measure. It groups the Projec
 
 - The work ships one deliverable on one date. Use a Project.
 - The work needs a go/no-go decision about whether to invest at all. Use a Strategic Initiative.
-- When the type is unclear, use the lower one.
+
+When the type is unclear, use the lower one.
 
 ## Scale and duration
 
@@ -36,7 +37,7 @@ Record scope changes in the description, not only in a comment. The alignment ch
 
 A Program's parent is a Strategic Initiative. It holds Projects.
 
-If your team has no Strategic Initiatives, set `hierarchy.anchor_type` to Program. A Program then needs no parent.
+If your site defines Strategic Initiatives and your team does not use them, set `hierarchy.anchor_type` to Program. A Program then needs no parent. Where the site defines none, the default anchor is already the highest type.
 
 ## Ends when
 

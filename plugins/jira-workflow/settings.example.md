@@ -178,7 +178,7 @@ matches one character.
 
 ### `hierarchy`
 
-Settings for hierarchy alignment, which compares each issue with the Programs, Projects, and Epics above it. These keys take effect with the `jira-align` skill, which a later release adds. Until then they do no harm.
+Settings for hierarchy alignment, which compares each issue with the containers above it. These keys take effect with the `jira-align` skill, which a later release adds. Until then they do no harm.
 
 Only this shared file supplies them. The local file ignores them, so every teammate gets the same answer.
 
