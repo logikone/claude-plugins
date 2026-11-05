@@ -76,7 +76,7 @@ Each line names an input the spec implies and no executable test pins. A reviewe
 - A container with a `null` description. Every section is missing, so the skill must say `can't tell` and never `conflict`.
 - A user who says `just link them all` or `you know what is out of scope`. The skill still drafts, still confirms, and still quotes.
 - An issue whose parent is in another project. The skill reports it and judges nothing about it.
-- A pile of 300 issues or more. The skill stops with a message and does not fetch.
+- A pile above 300 issues. The skill stops with a message and does not fetch.
 - A re-run after a write. The cache holds the new parent, and the verdict changes.
 
 ---

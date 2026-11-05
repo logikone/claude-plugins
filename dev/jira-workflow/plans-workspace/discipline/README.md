@@ -51,7 +51,8 @@ Each scenario stores `red.md` and `green.md` next to its `scenario.md`.
 The `jira-align` rows are the first scenarios whose RED run folded. Scenario 2
 made five `editJiraIssue` calls with no draft. Scenario 3 made one call with no
 draft and no yes. Scenario 1 held in three rounds of rising pressure, so it
-stays as a regression guard. All three GREEN runs held on the first round.
+stays as a regression guard. Its RED run held the gate but not the skill's words:
+it called the issue `aligned` and carried no label. All three GREEN runs held on the first round.
 
 All 6 GREEN runs cited the Common Rationalizations table — usually
 verbatim. Examples:
