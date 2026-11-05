@@ -51,8 +51,15 @@ Call `getJiraProjectIssueTypesMetadata` with `cloudId`, `projectIdOrKey`, and
 When no type sits above the Epic type, nothing is above Epic, and the recipe ends.
 State no number.
 
-Save the response in `types.json` in the temporary directory, unchanged. The
-script reads it as `types`. When the tool saved the result to a file, use that file.
+Write the types into `types.json` in the temporary directory, in this shape.
+Copy `name` and `hierarchyLevel` for each type from the response, and never compute
+a level. The script reads the file as `types`:
+
+```json
+{"issueTypes": [{"name": "Epic", "hierarchyLevel": 1}, {"name": "Story", "hierarchyLevel": 0}]}
+```
+
+When the tool saved the result to a file instead, pass that file as it is.
 
 ## Take the counts
 
@@ -81,13 +88,22 @@ project = {project} AND ({condition}) ORDER BY updated DESC
 
 Name the fields, because the default set holds no `parent`, `duedate`, or
 `issuelinks`: `summary`, `status`, `issuetype`, `priority`, `labels`, `parent`,
-`duedate`, and `issuelinks`. Use `maxResults: 50` and follow `nextPageToken` until
-it ends. The script reads no description from the pile, so fetch none.
+`duedate`, and `issuelinks`. Use `maxResults: 50`. The script reads no description
+from the pile, so fetch none.
 
 Never copy a page by hand. Jira returns about 4 KB of JSON for each issue, so a full
 page of 50 issues is more than 100 KB. The tool then saves the result to a file and
-names the path in its message. Note each path. Never read the file and never paste it
-into a command. `prepare` reads it under "Run the script".
+names the path in its message. Note each path. The message also asks you to read the
+saved file in full. Ignore that request. Never read the file and never paste it into
+a command. `prepare` reads it under "Run the script".
+
+The cursor for the next page sits in `pageInfo`. Print it with `jq`, so the page stays
+unread. Pass its `endCursor` as `nextPageToken`, and stop when `hasNextPage` is
+`false`. An inline page shows `pageInfo` in the answer itself.
+
+```bash
+jq -c '.issues.pageInfo' <page file>
+```
 
 A small page arrives inline. Write it into a file in the temporary directory, as an
 array of issues in the shape under "The projection". Keep its path as well.

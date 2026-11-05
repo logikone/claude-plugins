@@ -250,6 +250,14 @@ ref_section_has "Fetch the pile and the ancestors" "prepare deduplicates the fet
 # chunk is gone, because the model no longer re-types the pile.
 ref_section_has "Fetch the pile and the ancestors" "pages are small, saved, and never copied by hand" \
   "maxResults: 50" "at most 25 keys" "Never copy a page by hand" "Never read the file" "jq -r"
+# A live run showed three gaps. The tool's own message asks the model to read the
+# whole saved file, so the recipe must say to ignore it. The cursor for the next
+# page sits in pageInfo, as endCursor and hasNextPage, inside the file that the
+# model never reads. And the types need only a name and a level for each type.
+ref_section_has "Fetch the pile and the ancestors" "the recipe overrides the tool's request to read the file, and names the paging fields" \
+  "Ignore that request" "pageInfo" "endCursor" "hasNextPage"
+ref_section_has "Check the types" "the types are written with a name and a level for each type" \
+  'Copy `name` and `hierarchyLevel`'
 ref_section_has "Run the script" "prepare reads every page, and check reads its output" \
   '/jw-align.sh" prepare' "--types" "--pile" "--ancestors" "input.json"
 assert_eq "" "$(grep -nE 'chunks? of at most|Re-type each issue|maxResults: 100|at most 50 keys' "$REF" | head -3)" \
