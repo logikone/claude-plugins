@@ -80,4 +80,26 @@ skill_step_has $GR 1 "groom follows the shared reference and skips alignment whe
 skill_step_has $GR 3 "groom adds the orphan line and omits it when nothing is above Epic or the epic link is off" \
   "Orphans (no parent)" "defines no issue type above Epic" "require_epic_link"
 
+# --- jira-start ---------------------------------------------------------------
+
+ST=jira-start
+START="$SKILLS/$ST/SKILL.md"
+
+assert_eq "yes" "$(grep -q '^### Step 2b — Check Alignment' "$START" 2>/dev/null && echo yes || echo no)" \
+  "start has the alignment step"
+
+skill_step_has $ST 2b "start warns on orphan, stale, and external" \
+  '`orphan`' '`stale`' '`external`'
+
+step2b=$(awk 'index($0, "### Step 2b ") == 1 { want = 1; next } want && /^##/ { exit } want { print }' "$START" 2>/dev/null)
+assert_eq "yes" "$(printf '%s\n' "$step2b" | grep -qE '[Nn]ever block' && echo yes || echo no)" \
+  "start never blocks on alignment"
+
+skill_step_has $ST 2b "start names a skipped fetch and stays quiet where nothing is above Epic" \
+  "Alignment check skipped" "defines no issue type above Epic" "require_epic_link"
+
+skill_step_has $ST 2b "start points at the shared reference" "references/alignment-fetch.md"
+
+skill_has $ST "start has the rationalization row" "textbook means block everything"
+
 align_finish

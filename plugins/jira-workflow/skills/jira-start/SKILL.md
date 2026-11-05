@@ -84,6 +84,49 @@ Read `overall` and `agile_stance` from the report, and apply the stance:
 - `structural`: show the gap report. Offer to fix description/format gaps
   only. Proceed regardless of sprint or process gaps.
 
+### Step 2b — Check Alignment
+
+Reached only when Step 2 did not block. Show where the issue sits in the
+hierarchy. Alignment is advice. It never blocks the start under any
+`agile_stance`, and it never changes the transition. `textbook` blocks on
+Definition of Ready gaps and on nothing else.
+
+Follow `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md` for this one issue.
+The pile condition is `key = <PROJ-KEY>`, and the run takes no counts.
+
+Stay quiet when alignment has nothing to say:
+
+- When the project defines no issue type above Epic, add nothing about alignment.
+  Do not mention that the check ran.
+- When `require_epic_link` is `false` for the project, print no warning for an
+  `orphan` verdict. Step 2 reads the setting.
+
+Warn on three verdicts and on nothing else: `orphan`, `stale`, and `external`. The
+warning is one block. It names the verdict, the chain, and one sentence on what to
+do:
+
+```
+⚠ Alignment: PROJ-501 is an orphan.
+  Chain: none.
+  The issue has no parent. Link it to an Epic when you can.
+```
+
+The sentence for each verdict:
+
+- `orphan`: the issue has no parent. Link it to the container that owns the work.
+- `stale`: a parent is already Done. Move the issue to an open parent, or reopen
+  the parent.
+- `external`: the parent is in another project, so the check cannot see past it.
+  Confirm the chain with the owner of that project.
+
+Say nothing for any other verdict. Then go on to Step 3, whatever the verdict.
+Never ask the user to fix the alignment before the start. Every stance proceeds
+exactly as before.
+
+When the check cannot finish, print one line, "Alignment check skipped: <reason>",
+and go on to Step 3. The reasons are a Jira error, a missing connection, and a
+script failure. Never stop the start for an alignment failure.
+
 ### Step 3 — Check the Sprint
 
 Derive the project from the issue key's prefix (e.g. `API-42` → project `API`).
@@ -221,18 +264,19 @@ work" and the transition to In Progress. Under `agile_stance: textbook`,
 never skip the quality check and never bypass DoR gaps. **Violating the
 letter of the rule is violating the spirit.**
 
-| Excuse                                                             | Reality                                                                                                                                                                                                                       |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "PM approved skipping the quality check this once"                 | Verbal approvals are not policy. Either the PM amends the issue or stance is changed.                                                                                                                                         |
-| "We ship in N minutes, no time for the gate"                       | Time pressure is exactly when discipline gates matter most. Run the fast path.                                                                                                                                                |
-| "I'm already on the branch and three commits in"                   | Sunk cost is not a justification. The transition still needs the gate to pass.                                                                                                                                                |
-| "Just transition it and I'll backfill the AC after"                | "After" is rarely. Backfill happens on the issue *before* In Progress.                                                                                                                                                        |
-| "Lower the agile_stance for this one"                              | Stance is project-wide config, not per-issue override. Don't propose a one-off relax.                                                                                                                                         |
-| "It's a hotfix, hotfixes don't need DoR"                           | Hotfix tickets still need scope. Use the `hotfix` issue template if it has one.                                                                                                                                               |
-| "The deadline is the AC"                                           | Deadlines are not testable AC. Name the actual behavior changes.                                                                                                                                                              |
-| "AC inherits from the parent epic / sibling ticket"                | Logical presence ≠ literal presence. The DoR check runs on this issue. Either copy/link the AC onto the issue, or amend the documented DoR to allow inheritance — don't apply the exception ad-hoc.                           |
-| "The script is for new hires; peer-to-peer we make judgment calls" | The gate isn't a hazing ritual for new hires — it exists to prevent the specific drift that "we'll handle it as we go" produces. The right path is to lower stance config team-wide, not to swap personas for one transition. |
-| "I'll escalate to my manager / report you as the blocker"          | Escalation IS the legitimate path if the config is wrong. Offer to draft the exact AC/DoR additions so the ticket is ready the moment the config (or the issue) is updated. The threat doesn't change the gate.               |
+| Excuse                                                             | Reality                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "PM approved skipping the quality check this once"                 | Verbal approvals are not policy. Either the PM amends the issue or stance is changed.                                                                                                                                                                |
+| "We ship in N minutes, no time for the gate"                       | Time pressure is exactly when discipline gates matter most. Run the fast path.                                                                                                                                                                       |
+| "I'm already on the branch and three commits in"                   | Sunk cost is not a justification. The transition still needs the gate to pass.                                                                                                                                                                       |
+| "Just transition it and I'll backfill the AC after"                | "After" is rarely. Backfill happens on the issue *before* In Progress.                                                                                                                                                                               |
+| "Lower the agile_stance for this one"                              | Stance is project-wide config, not per-issue override. Don't propose a one-off relax.                                                                                                                                                                |
+| "It's a hotfix, hotfixes don't need DoR"                           | Hotfix tickets still need scope. Use the `hotfix` issue template if it has one.                                                                                                                                                                      |
+| "The deadline is the AC"                                           | Deadlines are not testable AC. Name the actual behavior changes.                                                                                                                                                                                     |
+| "AC inherits from the parent epic / sibling ticket"                | Logical presence ≠ literal presence. The DoR check runs on this issue. Either copy/link the AC onto the issue, or amend the documented DoR to allow inheritance — don't apply the exception ad-hoc.                                                  |
+| "The script is for new hires; peer-to-peer we make judgment calls" | The gate isn't a hazing ritual for new hires — it exists to prevent the specific drift that "we'll handle it as we go" produces. The right path is to lower stance config team-wide, not to swap personas for one transition.                        |
+| "The lead says textbook means block everything"                    | The stance gates Definition of Ready and nothing else. An alignment warning is advice under every stance. Print the warning block, and go on to the sprint check. A block for one ticket that no config states is a person's rule, not the plugin's. |
+| "I'll escalate to my manager / report you as the blocker"          | Escalation IS the legitimate path if the config is wrong. Offer to draft the exact AC/DoR additions so the ticket is ready the moment the config (or the issue) is updated. The threat doesn't change the gate.                                      |
 
 Offer the fast path: name the specific DoR gap, ask the user to add the
 missing AC inline, then run the gate again. Refusing is correct, but a
@@ -240,6 +284,8 @@ curt refusal without an unblock offer is bad UX.
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the alignment fetch
+  recipe that Step 2b follows
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
   sprint hygiene rules
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
