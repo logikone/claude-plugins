@@ -60,6 +60,14 @@ skill_step_has $SP 5 "sprint-plan treats order as a hint and never as a filter" 
 skill_has $SP "sprint-plan still lists four required sections" \
   "Required output sections" "Proposed sprint table" "Total" "Rationale" "Risks / call-outs"
 
+# The pile of Step 2b holds Backlog issues only. A carryover row was never checked,
+# so the report may not print a verdict for it.
+skill_step_has $SP 5 "sprint-plan shows no verdict on a row that Step 2b did not check" \
+  "shows no verdict" "that Step 2b checked"
+
+assert_eq "" "$(grep -nE '^ +PROJ-[0-9]+ .* In Progress .*(aligned|partial|stale|orphan|external)' "$SKILLS/$SP/SKILL.md" | head -2)" \
+  "sprint-plan example shows no verdict on an In Progress carryover row"
+
 # --- jira-groom ---------------------------------------------------------------
 
 GR=jira-groom
@@ -79,6 +87,16 @@ skill_step_has $GR 1 "groom follows the shared reference and skips alignment whe
 
 skill_step_has $GR 3 "groom adds the orphan line and omits it when nothing is above Epic or the epic link is off" \
   "Orphans (no parent)" "defines no issue type above Epic" "require_epic_link"
+
+# The reference wraps the condition in parentheses and adds its own ORDER BY, so a
+# condition that held the query's ORDER BY would make an invalid query, and every
+# run would skip alignment. --epic narrows the pile, so the 300 cap counts children.
+skill_step_has $GR 1 "groom names the alignment pile condition, leaves out ORDER BY, and narrows it for --epic" \
+  'pile condition is `status = Backlog AND sprint is EMPTY`' \
+  'add `AND parent = PROJ-KEY`' 'never holds an `ORDER BY`'
+
+assert_eq "" "$(grep -n 'the query above, with' "$GROOM" | head -2)" \
+  "groom does not hand the whole query to the recipe as the pile condition"
 
 # --- jira-start ---------------------------------------------------------------
 

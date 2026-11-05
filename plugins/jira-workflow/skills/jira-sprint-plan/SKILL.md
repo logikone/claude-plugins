@@ -235,13 +235,14 @@ Rules:
   a tie inside one priority tier. It never removes an issue and never adds one.
 
 Display the proposed sprint as a draft table. When Step 2b ran, add the verdict
-after the epic in each row. Leave the verdict out when Step 2b stayed quiet or
-was skipped:
+after the epic in each row. Step 2b checks Backlog issues only, so a row that it
+did not check, such as a carryover that is In Progress, shows no verdict. Leave
+the verdict out when Step 2b stayed quiet or was skipped:
 
 ```
 Proposed Sprint 13 (target: 34 pts)
 
-  PROJ-1234  Fix payment processor routing    M (3)   In Progress  Epic: PROJ-800  aligned
+  PROJ-1234  Fix payment processor routing    M (3)   In Progress  Epic: PROJ-800
   PROJ-1050  Queue polling timeout            S (2)   Backlog      Epic: PROJ-800  aligned
   PROJ-1100  Add vendor notification support  L (5)   Backlog      Epic: PROJ-900  partial
   ...
@@ -262,7 +263,7 @@ Proposed Sprint 13 (target: 34 pts)
    carryover risk if loaded above 100% of buffered capacity, P0 expansion
    risk if a P0 is in the sprint. When Step 2b ran, add the attention list:
    every `stale`, `orphan`, `partial`, and `external` issue in the proposed
-   sprint, each with its chain.
+   sprint that Step 2b checked, each with its chain.
 
 If the user pushes to overload the sprint (e.g. "pull in everything") or
 include unpointed work, show the recommended view AND the override view

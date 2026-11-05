@@ -95,10 +95,13 @@ resolves. See "Fetching Custom Fields" in
 
 **Alignment.** Follow `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md` when the
 run shows the summary, or `--missing parent` is set. A `--missing` filter for
-another gap needs no alignment. The project is the target project, and the pile
-condition is the query above, with `--all` applied. The recipe fetches the pile
-again, with the fields that the script needs. Keep the verdicts of the issues
-that this step fetched, and ignore the others.
+another gap needs no alignment. The project is the target project.
+The pile condition is `status = Backlog AND sprint is EMPTY`. With `--all`, it is
+`status in (Backlog, "In Progress") AND sprint is EMPTY`. With `--epic PROJ-KEY`,
+add `AND parent = PROJ-KEY`. The pile condition never holds an `ORDER BY`,
+because the recipe adds its own. The recipe fetches the pile again, with the
+fields that the script needs. Keep the verdicts of the issues that this step
+fetched, and ignore the others.
 
 Alignment is advice. It never changes the DoR check in Step 2. Skip it, and carry
 on, when it cannot finish: print "Alignment check skipped: <reason>". The reasons
