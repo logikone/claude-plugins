@@ -59,7 +59,9 @@ trigger-eval:
 	  exit 2; \
 	fi
 	@echo "Running trigger-rate eval loop for $(SKILL) — model=$(MODEL), max-iterations=$(MAX_ITERATIONS)"
-	cd $(SKILL_CREATOR) && python3 -m scripts.run_loop \
+	@# run_loop finds the project root by walking up from the working directory.
+	@# Start it here, in this repo, so the root is this repo and not ~/.claude.
+	PYTHONPATH="$(SKILL_CREATOR)" python3 -m scripts.run_loop \
 	  --eval-set "$(CURDIR)/$(WORKSPACE)/$(SKILL)/eval-set.json" \
 	  --skill-path "$(CURDIR)/$(PLUGIN_DIR)/skills/$(SKILL)" \
 	  --model $(MODEL) \
