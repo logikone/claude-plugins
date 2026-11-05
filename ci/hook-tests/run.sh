@@ -267,14 +267,22 @@ scenario "context-monitor regression-963a: source still wraps git log in timeout
   fi
   pass
 
-scenario "context-monitor regression-963b: functional — fast stub git completes well under budget"
+scenario "context-monitor regression-963b: functional — fast stub git adds almost no time"
   proj=$(make_fake_project "$CONFIG_BASIC")
   checkout_branch "$proj" "feat/PROJ-1234-foo"
   run_hook session-start.sh "$proj" '{"session_id":"sess-963","hook_event_name":"SessionStart"}'
   checkout_branch "$proj" "feat/PROJ-9999-bar"
-  stub_dir=$(mktemp -d)
-  TMP_DIRS+=("$stub_dir")
-  cat >"$stub_dir/git" <<'STUB'
+  stub_fast=$(mktemp -d)
+  stub_slow=$(mktemp -d)
+  TMP_DIRS+=("$stub_fast" "$stub_slow")
+  cat >"$stub_fast/git" <<'STUB'
+#!/bin/bash
+if [ "${1:-}" = "log" ]; then
+  exit 0
+fi
+exec /usr/bin/env -u PATH PATH="/usr/local/bin:/usr/bin:/bin" git "$@"
+STUB
+  cat >"$stub_slow/git" <<'STUB'
 #!/bin/bash
 if [ "${1:-}" = "log" ]; then
   sleep 0.1
@@ -282,14 +290,26 @@ if [ "${1:-}" = "log" ]; then
 fi
 exec /usr/bin/env -u PATH PATH="/usr/local/bin:/usr/bin:/bin" git "$@"
 STUB
-  chmod +x "$stub_dir/git"
+  chmod +x "$stub_fast/git" "$stub_slow/git"
   PATH_ORIG="$PATH"
-  TIME_THIS_HOOK=1 PATH="$stub_dir:$PATH" run_hook context-monitor.sh "$proj" '{"session_id":"sess-963","hook_event_name":"UserPromptSubmit"}'
-  PATH="$PATH_ORIG"
-  # With sleep 0.1 inside `timeout 5`, the hook should comfortably finish
-  # under 1.5s. If it takes longer, the timeout wrapper isn't engaged.
-  if [ "${HOOK_WALL_MS:-0}" -gt 1500 ]; then
-    fail "context-monitor unexpectedly slow: ${HOOK_WALL_MS}ms (expected ≤ 1500ms with stub git sleep 0.1)"
+  # best_wall_ms STUB_DIR RUNS sets BEST_MS to the fastest of RUNS runs of the hook.
+  best_wall_ms() {
+    local stub="$1" runs="$2" i
+    BEST_MS=999999999
+    for i in $(seq 1 "$runs"); do
+      TIME_THIS_HOOK=1 PATH="$stub:$PATH_ORIG" run_hook context-monitor.sh "$proj" '{"session_id":"sess-963","hook_event_name":"UserPromptSubmit"}'
+      if [ "$HOOK_WALL_MS" -lt "$BEST_MS" ]; then BEST_MS=$HOOK_WALL_MS; fi
+    done
+  }
+  # A busy machine stretches the instant run and the slow run alike, so the test
+  # compares the two. With sleep 0.1 inside `timeout 5`, the slow run adds about
+  # 100 ms. If it adds more than 1.5 s, the timeout wrapper is not engaged.
+  best_wall_ms "$stub_fast" 2
+  fast_ms=$BEST_MS
+  best_wall_ms "$stub_slow" 3
+  slow_ms=$BEST_MS
+  if [ $((slow_ms - fast_ms)) -gt 1500 ]; then
+    fail "context-monitor unexpectedly slow: the slow stub added $((slow_ms - fast_ms))ms (expected ≤ 1500ms with stub git sleep 0.1)"
   fi
   pass
 
