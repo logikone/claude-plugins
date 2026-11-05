@@ -34,6 +34,24 @@ EOF
   chmod +x "$WORK/list-sessions.sh"
 }
 
+# Every window below is a fixed span of wall-clock time. A busy machine stretches
+# each poll, so a fixed window can close before the first poll ends. Time five jq
+# calls, the unit of work in one poll, and stretch every window by the result. A
+# quiet machine measures a factor of 1, and the windows stay as written.
+calibrate_factor() {
+  local t0 t1 i f
+  t0=$(python3 -c 'import time; print(int(time.time()*1000))')
+  for i in 1 2 3 4 5; do jq -n 1 >/dev/null; done
+  t1=$(python3 -c 'import time; print(int(time.time()*1000))')
+  f=$((1 + (t1 - t0) / 150))
+  [ "$f" -gt 20 ] && f=20
+  echo "$f"
+}
+LOAD_FACTOR=$(calibrate_factor)
+
+# scaled SECONDS prints SECONDS stretched by LOAD_FACTOR.
+scaled() { awk -v s="$1" -v f="$LOAD_FACTOR" 'BEGIN { print s * f }'; }
+
 # --- a transient failure does not re-emit an already-seen session -----------
 
 new_sandbox '
@@ -48,7 +66,7 @@ fi
 echo '"'"'[{"pid":1,"cwd":"/some/real/repo","kind":"background","startedAt":1,"sessionId":"stable-session","name":"DEMO-1","status":"busy"}]'"'"'
 '
 
-out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 2 bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 2)" bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
 lines=$(printf '%s\n' "$out" | grep -c "stable-session" || true)
 assert_eq "1" "$lines" "a stable session is emitted exactly once despite alternating fetch failures"
 rm -rf "$WORK"
@@ -66,7 +84,7 @@ fi
 echo '"'"'[{"pid":2,"cwd":"/some/real/repo","kind":"background","startedAt":2,"sessionId":"late-session","name":"DEMO-2","status":"busy"}]'"'"'
 '
 
-out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 2 bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 2)" bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
 lines=$(printf '%s\n' "$out" | grep -c "late-session" || true)
 assert_eq "1" "$lines" "a session that only appears after early failures is still caught, exactly once"
 rm -rf "$WORK"
@@ -77,7 +95,7 @@ new_sandbox '
 echo '"'"'[{"pid":3,"cwd":"/Users/dev/.claude-mem/observer-sessions/1","kind":"interactive","startedAt":3,"sessionId":"observer-session","name":"1234-ab","status":"idle"}]'"'"'
 '
 
-out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 1)" bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
 assert_eq "" "$out" "an ephemeral observer session is never emitted"
 rm -rf "$WORK"
 
@@ -88,7 +106,7 @@ echo '"'"'[{"pid":4,"cwd":"/some/real/repo","kind":"background","startedAt":4,"s
 '
 echo '["already-known"]' > "$WORK/known.json"
 
-out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 1)" bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
 assert_eq "" "$out" "a session already in the known-sessions file is not re-emitted on a fresh start"
 rm -rf "$WORK"
 
@@ -99,7 +117,7 @@ echo '"'"'[{"pid":5,"cwd":"/some/real/repo","kind":"background","startedAt":5,"s
 '
 echo '["already-known"]' > "$WORK/known.json"
 
-out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 1)" bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
 lines=$(printf '%s\n' "$out" | grep -c "not-yet-known" || true)
 assert_eq "1" "$lines" "a session absent from the known-sessions file is still emitted"
 rm -rf "$WORK"
@@ -120,7 +138,7 @@ else
 fi
 '
 
-out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 2 bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 2)" bash "$WORK/watch-real-sessions.sh" 2>/dev/null)
 lines=$(printf '%s\n' "$out" | grep -c "flaky-session" || true)
 assert_eq "1" "$lines" "a session that drops out of one poll and reappears is emitted only once"
 rm -rf "$WORK"
@@ -132,7 +150,7 @@ echo '"'"'[{"pid":6,"cwd":"/some/real/repo","kind":"background","startedAt":6,"s
 '
 echo '[]' > "$WORK/known.json"
 
-SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1 || true
+SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 1)" bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1 || true
 persisted=$(jq -c 'select(type == "array")' "$WORK/known.json" 2>/dev/null)
 lines=$(printf '%s\n' "$persisted" | grep -c "fresh-session" || true)
 assert_eq "1" "$lines" "the known-sessions file picks up a newly-seen session after a poll"
@@ -145,14 +163,14 @@ echo '"'"'[{"pid":7,"cwd":"/some/real/repo","kind":"background","startedAt":7,"s
 '
 echo '[]' > "$WORK/known.json"
 
-SENTINEL_POLL_INTERVAL=0.2 timeout 2 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1 &
+SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 2)" bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1 &
 first_pid=$!
 # Give the first instance time to acquire the lock before starting the second.
-for _ in 1 2 3 4 5; do
+for _ in $(seq 1 $((5 * LOAD_FACTOR))); do
   [ -d "$WORK/known.json.lock" ] && break
   sleep 0.1
 done
-second_out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+second_out=$(SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 1)" bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
 second_status=$?
 wait "$first_pid" 2>/dev/null || true
 assert_eq "" "$second_out" "a second instance on a live known-sessions file emits nothing"
@@ -166,7 +184,7 @@ echo '"'"'[{"pid":8,"cwd":"/some/real/repo","kind":"background","startedAt":8,"s
 '
 echo '[]' > "$WORK/known.json"
 
-SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1
+SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 1)" bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" >/dev/null 2>&1
 assert_eq "0" "$([ -d "$WORK/known.json.lock" ] && echo 1 || echo 0)" "the lock directory is removed once its holder exits"
 rm -rf "$WORK"
 
@@ -178,7 +196,7 @@ echo '"'"'[{"pid":10,"cwd":"/some/real/repo","kind":"background","startedAt":10,
 echo '[]' > "$WORK/known.json"
 mkdir "$WORK/known.json.lock"
 
-out=$(SENTINEL_POLL_INTERVAL=0.2 timeout 1 bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+out=$(SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 1)" bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
 lines=$(printf '%s\n' "$out" | grep -c "reclaimed-session" || true)
 assert_eq "1" "$lines" "a lock dir with no pid file does not wedge the watch forever"
 rm -rf "$WORK"
