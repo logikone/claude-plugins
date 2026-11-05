@@ -196,11 +196,16 @@ assert_eq "yes" "$(grep -qE '^\| `/jira-workflow:jira-align ' "$README" 2>/dev/n
 doc_has "$README" "the README names the script and the section" \
   '- `jw-align.sh` — checks a fetched pile' "## Hierarchy alignment"
 doc_has "$README" "the README lists the reference" "alignment-fetch.md"
+doc_has "$README" "the README says that prepare builds the input" '`prepare` builds'
 
 # Only jira-align stops when meta.applies is false. The wired skills stay silent.
 doc_has "$PLUGIN_ROOT/references/helper-scripts.md" \
   "helper-scripts says what the wired skills do when meta.applies is false" \
   "The wired skills print nothing"
+
+doc_has "$PLUGIN_ROOT/references/helper-scripts.md" \
+  "helper-scripts documents prepare, its flags, and its fills" \
+  '### `prepare`' '`prepare --types FILE --pile FILE' "A bare array is the caller's own projection"
 
 config_block=$(awk '/^\*\*Configuration\*\*/ { want = 1 } want && /^\*\*Hook behavior/ { exit } want { print }' "$CLAUDE_MD" 2>/dev/null)
 missing=""
@@ -210,6 +215,7 @@ done
 assert_eq "" "$missing" "CLAUDE.md lists the keys in the configuration list"
 
 doc_has "$CLAUDE_MD" "CLAUDE.md has the alignment paragraph" "Hierarchy alignment is a script plus a skill" "jw-align.sh" "jira-align"
+doc_has "$CLAUDE_MD" "CLAUDE.md lists the three subcommands" '(`prepare`, `check`, and `merge`)'
 doc_has "$CLAUDE_MD" "CLAUDE.md states the shared-only rule" '`hierarchy.*` settings come from the shared file only'
 
 align_finish

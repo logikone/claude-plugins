@@ -535,15 +535,18 @@ definition, and `jira-groom` follows it.
 ## `jw-align.sh` — the hierarchy alignment check
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 pile.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" prepare --types types.json \
+  --pile page-1.json --pile page-2.json --ancestors anc-1.json > input.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 input.json > check.json
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" merge \
   --expect total=120 --expect no_parent=9 --expect priority:High=4 \
-  chunk-1.json chunk-2.json
+  check.json
 ```
 
 The alignment check is a set of rules, so a script runs it and needs no model
-call. The skill fetches the data and pipes it in. The script makes no Jira call
-and never writes the cache. Its report is a pure function of the input, the
+call. The skill fetches the data and saves each answer as a file. `prepare` joins
+the files into the input of `check`. The script makes no Jira call and never
+writes the cache. Its report is a pure function of the input, the
 `hierarchy` settings from `jw-config.sh hierarchy`, and `--today`. Every
 teammate who runs it on the same Jira state gets the same bytes.
 
@@ -554,6 +557,42 @@ The check applies only where the site defines a type above the Epic level.
 `meta.applies` is `false` when it does not. `jira-align` then says so and stops.
 The wired skills print nothing about alignment and carry on. The recipe in
 `alignment-fetch.md` says how each caller ends early.
+
+### `prepare`
+
+`prepare --types FILE --pile FILE... [--ancestors FILE]...` reads saved Jira
+responses and prints the input of `check`. A large answer lands in a file, and
+the model must not copy it by hand, so the command reads the file.
+
+- `--types FILE` holds the issue types. It is required and takes one file. The
+  content passes through as given.
+- `--pile FILE` holds one page of the pile. It is required, and it repeats for
+  each page.
+- `--ancestors FILE` holds one page of the ancestors. It repeats for each page.
+  Without it, `ancestors` is `[]`.
+
+A page is a whole search response, a `{"nodes": [...]}` object, or an array of
+issues. A page that is a wrapped response gets a default for each key that Jira
+left out because the field was null or empty. A key that is present keeps its
+value. `status`, `issuetype`, and `updated` never get a default.
+
+| Entry      | Keys that get a default when absent                                                       |
+| ---------- | ----------------------------------------------------------------------------------------- |
+| Pile issue | `parent`, `duedate`, and `priority` become `null`. `labels` and `issuelinks` become `[]`. |
+| Ancestor   | `parent`, `duedate`, `priority`, and `description` become `null`.                         |
+
+A bare array is the caller's own projection, so it gets no default. A forgotten
+key in it still exits 2 in `check`. An entry that is not an issue passes through,
+and `check` rejects it.
+
+A key on two pages counts once, and the first page wins. A page repeats an issue
+that changed while the pages loaded. A missed issue still shows in
+`merge --expect total=N`.
+
+`prepare` exits 2 for an unknown flag, a missing `--types` or `--pile`, and
+`--types` given twice. The same code covers a file that cannot be read, is empty,
+or is not JSON, and a page that holds no issue list. It makes no Jira call and
+reads no settings, and the same files give the same bytes.
 
 ### `check`
 
@@ -587,8 +626,9 @@ takes an object or a name, and `duedate` takes a string. A flattened value, such
 as a bare status name, is therefore an error and not an open issue.
 
 Jira returns most empty fields that the skill requested as an explicit `null`,
-but Jira Cloud leaves out `fields.parent` when an issue has none. The skill
-writes every required key itself, and writes `null` where Jira returns nothing.
+but Jira Cloud leaves out `fields.parent` when an issue has none. `prepare` fills
+that key for a saved response. A caller that writes its own projection writes
+every required key itself, with `null` where Jira returns nothing.
 
 | Entry                              | Required keys                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------- |
@@ -711,16 +751,17 @@ sites, so ties are common. Say so in the output.
 It unions the issues and cards by key, ranks the union again, and recomputes the
 summary and the warning. An issue in two chunks counts once.
 
-The skill runs `check` on chunks of at most 75 issues, because it re-types the
-projection and a long list risks a dropped issue. Every chunk run gets the same
+The recipe runs `check` once over the whole pile, because `prepare` builds the
+input from files and no hand copy limits its size. `merge` then verifies the
+counts. A caller that splits a pile gives every `check` run the same
 `ancestors`, `types`, and `--today`. The reports must agree on `meta`, or
-`merge` exits 2 and names the field. The skill passes one `--today` value to
-every chunk run, so a run that crosses midnight cannot split the reports.
+`merge` exits 2 and names the field. One `--today` value for every run means
+that a run that crosses midnight cannot split the reports.
 
 `--expect` takes a count that the server gave, so Jira counts and the model does
 not. `NAME` is `total`, `no_parent` (issues with no parent), or
 `priority:<name>`. The skill runs a count query (`searchResultMode: "count"`) on
-the union of the chunk queries for `total`. It runs the same query plus
+the pile query for `total`. It runs the same query plus
 `parent is EMPTY` for `no_parent`, and one query for each hard-signal priority.
 
 `merge` counts the same things across the reports. A mismatch exits 3 and names
@@ -734,7 +775,7 @@ because that swap cannot hide work.
 - `2`: a usage error, or input that the script cannot read. This code also covers
   a missing or wrong-typed required key, an unresolvable level, and a parent
   cycle. The same code covers a duplicate key in `issues` or `ancestors`, invalid
-  settings, and reports that cannot merge.
+  settings, reports that cannot merge, and a file that `prepare` cannot use.
 - `3`: a retryable failure. Stdout holds `{"error": <name>, ...}` and stderr
   holds one line. The name is one of four.
 
@@ -745,9 +786,10 @@ because that swap cannot hide work.
 | `conflicting_cards`  | `merge`          | `keys` lists cards that two reports describe differently.                                                                                                                                                                                     |
 | `expect_mismatch`    | `merge`          | `mismatches` lists each wrong count as `name`, `expected`, and `actual`.                                                                                                                                                                      |
 
-After `missing_ancestors`, fetch the named keys into `ancestors` and run again
-once. After any other exit 3, fetch the whole pile again, run `check` on every
-chunk, and run `merge` once more. A second failure stops the run with a message.
+After `missing_ancestors`, fetch the named keys into one more ancestors page and
+run `prepare`, `check`, and `merge` again once. After any other exit 3, fetch the
+whole pile again and run all three again. A second failure stops the run with a
+message.
 
 ### Known limits
 

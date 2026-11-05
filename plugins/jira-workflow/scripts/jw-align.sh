@@ -1,10 +1,24 @@
 #!/bin/bash
 # jw-align.sh — the hierarchy alignment check. No Jira call and no model call.
 #
+#   jw-align.sh prepare --types FILE --pile FILE... [--ancestors FILE]...
+#                                    Turn saved Jira responses into check input
 #   jw-align.sh check [--today YYYY-MM-DD] [FILE]
 #                                    Read a pile of issues, print the report
 #   jw-align.sh merge [--expect NAME=COUNT]... REPORT_FILE...
 #                                    Union the reports of several check runs
+#
+# prepare builds that check input from files that hold the Jira responses as
+# saved. A large answer lands in a file, and the model must not copy it by hand.
+# Each --pile and --ancestors file holds one page of a search: a whole search
+# response, a nodes object, or an array of issues. Each repeats for each page.
+# --types holds the issue types, once. A wrapped response gets a default for a
+# key that Jira left out because the field was null or empty: parent, duedate,
+# and priority become null, labels and issuelinks become [], and an ancestor
+# gets a null description. A bare array is the caller's own projection and gets
+# no default, so a forgotten key still exits 2 in check. A key on two pages
+# counts once, and the first page wins. prepare prints the input of check, makes
+# no Jira call, and reads no settings.
 #
 # The calling skill fetches the data and pipes it in, as it does for
 # jw-dor.sh. check reads one JSON object from FILE, or from stdin when FILE is
@@ -47,7 +61,8 @@ PROGRAM="$SCRIPT_DIR/jw-align.jq"
 DATE_RE='^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
 
 usage() {
-  echo "usage: jw-align.sh check [--today YYYY-MM-DD] [FILE]" >&2
+  echo "usage: jw-align.sh prepare --types FILE --pile FILE... [--ancestors FILE]..." >&2
+  echo "       jw-align.sh check [--today YYYY-MM-DD] [FILE]" >&2
   echo "       jw-align.sh merge [--expect NAME=COUNT]... REPORT_FILE..." >&2
   exit 2
 }
@@ -105,6 +120,56 @@ run_program() {
          else ((.keys // []) | join(", ")) end)' >&2
     exit 3
   fi
+}
+
+# tag_file <kind> <file>: print each JSON value in the file as {kind, data}.
+# A file that is missing, not JSON, or empty exits 2, because a page that vanishes
+# without a word would leave a hole in the pile.
+tag_file() {
+  local kind="$1" f="$2" out
+  [ -r "$f" ] || { echo "jw-align.sh: cannot read $f" >&2; exit 2; }
+  out=$(jq -c --arg k "$kind" '{kind: $k, data: .}' "$f" 2>/dev/null) \
+    || { echo "jw-align.sh: $f is not valid JSON" >&2; exit 2; }
+  [ -n "$out" ] || { echo "jw-align.sh: $f is empty" >&2; exit 2; }
+  printf '%s\n' "$out"
+}
+
+cmd_prepare() {
+  local types="" piles=() ancs=() input="" tagged f
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --types|--pile|--ancestors)
+        [ $# -ge 2 ] || { echo "jw-align.sh: $1 needs a file" >&2; exit 2; }
+        case "$1" in
+          --types)
+            [ -z "$types" ] || { echo "jw-align.sh: --types is given twice" >&2; exit 2; }
+            types="$2" ;;
+          --pile) piles+=("$2") ;;
+          --ancestors) ancs+=("$2") ;;
+        esac
+        shift 2
+        ;;
+      -*) echo "jw-align.sh: unknown flag $1" >&2; exit 2 ;;
+      *) echo "jw-align.sh: prepare takes flags only, got $1" >&2; exit 2 ;;
+    esac
+  done
+
+  [ -n "$types" ] || { echo "jw-align.sh: prepare needs --types FILE" >&2; exit 2; }
+  [ "${#piles[@]}" -gt 0 ] || { echo "jw-align.sh: prepare needs --pile FILE" >&2; exit 2; }
+
+  tagged=$(tag_file types "$types")
+  input+="$tagged"$'\n'
+  for f in "${piles[@]}"; do
+    tagged=$(tag_file pile "$f")
+    input+="$tagged"$'\n'
+  done
+  for f in ${ancs[@]+"${ancs[@]}"}; do
+    tagged=$(tag_file ancestors "$f")
+    input+="$tagged"$'\n'
+  done
+
+  run_program prepare "" '{}' '{}' "$input"
 }
 
 cmd_check() {
@@ -180,6 +245,7 @@ cmd_merge() {
 }
 
 case "${1:-}" in
+  prepare) shift; cmd_prepare "$@" ;;
   check) shift; cmd_check "$@" ;;
   merge) shift; cmd_merge "$@" ;;
   *) usage ;;

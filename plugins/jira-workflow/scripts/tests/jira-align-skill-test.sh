@@ -239,10 +239,21 @@ ref_section_has "Take the counts" "the counts are taken before any fetch" \
   "parent is EMPTY" 'priority = "<name>"' "Take every count now"
 ref_section_has "Run the script" "a retry takes the counts again" "take the counts again"
 
-# Paging over a changing list can serve one issue twice, and the script exits 2
-# on a duplicate key.
-ref_section_has "Fetch the pile and the ancestors" "the fetched pile is deduplicated by key" \
-  "Keep one entry for each key"
+# Paging over a changing list can serve one issue twice, and check exits 2 on a
+# duplicate key. prepare keeps the first entry for each key.
+ref_section_has "Fetch the pile and the ancestors" "prepare deduplicates the fetched pile by key" \
+  "keeps the first entry for each key"
+
+# A large answer lands in a file, and the model must not copy it by hand. The
+# recipe asks for small pages, never reads a saved page, lists the parent keys
+# with jq, and hands every page to prepare. The old rule of 75 issues for each
+# chunk is gone, because the model no longer re-types the pile.
+ref_section_has "Fetch the pile and the ancestors" "pages are small, saved, and never copied by hand" \
+  "maxResults: 50" "at most 25 keys" "Never copy a page by hand" "Never read the file" "jq -r"
+ref_section_has "Run the script" "prepare reads every page, and check reads its output" \
+  '/jw-align.sh" prepare' "--types" "--pile" "--ancestors" "input.json"
+assert_eq "" "$(grep -nE 'chunks? of at most|Re-type each issue|maxResults: 100|at most 50 keys' "$REF" | head -3)" \
+  "the recipe no longer asks the model to chunk, re-type the pile, or fetch large pages"
 
 # jw-config.sh resolve-project takes a project key. An issue key such as PROJ-1234
 # exits 2, so the skill derives the project from the key before it calls the script.

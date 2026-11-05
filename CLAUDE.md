@@ -131,7 +131,7 @@ non-empty description carries `second_opinion: true` so the calling skill can ac
 with `--accept`. The script never writes the cache and never records an absence. `jira-groom` keeps its own
 inline rubric, which cites the script's contract in `references/helper-scripts.md`.
 
-**Hierarchy alignment is a script plus a skill**: `scripts/jw-align.sh` (`check` and `merge`) turns a fetched
+**Hierarchy alignment is a script plus a skill**: `scripts/jw-align.sh` (`prepare`, `check`, and `merge`) turns a fetched
 pile of issues and their ancestors into verdicts, flags, and a stable order. It is a pure function of the Jira
 data, the `hierarchy` settings from `jw-config.sh hierarchy`, and `--today`, so every teammate gets the same
 bytes. It makes no Jira call and never writes the cache. The `jira-align` skill fetches the data, following

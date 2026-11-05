@@ -248,8 +248,9 @@ writing the config and cache files by hand:
   gap report. `jira-start` and `jira-quality` run it. It replaces the
   `jira-quality-checker` agent, because the rules are mechanical
 - `jw-align.sh` — checks a fetched pile of issues and their ancestors against the
-  issue hierarchy, and prints verdicts, flags, and a stable order. `merge` joins
-  the reports of several chunks. `jira-align` and the skills that show alignment
+  issue hierarchy, and prints verdicts, flags, and a stable order. `prepare` builds
+  its input from saved Jira responses, so a large answer is never copied by hand.
+  `merge` checks the counts. `jira-align` and the skills that show alignment
   follow the recipe in `references/alignment-fetch.md`
 - `jw-parent-walk.sh` — walks an issue's parent chain through the cache, for
   `jira-done`

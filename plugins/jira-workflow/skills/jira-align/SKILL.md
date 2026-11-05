@@ -84,7 +84,7 @@ The default pile joins Assigned and Candidates with `OR`. The recipe runs one
 query for the pile, not one per queue, so an issue that sits in both arrives once.
 
 Steps 2 to 4 follow the recipe in `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`.
-Read it now. It holds the date, the site's `cloudId`, the queries, the chunk rule,
+Read it now. It holds the date, the site's `cloudId`, the queries, the page size,
 the script calls, the retry rule, and the shape of every input.
 
 ### Step 2 — Check the types
@@ -256,7 +256,7 @@ exact draft. **Violating the letter of a rule is violating the spirit.**
 ## Reference Files
 
 - **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the fetch recipe, the
-  chunk rule, the retry rule, and the shape of every input
+  page size, the retry rule, and the shape of every input
 - **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — the `jw-align.sh`
   contract, the input shapes, and the exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/hierarchy.md`** — the heading aliases that

@@ -584,7 +584,50 @@ def merge_main:
         end
     end;
 
+# --- prepare -----------------------------------------------------------------
+
+# The input is an array of {kind, data}, one per JSON value in the saved files:
+# kind is types, pile, or ancestors. The result is the input of check.
+#
+# A response from a search that names its fields leaves out a null or empty
+# one, so a wrapped response gets these defaults for a key that is absent. A
+# bare array is the caller's own projection and gets none, so a forgotten key
+# still stops check.
+def PILE_FILL: {parent: null, labels: [], issuelinks: [], duedate: null, priority: null};
+def ANCESTOR_FILL: {parent: null, duedate: null, priority: null, description: null};
+
+# Add the defaults to one issue's fields. An entry that is not an issue stays as
+# it is, and check judges it.
+def fill($d):
+  if isobj and (.fields | isobj) then .fields |= ($d + .) else . end;
+
+# The issues of one saved page.
+def page_issues($name; $d):
+  . as $raw
+  | as_list($name)
+  | if ($raw | type) == "array" then . else map(fill($d)) end;
+
+# Keep the first entry for each key. A page can repeat an issue that changed
+# while the pages loaded, and the total count still shows a missed one.
+def first_of_each:
+  reduce .[] as $e ({seen: {}, out: []};
+    if ($e | isobj) and (($e.key | type) == "string") then
+      if .seen[$e.key] then . else .seen[$e.key] = true | .out += [$e] end
+    else .out += [$e] end)
+  | .out;
+
+def prepare_main:
+  . as $all
+  | ([$all[] | select(.kind == "types") | .data]) as $types
+  | (if ($types | length) != 1 then die("the types file must hold one JSON value") else . end)
+  | ([$all[] | select(.kind == "pile") | .data | page_issues("a pile file"; PILE_FILL)]
+     | add // [] | first_of_each) as $issues
+  | ([$all[] | select(.kind == "ancestors") | .data | page_issues("an ancestors file"; ANCESTOR_FILL)]
+     | add // [] | first_of_each) as $ancestors
+  | {issues: $issues, ancestors: $ancestors, types: $types[0]};
+
 if $mode == "check" then check_main
 elif $mode == "merge" then merge_main
+elif $mode == "prepare" then prepare_main
 else die("mode \($mode) is not known")
 end
