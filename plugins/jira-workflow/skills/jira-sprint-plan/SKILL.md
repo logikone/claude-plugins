@@ -194,8 +194,9 @@ sum. Do not substitute an issue count. A count is a different measure, and
 presenting it as velocity misstates capacity.
 
 - Every type on `none`: say "cannot compute velocity — this project does not
-  estimate". Then offer the two cold-start options below: plan by team
-  conversation, or re-invoke with `--capacity N`.
+  estimate". Then offer options (b) and (c) of the cold start below: plan by
+  team conversation, or re-invoke with `--capacity N`. Option (a) names points,
+  so it does not apply.
 - Some types on `none`: compute velocity from the estimated types only. State
   the exclusion next to the number, as in "velocity covers Story and Bug;
   Support is not estimated (N issues)". A velocity that omits part of the

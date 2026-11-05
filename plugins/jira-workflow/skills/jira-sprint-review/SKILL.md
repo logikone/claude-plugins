@@ -153,13 +153,13 @@ delivery resolution as descoped.
 3. **Carryover** — not in the Done category at sprint end. It rolls to the next
    sprint.
 
-```
 Sum within one scale only. When the sprint mixes scales, compute each figure
 below per scale. Label every number with its scale. Adding a `3` to an `M`
 produces a number that means nothing. Issues on a `none` type stay out of
 every sum and are reported as a count. See "Totals Across Mixed Scales" in
 `$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
 
+```
 velocity        = sum of story points in bucket 1
 descoped_points = sum of story points in bucket 2
 carryover       = sum of story points in bucket 3
