@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Contract test: the skills that show hierarchy alignment follow the rules of the
+# design. A wired skill keeps its own job first. It never blocks or filters on
+# alignment, it stays silent where nothing sits above the Epic level, and it
+# skips alignment, with one line, when the fetch cannot finish. A skill is
+# prose, so this test pins the sentences that carry those rules. The pressure
+# scenarios under dev/ test the behavior.
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=align-lib.sh
+. "$SCRIPT_DIR/align-lib.sh"
+
+PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+SKILLS="$PLUGIN_ROOT/skills"
+
+# skill_has SKILL DESC PHRASE...: pass when the skill holds every phrase, as fixed text.
+skill_has() {
+  local skill="$1" desc="$2" phrase missing=""
+  shift 2
+  for phrase in "$@"; do
+    grep -qF -- "$phrase" "$SKILLS/$skill/SKILL.md" 2>/dev/null || missing="$missing [$phrase]"
+  done
+  assert_eq "" "$missing" "$desc"
+}
+
+# skill_step_has SKILL STEP DESC PHRASE...: pass when the text under "### Step STEP "
+# holds every phrase. STEP is a label such as 2b or 5.
+skill_step_has() {
+  local skill="$1" step="$2" desc="$3" body phrase missing=""
+  shift 3
+  body=$(awk -v h="### Step $step " '
+    index($0, h) == 1 { want = 1; next }
+    want && /^##/ { exit }
+    want { print }' "$SKILLS/$skill/SKILL.md" 2>/dev/null)
+  [ -n "$body" ] || missing=" [no Step $step]"
+  for phrase in "$@"; do
+    printf '%s\n' "$body" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
+  done
+  assert_eq "" "$missing" "$desc"
+}
+
+# --- jira-sprint-plan ---------------------------------------------------------
+
+SP=jira-sprint-plan
+skill_has $SP "sprint-plan points at the shared reference" "references/alignment-fetch.md"
+
+skill_step_has $SP 2b "sprint-plan checks alignment on the candidates and skips it when it cannot run" \
+  "references/alignment-fetch.md" "Alignment check skipped" "300 issues"
+
+skill_step_has $SP 2b "sprint-plan stays silent when nothing is above Epic or the epic link is off" \
+  "defines no issue type above Epic" "require_epic_link"
+
+skill_step_has $SP 5 "sprint-plan adds the verdict to the table and the attention list to the call-outs" \
+  "the verdict" "attention list" '`stale`' '`orphan`' '`partial`' '`external`'
+
+skill_step_has $SP 5 "sprint-plan treats order as a hint and never as a filter" \
+  "hint" "never removes" "never adds"
+
+skill_has $SP "sprint-plan still lists four required sections" \
+  "Required output sections" "Proposed sprint table" "Total" "Rationale" "Risks / call-outs"
+
+align_finish

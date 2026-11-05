@@ -104,7 +104,30 @@ On exit 0, read the issue's value at the returned `field_id`; if `type` is
 This skill is read-only, and `points-field get` never writes. The self-heal
 write belongs to jira-quality and jira-create.
 
+### Step 2b — Check Alignment
 
+Show how each candidate ties to the Epics, Projects, and Programs above it.
+Alignment is advice. It never blocks an issue, never removes one from a list, and
+never changes the DoR check in Step 3.
+
+Follow `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md` for the candidates.
+The project is the target project. The pile condition is the Step 2 condition,
+`status = Backlog AND sprint is EMPTY`. The recipe fetches the pile again, with
+the fields that the script needs. Keep the verdict of each issue from the merged
+report for Step 5.
+
+Stay quiet when alignment has nothing to say:
+
+- When the project defines no issue type above Epic, add nothing about alignment
+  to this plan. Do not mention that the check ran.
+- When `require_epic_link` is `false` for the project, the project does not parent
+  its issues. Step 3 reads the setting. Leave every `orphan` verdict out of the
+  plan, and keep the other verdicts.
+
+Skip alignment, and carry on, when it cannot finish. Print one line,
+"Alignment check skipped: <reason>", and go on to Step 3. The reasons are a
+backlog of more than 300 issues, a Jira error, a missing connection, and a script
+failure. Never stop the sprint plan for an alignment failure.
 
 ### Step 3 — Filter by DoR
 
@@ -208,15 +231,19 @@ Rules:
   unless the user explicitly overrides it per issue.
 - Flag any unpointed issue with `(?)` and require an estimate before
   commit.
+- The `order` of an issue in the alignment report is a hint. Use it only to break
+  a tie inside one priority tier. It never removes an issue and never adds one.
 
-Display the proposed sprint as a draft table:
+Display the proposed sprint as a draft table. When Step 2b ran, add the verdict
+after the epic in each row. Leave the verdict out when Step 2b stayed quiet or
+was skipped:
 
 ```
 Proposed Sprint 13 (target: 34 pts)
 
-  PROJ-1234  Fix payment processor routing    M (3)   In Progress  Epic: PROJ-800
-  PROJ-1050  Queue polling timeout            S (2)   Backlog      Epic: PROJ-800
-  PROJ-1100  Add vendor notification support  L (5)   Backlog      Epic: PROJ-900
+  PROJ-1234  Fix payment processor routing    M (3)   In Progress  Epic: PROJ-800  aligned
+  PROJ-1050  Queue polling timeout            S (2)   Backlog      Epic: PROJ-800  aligned
+  PROJ-1100  Add vendor notification support  L (5)   Backlog      Epic: PROJ-900  partial
   ...
   Total: 32 pts (94% of capacity)
 ```
@@ -224,7 +251,7 @@ Proposed Sprint 13 (target: 34 pts)
 **Required output sections** (include all four every time):
 
 1. **Proposed sprint table** — key, summary, type, points, priority, epic,
-   assignee.
+   verdict (when Step 2b ran), assignee.
 2. **Total** — points and percent of recommended capacity / avg velocity.
    One total per scale when the sprint mixes scales, each labeled. For types
    on `none` there is no points column and no total: report the issue count
@@ -233,7 +260,9 @@ Proposed Sprint 13 (target: 34 pts)
    what was deliberately held.
 4. **Risks / call-outs** — assignee WIP overload, epic concentration,
    carryover risk if loaded above 100% of buffered capacity, P0 expansion
-   risk if a P0 is in the sprint.
+   risk if a P0 is in the sprint. When Step 2b ran, add the attention list:
+   every `stale`, `orphan`, `partial`, and `external` issue in the proposed
+   sprint, each with its chain.
 
 If the user pushes to overload the sprint (e.g. "pull in everything") or
 include unpointed work, show the recommended view AND the override view
@@ -283,6 +312,8 @@ Print a summary: "✓ N issues added to Sprint 13 (X pts total)."
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the alignment fetch
+  recipe that Step 2b follows
 - **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
