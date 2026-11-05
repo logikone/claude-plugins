@@ -79,11 +79,11 @@ so this mapping is a correctness step, not a nicety.
   ask via picker.
 - The user passed `--type X` but X is not in the list → say so, show the list,
   and ask. Never silently substitute a different type for one the user named.
-- `--type X` names a type above the Epic level that the project defines → keep it
-  and name it in the draft, as for any named type. The user confirms it in Step 4.
+- `--type X` names a type above the Epic level that the project defines → keep it.
+  Name it in the draft, as for any named type. The user confirms it in Step 4.
 
 **If you cannot fetch the type list** — no Atlassian connection, a
-permissions error, or an empty response — do not stall, and do not quietly
+permissions error, or an empty response — do not stall. Do not quietly
 assume the four common names are present. Fall back to the inferred name. Say
 in the draft that you could not verify the project's type set, and let the
 user correct it at the Step 4 confirmation. A create that Jira rejects is a
@@ -143,9 +143,9 @@ Atlassian MCP renders this correctly in Jira.
 The scale is per issue type. Read it after you choose the type and before you
 draft. Under `none` the draft carries no `Story Points:` line. This type is
 not estimated, so propose no size and ask for nothing.
-Propose the size on the resolved scale: a label from `XS` to `XL` under
-`tshirt`, one of 1, 2, 3, 5, 8, 13, and 21 under `fibonacci`, a whole number
-from 1 to 10 under `linear`. The example above uses `tshirt`.
+Propose the size on the resolved scale. Under `tshirt`, the size is a label
+from `XS` to `XL`. Under `fibonacci`, it is one of 1, 2, 3, 5, 8, 13, and 21.
+Under `linear`, it is a whole number from 1 to 10. The example above uses `tshirt`.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
@@ -271,7 +271,7 @@ After you create the issue:
    new key, passing `fields: ["status", "<sprint field id>"]`, and report its
    actual `status` and sprint field. The `fields` argument makes the
    read-back work. A default call returns no custom field, so the sprint
-   reads as empty for every issue, and the check reports "no sprint" every
+   reads as empty for every issue. The check then reports "no sprint" every
    time, including when automation added one.
 
    Use `getJiraIssue`, never JQL. The search index lags writes by seconds, so
@@ -299,7 +299,7 @@ After you create the issue:
 3. Offer to run `jira-start PROJ-XXXX` to begin work now.
 4. Read the stance with `jw-config.sh get agile_stance <project>`. If you linked
    no epic and the stance is `textbook`, warn that the issue needs an epic
-   before it can enter a sprint, unless the epic criterion is off:
+   before it can enter a sprint. Skip the warning when the epic criterion is off:
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>

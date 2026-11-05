@@ -116,8 +116,8 @@ issues, and its `PROJ-KEY` argument narrows the pile to one issue.
 
 Four hooks fire automatically:
 
-- **Session start** (`SessionStart`) — At session start, captures
-  a git state snapshot (branch, issue key, commit trailers) and injects Jira
+- **Session start** (`SessionStart`) — At session start, it captures
+  a git state snapshot (branch, issue key, commit trailers). It then injects Jira
   context silently into Claude's context window. If work is in progress with
   no Jira issue associated, it offers to help find or create one. It stays
   silent unless Claude judges that an offer is warranted.

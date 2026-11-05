@@ -236,12 +236,12 @@ re-reads neither.
 
 `jira-work` opens with the depth election. That election includes a
 **Stop here** row. A user who wants only the Jira half elects to stop there,
-after seeing the read of the issue, and not at a prompt in Step 7. A flag
-cannot offer that read.
+after seeing the read of the issue. The user makes that choice at the
+election, not at a prompt in Step 7. A flag cannot offer that read.
 
-If the issue is already in progress on a matching branch, skip the sprint,
-transition, and branch steps **only for the ones the issue's current state
-proves are done**. A person can create a branch by hand without this skill ever
+If the issue is already in progress on a matching branch, some of the sprint,
+transition, and branch steps may be done. Skip **only the ones the issue's
+current state proves are done**. A person can create a branch by hand without this skill ever
 running. Such a branch leaves the issue in Backlog and out of the sprint. Step 1
 reads the status, so the check is free.
 

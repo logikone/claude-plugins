@@ -693,10 +693,11 @@ open issue that this one blocks. The date signal is `overdue:<date>` before
 today, or `due_soon:<date>` from today to the end of the `due_soon_days`
 window. An issue with a hard signal sorts before every issue without one.
 
-**Order.** `sort_key` is a string of six parts: whether the issue has a hard
-signal, the verdict group, the priority and the status of the chain top, the
-soonest open container date, and the issue's own priority. It depends on one
-issue and the settings only.
+**Order.** `sort_key` is a string of six parts. The first two are whether the
+issue has a hard signal and the verdict group. The next three are the priority
+and the status of the chain top, then the soonest open container date. The last
+is the issue's own priority. The string depends on one issue and the settings
+only.
 
 `order` is the dense rank of `sort_key` in the report. Issues with equal keys
 share one number. The issue key only fixes the print order of ties. A reader
@@ -730,9 +731,10 @@ because that swap cannot hide work.
 ### Exit codes
 
 - `0`: the script printed a report.
-- `2`: a usage error, input that the script cannot read, a missing or wrong-typed
-  required key, an unresolvable level, a parent cycle, a duplicate key in
-  `issues` or `ancestors`, invalid settings, or reports that cannot merge.
+- `2`: a usage error, or input that the script cannot read. This code also covers
+  a missing or wrong-typed required key, an unresolvable level, and a parent
+  cycle. The same code covers a duplicate key in `issues` or `ancestors`, invalid
+  settings, and reports that cannot merge.
 - `3`: a retryable failure. Stdout holds `{"error": <name>, ...}` and stderr
   holds one line. The name is one of four.
 

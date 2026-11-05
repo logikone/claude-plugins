@@ -135,8 +135,8 @@ The script exits with one of three codes:
   reason. A retry cannot fix it.
 - `3`: a retryable failure. Stdout holds `{"error": ...}`. After
   `missing_ancestors`, fetch the keys it names into `ancestors` and run again.
-  After any other name, take the counts again, fetch the whole pile again, run
-  `check` on every chunk, and run `merge` again with the new counts. A pile that
+  After any other name, take the counts again and fetch the whole pile again.
+  Run `check` on every chunk, then run `merge` again with the new counts. A pile that
   changed during the first run would fail the old counts a second time. Retry
   once. A second failure ends the recipe with the error name as its reason.
 

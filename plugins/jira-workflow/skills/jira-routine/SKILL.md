@@ -19,8 +19,9 @@ not open. Each run starts a fresh, isolated session with a git checkout of your
 repo and the Atlassian MCP connector for full Jira access.
 
 **When to choose this over `/jira-workflow:jira-cron`:**
-Use `jira-routine` when the task must run on its own on a schedule, whether
-or not Claude Code is open (nightly grooming, weekly sprint reviews).
+Use `jira-routine` when the task must run on its own on a schedule.
+The task must run whether or not Claude Code is open (nightly grooming,
+weekly sprint reviews).
 Use `jira-cron` for lightweight in-session reminders.
 
 **Minimum interval: 1 hour.** Routines fire at most once per hour.

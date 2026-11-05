@@ -65,8 +65,8 @@ With `--all`, use `status in (Backlog, "In Progress")` in place of
 This filter is name-based on purpose. Do not "fix" it to
 `statusCategory = "To Do"`. Grooming targets accepted, unscheduled work. A
 project with a pre-acceptance gate (`Proposed`, `Triage`, `Intake`) files
-those statuses under the To Do category too, so a category filter would
-drag unaccepted requests into the report. If the project's accepted-backlog
+those statuses under the To Do category too. A category filter would
+therefore drag unaccepted requests into the report. If the project's accepted-backlog
 status is not named `Backlog`, change the name here. See
 `references/conventions.md`.
 

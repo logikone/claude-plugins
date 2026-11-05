@@ -92,8 +92,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> Done <id>
   ```
 
-  Record it under the literal key `Done` — the same key the `get` above
-  looks up — even when the workflow's terminal status carries another name.
+  Record it under the literal key `Done`, even when the workflow's terminal
+  status carries another name. This is the same key the `get` above looks up.
   The cache key is this skill's lookup key, not Jira's label.
 
 Exit 1 means **unknown**, never **unreachable**. The cache records only the
@@ -101,7 +101,7 @@ targets that an earlier run wrote, so a missing `Done` key proves nothing
 about the workflow. Only the live transition list can show that Done is
 unreachable from the current status. If the live list has no Done-category
 target, stop and say so — "the PROJ workflow has no Done transition from
-Blocked" — and let the user pick the real path. Do not invent an
+Blocked". Then let the user pick the real path. Do not invent an
 intermediate hop.
 
 Present this draft: "Will transition PROJ-1234 → Done."
@@ -164,11 +164,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-
 Only once this live pass confirms every child reads Done, fetch the
 parent issue itself (`getJiraIssue`; the default fields, description and
 status, are enough). Then evaluate its own DoD and AC in the same terms as
-Step 2, in prose. Does its description or AC name a condition (like "closes
-when PROJ-1234 closes", or a criterion this session already knows is
-unmet) that current state satisfies? A parent whose DoD names an unmet
-condition stays open: say why, name the blocking condition, and stop the
-walk here. Never infer a parent's DoD from its children being done; read
+Step 2, in prose. Does its description or AC name a condition that current
+state satisfies? Such a condition might read "closes when PROJ-1234 closes",
+or it might be a criterion this session already knows is unmet. A parent
+whose DoD names an unmet condition stays open: say why, name the blocking
+condition, and stop the walk here. Never infer a parent's DoD from its children being done; read
 the parent's own text.
 
 **Check the description against the live pull, not only against memory.**
@@ -176,8 +176,9 @@ The description can predate the children it names. Someone wrote it when the
 parent was scoped and never updated it as child tickets closed, split, or
 changed scope. While you read it for the DoD check, compare each condition
 it states against this step's live child statuses. The description is stale
-if it names a child as blocking and the live pull shows that child Done, or
-if it names a child key that the live pull no longer lists (rescoped away).
+if it names a child as blocking and the live pull shows that child Done. It
+is also stale if it names a child key that the live pull no longer lists
+(rescoped away).
 
 Draft the corrected description, show the diff, and confirm. Then write it
 with `editJiraIssue` before you report the DoD conclusion. This is the same
@@ -187,9 +188,9 @@ description either way, because leaving it to drift costs the next walk the
 same rediscovery.
 
 If the parent's DoD is met, offer to close it exactly as Step 3 does for the
-original issue: same stance gating from Step 2, same confirm-before-transition,
-same cache lookup for the transition ID. On confirmation, transition the
-parent. Then run `jw-parent-walk.sh <parent-key> Done`. This records the
+original issue. Use the same stance gating from Step 2, the same
+confirm-before-transition, and the same cache lookup for the transition ID.
+On confirmation, transition the parent. Then run `jw-parent-walk.sh <parent-key> Done`. This records the
 parent's own close and reports the *grandparent's* walk state, one level up,
 with the parent as the new "this issue". Repeat the walk on that output until
 an issue has no parent (`parent` reads `null`) or a parent's DoD is not met.

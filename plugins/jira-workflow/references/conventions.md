@@ -94,9 +94,9 @@ old resolution stays.
 ## Fetching Custom Fields
 
 `getJiraIssue` and `searchJiraIssuesUsingJql` return a **fixed default field
-set** when `fields` is absent: summary, description, status, issuetype,
-priority, labels, components, assignee, reporter, created, updated,
-resolution, project.
+set** when `fields` is absent. The set holds these fields: summary, description,
+status, issuetype, priority, labels, components, assignee, reporter, created,
+updated, resolution, project.
 
 That set holds no custom field. Story points, the sprint field, and `parent`
 are absent from a default response, even on an issue that has them. A live test
@@ -144,8 +144,8 @@ Skip a resolution when its criterion is off for that type. Then leave the
 field out of `fields`. Skip fetch 2 when it would request nothing.
 
 A JQL search needs one call. Each result carries its own `issuetype`, but the
-query runs before the results name any type. Build `fields` before the query:
-the built-ins the skill displays, `parent` when the epic link is in scope, and
+query runs before the results name any type. Build `fields` before the query.
+Include the built-ins the skill displays, `parent` when the epic link is in scope, and
 every id from `jw-cache.sh field ids <project>` for each project in scope. On
 exit 1 the cache holds no ids, so name the fallback candidates from step 4 instead.
 Resolve the scale and the field per type after the results arrive.
@@ -169,8 +169,8 @@ needed. `references/helper-scripts.md` holds the contract.
 
 ### 1. Fetch once
 
-Derive the project from the key prefix. Run `jw-dor.sh fields <project>` and
-pass its output as `fields` to `getJiraIssue`, with `responseContentFormat:
+Derive the project from the key prefix. Run `jw-dor.sh fields <project>`.
+Pass its output as `fields` to `getJiraIssue`, with `responseContentFormat:
 "markdown"`. The array names the built-ins, `parent`, and every cached field
 id, so a warm cache needs no second fetch. A cold cache gets `["*all"]`. That
 fetch already holds every field, so run `check --fetched all` on it at once.
@@ -179,8 +179,8 @@ fetch already holds every field, so run `check --fetched all` on it at once.
 
 Keep only what the check reads: `summary`, `description`, `assignee` (`null`
 when unset, else the `accountId` alone), `status`, `issuetype` (`name` and
-`hierarchyLevel`), `parent`, and each custom field the array named. Drop the
-rest, and pass the description as received. The response nests the issue under
+`hierarchyLevel`), and `parent`. Keep each custom field the array named as
+well. Drop the rest, and pass the description as received. The response nests the issue under
 `issues.nodes[0]`. The script accepts that shape, but its avatar URLs and
 status links make it long to write out. A file lets a rerun read the issue
 without writing it again.
@@ -339,7 +339,7 @@ this order:
    on this branch. Authoritative when present. Counts even for direct
    commits to `main` that carry a trailer.
 3. **File-path keywords + conversation summary** — when neither signal
-   above resolves a key, the analyzer builds a JQL search from path
+   above resolves a key, the analyzer builds a JQL search. The search uses path
    tokens, any `free_text` the user typed, and a `conversation_summary`
    the main agent wrote. This yields candidate issues to pick from, not
    a single authoritative key.

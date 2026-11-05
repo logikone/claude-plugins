@@ -87,7 +87,7 @@ DoR Checklist:
 ```
 
 Render only the criteria the script evaluated. Every entry in the report's
-`skipped_criteria` gets one line at the end, not a checklist row — a skipped
+`skipped_criteria` gets one line at the end, not a checklist row. A skipped
 criterion has no ✓ or ✗ to give:
 
 ```
@@ -108,8 +108,8 @@ call `mcp__claude_ai_Atlassian__editJiraIssue` to add the AC section to the
 description.
 
 **Missing story points:** (only when `resolved.points_scale` in the report is
-not `none` — the criterion is absent from the report otherwise, so no gap needs
-a fix)
+not `none`). The criterion is absent from the report otherwise, so no gap needs
+a fix.
 Show a picker for `resolved.points_scale`. For `tshirt`:
 ```
 "What's the estimated size of PROJ-1234?"
@@ -137,14 +137,14 @@ mismatch and point to the per-type scale in
 Ask who to assign. Look up the account ID with
 `mcp__claude_ai_Atlassian__lookupJiraAccountId`, then call `editJiraIssue`.
 
-**Missing epic:** (only when `require_epic_link` is true — the criterion is
-absent from the report otherwise, so nothing needs a fix)
+**Missing epic:** (only when `require_epic_link` is true). The criterion is
+absent from the report otherwise, so nothing needs a fix.
 Ask which epic to link. Use the project from the issue key.
 Search with JQL:
 `project = {project} AND issuetype = Epic AND statusCategory != Done`.
 Use `statusCategory`, not `status != Done`. An epic parked under a terminal
-status with another name (`Declined`, `Won't Do`) is not a valid link target,
-and a name filter would still offer it.
+status with another name (`Declined`, `Won't Do`) is not a valid link target.
+A name filter would still offer it.
 Show results as a picker.
 
 ### Step 5 — Re-evaluate

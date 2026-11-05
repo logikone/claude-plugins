@@ -25,9 +25,9 @@ hand it to another skill to redo.
 
 Read the issue: type, description, acceptance criteria, points, and linked
 issues. When `jira-start` handed off, its fetch already holds them. When this
-skill runs standalone, fetch the issue the way `jira-start` Step 1 does,
-because points and the sprint live in custom fields that a bare `getJiraIssue`
-leaves out. See "Fetching Custom Fields" in
+skill runs standalone, fetch the issue the way `jira-start` Step 1 does.
+A bare `getJiraIssue` leaves out points and the sprint, because they live in
+custom fields. See "Fetching Custom Fields" in
 `$CLAUDE_PLUGIN_ROOT/references/conventions.md`. Then print a short read and
 ask. `AskUserQuestion` is a deferred tool. Load its schema with `ToolSearch`
 before you call it.
@@ -274,10 +274,10 @@ Detection order:
 
 1. A plan artifact exists (glob
    `docs/superpowers/{specs,plans}/*-<PROJ-KEY>-*`), or a plan comment is
-   already on the issue → offer **continue at phase N** / **re-plan** /
+   already on the issue. Offer **continue at phase N** / **re-plan** /
    **abandon plan**. Do not re-elect depth.
 2. No artifact, but the branch name carries the issue key or its commits carry
-   the trailer → report what was found and offer **continue** / **re-elect
+   the trailer. Report what was found and offer **continue** / **re-elect
    depth** / **abandon**.
 
 ```bash

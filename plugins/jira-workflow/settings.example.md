@@ -260,10 +260,10 @@ The local file ignores the `hierarchy` block, so a personal setting cannot split
 ## Cache File (`.jira-workflow.cache.json`)
 
 This file is per-developer, gitignored, and fully machine-generated. Do not hand-edit it. It stores
-Jira metadata that would otherwise mean a live API call every time a skill needs it:
-valid workflow transitions, the field role registry (story points, sprint, and epic
-link), the sprints of each project, a snapshot of each issue's parent and status, and
-the Atlassian cloud ID.
+Jira metadata that would otherwise mean a live API call every time a skill needs it.
+The metadata covers valid workflow transitions, the field role registry (story points,
+sprint, and epic link), and the sprints of each project. The metadata also covers a
+snapshot of each issue's parent and status, and the Atlassian cloud ID.
 
 `jira-setup` creates and seeds this file. Other skills read it before falling back to a
 live Jira lookup. They write back anything they discover, so the cache fills in over

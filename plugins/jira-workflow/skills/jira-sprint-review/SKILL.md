@@ -210,8 +210,8 @@ earlier and finished here. Spillover issues are Done in this sprint and count
 toward this sprint's velocity. Annotate them, so the data does not read as
 fresh sprint work.
 Spillover differs from **carryover** (issues not Done at sprint end that
-roll to the next sprint) and from **descoped** work (resolved without
-delivery — see Step 2; it leaves the board but adds no velocity).
+roll to the next sprint). It also differs from **descoped** work (resolved
+without delivery — see Step 2; it leaves the board but adds no velocity).
 
 ```
 Done (6):

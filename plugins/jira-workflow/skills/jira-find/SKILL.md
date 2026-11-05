@@ -105,7 +105,7 @@ it to present up to 4 top matches:
 ```
 
 If you find only one strong match (a branch key or a single commit trailer),
-confirm instead of showing a picker: "Found PROJ-1234 from branch name.
+do not show a picker. Confirm instead: "Found PROJ-1234 from branch name.
 Associate this issue? (yes / search instead)"
 
 ## After Selection

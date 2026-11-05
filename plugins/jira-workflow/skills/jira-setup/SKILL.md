@@ -66,8 +66,8 @@ Multi-project support needs jira_projects (a list) and default_project.
 - **[3]:** skip migration. Do not write `jira_projects` or `default_project`. Leave
   `jira_project` as the only project field. Every later step in this skill must work
   with a `jira_project`-only file. Treat that file as an implicit single-entry
-  `jira_projects` list wherever this skill reads project config for its own logic, such
-  as the cache seed pass in Step 5.
+  `jira_projects` list wherever this skill reads project config for its own logic.
+  The cache seed pass in Step 5 is one example.
 
 ## Step 2 — Choose Configuration Mode
 
@@ -126,7 +126,7 @@ that project automatically. Report this in the confirmation summary.
 
 > Controls how strictly jira-workflow enforces Jira hygiene when you start or complete
 > issues:
-> - **pragmatic** — warns on gaps (missing description, no story points, etc.) but never
+> - **pragmatic** — warns on gaps (missing description, no story points, etc.). It never
 >   blocks you. Default for most teams.
 > - **textbook** — enforces Definition of Ready and Definition of Done. Blocks workflows
 >   until you fix the gaps. For teams that want a strict process.
@@ -156,7 +156,7 @@ that project automatically. Report this in the confirmation summary.
 **`sprint_auto_add`**
 
 > Controls what happens when you run `jira-start` on an issue not yet in the active
-> sprint:
+> sprint.
 > - **false** — ask before adding the issue to the sprint (safe default).
 > - **true** — add the issue to the active sprint without asking.
 >
@@ -256,7 +256,7 @@ Repeat until [2].
 ### Write
 
 Read the existing `.jira-workflow.json` first. Change only the keys this step
-collected, and keep every other key exactly as it is: `projects`, `issue_types`,
+collected. Keep every other key exactly as it is: `projects`, `issue_types`,
 `require_epic_link`, and any key this skill does not list. The Write tool replaces
 the whole file, so write the complete merged object. A re-run must never drop a
 per-project or per-type override that someone set by hand.

@@ -211,7 +211,7 @@ across them. Group by scale and report one labeled total per group. See
 "cannot compute 3-sprint velocity — no closed sprints found." Offer the
 user three options:
 - (a) accept a conservative starter (e.g. one M plus an S, ~5–8 pts per
-  engineer for a 2-week sprint) and treat sprint 1 as a calibration sprint
+  engineer for a 2-week sprint). Treat sprint 1 as a calibration sprint
 - (b) plan by team conversation in the planning meeting
 - (c) re-invoke with `--capacity N`
 
@@ -260,15 +260,16 @@ Proposed Sprint 13 (target: 34 pts)
    labeled a count, not a capacity percentage.
 3. **Rationale** — why the plan pulled each tier, why the cut stopped there,
    what the plan deliberately held back.
-4. **Risks / call-outs** — assignee WIP overload, epic concentration,
-   carryover risk if loaded above 100% of buffered capacity, P0 expansion
-   risk if a P0 is in the sprint. When Step 2b ran, add the attention list:
-   every `stale`, `orphan`, `partial`, and `external` issue in the proposed
-   sprint that Step 2b checked, each with its chain.
+4. **Risks / call-outs** — assignee WIP overload and epic concentration.
+   Include carryover risk if the plan loads the sprint above 100% of buffered
+   capacity. Include P0 expansion risk if a P0 is in the sprint. When Step 2b
+   ran, add the attention list. It holds every `stale`, `orphan`, `partial`,
+   and `external` issue in the proposed sprint that Step 2b checked, each with
+   its chain.
 
 If the user pushes to overload the sprint (e.g. "pull in everything") or
-include unpointed work, show the recommended view AND the override view
-side by side. Do not comply silently. State the cost of the override
+include unpointed work, show the recommended view AND the override view.
+Put them side by side. Do not comply silently. State the cost of the override
 (carryover, fake commitments, eroded velocity signal).
 
 ### Step 6 — Confirm and Adjust
