@@ -69,17 +69,7 @@ Resolve the project. `resolve-project` returns the key's project, or
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
-date +%Y-%m-%d
 ```
-
-Take the date once. Write the printed value, such as `2026-11-04`, into every
-`check` run, so a run that crosses midnight cannot split its reports.
-Shell state does not persist between Bash calls, so a variable that one call sets
-is empty in the next. Write each value into every command that needs it.
-
-Every Jira call here takes the site's `cloudId`. Read it with
-`jw-cache.sh cloud-id get`. On exit 1, call `getAccessibleAtlassianResources` and
-record the site's `id` with `jw-cache.sh cloud-id put <id>`.
 
 Build one condition for the pile:
 
@@ -88,103 +78,30 @@ Build one condition for the pile:
 - Epic children: `parent = {EPIC} AND statusCategory != Done`
 - One issue: `key = {KEY}`
 
-The default pile joins Assigned and Candidates with `OR`. Run one query for the
-pile, not one per queue, so an issue that sits in both arrives once.
+The default pile joins Assigned and Candidates with `OR`. The recipe runs one
+query for the pile, not one per queue, so an issue that sits in both arrives once.
 
-```jql
-project = {project} AND ({condition}) ORDER BY updated DESC
-```
-
-Before any fetch, count the pile. Call `searchJiraIssuesUsingJql` with
-`searchResultMode: "count"` and the same condition. Take every count now, so
-that the counts and the fetch see the same pile:
-
-- `total`: the pile condition alone.
-- `no_parent`: the same query plus `AND parent is EMPTY`.
-- `priority:<name>`: the same query plus `AND priority = "<name>"`, once for each
-  name in `jw-config.sh hierarchy`, under `hard_signals.priorities`.
-
-A pile above 300 issues is too large for one run. Say so, name `total`, and ask
-for `--epic` or `--mine`. Fetch nothing. Keep the counts for Step 4. A run for
-one issue takes no counts.
+Steps 2 to 4 follow the recipe in `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`.
+Read it now. It holds the date, the site's `cloudId`, the queries, the chunk rule,
+the script calls, the retry rule, and the shape of every input.
 
 ### Step 2 — Check the types
 
-Call `getJiraProjectIssueTypesMetadata` with `cloudId`, `projectIdOrKey`, and
-`maxResults: 200`. Compare the `hierarchyLevel` of each type with the Epic
-type's. When no type sits above the Epic type, say that the project defines no
-issue type above Epic, so alignment has no target. Stop. State no number.
-
-Pass the response to the script as `types`, unchanged.
+Follow "Check the types" in the recipe. When no type sits above the Epic type, say
+that the project defines no issue type above Epic, so alignment has no target.
+Stop. State no number.
 
 ### Step 3 — Fetch the pile and the ancestors
 
-Fetch the pile with `searchJiraIssuesUsingJql`. Name the fields, because the
-default set holds no `parent`, `duedate`, or `issuelinks`: `summary`, `status`,
-`issuetype`, `priority`, `labels`, `parent`, `duedate`, and `issuelinks`. Use
-`maxResults: 100` and follow `nextPageToken` until it ends. The script reads no
-description from the pile, so fetch none. An issue that changes during the fetch
-can arrive on two pages, and the script stops on a duplicate key.
-Keep one entry for each key before you cut chunks. The `total` count still shows
-a missed issue.
-
-Then fetch the ancestors, one level at a time:
-
-1. Collect the parent keys of the pile that belong to the same project.
-2. Query them with `key in (...)`, at most 50 keys a query. Name the fields
-   `summary`, `status`, `issuetype`, `priority`, `parent`, `duedate`,
-   `description`, and `updated`. Set `responseContentFormat: "markdown"`.
-3. Collect the parent keys of what came back. Repeat until no new key appears.
-
-Never follow a parent in another project. Its nested `parent` object is the
-whole record, and the script ends the chain there.
+Follow "Take the counts" and then "Fetch the pile and the ancestors" in the recipe.
+A pile above 300 issues is too large for one run. Say so, name `total`, and ask for
+`--epic` or `--mine`. Fetch nothing.
 
 ### Step 4 — Run the script
 
-Re-type each issue into the shape under "The projection". Cut the pile into
-chunks of at most 75 issues. Every chunk gets the same `ancestors`, the same
-`types`, and the same `--today`. Make one directory for the reports, and note
-the path that it prints:
-
-```bash
-mktemp -d
-```
-
-Pipe each chunk to `check` and save the report in that directory. Write the
-literal path into every command:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 > <dir>/chunk-1.json <<'JSON'
-{"issues": [ ... ], "ancestors": [ ... ], "types": { ... }}
-JSON
-```
-
-Always run `merge` over the saved reports, even for one chunk. Pass the counts
-from Step 1, so Jira counts and the model does not:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" merge \
-  --expect total=120 --expect no_parent=9 --expect priority:High=4 \
-  <dir>/chunk-*.json > <dir>/report.json
-```
-
-A run for one issue passes no `--expect`.
-
-The script exits with one of three codes:
-
-- `0`: it printed the report. Read `meta.applies`. When it is `false`, say what
-  Step 2 says and stop.
-- `2`: the input or the settings are wrong. Print the message and stop. A retry
-  cannot fix it.
-- `3`: a retryable failure. Stdout holds `{"error": ...}`. After
-  `missing_ancestors`, fetch the keys it names into `ancestors` and run again.
-  After any other name, take the counts again, fetch the whole pile again, run
-  `check` on every chunk, and run `merge` again with the new counts. A pile that
-  changed during the first run would fail the old counts a second time. Retry
-  once. A second failure stops the run. Print the error name.
-
-The full contract is in `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`, under
-`jw-align.sh`.
+Follow "Run the script" in the recipe. When the report says that `meta.applies` is
+`false`, say what Step 2 says and stop. When the recipe ends with a reason, print
+the reason and stop.
 
 ### Step 5 — Judge
 
@@ -204,9 +121,13 @@ meeting, or a chat is not a card line. Say so, and quote nothing.
 one level above the issue's type. Take the level from `types`. Never write the
 level as a number.
 
-1. Query the open containers of that level in the project, newest-updated
-   first, with `maxResults: 50`: `project = {project} AND issuetype in (...) AND
-   statusCategory != Done ORDER BY updated DESC`. Ask for the summaries.
+1. Call `searchJiraIssuesUsingJql` for the open containers of that level in the
+   project, newest-updated first, with `maxResults: 50`. Ask for the summaries.
+   The query is:
+
+   ```jql
+   project = {project} AND issuetype in (...) AND statusCategory != Done ORDER BY updated DESC
+   ```
 2. Shortlist at most five by summary.
 3. Fetch the descriptions of the five, with `key in (...)` and
    `responseContentFormat: "markdown"`.
@@ -290,7 +211,7 @@ Then run Steps 3 to 6 again for that issue. The verdict shows the new parent.
 the label `fit-ok-<parent key>`. The parent key is the `parent` of that issue in
 the report. The label names the parent, so a later re-parent voids it.
 
-The pile projection holds only the `fit-ok-` labels. Read the labels again from
+The recipe's projection holds only the `fit-ok-` labels. Read the labels again from
 Jira before you draft: call `getJiraIssue` with `fields: ["labels"]`.
 `editJiraIssue` replaces the whole `labels` field, so a draft that holds the new
 label alone deletes every other label. The draft holds all the existing labels
@@ -305,73 +226,6 @@ This write never touches the cache.
 
 When Jira rejects a write, print the error. Record nothing in the cache. Leave
 the other drafts as the user confirmed them.
-
-## The projection
-
-The script requires every key below. Write each one, with `null` where Jira
-returns nothing, and `[]` for `labels` and `issuelinks`. Jira Cloud leaves out
-`parent` when an issue has none, so write `"parent": null` yourself. A missing
-key stops the run with exit 2.
-
-A pile issue:
-
-```json
-{"key": "PROJ-231", "fields": {
-  "summary": "Add dark mode to the admin console",
-  "status": {"statusCategory": {"key": "indeterminate"}},
-  "issuetype": {"name": "Story", "hierarchyLevel": 0},
-  "priority": {"name": "High"},
-  "labels": ["fit-ok-PROJ-120"],
-  "parent": {"key": "PROJ-120"},
-  "duedate": null,
-  "issuelinks": [
-    {"type": {"outward": "blocks"},
-     "outwardIssue": {"key": "PROJ-240",
-       "fields": {"status": {"statusCategory": {"key": "new"}}}}}
-  ]
-}}
-```
-
-An ancestor:
-
-```json
-{"key": "PROJ-120", "fields": {
-  "summary": "Admin console polish",
-  "status": {"statusCategory": {"key": "indeterminate"}},
-  "issuetype": {"name": "Epic", "hierarchyLevel": 1},
-  "priority": {"name": "Medium"},
-  "parent": {"key": "PROJ-60"},
-  "duedate": "2026-12-15",
-  "description": "## Purpose\nImprove the admin console for daily operators.",
-  "updated": "2026-11-01T09:30:00.000+0000"
-}}
-```
-
-A parent in another project, nested in the child's `parent`:
-
-```json
-"parent": {"key": "OTHER-9", "fields": {
-  "issuetype": {"name": "Project", "hierarchyLevel": 2},
-  "status": {"statusCategory": {"key": "indeterminate"}},
-  "priority": {"name": "High"}
-}}
-```
-
-Re-typing rules:
-
-- Copy `hierarchyLevel` from Jira. Never compute it.
-- `status` is `{"statusCategory": {"key": ...}}`, with the category key Jira
-  returns: `new`, `indeterminate`, or `done`.
-- `priority` is `{"name": ...}`, or `null` when Jira returns none.
-- `labels` holds only the labels that start with `fit-ok-`. The script reads no
-  other label. Step 7 reads the full labels again from Jira.
-- `issuelinks` holds every link that has an `outwardIssue`, in the form above.
-  The script filters them by phrase.
-- A parent in the same project is `{"key": ...}`. A parent in another project
-  is the nested form above.
-- Copy each `description` verbatim, in markdown. Never trim or summarize it.
-- Every container parent goes in `ancestors`, even when the pile holds it too.
-  The parent of a Sub-task goes in as well, so no chunk needs a retry.
 
 ## Common Rationalizations
 
@@ -396,6 +250,8 @@ exact draft. **Violating the letter of a rule is violating the spirit.**
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the fetch recipe, the
+  chunk rule, the retry rule, and the shape of every input
 - **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — the `jw-align.sh`
   contract, the input shapes, and the exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/hierarchy.md`** — the heading aliases that

@@ -12,6 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SKILL="$PLUGIN_ROOT/skills/jira-align/SKILL.md"
+REF="$PLUGIN_ROOT/references/alignment-fetch.md"
 ALIGN_JQ="$PLUGIN_ROOT/scripts/jw-align.jq"
 
 # has_text DESC PHRASE...: pass when the skill holds every phrase, as fixed text.
@@ -44,9 +45,40 @@ section() {
     want { print }' "$SKILL"
 }
 
-# prose: the skill with fenced blocks and inline code spans removed.
+# prose [FILE]: the skill, or FILE, with fenced blocks and inline code spans removed.
 prose() {
-  awk '/^```/ { fence = !fence; next } !fence' "$SKILL" | sed 's/`[^`]*`//g'
+  awk '/^```/ { fence = !fence; next } !fence' "${1:-$SKILL}" | sed 's/`[^`]*`//g'
+}
+
+# The fetch recipe lives in the shared reference, which the skill points at.
+# ref_has DESC PHRASE...: pass when the reference holds every phrase, as fixed text.
+ref_has() {
+  local desc="$1" phrase missing=""
+  shift
+  for phrase in "$@"; do
+    grep -qF -- "$phrase" "$REF" 2>/dev/null || missing="$missing [$phrase]"
+  done
+  assert_eq "" "$missing" "$desc"
+}
+
+# ref_section HEADING: the lines under a "## HEADING" line of the reference.
+ref_section() {
+  awk -v h="## $1" '
+    $0 == h { want = 1; next }
+    want && /^## / { exit }
+    want { print }' "$REF" 2>/dev/null
+}
+
+# ref_section_has HEADING DESC PHRASE...: pass when that section holds every phrase.
+ref_section_has() {
+  local heading="$1" desc="$2" body phrase missing=""
+  shift 2
+  body=$(ref_section "$heading")
+  [ -n "$body" ] || missing=" [no section $heading]"
+  for phrase in "$@"; do
+    printf '%s\n' "$body" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
+  done
+  assert_eq "" "$missing" "$desc"
 }
 
 # req_keys NAME: the keys that jw-align.jq lists in "def NAME: [...];".
@@ -77,17 +109,25 @@ assert_eq "" "$fm_problems" "the frontmatter is well formed"
 has_text "every fixed heading is present" \
   "## Invocation" "## Rules that never bend" "## Workflow" \
   "### Step 1" "### Step 2" "### Step 3" "### Step 4" "### Step 5" "### Step 6" "### Step 7" \
-  "## The projection" "## Common Rationalizations"
+  "## Common Rationalizations"
 
-has_text "the skill names the scripts it calls" \
-  "jw-align.sh" "check" "merge" "--expect" "--today" "jw-config.sh" "resolve-project"
+assert_eq "" "$(grep -n '^## The projection' "$SKILL" | head -1)" "the skill no longer carries the projection"
 
-has_text "the skill names the Jira tools it calls" \
-  "searchJiraIssuesUsingJql" "getJiraProjectIssueTypesMetadata" "searchResultMode" "responseContentFormat"
+has_text "the skill points at the reference" "references/alignment-fetch.md"
+
+has_text "the skill names the scripts it calls" "jw-config.sh" "resolve-project"
+
+has_text "the skill names the Jira tools it calls" "searchJiraIssuesUsingJql" "responseContentFormat"
+
+assert_eq "yes" "$([ -f "$REF" ] && echo yes || echo no)" "the reference exists"
+
+ref_has "the reference holds the run" \
+  "jw-align.sh" "check" "merge" "--expect" "--today" "searchResultMode" \
+  "getJiraProjectIssueTypesMetadata" "missing_ancestors"
 
 # The projection shows every key that the script requires, as a JSON key. A new
-# required key in the script fails this case until the skill names it.
-proj=$(section "The projection")
+# required key in the script fails this case until the reference names it.
+proj=$(ref_section "The projection")
 missing=""
 for name in PILE_REQ ANCESTOR_REQ NESTED_REQ; do
   keys=$(req_keys "$name")
@@ -96,11 +136,12 @@ for name in PILE_REQ ANCESTOR_REQ NESTED_REQ; do
     printf '%s\n' "$proj" | grep -qF "\"$k\":" || missing="$missing [$name $k]"
   done
 done
-assert_eq "" "$missing" "the projection names every required key"
+assert_eq "" "$missing" "the reference exists and holds the projection"
 
-assert_eq "" "$(prose | grep -iE 'level [0-9]' | head -3)" "the skill states no numeric level"
+assert_eq "" "$(prose | grep -iE 'level [0-9]' | head -3)$(prose "$REF" 2>/dev/null | grep -iE 'level [0-9]' | head -3)" \
+  "the skill and the reference state no numeric level"
 
-assert_eq "" "$(grep -nE 'MYPROJ|DEMO-' "$SKILL" | head -3)" "no placeholder leaks"
+assert_eq "" "$(grep -nE 'MYPROJ|DEMO-' "$SKILL" "$REF" 2>/dev/null | head -3)" "no placeholder leaks"
 
 # step_has N DESC PHRASE...: pass when the text under "### Step N" holds every phrase.
 step_has() {
@@ -177,18 +218,19 @@ assert_eq "" "$missing" "the lint knows the new keys"
 
 # Final review fixes. Each Bash call starts a fresh shell, so the run recipe may
 # not rely on a variable that an earlier call set.
-assert_eq "" "$(grep -nE '\$(\{)?(today|dir)\b' "$SKILL" | head -3)" \
+assert_eq "" "$(grep -nE '\$(\{)?(today|dir)\b' "$SKILL" "$REF" 2>/dev/null | head -3)" \
   "the run recipe sets no shell variable for a later Bash call"
-has_text "the skill says that shell state does not persist" "Shell state does not persist between Bash calls"
+ref_has "the reference says that shell state does not persist" "Shell state does not persist between Bash calls"
 
 # The counts are taken before the fetch, and a retry takes them again, so a pile
 # that changed during the run cannot fail the same count twice.
-step_has 1 "the counts are taken before any fetch" \
+ref_section_has "Take the counts" "the counts are taken before any fetch" \
   "parent is EMPTY" 'priority = "<name>"' "Take every count now"
-step_has 4 "a retry takes the counts again" "take the counts again"
+ref_section_has "Run the script" "a retry takes the counts again" "take the counts again"
 
 # Paging over a changing list can serve one issue twice, and the script exits 2
 # on a duplicate key.
-step_has 3 "the fetched pile is deduplicated by key" "Keep one entry for each key"
+ref_section_has "Fetch the pile and the ancestors" "the fetched pile is deduplicated by key" \
+  "Keep one entry for each key"
 
 align_finish
