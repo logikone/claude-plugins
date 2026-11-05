@@ -63,12 +63,14 @@ Steps 1 to 6 only read. Step 7 writes, and only after a yes.
 
 ### Step 1 — Choose the pile
 
-Resolve the project. `resolve-project` returns the key's project, or
-`default_project` when no key is given. It exits 2 when the project is not in
-`jira_projects`. The skill works on one project per run.
+Resolve the project. An issue key, such as `PROJ-1234` or the key after `--epic`,
+names its project in the part before the hyphen. With no key, use
+`default_project`. Pass the project key to `resolve-project`, never an issue key.
+It exits 2 when the project is not in `jira_projects`. The skill works on one
+project per run.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ]
 ```
 
 Build one condition for the pile:

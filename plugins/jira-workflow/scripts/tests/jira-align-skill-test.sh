@@ -233,4 +233,9 @@ ref_section_has "Run the script" "a retry takes the counts again" "take the coun
 ref_section_has "Fetch the pile and the ancestors" "the fetched pile is deduplicated by key" \
   "Keep one entry for each key"
 
+# jw-config.sh resolve-project takes a project key. An issue key such as PROJ-1234
+# exits 2, so the skill derives the project from the key before it calls the script.
+step_has 1 "the skill derives the project from an issue key and never passes the key itself" \
+  "before the hyphen" "never an issue key"
+
 align_finish
