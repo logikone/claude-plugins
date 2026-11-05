@@ -178,13 +178,15 @@ Missing epic:         5 issues        (omitted when require_epic_link: false)
 Missing assignee:     3 issues
 No description:       2 issues
 Too large (XL):       1 issue         (estimated types only)
-Orphans (no parent):  4 issues        (omitted when nothing is above Epic)
+Orphans (no parent):  4 of 100 scanned (omitted when nothing is above Epic)
 
 Ready for sprint:    19 issues (40%)
 ```
 
 Add the `Orphans (no parent)` line when alignment ran. Count the fetched issues
-whose verdict is `orphan`. An orphan is not a `Missing epic` row, and the DoR
+whose verdict is `orphan`. Write the count as `N of M scanned`, where M is the
+number of issues that Step 1 fetched. `jira-align` counts its whole pile, so the
+two numbers can differ. An orphan is not a `Missing epic` row, and the DoR
 counts stay as they are. Omit the line in three cases: the project
 defines no issue type above Epic, `require_epic_link` is `false`, or the
 run skips the alignment check.

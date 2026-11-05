@@ -121,8 +121,8 @@ Stay quiet when alignment has nothing to say:
 - When the project defines no issue type above Epic, add nothing about alignment
   to this plan. Do not mention that the check ran.
 - When `require_epic_link` is `false` for the project, the project does not parent
-  its issues. Step 3 reads the setting. Leave every `orphan` verdict out of the
-  plan, and keep the other verdicts.
+  its issues. Step 3 reads the setting. Leave `orphan` out of the attention list.
+  An `orphan` row shows no verdict, and the other verdicts stay.
 
 Skip alignment when it cannot finish. Print one line,
 "Alignment check skipped: <reason>", and go on to Step 3. The reasons are a

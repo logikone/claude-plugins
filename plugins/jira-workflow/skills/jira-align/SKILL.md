@@ -125,10 +125,11 @@ level as a number.
 
 1. Call `searchJiraIssuesUsingJql` for the open containers of that level in the
    project, newest-updated first, with `maxResults: 50`. Ask for the summaries.
-   The query is:
+   Take the type names from `types`, and write each name in double quotes,
+   because a name such as `Strategic Initiative` holds a space. The query is:
 
    ```jql
-   project = {project} AND issuetype in (...) AND statusCategory != Done ORDER BY updated DESC
+   project = {project} AND issuetype in ("<type name>", ...) AND statusCategory != Done ORDER BY updated DESC
    ```
 2. Shortlist at most five by summary.
 3. Fetch the descriptions of the five, with `key in (...)` and
@@ -173,8 +174,10 @@ this order:
    attention list stays in the ranked list too.
 4. The hard-signal block: every issue with a `hard_signals` entry, in `order`,
    with its signals.
-5. The ranked list, grouped by chain top. Each group shows the chain top's key,
-   its status, and its issue count. Each row shows the issue's key, summary,
+5. The ranked list, grouped by chain top. A group takes the place of its first issue
+   in the report, and its rows keep the report's order. Grouping is not sorting.
+   Each group shows the chain top's key, its status, and its issue count. Each
+   row shows the issue's key, summary,
    verdict, chain, and flags. Issues that share one `order` print as one group
    with the line "N tied, no priority signal", and their keys follow in the
    report's order. Priority is flat on many sites, so say so in the output.

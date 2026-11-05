@@ -169,7 +169,15 @@ step_has 5 "the judge step never lets a judgment change a verdict" "never change
 step_has 6 "the report sections are named" \
   "attention list" "ranked list" "tied, no priority signal" "card gaps"
 
+# Grouping by chain top must not sort: the step says never to sort again.
+step_has 6 "a group takes the place of its first issue and keeps the report order" \
+  "takes the place of its first issue" "keep the report's order"
+
 step_has 5 "the orphan suggestion limits are stated" "50" "five" "one level above"
+
+# A type name with a space, such as Strategic Initiative, breaks unquoted JQL.
+step_has 5 "the orphan query quotes each type name" \
+  'issuetype in ("<type name>"' "double quotes"
 
 has_text "the write tools are named" \
   "editJiraIssue" "getJiraIssue" "fit-ok-" "jw-cache.sh" "issue set-parent"

@@ -162,13 +162,17 @@ Keep the draft tight:
 
 **Settle the parent of a container.** A container is an Epic or a type above it.
 Its parent sits one level above the new type, in the same project. The highest
-type needs no parent, and neither does a type at the anchor level. Read the anchor
-with `jw-config.sh hierarchy`, under `anchor_type`. A `null` anchor means the
-highest type in the project.
+type needs no parent, and neither does a type at or above the anchor level. Read
+the anchor with `jw-config.sh hierarchy`, under `anchor_type`. A `null` anchor
+means the highest type in the project.
 
 Take the parent from `--parent PROJ-XXXX`. When the user gave none, ask for it.
 Never guess a parent from the summary or from the branch. The user may name none.
 In that case, say that the issue will report as an orphan, and go on.
+
+When the user passes `--epic` for a container, say that
+a container takes `--parent`, and ask for the parent.
+Never read the `--epic` value as the parent.
 
 Read the parent with `mcp__claude_ai_Atlassian__getJiraIssue`, then check two
 things:
@@ -176,7 +180,8 @@ things:
 - Its type sits one level above the new type's level. Compare the `hierarchyLevel`
   values from Step 1. When the parent sits at another level, warn and name the
   level that the link skips, such as "this parent skips the Project level". The
-  user may keep the parent.
+  user may keep the parent. When Step 1 fetched no type list, skip this check
+  and say so in the draft.
 - It belongs to the same project. A parent in another project draws a warning,
   and the user may keep the parent.
 

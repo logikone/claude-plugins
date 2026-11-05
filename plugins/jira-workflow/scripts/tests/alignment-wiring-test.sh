@@ -58,7 +58,8 @@ skill_step_has $SP 5 "sprint-plan treats order as a hint and never as a filter" 
   "hint" "never removes" "never adds"
 
 skill_has $SP "sprint-plan still lists four required sections" \
-  "Required output sections" "Proposed sprint table" "Total" "Rationale" "Risks / call-outs"
+  "Required output sections" "**Proposed sprint table** —" "**Total** —" \
+  "**Rationale** —" "**Risks / call-outs** —"
 
 # The pile of Step 2b holds Backlog issues only. A carryover row was never checked,
 # so the report may not print a verdict for it.
@@ -67,6 +68,11 @@ skill_step_has $SP 5 "sprint-plan shows no verdict on a row that Step 2b did not
 
 assert_eq "" "$(grep -nE '^ +PROJ-[0-9]+ .* In Progress .*(aligned|partial|stale|orphan|external)' "$SKILLS/$SP/SKILL.md" | head -2)" \
   "sprint-plan example shows no verdict on an In Progress carryover row"
+
+# Step 5 adds a verdict to each row, so Step 2b must say what an orphan row shows
+# when the epic link is off. An empty cell is a guess.
+skill_step_has $SP 2b "sprint-plan shows an orphan row with no verdict when the epic link is off" \
+  "row shows no verdict" "out of the attention list"
 
 # --- jira-groom ---------------------------------------------------------------
 
@@ -98,6 +104,14 @@ skill_step_has $GR 1 "groom names the alignment pile condition, leaves out ORDER
 assert_eq "" "$(grep -n 'the query above, with' "$GROOM" | head -2)" \
   "groom does not hand the whole query to the recipe as the pile condition"
 
+# jira-align counts its whole pile, and groom counts the issues it fetched, so the
+# two numbers can differ for one project. The line says how many issues it scanned.
+skill_step_has $GR 3 "groom writes the orphan count as a share of the issues scanned" \
+  "N of M scanned"
+
+assert_eq "yes" "$(grep -qE '^Orphans \(no parent\): +[0-9]+ of [0-9]+ scanned' "$GROOM" 2>/dev/null && echo yes || echo no)" \
+  "groom example orphan line shows the scanned count"
+
 # --- jira-start ---------------------------------------------------------------
 
 ST=jira-start
@@ -117,6 +131,11 @@ skill_step_has $ST 2b "start names a skipped fetch and stays quiet where nothing
   "Alignment check skipped" "defines no issue type above Epic" "require_epic_link"
 
 skill_step_has $ST 2b "start points at the shared reference" "references/alignment-fetch.md"
+
+# Step 2 reports a skipped epic link for an Epic-tier issue too, so it cannot say
+# whether require_epic_link is off. The step reads the setting itself.
+skill_step_has $ST 2b "start reads require_epic_link from the config script" \
+  '`jw-config.sh get require_epic_link <project>`'
 
 skill_has $ST "start has the rationalization row" "textbook means block everything"
 
@@ -144,6 +163,19 @@ skill_step_has $CR 6 "create writes the parent through the create call and names
 
 skill_has $CR "create keeps --epic for work items" '`--epic` keeps its meaning for work items'
 
+skill_step_has $CR 4 "create skips the level check when Step 1 fetched no type list" \
+  "When Step 1 fetched no type list" "skip this check"
+
+# The script treats a type at or above the anchor level as needing no parent.
+skill_step_has $CR 4 "create states the anchor rule as at or above, as the script does" \
+  "at or above the anchor level"
+
+assert_eq "" "$(grep -n 'a type at the anchor level' "$CREATE" | head -1)" \
+  "create no longer states the narrower anchor rule"
+
+skill_step_has $CR 4 "create does not read --epic as the parent of a container" \
+  'a container takes `--parent`' 'Never read the `--epic` value as the parent'
+
 # --- README and CLAUDE.md -----------------------------------------------------
 
 README="$PLUGIN_ROOT/README.md"
@@ -163,6 +195,11 @@ assert_eq "yes" "$(grep -qE '^\| `/jira-workflow:jira-align ' "$README" 2>/dev/n
   "the README lists the jira-align command"
 doc_has "$README" "the README names the script and the section" "jw-align.sh" "## Hierarchy alignment"
 doc_has "$README" "the README lists the reference" "alignment-fetch.md"
+
+# Only jira-align stops when meta.applies is false. The wired skills stay silent.
+doc_has "$PLUGIN_ROOT/references/helper-scripts.md" \
+  "helper-scripts says what the wired skills do when meta.applies is false" \
+  "The wired skills print nothing"
 
 config_block=$(awk '/^\*\*Configuration\*\*/ { want = 1 } want && /^\*\*Hook behavior/ { exit } want { print }' "$CLAUDE_MD" 2>/dev/null)
 missing=""

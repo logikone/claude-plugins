@@ -551,7 +551,9 @@ The script never judges whether an issue fits its container. That judgment
 belongs to the skill and stays out of the report.
 
 The check applies only where the site defines a type above the Epic level.
-`meta.applies` is `false` when it does not. The skill then says so and stops.
+`meta.applies` is `false` when it does not. `jira-align` then says so and stops.
+The wired skills print nothing about alignment and carry on. The recipe in
+`alignment-fetch.md` says how each caller ends early.
 
 ### `check`
 

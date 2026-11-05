@@ -99,7 +99,8 @@ Stay quiet when alignment has nothing to say:
 - When the project defines no issue type above Epic, add nothing about alignment.
   Do not mention that the check ran.
 - When `require_epic_link` is `false` for the project, print no warning for an
-  `orphan` verdict. Step 2 reads the setting.
+  `orphan` verdict. Read the setting with
+  `jw-config.sh get require_epic_link <project>`.
 
 Warn on three verdicts and on nothing else: `orphan`, `stale`, and `external`. The
 warning is one block. It names the verdict, the chain, and one sentence on what to
