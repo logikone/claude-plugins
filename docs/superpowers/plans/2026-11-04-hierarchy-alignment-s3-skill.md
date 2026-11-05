@@ -1,5 +1,7 @@
 # Hierarchy Alignment, Stage 3: The `jira-align` Skill — Implementation Plan
 
+> **Superseded in part by 0.20.0 and 0.20.1.** The recipe no longer re-types the pile or cuts it into chunks. `jw-align.sh prepare` builds the input of `check` from saved Jira responses, and `check` runs once over the whole pile. Pages hold 50 issues, and an ancestor query takes 25 keys. `merge` stays for the `--expect` check. The current rules are in `plugins/jira-workflow/references/alignment-fetch.md`. The text below is the plan as first built.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the judgment layer of hierarchy alignment, a `jira-align` skill. It picks the pile, fetches it, and runs `jw-align.sh`. It judges fit within strict limits, prints one report, and offers confirmed Jira writes.

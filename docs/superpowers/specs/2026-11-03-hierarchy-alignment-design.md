@@ -1,5 +1,7 @@
 # jira-workflow: Hierarchy Alignment — Design
 
+> **Superseded in part by 0.20.0 and 0.20.1.** The input handling below, a compact projection and chunks of at most 75 issues, is replaced. `jw-align.sh prepare` builds the input of `check` from saved Jira responses, and `check` runs once over the whole pile. Pages hold 50 issues, and an ancestor query takes 25 keys. `merge` stays for the `--expect` check. The current rules are in `plugins/jira-workflow/references/alignment-fetch.md`. The text below is the design as first written.
+
 ## Problem
 
 A Jira Premium site can define issue types above Epic. The target site defines
