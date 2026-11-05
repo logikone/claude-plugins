@@ -126,4 +126,34 @@ skill_step_has $CR 6 "create writes the parent through the create call and names
 
 skill_has $CR "create keeps --epic for work items" '`--epic` keeps its meaning for work items'
 
+# --- README and CLAUDE.md -----------------------------------------------------
+
+README="$PLUGIN_ROOT/README.md"
+CLAUDE_MD="$(cd "$SCRIPT_DIR/../../../.." && pwd)/CLAUDE.md"
+
+# doc_has FILE DESC PHRASE...: pass when the file holds every phrase, as fixed text.
+doc_has() {
+  local file="$1" desc="$2" phrase missing=""
+  shift 2
+  for phrase in "$@"; do
+    grep -qF -- "$phrase" "$file" 2>/dev/null || missing="$missing [$phrase]"
+  done
+  assert_eq "" "$missing" "$desc"
+}
+
+assert_eq "yes" "$(grep -qE '^\| `/jira-workflow:jira-align ' "$README" 2>/dev/null && echo yes || echo no)" \
+  "the README lists the jira-align command"
+doc_has "$README" "the README names the script and the section" "jw-align.sh" "## Hierarchy alignment"
+doc_has "$README" "the README lists the reference" "alignment-fetch.md"
+
+config_block=$(awk '/^\*\*Configuration\*\*/ { want = 1 } want && /^\*\*Hook behavior/ { exit } want { print }' "$CLAUDE_MD" 2>/dev/null)
+missing=""
+for k in '`hierarchy`' '`type_guide_dir`'; do
+  printf '%s\n' "$config_block" | grep -qF -- "$k" || missing="$missing [$k]"
+done
+assert_eq "" "$missing" "CLAUDE.md lists the keys in the configuration list"
+
+doc_has "$CLAUDE_MD" "CLAUDE.md has the alignment paragraph" "Hierarchy alignment is a script plus a skill" "jw-align.sh" "jira-align"
+doc_has "$CLAUDE_MD" "CLAUDE.md states the shared-only rule" '`hierarchy.*` settings come from the shared file only'
+
 align_finish

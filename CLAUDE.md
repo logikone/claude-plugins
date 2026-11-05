@@ -73,9 +73,10 @@ It provides Jira lifecycle management via agents, hooks, and references.
 
 - `.jira-workflow.json` — shared, committed: sets `jira_projects` and `default_project` (the legacy single
   `jira_project` key still reads as a one-entry list), `agile_stance`, `points_scale`, `require_epic_link`,
-  `issue_types`, `projects`, `sprint_auto_add`, `branch_excludes`
+  `issue_types`, `projects`, `sprint_auto_add`, `branch_excludes`, `hierarchy`, `type_guide_dir`
 - `.jira-workflow.local.json` — per-developer, gitignored: `user_prefix` sets branch naming prefix; can also
-  override `agile_stance`, `points_scale`, and `sprint_auto_add` (honored by skills, not by hooks — see below)
+  override `agile_stance`, `points_scale`, `sprint_auto_add`, and `type_guide_dir` (honored by skills, not by
+  hooks — see below); a `hierarchy` block there is ignored
 
 **Hook behavior**: hooks fire on `SessionStart` (initial context injection), `PostToolUse:Bash` (commit trailer
 validation, branch detection), and `UserPromptSubmit` (ambient context monitor). Hooks use `$CLAUDE_PLUGIN_ROOT`
@@ -129,6 +130,17 @@ mechanical, so no model call is needed. A strict label match decides acceptance 
 non-empty description carries `second_opinion: true` so the calling skill can accept the text on review and re-run
 with `--accept`. The script never writes the cache and never records an absence. `jira-groom` keeps its own
 inline rubric, which cites the script's contract in `references/helper-scripts.md`.
+
+**Hierarchy alignment is a script plus a skill**: `scripts/jw-align.sh` (`check` and `merge`) turns a fetched
+pile of issues and their ancestors into verdicts, flags, and a stable order. It is a pure function of the Jira
+data, the `hierarchy` settings from `jw-config.sh hierarchy`, and `--today`, so every teammate gets the same
+bytes. It makes no Jira call and never writes the cache. The `jira-align` skill fetches the data, following
+`references/alignment-fetch.md`, runs the script, and adds judgment: `conflict`, `weak fit`, and `can't tell`.
+Judgment is advisory and stays unstored (`docs/adr/0004-alignment-judgment-is-advisory-and-unstored.md`). An
+accepted suggestion becomes a Jira parent link, or a `fit-ok-<parent key>` label for a dismissed `weak fit`.
+`jira-sprint-plan`, `jira-groom`, and `jira-start` show alignment, and none of them blocks or filters on it.
+`hierarchy.*` settings come from the shared file only, so a local file cannot split a team's results. Hooks do
+not read them.
 
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).

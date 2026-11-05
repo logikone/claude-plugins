@@ -91,6 +91,7 @@ See `settings.example.md` for full documentation of all config options.
 | `/jira-workflow:jira-sprint-plan [project-key]`   | Sprint planning: backlog review, capacity, draft sprint |
 | `/jira-workflow:jira-sprint-review [project-key]` | Sprint review: velocity, carryover, retro signals       |
 | `/jira-workflow:jira-groom [project-key]`         | Backlog grooming: find and fix quality gaps in bulk     |
+| `/jira-workflow:jira-align [PROJ-KEY]`            | Hierarchy alignment: orphans, stale parents, fit        |
 
 ### Additional Skills
 
@@ -107,6 +108,9 @@ Commands that don't yet have an issue (`jira-find`, `jira-create`, `jira-groom`,
 `jira-standup`, `jira-sprint-plan`, `jira-sprint-review`) accept an optional
 `[project-key]` argument instead. If you omit it, they fall back to
 `default_project` from `.jira-workflow.json`.
+
+`jira-align` also falls back to `default_project`. It works on a pile of open
+issues, and its `PROJ-KEY` argument narrows the pile to one issue.
 
 ## Automatic Hooks
 
@@ -187,6 +191,31 @@ Default scale is T-shirt sizing:
 | L       | 5         | 2–3 days                         |
 | XL      | 8         | Full sprint — consider splitting |
 
+## Hierarchy alignment
+
+Where your Jira site defines issue types above Epic, such as Project, Program,
+and Strategic Initiative, `/jira-workflow:jira-align` shows how open work ties to
+them. It lists issues with no parent, issues under a parent that is already Done,
+and issues whose parent is in another project. It compares each issue with the
+purpose and scope text of its container. It ranks the pile with hard signals first,
+and it says so when priority leaves a tie.
+
+A script, `jw-align.sh`, computes the verdicts, flags, and order. The same Jira
+data gives every teammate the same result. The skill adds a judgment: `conflict`,
+`weak fit`, or `can't tell`. Each judgment quotes the card, carries the label
+"model judgment, may differ per run", and is never stored. The skill writes to Jira
+only after you confirm a draft: a parent link, or a `fit-ok-<parent key>` label
+that dismisses a weak fit.
+
+`jira-sprint-plan`, `jira-groom`, and `jira-start` show alignment too. None of them
+blocks or filters on it. Where the project defines no type above Epic, they say
+nothing about it.
+
+Settings live in the `hierarchy` block of `.jira-workflow.json`: `anchor_type`,
+`required_sections`, `hard_signals`, `priority_order`, and `intake_types`. Only
+the shared file supplies them. `type_guide_dir` points at your own issue type
+guides. See `settings.example.md` and `references/hierarchy.md`.
+
 ## Reference Files
 
 The `references/` directory holds the canonical knowledge the plugin uses:
@@ -198,6 +227,7 @@ The `references/` directory holds the canonical knowledge the plugin uses:
 - `point-scale.md` — T-shirt sizing guide and estimation principles
 - `conventions.md` — State names, commit trailer format, branch naming
 - `helper-scripts.md` — `jw-config.sh` / `jw-cache.sh` contracts for skill authors
+- `alignment-fetch.md` — the recipe that fetches a pile and its ancestors and runs `jw-align.sh`
 
 Edit these files to tune the plugin's behavior for your team's conventions.
 
@@ -217,6 +247,10 @@ writing the config and cache files by hand:
 - `jw-dor.sh` — checks one issue against the Definition of Ready and prints a
   gap report. `jira-start` and `jira-quality` run it. It replaces the
   `jira-quality-checker` agent, because the rules are mechanical
+- `jw-align.sh` — checks a fetched pile of issues and their ancestors against the
+  issue hierarchy, and prints verdicts, flags, and a stable order. `merge` joins
+  the reports of several chunks. `jira-align` and the skills that show alignment
+  follow the recipe in `references/alignment-fetch.md`
 - `jw-parent-walk.sh` — walks an issue's parent chain through the cache, for
   `jira-done`
 - `jw-gh-evidence.sh` — finds the merged PR that proves an issue is done, and
