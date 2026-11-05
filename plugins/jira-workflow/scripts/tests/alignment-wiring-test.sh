@@ -60,4 +60,24 @@ skill_step_has $SP 5 "sprint-plan treats order as a hint and never as a filter" 
 skill_has $SP "sprint-plan still lists four required sections" \
   "Required output sections" "Proposed sprint table" "Total" "Rationale" "Risks / call-outs"
 
+# --- jira-groom ---------------------------------------------------------------
+
+GR=jira-groom
+GROOM="$SKILLS/$GR/SKILL.md"
+
+assert_eq "yes" "$(grep -qE '^argument-hint:.*--missing [a-z|]*\|parent' "$GROOM" 2>/dev/null && echo yes || echo no)" \
+  "groom lists parent in the argument-hint"
+skill_has $GR "groom lists parent in the invocation" "/jira-workflow:jira-groom --missing parent"
+
+skill_has $GR "groom says that parent returns orphans and no other verdict" \
+  '`orphan`' "no other verdict"
+
+skill_has $GR "groom keeps the meaning of --missing epic" "stays the DoR epic-link criterion"
+
+skill_step_has $GR 1 "groom follows the shared reference and skips alignment when it cannot run" \
+  "references/alignment-fetch.md" "Alignment check skipped" "300 issues"
+
+skill_step_has $GR 3 "groom adds the orphan line and omits it when nothing is above Epic or the epic link is off" \
+  "Orphans (no parent)" "defines no issue type above Epic" "require_epic_link"
+
 align_finish

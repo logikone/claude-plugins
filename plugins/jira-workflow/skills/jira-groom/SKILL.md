@@ -6,7 +6,7 @@ description: >
   tickets need AC", "backlog health check", "find issues without story
   points", "prepare the backlog for sprint planning", or "audit issues".
 version: 0.1.0
-argument-hint: "[project-key] [--epic PROJ-KEY] [--missing points|description|ac|assignee|epic] [--all]"
+argument-hint: "[project-key] [--epic PROJ-KEY] [--missing points|description|ac|assignee|epic|parent] [--all]"
 allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
@@ -21,17 +21,23 @@ criteria. Offers bulk fixes. Draft all edits and confirm before writing.
 /jira-workflow:jira-groom
 /jira-workflow:jira-groom --epic PROJ-800
 /jira-workflow:jira-groom --missing points
+/jira-workflow:jira-groom --missing parent
 /jira-workflow:jira-groom --all
 ```
 
 Arguments:
 - `--epic PROJ-XXXX`: scope to a specific epic
-- `--missing points|description|ac|assignee|epic`: filter by gap type.
+- `--missing points|description|ac|assignee|epic|parent`: filter by gap type.
   `points` covers only the issue types whose scale is not `none`. Name the
   types it covers, so a partial report does not read as a whole one. When
   every scanned type is `none`, and for `epic` under
   `require_epic_link: false`, there are no rows to return: say the project
   does not track that criterion. An empty report reads as "no gaps found".
+  `epic` stays the DoR epic-link criterion.
+  `parent` returns the issues whose alignment verdict is `orphan`, and
+  no other verdict. It returns no rows, with the same message, when
+  the project defines no issue type above Epic or `require_epic_link` is `false`.
+  When the alignment check was skipped, say so and do not print an empty report.
 - `--all`: include In Progress issues, not just Backlog
 
 ## Workflow
@@ -86,6 +92,18 @@ Each result carries its own `issuetype`. Resolve the scale and the field per
 type with the commands below, and read the value at the `field_id` that
 resolves. See "Fetching Custom Fields" in
 `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+
+**Alignment.** Follow `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md` when the
+run shows the summary, or `--missing parent` is set. A `--missing` filter for
+another gap needs no alignment. The project is the target project, and the pile
+condition is the query above, with `--all` applied. The recipe fetches the pile
+again, with the fields that the script needs. Keep the verdicts of the issues
+that this step fetched, and ignore the others.
+
+Alignment is advice. It never changes the DoR check in Step 2. Skip it, and carry
+on, when it cannot finish: print "Alignment check skipped: <reason>". The reasons
+are a backlog of more than 300 issues, a Jira error, a missing connection, and a
+script failure. Never stop the groom for an alignment failure.
 
 ### Step 2 — Evaluate Each Issue
 
@@ -158,9 +176,16 @@ Missing epic:         5 issues        (omitted when require_epic_link: false)
 Missing assignee:     3 issues
 No description:       2 issues
 Too large (XL):       1 issue         (estimated types only)
+Orphans (no parent):  4 issues        (omitted when nothing is above Epic)
 
 Ready for sprint:    19 issues (40%)
 ```
+
+Add the `Orphans (no parent)` line when alignment ran. Count the fetched issues
+whose verdict is `orphan`. An orphan is not a `Missing epic` row, and the DoR
+counts stay as they are. Omit the line in three cases: the project
+defines no issue type above Epic, `require_epic_link` is `false`, or the
+alignment check was skipped.
 
 Count only the criteria that were evaluated for each issue. Epic-tier issues
 are exempt from the points and epic criteria, so an epic missing points is
@@ -213,6 +238,8 @@ dedicated grooming session.
 
 ## Reference Files
 
+- **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the alignment fetch
+  recipe that Step 1 follows
 - **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
 - **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
