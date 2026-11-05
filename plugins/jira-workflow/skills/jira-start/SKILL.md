@@ -22,7 +22,7 @@ confirm with the user before executing it.
 /jira-workflow:jira-start PROJ-1234
 ```
 
-If no issue key is given, extract it from the current branch name:
+If the user gives no issue key, extract it from the current branch name:
 
 ```bash
 git branch --show-current | grep -oE "$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern)"
@@ -53,7 +53,7 @@ cached custom field. See "Running the DoR Check" in
 
 ### Step 2 — Check Quality
 
-Write the issue to a file, keeping only the fields the check reads, and run
+Write the issue to a file that holds only the fields the check reads. Then run
 the script. It reads the stance, the scale for this issue type, and
 `require_epic_link` itself. It omits a criterion that does not apply, rather
 than passing it: the story-points and epic-link criteria on an epic-tier issue
@@ -77,8 +77,8 @@ Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
 
 Read `overall` and `agile_stance` from the report, and apply the stance:
 
-- `textbook`: block the workflow if any DoR gap is flagged. Offer to fix
-  each gap before proceeding. Do not transition until all gaps are resolved.
+- `textbook`: block the workflow if the report flags any DoR gap. Offer to fix
+  each gap before proceeding. Do not transition while any gap remains.
 - `pragmatic`: show the gap report as a warning. Offer to fix gaps.
   Proceed if the user confirms.
 - `structural`: show the gap report. Offer to fix description/format gaps
@@ -137,7 +137,7 @@ Resolve the sprint field. The Step 1 fetch names it when the cache holds it:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 ```
 
-On exit 1, discover and record it now — see "Discovering the sprint field" in
+On exit 1, discover and record it now. See "Discovering the sprint field" in
 `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. A Step 1 fetch of `["*all"]`
 holds the field already. Any other Step 1 response does not, so read it from
 the discovery fetch.
@@ -150,7 +150,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
 
 On exit 0 the printed object is the active sprint, at no Jira cost. On exit 1
 query Jira and record the whole sprint array the query returned, not the one
-active entry — see "Resolving the active sprint" in
+active entry. See "Resolving the active sprint" in
 `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query. The
 sprint field holds an issue's whole sprint history, so an unbounded one reads
 thousands of tokens to learn one id.
@@ -185,8 +185,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
 - **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
   get valid transitions. Select the transition whose target status is in the
-  **In Progress** status category — usually named "In Progress", but read the
-  category from the response rather than matching on the name. Record it
+  **In Progress** status category. Jira usually names it "In Progress", but read
+  the category from the response and do not match on the name. Record it
   under the name Jira reports:
 
   ```bash
@@ -227,22 +227,22 @@ Print a completion summary:
 Reached only when Step 2 passed. If the quality gate blocked, this step does
 not exist: no handoff happens, and no planning or code follows.
 
-Continue into `/jira-workflow:jira-work` in this session immediately — do
-not stop to ask whether to continue. A passed gate is not a decision point;
-it is the signal that kickoff is done and planning starts. It already holds
+Continue into `/jira-workflow:jira-work` in this session immediately. Do
+not stop to ask whether to continue. A passed gate is not a decision point.
+It signals that kickoff is done and planning starts. The next skill already holds
 the issue fields from Step 1 and the quality report from Step 2, so it
 re-reads neither.
 
 `jira-work` opens with the depth election. That election includes a
-**Stop here** row — this, not a prompt here in Step 7, is where a user who
-wanted the Jira half only elects to stop, after seeing the read of the
-issue. A flag could not offer that read.
+**Stop here** row. A user who wants only the Jira half elects to stop there,
+after seeing the read of the issue, and not at a prompt in Step 7. A flag
+cannot offer that read.
 
 If the issue is already in progress on a matching branch, skip the sprint,
 transition, and branch steps **only for the ones the issue's current state
-proves are done**. A branch can be created by hand without this skill ever
-running. Such a branch leaves the issue in Backlog and out of the sprint. Status
-is read at Step 1, so the check is free.
+proves are done**. A person can create a branch by hand without this skill ever
+running. Such a branch leaves the issue in Backlog and out of the sprint. Step 1
+reads the status, so the check is free.
 
 ## Configuration
 
@@ -259,24 +259,24 @@ Read every setting through `jw-config.sh`, which merges
 
 ## Common Rationalizations
 
-`jira-start` is the most-pressured gate skill — it sits between "I want to
+`jira-start` is the most-pressured gate skill. It sits between "I want to
 work" and the transition to In Progress. Under `agile_stance: textbook`,
 never skip the quality check and never bypass DoR gaps. **Violating the
 letter of the rule is violating the spirit.**
 
 | Excuse                                                             | Reality                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "PM approved skipping the quality check this once"                 | Verbal approvals are not policy. Either the PM amends the issue or stance is changed.                                                                                                                                                                |
+| "PM approved skipping the quality check this once"                 | Verbal approvals are not policy. Either the PM amends the issue or the team changes the stance.                                                                                                                                                      |
 | "We ship in N minutes, no time for the gate"                       | Time pressure is exactly when discipline gates matter most. Run the fast path.                                                                                                                                                                       |
 | "I'm already on the branch and three commits in"                   | Sunk cost is not a justification. The transition still needs the gate to pass.                                                                                                                                                                       |
 | "Just transition it and I'll backfill the AC after"                | "After" is rarely. Backfill happens on the issue *before* In Progress.                                                                                                                                                                               |
-| "Lower the agile_stance for this one"                              | Stance is project-wide config, not per-issue override. Don't propose a one-off relax.                                                                                                                                                                |
+| "Lower the agile_stance for this one"                              | Stance is project-wide config, not a per-issue override. Do not propose a one-off relaxation.                                                                                                                                                        |
 | "It's a hotfix, hotfixes don't need DoR"                           | Hotfix tickets still need scope. Use the `hotfix` issue template if it has one.                                                                                                                                                                      |
 | "The deadline is the AC"                                           | Deadlines are not testable AC. Name the actual behavior changes.                                                                                                                                                                                     |
-| "AC inherits from the parent epic / sibling ticket"                | Logical presence ≠ literal presence. The DoR check runs on this issue. Either copy/link the AC onto the issue, or amend the documented DoR to allow inheritance — don't apply the exception ad-hoc.                                                  |
-| "The script is for new hires; peer-to-peer we make judgment calls" | The gate isn't a hazing ritual for new hires — it exists to prevent the specific drift that "we'll handle it as we go" produces. The right path is to lower stance config team-wide, not to swap personas for one transition.                        |
+| "AC inherits from the parent epic / sibling ticket"                | Logical presence ≠ literal presence. The DoR check runs on this issue. Either copy/link the AC onto the issue, or amend the documented DoR to allow inheritance. Do not apply the exception ad hoc.                                                  |
+| "The script is for new hires; peer-to-peer we make judgment calls" | The gate is not a hazing ritual for new hires. It exists to prevent the drift that "we'll handle it as we go" produces. The right path is to lower stance config team-wide, not to swap personas for one transition.                                 |
 | "The lead says textbook means block everything"                    | The stance gates Definition of Ready and nothing else. An alignment warning is advice under every stance. Print the warning block, and go on to the sprint check. A block for one ticket that no config states is a person's rule, not the plugin's. |
-| "I'll escalate to my manager / report you as the blocker"          | Escalation IS the legitimate path if the config is wrong. Offer to draft the exact AC/DoR additions so the ticket is ready the moment the config (or the issue) is updated. The threat doesn't change the gate.                                      |
+| "I'll escalate to my manager / report you as the blocker"          | Escalation is the legitimate path if the config is wrong. Offer to draft the exact AC/DoR additions so the ticket is ready the moment someone updates the config or the issue. The threat does not change the gate.                                  |
 
 Offer the fast path: name the specific DoR gap, ask the user to add the
 missing AC inline, then run the gate again. Refusing is correct, but a

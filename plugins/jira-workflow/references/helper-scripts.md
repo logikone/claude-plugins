@@ -2,15 +2,14 @@
 
 Two scripts hold the config and cache logic every skill needs. Call them
 instead of reading or writing `.jira-workflow.json`, `.jira-workflow.local.json`,
-or `.jira-workflow.cache.json` by hand — hand-rolled merges drift, and the
+or `.jira-workflow.cache.json` by hand. Hand-rolled merges drift, and the
 cache write is a read-modify-write that is easy to get wrong.
 
 `jw-resolve.sh`, `jw-gh-evidence.sh`, and `jw-parent-walk.sh` below bundle
-common call sequences against these two, for the same reason: a hand-rolled
-sequence drifts, and a skill that repeats a fallback chain inline is a
-second place to get the exit-code contract wrong. `jw-dor.sh` runs the
-Definition of Ready check on top of them. `jw-align.sh` runs the hierarchy
-alignment check the same way.
+common call sequences against these two. A hand-rolled sequence drifts, and a
+fallback chain that a skill repeats inline is a second place to get the
+exit-code contract wrong. `jw-dor.sh` runs the Definition of Ready check on top
+of them. `jw-align.sh` runs the hierarchy alignment check the same way.
 
 All seven need `Bash` in the skill's `allowed-tools`.
 
@@ -25,10 +24,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root                # dir that
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" hierarchy           # alignment settings as JSON
 ```
 
-Full merge of the shared and local files, local wins, resolved from the project
-root rather than the caller's working directory. The legacy single-project
-`jira_project` key normalizes into `jira_projects` + `default_project`, so
-never read `jira_project` directly.
+The command merges the shared and local files in full, and local wins. It
+resolves them from the project root, not the caller's working directory. The
+legacy single-project `jira_project` key normalizes into `jira_projects` +
+`default_project`, so never read `jira_project` directly.
 
 `get` prints array values one per line and exits 1 if the key has no value.
 A falsy value like `sprint_auto_add: false` is a value, not a miss.
@@ -40,7 +39,7 @@ as `{}` instead, because a hook must never fail.
 
 The same stop applies to a value of the wrong type in `jira_projects`,
 `jira_project`, `default_project`, or `branch_excludes`. `jira_projects` and
-`branch_excludes` take an array of strings. `jira_project` and
+`branch_excludes` take an array of strings, and `jira_project` and
 `default_project` take a string. The message names the file and the key. A
 `null` value counts as unset. The hooks drop such a value and read the key as
 unset. `projects` and `issue_types` are not checked: a wrong type there falls
@@ -48,12 +47,13 @@ back to the defaults.
 
 `resolve-project [KEY]` returns KEY if given, otherwise `default_project`,
 and exits 2 if the project is not in `jira_projects`. Use it for every
-project-key argument — it is the rejection guard, not only a lookup.
+project-key argument. It is the rejection guard, not only a lookup.
 
 `root` prints the directory the config files live in. Ask for it before you
 read or write a config file. Never run `git rev-parse --show-toplevel` for
-this: a linked worktree has its own toplevel but shares the main checkout's
-`.git` directory, and the shared config sits beside that directory. The bare
+this. A linked worktree has its own toplevel, but it shares the main
+checkout's `.git` directory, and the shared config sits beside that
+directory. The bare
 git command reads no config in a worktree and substitutes the `MYPROJ`
 placeholder, which fails silently under a wrong project key.
 
@@ -64,18 +64,19 @@ worktree of an unconfigured repo. A worktree that holds only
 `.jira-workflow.local.json` resolves to the main checkout, which drops that
 local file.
 
-`hierarchy` prints the resolved `hierarchy` settings as one JSON object: the
-anchor type, the required sections, the hard signals, the priority order, and
-the intake types. The shared file alone supplies them, so every teammate gets
-the same alignment result. A value there replaces its default key by key, and a
-type listed in `required_sections` replaces that type's default whole. A
-`null` value counts as unset. A value of the wrong type, or a section key that
-the check does not know, exits 2 and names the key. A `hierarchy` key in the
-local file draws one warning on stderr and has no other effect. The merged
-config carries the shared `hierarchy` block and drops the local one. An
-unreadable local file does not stop `hierarchy`, which never needs it. The plain
-read still exits 2 for that file, so `jw-align.sh check` can succeed where
-another skill fails.
+`hierarchy` prints the resolved `hierarchy` settings as one JSON object. The
+object holds the anchor type, the required sections, the hard signals, the
+priority order, and the intake types. The shared file alone supplies them, so
+every teammate gets the same alignment result. A value there replaces its
+default key by key, and a type listed in `required_sections` replaces that
+type's default whole. A `null` value counts as unset. A value of the wrong type,
+or a section key that the check does not know, exits 2 and names the key.
+
+A `hierarchy` key in the local file draws one warning on stderr and has no
+other effect. The merged config carries the shared `hierarchy` block and drops
+the local one. An unreadable local file does not stop `hierarchy`, which never
+needs it. The plain read still exits 2 for that file, so `jw-align.sh check` can
+succeed where another skill fails.
 
 This is not `hooks/scripts/load-config.sh`. That one reads project-wide
 settings from the shared file only, so a developer's local file cannot weaken
@@ -103,21 +104,21 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get
 ```
 
-`transition` and `points-field` are keyed by project first, then issue type —
-Jira scopes workflows and fields per project. The issue key's prefix is its
-project (`API-42` → `API`).
+`transition` and `points-field` take the project first, then the issue type,
+because Jira scopes workflows and fields per project. The issue key's prefix is
+its project (`API-42` → `API`).
 
-`sprint-field` is keyed by **project alone**. Jira scopes the sprint field to
+`sprint-field` takes the **project alone**. Jira scopes the sprint field to
 a board, not to an issue type. Passing an issue type is a usage error, not a
 miss.
 
 - **Exit 0:** stdout is the cached value. `points-field get` prints the whole
   field object as compact JSON; read `field_id`, `type`, and `values` from it.
 - **Exit 1:** cache miss, empty stdout. Fall back to the live Jira call.
-  A miss means **unknown**, not **absent**: `transition put` writes one
-  `<to>` per call, so a from-status's recorded targets are only as complete
-  as what earlier runs happened to write. Never read a missing key as proof
-  that the workflow has no such transition — only the live transition list
+  A miss means **unknown**, not **absent**. `transition put` writes one
+  `<to>` per call, so the targets recorded for a from-status are only as
+  complete as what earlier runs wrote. Never read a missing key as proof
+  that the workflow has no such transition. Only the live transition list
   can establish that.
 - **Exit 2:** usage error — a wrong argument count, not a miss.
 
@@ -129,18 +130,18 @@ whole list. An unknown role is a usage error. A typo would otherwise write an
 entry nothing reads, and the caller would rediscover on every run with no
 symptom to notice.
 
-Do not cache Jira field *definitions*. They are site-global —
+Do not cache Jira field *definitions*. They are site-global:
 `customfield_10014` means one thing across the whole instance. What varies per
 project is the role mapping, and that is what this holds.
 
 `points-field` and `sprint-field` are aliases for the `points` and `sprint`
 roles. Either spelling works.
 
-Keys run project, then issue type, then role. A role that Jira scopes to the
-project rather than the issue type uses the type key `*`, and `get` falls
-through to `*` when the exact type has no entry. `sprint` is project-scoped,
-so writing it under a real issue type is a usage error: filed under `Story` it
-would resolve for stories and miss every other type.
+Keys run project, then issue type, then role. Jira can scope a role to the
+project instead of the issue type. That role uses the type key `*`, and `get`
+falls through to `*` when the exact type has no entry. `sprint` is
+project-scoped, so writing it under a real issue type is a usage error. Filed
+under `Story`, it would resolve for stories and miss every other type.
 
 **Record an absence.** When discovery establishes that a project has no field
 for a role, write the absence:
@@ -154,8 +155,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '
 
 Lazy discovery cannot converge without this. A project with no epic-link field
 has nothing to write, so a plain miss sends the next run back through the
-`fields: ["*all"]` fetch, forever. The absence marker is the only way to
-remember that the answer was already looked up and was "none".
+`fields: ["*all"]` fetch, forever. Only the absence marker remembers that a
+lookup already ran and found "none".
 
 ### Listing every cached field id
 
@@ -191,10 +192,11 @@ only case the cache cannot detect on its own.
 
 ### `issue` — the parent-chain cache
 
-`issue` holds one snapshot per issue key so jira-done's parent-chain walk
-does not re-fetch the whole ancestor chain, or re-run the same JQL, on every
-close: `parent` (a key, or `null` for a root issue with no epic), `status`,
-and a `children` map of child key to last-known status.
+`issue` holds one snapshot per issue key. With it, jira-done's parent-chain
+walk does not re-fetch the whole ancestor chain, or re-run the same JQL, on
+every close. A snapshot holds `parent` (a key, or `null` for a root issue with
+no epic) and `status`. It also holds a `children` map of child key to last-known
+status.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get PROJ-1007
@@ -206,17 +208,17 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue PROJ-1007
 ```
 
 Every write here is a targeted patch, not a put-the-whole-record
-read-modify-write — invalidation happens on write, not on a schedule. A
+read-modify-write. Invalidation happens on write, not on a schedule. A
 transition writes the new status the moment it happens, so the parent walk
 never reads a status staler than its own last write. `set-parent` accepts
-the literal string `null` and records it as a hit, the same way `field put
-... '{"field_id":null}'` does: a root issue's missing parent is a resolved
+the literal string `null` and records it as a hit, as `field put
+... '{"field_id":null}'` does. A root issue's missing parent is a resolved
 fact, not a gap to keep rediscovering.
 
-`get` returns the whole record as compact JSON, or exits 1 when the key has
-never been written at all. A record written by `set-status` alone (no
-`set-parent` yet) is still a hit — read it, find no `parent` key, and
-resolve the parent live, same as any other missing field.
+`get` returns the whole record as compact JSON. It exits 1 when no write has
+ever created the key. A `set-status` write alone (no `set-parent` yet) is still
+a hit. Read it, find no `parent` key, and resolve the parent live, as
+for any other missing field.
 
 ### `points-scale <issue type>`
 
@@ -266,11 +268,11 @@ sprint field id off an issue instead. On a `sprint-field get` miss:
    `project = {project} AND (sprint in openSprints() OR sprint in closedSprints())`.
    This finds an issue that has been in a sprint.
 2. Call `getJiraIssue` on that key with `fields: ["*all"]`. The filter is
-   required, not optional: with `fields` absent, Jira returns a fixed
-   default set that holds no custom field at all, so the sprint array cannot
-   be in the response and the scan below has nothing to match. See "Fetching
-   Custom Fields" in `references/conventions.md`. Find the field
-   whose value is an array of objects. Each object carries both `boardId`
+   required. With `fields` absent, Jira returns a fixed default set that
+   holds no custom field. The response then has no sprint array, and the scan
+   below has nothing to match. See "Fetching Custom Fields" in
+   `references/conventions.md`. Find the field whose value is an array of
+   objects. Each object carries both `boardId`
    and `state` (`active`, `closed`, or `future`). No other field on a Jira
    issue has this shape. Match the shape, not a field id.
    `customfield_10020` is common, but not universal.
@@ -282,7 +284,7 @@ sprint field id off an issue instead. On a `sprint-field get` miss:
 
 Each entry in the array is a full sprint object: `id`, `name`, `state`,
 `boardId`, `goal`, `startDate`, `endDate`, and `completeDate` once closed.
-No board call is needed. The active sprint is the entry with
+The lookup needs no board call. The active sprint is the entry with
 `state == "active"`. The array is also the issue's sprint history. Always
 filter on `state`. Never take the first or last element, because a
 carried-over issue holds several entries.
@@ -292,7 +294,7 @@ not report a cache problem. A project with no board is a valid setup.
 
 ### Resolving the active sprint
 
-Use this everywhere an active sprint is needed. Do not write the JQL inline.
+Use this wherever a skill needs the active sprint. Do not write the JQL inline.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
@@ -309,7 +311,7 @@ Make no Jira call.
    project = {project} AND sprint in openSprints() ORDER BY created DESC
    ```
 
-   Pass `maxResults: 1` and the resolved sprint field id in `fields`. The
+   Pass `maxResults: 1` and the resolved sprint field id in `fields`.
    The bound is the point. The sprint field holds every sprint an issue has
    ever been in. A long-carried issue brings 15 to 23 entries of its own. One
    observed run read 38 issues to learn one sprint id. That cost grows every
@@ -327,15 +329,13 @@ Make no Jira call.
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints put <project> '<the sprint array>'
    ```
 
-   Store the array as Jira returned it. Future sprints come along for free and
-   cost nothing.
+   Store the array as Jira returned it. Future sprints come along at no cost.
 
    `put` takes the array, not one sprint. `sprints active` prints a single
-   object, and `put` accepts that object as a one-entry history, but the array
-   is the right input: it carries the closed and future entries too. Each `put`
-   replaces the project's entry. One Jira response agrees with itself about
-   which sprint is active, and that agreement is what makes a cached `state`
-   worth trusting.
+   object. `put` accepts that object as a one-entry history, but the array is
+   the right input, because it carries the closed and future entries too. Each
+   `put` replaces the project's entry. One Jira response agrees with itself about
+   which sprint is active. That agreement makes a cached `state` worth trusting.
 
 If step 1 returns no issue, the project has no open sprint. Say so and
 continue. A project without a sprint is a valid setup, not a failure.
@@ -364,13 +364,13 @@ project names its sprints `Week NN`, and the ordinal restarts at the year
 boundary.
 
 `get` never writes, so read-only skills can call it safely. After a live
-lookup resolves a miss, call `put` to record it; `put` merges into the
+lookup resolves a miss, call `put` to record it. `put` merges into the
 existing file, creates it when absent, and refreshes `cached_at`. To record
 several transitions at once, loop `put`.
 
 A missing or unusable cache file reads as a miss rather than an error. A blank
 file, invalid JSON, and JSON that is not one object all count as unusable, and
-the next `put` replaces the file. The cache is a performance layer — every
+the next `put` replaces the file. The cache is a performance layer, so every
 caller keeps its live-Jira fallback.
 
 Each `put` holds a lock directory, `.jira-workflow.cache.json.lock`, across its
@@ -400,19 +400,19 @@ prints one object. `jw-dor.sh` calls it:
 }
 ```
 
-`points_scale` always resolves — `jw-config.sh`'s ladder ends in a built-in
-default — so it is always a string. Each of the other three is either an
+`points_scale` always resolves, because the ladder in `jw-config.sh` ends in a
+built-in default. It is always a string. Each of the other three is either an
 object (a real field id, or a confirmed absence like `{"field_id":null}`) or
 a bare JSON `null`. Read a bare `null` as **unresolved**, not as "this
-project has none" — go through the discovery procedure in "Fetching Custom
+project has none". Then follow the discovery procedure in "Fetching Custom
 Fields" (`references/conventions.md`) and record what you find with
-`jw-cache.sh`, the same as any other cache miss.
+`jw-cache.sh`, as for any other cache miss.
 
-`--no-sprint` and `--no-epic` skip resolving that field — pass them when the
-run has no sprint step, or the epic criterion is off for this issue type,
-the same skip a skill already makes before calling `jw-cache.sh` directly.
-Skipping still returns the key, as a bare `null`, so a caller can destructure
-the object the same way regardless of which flags it passed.
+`--no-sprint` and `--no-epic` skip resolving that field. Pass them when the
+run has no sprint step, or when the epic criterion is off for this issue type.
+A skill already makes the same skip before it calls `jw-cache.sh` directly.
+A skipped field still returns its key, as a bare `null`, so a caller can
+destructure the object the same way whatever flags it passed.
 
 ## `jw-dor.sh` — the Definition of Ready check
 
@@ -427,29 +427,32 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --fetched all issue.json
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --accept acceptance_criteria issue.json
 ```
 
-The DoR check is a set of rules, so a script runs it and no model call is
-needed. `check` takes one issue and prints a gap report. It resolves the scale,
+The DoR check is a set of rules, so a script runs it and needs no model call.
+`check` takes one issue and prints a gap report. It resolves the scale,
 the stance, `require_epic_link`, and the cached field ids itself, from the
 project in the issue key and the issue type. It never writes the cache.
 
 **`fields <project>`** prints the JSON array to pass as `fields` to
-`getJiraIssue`: `summary`, `description`, `status`, `issuetype`, `assignee`,
-`parent`, and every field id the cache holds for the project. On a cold cache
-it prints `["*all"]`, and the caller runs `check --fetched all` on that fetch. Pass `responseContentFormat: "markdown"` too, so the
-description arrives as a plain string. The script also reads an ADF object.
+`getJiraIssue`. The array holds `summary`, `description`, `status`,
+`issuetype`, `assignee`, `parent`, and every field id the cache holds for the
+project. On a cold cache it prints `["*all"]`, and the caller runs
+`check --fetched all` on that fetch. Pass `responseContentFormat: "markdown"`
+too, so the description arrives as a plain string. The script also reads an
+ADF object.
 
 **`check`** reads `{"key": ..., "fields": {...}}` from the file argument, or
 from stdin. It also takes the `getJiraIssue` response as returned,
 `{"issues":{"nodes":[issue]}}`, and reads the first node. The response carries
-avatar URLs and status links, so write only what the check reads: the fields
+avatar URLs and status links. Write only what the check reads: the fields
 listed above, with `assignee` set to `null` when the issue has none. The
 `accountId` alone is enough for a set assignee.
 
-A `fields` key that is missing is not the same as one that is `null`. Jira
-returns a requested field that is empty as an explicit `null`, so a missing key
-means the caller did not ask for it. The script reads a missing `description`
-or `assignee` as empty, and a missing points or epic field as not evaluable. It exits 2 when the input is not an issue object, has no
-project-prefixed `key`, or has no `fields.issuetype.name`.
+A missing `fields` key is not the same as a key that is `null`. Jira returns a
+requested field that is empty as an explicit `null`, so a missing key means the
+caller did not ask for it. The script reads a missing `description` or
+`assignee` as empty, and a missing points or epic field as not evaluable. It
+exits 2 when the input is not an issue object, has no project-prefixed `key`,
+or has no `fields.issuetype.name`.
 
 | Criterion             | Rule                                                                                          |
 | --------------------- | --------------------------------------------------------------------------------------------- |
@@ -473,8 +476,8 @@ fuses with the next paragraph.
 the review rule in "Running the DoR check" (`references/conventions.md`). When
 the review accepts the text, run `check` again with
 `--accept acceptance_criteria`. The script then counts the criterion as a pass
-and adds a note, so the counts stay its own arithmetic. Only that criterion can
-be accepted, and an empty description cannot.
+and adds a note, so the counts stay its own arithmetic. The script accepts only
+that criterion, and only on a non-empty description.
 
 Story points and the epic link skip, and drop out of `total_criteria`, when:
 
@@ -484,9 +487,9 @@ Story points and the epic link skip, and drop out of `total_criteria`, when:
 - the cache records no field for the role (`{"field_id":null}`);
 - the cached field is absent from the issue object (the caller did not
   request it);
-- a numeric scale meets an option field, or `tshirt` meets a numeric field,
-  whether the field came from the cache or from the fallback scan. The script
-  converts nothing. This is a config mismatch for a person to resolve. The
+- a numeric scale meets an option field, or `tshirt` meets a numeric field.
+  This holds whether the field came from the cache or from the fallback scan.
+  The script converts nothing. A person must resolve this config mismatch. The
   same issue must get the same verdict before and after the cache records the
   field.
 
@@ -494,32 +497,33 @@ Each skip adds an entry to `skipped_criteria` with its reason. Dependencies is
 the sixth DoR criterion. The script does not evaluate it, because it needs
 cross-issue lookups. Verify it by hand.
 
-**The report** keeps the shape `jira-start`, `jira-quality`, and `jira-work`
-read: `issue_key`, `summary`, `overall` (`PASS`, `WARN`, or `FAIL`),
-`agile_stance`, `gaps[]` (`criterion`, `severity`, `message`, `fixable`,
-`fix_hint`), `ready_count`, `total_criteria`, `skipped_criteria[]`, and
-`notes[]`. It adds `issue_type`, `resolved`, `needs_full_fetch`, and
+**The report** keeps the shape that `jira-start`, `jira-quality`, and
+`jira-work` read. That shape holds `issue_key`, `summary`, `overall` (`PASS`,
+`WARN`, or `FAIL`), `agile_stance`, `gaps[]` (`criterion`, `severity`,
+`message`, `fixable`, `fix_hint`), `ready_count`, `total_criteria`,
+`skipped_criteria[]`, and `notes[]`. It adds `issue_type`, `resolved`, `needs_full_fetch`, and
 `discovered`. `resolved` is the `jw-resolve.sh` object for the issue's type. A
 fix flow reads the scale and the points field from it, so it makes no second
-call. The stance does not change the report. The calling skill decides what
+call. The stance does not change the report: the calling skill decides what
 blocks.
 
 **Exit 3 means refetch.** A named `fields` list holds no custom field the
-cache did not name. When the cache has no field for a role and the issue
-carries no candidate for it, the script cannot tell a missing field from an
-empty one. It prints a partial report with `needs_full_fetch: true` and
+cache did not name. Sometimes the cache has no field for a role and the issue
+carries no candidate for it. The script then cannot tell a missing field from
+an empty one. It prints a partial report with `needs_full_fetch: true` and
 `overall: null`, and exits 3. Fetch the issue again with `fields: ["*all"]`,
 then run `check --fetched all`. Never read gaps from a partial report.
 
 **`discovered`** lists a field the fallback scan found when the cache missed:
 `points` as `{"field_id":...,"type":"number"}` and `epic_link` as
-`{"field_id":...}`. A points value in an option field is not reported: writing
-a size back needs the option list, so the report adds a note to run
-`jira-setup`. Record each with `jw-cache.sh points-field put` or `field
-put ... epic_link`, so the next run hits the cache. The script records
-nothing itself. It also never records an absence. A scan that finds no field on
-one issue does not prove the project has none: a team-managed orphan Story
-carries neither `parent` nor `customfield_10014`.
+`{"field_id":...}`. The report does not list a points value in an option
+field, because writing a size back needs the option list. It adds a note to run
+`jira-setup` instead. Record each with `jw-cache.sh points-field put` or `field
+put ... epic_link`, so the next run hits the cache.
+
+The script records nothing itself. It also never records an absence. A scan
+that finds no field on one issue does not prove the project has none: a
+team-managed orphan Story carries neither `parent` nor `customfield_10014`.
 
 A config the skills cannot read exits 2 and prints no report, the same as
 `jw-config.sh`.
@@ -537,13 +541,14 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" merge \
   chunk-1.json chunk-2.json
 ```
 
-The alignment check is a set of rules, so a script runs it and no model call
-is needed. The skill fetches the data and pipes it in. The script makes no Jira
-call and never writes the cache. Its report is a pure function of the input, the
+The alignment check is a set of rules, so a script runs it and needs no model
+call. The skill fetches the data and pipes it in. The script makes no Jira call
+and never writes the cache. Its report is a pure function of the input, the
 `hierarchy` settings from `jw-config.sh hierarchy`, and `--today`. Every
-teammate who runs it on the same Jira state gets the same bytes. The script
-never judges whether an issue fits its container. That judgment belongs to the
-skill and stays out of the report.
+teammate who runs it on the same Jira state gets the same bytes.
+
+The script never judges whether an issue fits its container. That judgment
+belongs to the skill and stays out of the report.
 
 The check applies only where the site defines a type above the Epic level.
 `meta.applies` is `false` when it does not. The skill then says so and stops.
@@ -572,13 +577,16 @@ time.
 A required key must be present. Its value may be `null`, or `[]` for `labels`
 and `issuelinks`. A missing key exits 2 and names the issue and the key. A
 dropped field would otherwise lose a verdict, a flag, or a hard signal in
-silence. A value of the wrong type exits 2 for the same reason: `labels` and
+silence.
+
+A value of the wrong type exits 2 for the same reason. `labels` and
 `issuelinks` take an array, `status` and `issuetype` take an object, `priority`
 takes an object or a name, and `duedate` takes a string. A flattened value, such
-as a bare status name, is therefore an error and not an open issue. Jira returns most empty fields that the skill requested as an explicit
-`null`, but Jira Cloud leaves out `fields.parent` when an issue has none. The
-skill writes every required key itself, and writes `null` where Jira returns
-nothing.
+as a bare status name, is therefore an error and not an open issue.
+
+Jira returns most empty fields that the skill requested as an explicit `null`,
+but Jira Cloud leaves out `fields.parent` when an issue has none. The skill
+writes every required key itself, and writes `null` where Jira returns nothing.
 
 | Entry                              | Required keys                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------- |
@@ -598,9 +606,10 @@ names the key and the type. A status with an unknown category reads as open.
 it too. A container is an Epic or any type above it. Only an `ancestors` entry
 carries a description, so `check` exits 3 and names a container that only
 `issues` holds. The parent of a Sub-task is not a container. `issues` may hold
-it, and it gets no card. Under chunking, the chunk of a Sub-task may not hold
-its parent. Put the parent in `ancestors` too, or expect one `missing_ancestors`
-retry.
+it, and it gets no card.
+
+Under chunking, the chunk of a Sub-task may not hold its parent. Put the parent
+in `ancestors` too, or expect one `missing_ancestors` retry.
 
 When `issues` and `ancestors` both hold a key, the two entries must agree on the
 status category, the type, the priority, and the parent. A difference exits 3,
@@ -610,8 +619,8 @@ because two fetches saw two states of one issue.
 
 - `meta`: `today`, `applies`, `anchor_type` (the configured name or `null`),
   `anchor_level`, and `hierarchy` (the resolved settings).
-- `issues[]`, one entry per input issue, exactly once: `key`, `summary`,
-  `issue_type`, `priority`, `parent` (a key or `null`), `chain`,
+- `issues[]` holds each input issue exactly once. An entry holds `key`,
+  `summary`, `issue_type`, `priority`, `parent` (a key or `null`), `chain`,
   `chain_top_level`, `verdict`, `flags`, `hard_signals`, `sort_key`, and
   `order`.
 - `cards{}`, one entry per container in some chain.
@@ -622,7 +631,7 @@ because two fetches saw two states of one issue.
 `chain[]` lists the ancestors nearest first. Each entry has `key`, `summary`,
 `type`, `level`, `status_category`, and `priority`. A parent in another
 project ends the chain. Its entry reads from the nested parent object and adds
-`external: true`. `chain_top_level` is the level of the last entry, and it is
+`external: true`. `chain_top_level` is the level of the last entry. It is
 `null` when the chain is empty, because an issue with no parent has no chain
 top.
 
@@ -661,7 +670,7 @@ concerns, nearest first.
 
 **Cards.** A card holds `type`, `level`, `status`, `status_category`,
 `priority`, `updated`, and `duedate`. It also holds `sections`, a map from
-section key to verbatim text, and `missing`, the required section keys that
+section key to verbatim text. `missing` lists the required section keys that
 have no text, in the order `purpose`, `kpis`, `in_scope`, `out_of_scope`,
 `decisions`, `ends_when`. The headings that fill each key are in
 `references/hierarchy.md`. Required sections come from
@@ -670,9 +679,11 @@ have no text, in the order `purpose`, `kpis`, `in_scope`, `out_of_scope`,
 A heading, a bold line, or a plain line is a label only when it owns its whole
 line. A section ends at the next markdown heading or the next alias line. A
 heading that the table does not list ends the section and starts a block that
-the card drops. Two sections with one key join in document order with a newline.
-The text stays verbatim, with the outer blank lines removed. A section with no
-text is missing. A description may be a string, an ADF object, or `null`.
+the card drops.
+
+Two sections with one key join in document order with a newline. The text stays
+verbatim, with the outer blank lines removed. A section with no text is
+missing. A description may be a string, an ADF object, or `null`.
 
 **Hard signals.** `hard_signals` lists strings in a fixed order:
 `priority:<name>`, `type:<name>`, one date signal, then `blocks:<key>` for each
@@ -683,10 +694,12 @@ window. An issue with a hard signal sorts before every issue without one.
 **Order.** `sort_key` is a string of six parts: whether the issue has a hard
 signal, the verdict group, the priority and the status of the chain top, the
 soonest open container date, and the issue's own priority. It depends on one
-issue and the settings only. `order` is the dense rank of `sort_key` in the
-report. Issues with equal keys share one number. The issue key only fixes the
-print order of ties. A reader must not take key order as importance. Priority is
-flat on many sites, so ties are common. Say so in the output.
+issue and the settings only.
+
+`order` is the dense rank of `sort_key` in the report. Issues with equal keys
+share one number. The issue key only fixes the print order of ties. A reader
+must not take the order of issue keys as importance. Priority is flat on many
+sites, so ties are common. Say so in the output.
 
 ### `merge`
 
@@ -706,6 +719,7 @@ not. `NAME` is `total`, `no_parent` (issues with no parent), or
 `priority:<name>`. The skill runs a count query (`searchResultMode: "count"`) on
 the union of the chunk queries for `total`. It runs the same query plus
 `parent is EMPTY` for `no_parent`, and one query for each hard-signal priority.
+
 `merge` counts the same things across the reports. A mismatch exits 3 and names
 each count that differs. This catches a dropped issue, a dropped `parent`, and a
 changed hard-signal priority. It does not catch a swap such as Medium to Low,
@@ -713,8 +727,8 @@ because that swap cannot hide work.
 
 ### Exit codes
 
-- `0`: a report was printed.
-- `2`: a usage error, input that cannot be read, a missing or wrong-typed
+- `0`: the script printed a report.
+- `2`: a usage error, input that the script cannot read, a missing or wrong-typed
   required key, an unresolvable level, a parent cycle, a duplicate key in
   `issues` or `ancestors`, invalid settings, or reports that cannot merge.
 - `3`: a retryable failure. Stdout holds `{"error": <name>, ...}` and stderr
@@ -749,21 +763,22 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-gh-evidence.sh" PROJ-1234
 ```
 
 jira-done's DoD check needs one fact: is there a merged PR for this issue?
-`jw-gh-evidence.sh` runs the two-lookup fallback (issue-key search, then
-branch-head search — the issue-key search catches a PR whose source branch
-is already gone under auto-delete-branch) and prints the found PR as
-`{number,title,url}` compact JSON.
+`jw-gh-evidence.sh` runs the two-lookup fallback and prints the found PR as
+`{number,title,url}` compact JSON. The lookups run in this order: issue-key
+search, then branch-head search. The issue-key search catches a PR whose source
+branch is already gone under auto-delete-branch.
 
-- **Exit 0:** found — stdout is the PR JSON.
-- **Exit 1:** `gh` ran fine; neither lookup found a merged PR.
+- **Exit 0:** found. Stdout is the PR JSON.
+- **Exit 1:** `gh` ran fine, and neither lookup found a merged PR.
 - **Exit 2:** `gh` is missing, unauthenticated, or the call itself failed.
-  This is not the same as exit 1 — an absent or broken `gh` produces the
+  This is not the same as exit 1. An absent or broken `gh` produces the
   same empty output as a genuine no-merged-PR result, and the two mean
   opposite things. Report "could not check", never "no merged PR found".
 
 The branch-head fallback runs only inside a git repo with a checked-out
-branch. Neither condition holding is not a `gh` failure — it exits 1, the
-same as "no merged PR found by either lookup", not exit 2.
+branch. If the script runs outside a git repo, or with no checked-out branch,
+the fallback does not run. That is not a `gh` failure. The script exits 1, the
+same as "no merged PR found by either lookup", and not 2.
 
 ## `jw-parent-walk.sh` — the bundled Step 3.5 cache walk
 
@@ -772,10 +787,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done --no-walk
 ```
 
-jira-done's Step 3.5 used to run `issue set-status`, then `issue get`, then
-— when a parent exists — `issue set-child-status` and `issue get` again:
-four `jw-cache.sh` calls for the common case. `jw-parent-walk.sh` runs the
-same four and prints one verdict:
+jira-done's Step 3.5 used to run `issue set-status`, then `issue get`. When a
+parent existed, it then ran `issue set-child-status` and `issue get` again.
+That made four `jw-cache.sh` calls for the common case. `jw-parent-walk.sh`
+runs the same four and prints one verdict:
 
 ```json
 {"walked": false}
@@ -784,20 +799,21 @@ same four and prints one verdict:
 {"resolved": true, "parent": "PROJ-997", "parent_cached": true, "children": {"PROJ-1234":"Done"}, "all_known_done": true}
 ```
 
-`--no-walk` records the close and stops there — pass it when the epic
+`--no-walk` records the close and stops there. Pass it when the epic
 criterion is off for this issue type. A `need: "parent-lookup"` result means
 the parent is unknown: resolve it live, record it with `jw-cache.sh issue
 set-parent`, then call this script again. `set-status` is a patch, so
 re-running it costs nothing.
 
 `parent_cached` reports whether the parent already had a cache record
-*before* this call's own write — it must be read before `set-child-status`
-runs, since that write upserts a missing record and would otherwise mask a
-genuine miss. Treat `parent_cached: false` the same as an incomplete
-`children` map: the cache cannot yet vouch for completeness, so a bounded
-JQL pass is still needed even when every entry present reads `Done`.
+*before* this call's own write. The script must read it before
+`set-child-status` runs, because that write upserts a missing record and would
+otherwise mask a genuine miss. Treat `parent_cached: false` the same as an
+incomplete `children` map. The cache cannot yet vouch for completeness, so the
+caller still needs a bounded JQL pass, even when every entry present reads
+`Done`.
 
-Neither field says the parent's own DoD is met — jira-done still fetches
-the parent and reads its own DoD in prose (see "Never infer a parent's DoD
-from its children being done" in `skills/jira-done/SKILL.md`) before
-offering to close it.
+Neither field says that the parent's own DoD is met. jira-done still fetches
+the parent and reads its DoD in prose before it offers to close the parent. See
+"Never infer a parent's DoD from its children being done" in
+`skills/jira-done/SKILL.md`.

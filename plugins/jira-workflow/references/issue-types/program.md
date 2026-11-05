@@ -15,7 +15,7 @@ When the type is unclear, use the lower one.
 
 ## Scale and duration
 
-A Program answers which long-running outcome we pursue. It groups Projects that depend on each other. It lasts until the KPI target is met or it stops mattering.
+A Program answers which long-running outcome we pursue. It groups Projects that depend on each other. It lasts until the Program meets its KPI target or the outcome stops mattering.
 
 ## Owner
 
@@ -35,13 +35,13 @@ Record scope changes in the description, not only in a comment. The alignment ch
 
 ## Parent and children
 
-A Program's parent is a Strategic Initiative. It holds Projects.
+A Program's parent is a Strategic Initiative. A Program holds Projects.
 
 If your site defines Strategic Initiatives and your team does not use them, set `hierarchy.anchor_type` to Program. A Program then needs no parent. Where the site defines none, the default anchor is already the highest type.
 
 ## Ends when
 
-The KPI target is met, or the outcome stops mattering. Record which one happened under Decisions, then close the issue.
+The Program meets its KPI target, or the outcome stops mattering. Record which one happened under Decisions, then close the issue.
 
 ## Examples
 

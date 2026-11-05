@@ -13,10 +13,10 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Routine — Cloud Agent Scheduling
 
-Creates persistent remote Claude Code agent (CCR) routines that run in
-Anthropic's cloud on a cron schedule, even when Claude Code is closed. Each
-run spawns a fresh isolated session with a git checkout of your repo and the
-Atlassian MCP connector for full Jira access.
+This skill creates persistent remote Claude Code agent (CCR) routines. A
+routine runs in Anthropic's cloud on a cron schedule, even when Claude Code is
+not open. Each run starts a fresh, isolated session with a git checkout of your
+repo and the Atlassian MCP connector for full Jira access.
 
 **When to choose this over `/jira-workflow:jira-cron`:**
 Use `jira-routine` when the task must run on its own on a schedule, whether
@@ -82,10 +82,10 @@ ROUTINE_MODEL=$(bash "$JW" get routine_model)
 ```
 
 - Resolve the target project:
-  - If a project key argument was given, use it. Reject it with an error if it isn't
-    in `jira_projects`.
-  - Otherwise use `default_project`. If `default_project` isn't in `jira_projects`,
-    reject the same way.
+  - If the user gave a project key argument, use it. Reject it with an error if
+    it is not in `jira_projects`.
+  - Otherwise use `default_project`. If `default_project` is not in
+    `jira_projects`, reject it the same way.
   - If none of `jira_projects`, `default_project`, or the legacy `jira_project` is
     set, fail with: "Set `jira_projects` and `default_project` in
     `.jira-workflow.json` before creating a routine."
@@ -94,19 +94,19 @@ ROUTINE_MODEL=$(bash "$JW" get routine_model)
   "What is your GitHub repo URL? (e.g. `https://github.com/org/repo`)
   This is cloned into the remote agent each run for git context. You can
   also set `github_repo` in `.jira-workflow.json` to skip this prompt."
-  If the skill is purely Jira-query based (standup, groom), git context is
-  optional — offer to skip it.
+  If the skill only queries Jira (standup, groom), git context is optional.
+  Offer to skip it.
 
-If `--repo` was passed, it overrides `github_repo` from config.
+If the user passes `--repo`, it overrides `github_repo` from config.
 
 - `routine_environment_id` and `routine_model`: both belong to your own
   account, so no value ships with this skill. Each command above exits 1 when
   its key is unset. Resolve each unset value in this order:
   1. Load `RemoteTrigger` via `ToolSearch select:RemoteTrigger`. Call
      `{action: "list"}`. Read `job_config.ccr.environment_id` and
-     `job_config.ccr.session_context.model` from the routines that come back.
-     If they all hold one value, use it. If they differ, ask the user which
-     one to use.
+     `job_config.ccr.session_context.model` from the routines that the call
+     returns. If they all hold one value, use it. If they differ, ask the user
+     which one to use.
   2. If no routine exists, ask the user for the value. A model id must be one
      that the routine environment accepts.
 
@@ -117,21 +117,21 @@ If `--repo` was passed, it overrides `github_repo` from config.
 **Step 2 — Parse schedule**
 
 For `--at`: convert natural language to a UTC 5-field cron. Get the current
-timezone with `date +%Z` or the `TZ` env var. **Re-check current time with
-`date -u +%Y-%m-%dT%H:%M:%SZ` before you compute any timestamps.** Minimum
-interval is 1 hour — reject anything tighter and explain why.
+timezone with `date +%Z` or the `TZ` env var. **Re-check the current time with
+`date -u +%Y-%m-%dT%H:%M:%SZ` before you compute any timestamps.** The minimum
+interval is 1 hour. Reject any tighter interval and explain why.
 
 For `--once`: convert the user's local datetime to UTC RFC3339. Confirm the
-resolved absolute time with the user before creating the routine. If the
-resolved time is already in the past, ask the user to clarify.
+resolved absolute time with the user before you create the routine. If the
+resolved time is in the past, ask the user to clarify.
 
 Avoid :00 and :30 minutes for recurring jobs unless the user names that
 exact time.
 
 **Step 3 — Build the remote agent prompt**
 
-Remote agents start with zero context — the prompt must be fully
-self-contained. Use this template and customize it per skill:
+A remote agent starts with zero context, so the prompt must be fully
+self-contained. Use this template, and customize it for each skill:
 
 ```
 You are a Jira workflow automation agent for the {project} project.
@@ -222,7 +222,7 @@ Call `{action: "create"}` with this body:
 }
 ```
 
-If no `github_repo` was given (Jira-only routine), omit the `sources` array
+For a Jira-only routine with no `github_repo`, omit the `sources` array
 entirely from `session_context`.
 
 For `--once`, replace `cron_expression` with `run_once_at` (RFC3339 UTC).

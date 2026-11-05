@@ -7,18 +7,18 @@ draft-first: confirm before writing.
 
 ## Prerequisites
 
-- Claude Code with the **Atlassian MCP** integration configured (provides all
-  `mcp__claude_ai_Atlassian__*` tools used internally)
+- Claude Code with the **Atlassian MCP** integration configured. It provides
+  the `mcp__claude_ai_Atlassian__*` tools that the plugin uses.
 - `git`, `gh` (GitHub CLI), and `jq` on `$PATH`. `gh` is a hard requirement,
-  not a convenience: `jira-done` proves the Definition of Done by finding a
-  merged PR through it. Without `gh` the lookup fails with exit 2, and
+  not a convenience: `jira-done` uses it to find a merged PR, which proves the
+  Definition of Done. Without `gh` the lookup fails with exit 2, and
   `jira-done` reports that it could not check. It never reads a missing `gh`
-  as "no merged PR". Only GitHub is supported. GitLab and Bitbucket have
-  no path
+  as "no merged PR". The plugin supports only GitHub. GitLab and Bitbucket have
+  no path.
 - A Jira project with any workflow. The examples assume
   Backlog → In Progress → In Review → Done, but the plugin resolves states
-  from the project's own transitions; a workflow with no review state
-  (In Progress → Done) is fully supported
+  from the project's own transitions. It fully supports a workflow with no
+  review state (In Progress → Done).
 
 ## Installation
 
@@ -26,7 +26,7 @@ draft-first: confirm before writing.
 claude --plugin-dir ~/path/to/jira-workflow
 ```
 
-Or copy to a project-local plugin directory to limit scope to one repo.
+Or copy it to a project-local plugin directory to limit its scope to one repo.
 
 ## Configuration
 
@@ -116,24 +116,24 @@ issues, and its `PROJ-KEY` argument narrows the pile to one issue.
 
 Four hooks fire automatically:
 
-- **Session start** (`SessionStart`) — At the start of each session, captures
+- **Session start** (`SessionStart`) — At session start, captures
   a git state snapshot (branch, issue key, commit trailers) and injects Jira
-  context silently into Claude's context window. If meaningful work is in
-  progress with no Jira issue associated, offers to help find or create one.
-  Silent unless Claude judges an offer is warranted.
+  context silently into Claude's context window. If work is in progress with
+  no Jira issue associated, it offers to help find or create one. It stays
+  silent unless Claude judges that an offer is warranted.
 - **Commit validator** (`PostToolUse/Bash`) — After a `git commit`, warns if
   the commit body has no `Jira-Issue: PROJ-XXXX` trailer. Suggests the key
-  extracted from your branch name. Skips branches listed in
+  that it extracts from your branch name. Skips branches listed in
   `branch_excludes`. Stays silent in a repo whose shared config names no Jira
   project. Produces visible output.
 - **Branch detector** (`PostToolUse/Bash`) — After `git checkout -b` or
   `git branch`, extracts any project key from the branch name and suggests
   running `jira-start` to start the full workflow. Produces visible output.
 - **Context monitor** (`UserPromptSubmit`) — Watches for git state changes
-  (new commits, branch switches) since session start. Fires only when state
-  changed; silent otherwise. Injects updated Jira context into Claude's
-  context window without visible output. Claude uses judgment to note
-  detected keys or offer association when relevant.
+  (new commits, branch switches) since session start. Fires only when the
+  state changed, and stays silent otherwise. Injects updated Jira context
+  into Claude's context window without visible output. When relevant, Claude
+  notes detected keys or offers to associate one.
 
 ```
 No Jira issue detected — what would you like to do?
@@ -144,9 +144,9 @@ No Jira issue detected — what would you like to do?
 ```
 
 Selecting "Skip for now" creates `$TMPDIR/jira-skip-<session_id>`. The context
-monitor then stays silent in that session only. Other sessions and other repos
-are not affected. The offer names the exact file, so Claude does not guess the
-session id. A payload with no session id offers no skip.
+monitor then stays silent in that session only. The skip does not affect other
+sessions or other repos. The offer names the exact file, so Claude does not
+guess the session id. A payload with no session id offers no skip.
 
 ## Commit Convention
 
@@ -160,7 +160,7 @@ Brief explanation of why this change was made.
 Jira-Issue: PROJ-1234
 ```
 
-The commit-validator hook reminds you when it's missing.
+The commit-validator hook reminds you when the trailer is missing.
 
 ## Branch Naming
 
@@ -168,20 +168,20 @@ The commit-validator hook reminds you when it's missing.
 {user_prefix}/{PROJ-KEY}-<short-description>
 ```
 
-`user_prefix` comes from `.jira-workflow.local.json`. If omitted, branches
-are named `{PROJ-KEY}-<short-description>` directly.
+`user_prefix` comes from `.jira-workflow.local.json`. If you omit it, the
+branch name is `{PROJ-KEY}-<short-description>`.
 
 ## Agile Stances
 
-| Stance       | Behavior                                                                    |
-| ------------ | --------------------------------------------------------------------------- |
-| `textbook`   | Enforces DoR/DoD/INVEST. Blocks workflows until gaps are resolved.          |
-| `pragmatic`  | Suggests best practices. Warns on gaps but never blocks. *(default)*        |
-| `structural` | Enforces issue format (description, AC) only. Relaxed about sprint process. |
+| Stance       | Behavior                                                                       |
+| ------------ | ------------------------------------------------------------------------------ |
+| `textbook`   | Enforces DoR/DoD/INVEST. Blocks workflows until you resolve the gaps.          |
+| `pragmatic`  | Suggests best practices. Warns on gaps but never blocks. *(default)*           |
+| `structural` | Enforces issue format (description, AC) only. Does not enforce sprint process. |
 
 ## Story Point Scale
 
-Default scale is T-shirt sizing:
+The default scale is T-shirt sizing:
 
 | T-Shirt | Fibonacci | Effort                           |
 | ------- | --------- | -------------------------------- |
@@ -193,9 +193,9 @@ Default scale is T-shirt sizing:
 
 ## Hierarchy alignment
 
-Where your Jira site defines issue types above Epic, such as Project, Program,
-and Strategic Initiative, `/jira-workflow:jira-align` shows how open work ties to
-them. It lists issues with no parent, issues under a parent that is already Done,
+Your Jira site can define issue types above Epic, such as Project, Program, and
+Strategic Initiative. Where it does, `/jira-workflow:jira-align` shows how open
+work ties to them. It lists issues with no parent, issues under a parent that is already Done,
 and issues whose parent is in another project. It compares each issue with the
 purpose and scope text of its container. It ranks the pile with hard signals first,
 and it says so when priority leaves a tie.
@@ -256,9 +256,10 @@ writing the config and cache files by hand:
 - `jw-gh-evidence.sh` — finds the merged PR that proves an issue is done, and
   tells "no PR" (exit 1) from "could not check" (exit 2)
 
-These are distinct from `hooks/scripts/`, which hooks invoke and which
-deliberately ignores local overrides for project-wide settings. Unit tests live
-in `scripts/tests/` and run as part of `ci/validate-plugins.sh`.
+These helpers are distinct from `hooks/scripts/`. Hooks invoke the scripts in
+that directory, and those scripts deliberately ignore local overrides for
+project-wide settings. Unit tests live in `scripts/tests/` and run as part of
+`ci/validate-plugins.sh`.
 
 ## Agents
 
@@ -297,8 +298,8 @@ routing risk):
 
 **Skills still needing eval sets**: `jira-standup`, `jira-sprint-review`,
 `jira-sprint-plan`, `jira-groom`, `jira-setup`, `jira-transition`,
-`jira-sprint`, `jira-start`. These have lower routing-collision risk and
-are deferred to a later iteration.
+`jira-sprint`, `jira-start`. These skills have lower routing-collision risk,
+so the plan defers them to a later iteration.
 
 **Running an eval** (manual, not in PR CI — each run takes about 10
 minutes of paid Claude API calls):
@@ -308,7 +309,7 @@ make trigger-eval SKILL=jira-quality
 ```
 
 The loop splits the eval set 60/40 train/test. It runs each prompt 3× per
-iteration to smooth non-deterministic routing, and proposes improved
+iteration to smooth non-deterministic routing. It proposes improved
 descriptions across up to 5 iterations. It selects by held-out test score
 to avoid overfit. See `plans-workspace/triggering/README.md` for
 authoring conventions and the rationale for keeping runs out of CI.
@@ -335,7 +336,7 @@ make discipline-test SKILL=jira-done
 ```
 
 prints the scenarios and run mechanics. Operators dispatch the subagent
-runs in Claude Code, save `red.md` (no skill loaded) and `green.md`
-(skill body inlined), and amend the rationalization tables on observed
+runs in Claude Code. They save `red.md` (no skill loaded) and `green.md`
+(skill body inlined), and they amend the rationalization tables on observed
 folds. See `plans-workspace/discipline/README.md` for methodology and
 the current per-skill status.

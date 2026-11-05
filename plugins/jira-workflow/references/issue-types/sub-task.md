@@ -36,6 +36,6 @@ Its part is done. The parent ends when all its parts are done.
 
 ## Common mistakes
 
-- Splitting every Story or Bug into Sub-tasks. This adds overhead and hides the real unit of work.
+- Splitting every Story or Bug into Sub-tasks. The extra Sub-tasks add overhead and hide the real unit of work.
 - Giving a Sub-task a parent that is not a Story or a Bug.
 - Planning a Sub-task into a different sprint from its parent.

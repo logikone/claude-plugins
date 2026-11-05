@@ -20,11 +20,11 @@ The assignee does the task.
 
 ## Required content
 
-State what to do, how to tell that it is done, and a link to the runbook if one exists.
+State what to do and how to tell that it is done. Link the runbook if one exists.
 
 ## Parent and children
 
-An Operations issue needs a parent. Toil that a Program or Epic aims to remove can attach there. A project that does not parent Operations issues sets `require_epic_link` to false, and the alignment warnings stay silent there. It has no children.
+An Operations issue needs a parent. Toil that a Program or Epic aims to remove can attach there. A project that does not parent Operations issues sets `require_epic_link` to false, and the alignment warnings stay silent there. An Operations issue has no children.
 
 ## Ends when
 

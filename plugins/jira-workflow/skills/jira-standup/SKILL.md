@@ -28,14 +28,14 @@ Arguments:
 - `--sprint N`: limit to a specific sprint
 - `PROJ-XXXX`: focus on a single issue
 - `--since <date>`: limit git log to commits after this date (default: yesterday)
-- `--all`: include all issues in the active sprint, not just those assigned to me
+- `--all`: include all issues in the active sprint, not only those assigned to me
 
 ## Workflow
 
 ### Step 1 — Gather Jira Activity
 
-Resolve the target project — `resolve-project` returns the argument if one was
-given, otherwise `default_project`, and exits 2 if the project is not in
+Resolve the target project. `resolve-project` returns the argument if the user
+gave one, or `default_project` if not. It exits 2 if the project is not in
 `jira_projects`:
 
 ```bash
@@ -54,9 +54,8 @@ Call `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql`.
 
 If `--all` is set, remove the `assignee` filter.
 If `--sprint N` is set, resolve that sprint the way `jira-sprint-review`
-Step 1 does, and replace `sprint in openSprints()` with
-`sprint = {sprint id}`.
-If a specific issue key was given, fetch only that issue.
+Step 1 does. Replace `sprint in openSprints()` with `sprint = {sprint id}`.
+If the user gave an issue key, fetch only that issue.
 
 ### Step 2 — Gather Git Activity
 
@@ -106,8 +105,8 @@ Present the standup and ask:
 ○  Nothing — just show it
 ```
 
-If posting to Jira, draft the comment for each issue and confirm before
-writing each one.
+If the user chooses to post to Jira, draft the comment for each issue. Confirm before
+you write each one.
 
 ## Format
 

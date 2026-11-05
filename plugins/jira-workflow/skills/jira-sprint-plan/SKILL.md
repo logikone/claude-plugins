@@ -32,14 +32,14 @@ Arguments:
 
 ### Step 1 — Check Current Sprint State
 
-If an active sprint exists, check if it still has open issues. If it does,
+If an active sprint exists, check whether it still has open issues. If it does,
 warn: "Sprint X has N open issues. Are you planning the next sprint early,
 or should those be closed first?"
 
 ### Step 2 — Fetch Backlog
 
-Resolve the target project — `resolve-project` returns the argument if one was
-given, otherwise `default_project`, and exits 2 if the project is not in
+Resolve the target project. `resolve-project` returns the argument if one was
+given, otherwise `default_project`. It exits 2 if the project is not in
 `jira_projects`:
 
 ```bash
@@ -52,10 +52,10 @@ AND sprint is EMPTY
 ORDER BY priority DESC, updated DESC
 ```
 
-Name-based on purpose: `statusCategory = "To Do"` would also match a
-pre-acceptance gate (`Proposed`, `Triage`, `Intake`) and put unaccepted
-requests in front of a sprint-planning session. Change the status name here
-if the project calls its accepted backlog something else. See
+The filter is name-based on purpose. `statusCategory = "To Do"` would also
+match a pre-acceptance gate (`Proposed`, `Triage`, `Intake`) and put unaccepted
+requests in front of a sprint-planning session. If the project calls its
+accepted backlog something else, change the status name here. See
 `references/conventions.md`.
 
 Fetch up to 50 issues. For each, note: summary, type, story points, epic
@@ -78,8 +78,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids <project>
 ```
 
 Each result carries its own `issuetype`. Resolve the scale and the field per
-type with the commands below, and read the value at the `field_id` that
-resolves. See "Fetching Custom Fields" in
+type with the commands below. Read the value at the resolved `field_id`. See
+"Fetching Custom Fields" in
 `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
 **Resolving story points:** the scale is per issue type. Resolve it per type,
@@ -97,7 +97,7 @@ sprint can mix issue types with different fields:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
 ```
 
-On exit 0, read the issue's value at the returned `field_id`; if `type` is
+On exit 0, read the issue's value at the returned `field_id`. If `type` is
 `option`, map the id/value against `values` to get the T-shirt label. On exit
 1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
 
@@ -124,7 +124,7 @@ Stay quiet when alignment has nothing to say:
   its issues. Step 3 reads the setting. Leave every `orphan` verdict out of the
   plan, and keep the other verdicts.
 
-Skip alignment, and carry on, when it cannot finish. Print one line,
+Skip alignment when it cannot finish. Print one line,
 "Alignment check skipped: <reason>", and go on to Step 3. The reasons are a
 backlog of more than 300 issues, a Jira error, a missing connection, and a script
 failure. Never stop the sprint plan for an alignment failure.
@@ -162,17 +162,17 @@ If `--capacity` is not provided, use the 3-sprint rolling velocity.
 
 First find the three latest closed sprints. This tool surface has no board
 endpoint, so read them off the sprint field of recent issues. Resolve the
-sprint field with `jw-cache.sh sprint-field get <project>`, and discover it
-when it misses (see "Discovering the sprint field" in
+sprint field with `jw-cache.sh sprint-field get <project>`. When it misses,
+discover it (see "Discovering the sprint field" in
 `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`). Then query, bounded:
 ```jql
 project = {project} AND sprint in closedSprints() ORDER BY updated DESC
 ```
 Pass `maxResults: 20` and the sprint field id in `fields`. Collect the
-entries with `state` `closed` from every returned sprint array, merge
+entries with `state` `closed` from every returned sprint array. Merge
 duplicates by `id`, sort by `completeDate` descending, and keep three. When
-fewer than three are found, raise `maxResults` to 50 once. If fewer than
-three still turn up, use those and say how many.
+the query finds fewer than three, raise `maxResults` to 50 once. If it still
+finds fewer than three, use those and say how many.
 
 Then fetch each kept sprint's issues with `sprint = {sprint id}`. Build
 `fields` the way Step 2 does, and add `resolution` and `status`.
@@ -218,13 +218,13 @@ Mark any illustrative number as "not velocity-derived".
 
 **Anomalous last sprint.** If the most recent sprint deviates more than
 20% from the prior two-sprint average (PTO, outage, holiday), still anchor
-on the 3-sprint rolling average. Call out the dip explicitly, state the
-anchor choice, and recommend under-loading toward the lower band if the
-cause may persist. Do not re-baseline to the dip.
+on the 3-sprint rolling average. Call out the dip, state the anchor choice,
+and recommend under-loading toward the lower band if the cause may persist.
+Do not re-baseline to the dip.
 
 ### Step 5 — Build the Sprint Recommendation
 
-Select issues in priority order until capacity is filled. Group by epic.
+Select issues in priority order until capacity is full. Group by epic.
 
 Rules:
 - Never recommend a Not Ready issue under `pragmatic` or `textbook` stance
@@ -236,8 +236,8 @@ Rules:
 
 Display the proposed sprint as a draft table. When Step 2b ran, add the verdict
 after the epic in each row. Step 2b checks Backlog issues only, so a row that it
-did not check, such as a carryover that is In Progress, shows no verdict. Leave
-the verdict out when Step 2b stayed quiet or was skipped:
+did not check, such as an In Progress carryover, shows no verdict. Leave
+the verdict out when Step 2b stayed quiet or skipped alignment:
 
 ```
 Proposed Sprint 13 (target: 34 pts)
@@ -254,11 +254,11 @@ Proposed Sprint 13 (target: 34 pts)
 1. **Proposed sprint table** — key, summary, type, points, priority, epic,
    verdict (when Step 2b ran), assignee.
 2. **Total** — points and percent of recommended capacity / avg velocity.
-   One total per scale when the sprint mixes scales, each labeled. For types
-   on `none` there is no points column and no total: report the issue count
-   instead, labeled a count, not a capacity percentage.
-3. **Rationale** — why each tier was pulled, why the cut stopped there,
-   what was deliberately held.
+   One total per scale when the sprint mixes scales, each labeled. Types on
+   `none` have no points column and no total. Report the issue count instead,
+   labeled a count, not a capacity percentage.
+3. **Rationale** — why the plan pulled each tier, why the cut stopped there,
+   what the plan deliberately held back.
 4. **Risks / call-outs** — assignee WIP overload, epic concentration,
    carryover risk if loaded above 100% of buffered capacity, P0 expansion
    risk if a P0 is in the sprint. When Step 2b ran, add the attention list:
@@ -301,8 +301,8 @@ the sprint id to the resolved field:
 **This tool surface has no bulk sprint move.** The Agile API's batch
 endpoint is unreachable, because `mcp__claude_ai_Atlassian__fetch` takes an
 ARI, not a REST path. N issues means N calls. Report progress as each call
-lands, not after all of them. A failure halfway through then leaves the user
-knowing which issues moved.
+lands, not after all of them. A failure halfway through then shows the user
+which issues moved.
 
 If a write fails, stop and report which issues are already in the sprint. Do
 not retry the whole batch. A visible partial plan is better than a silent

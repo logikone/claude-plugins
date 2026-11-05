@@ -17,19 +17,20 @@ hand it to another skill to redo.
 
 ## Boundary
 
-- No pull request. No status transition, forward or backward.
+- Do not open a pull request. Do not transition the status, forward or backward.
 - Work ends at a pushed branch. This skill then recommends the next command.
-- Every Jira write is drafted, shown, and confirmed before it is sent.
+- Draft every Jira write, show it, and confirm it before you send it.
 
 ## Step 7a — Depth election
 
 Read the issue: type, description, acceptance criteria, points, and linked
-issues. When `jira-start` handed off, its fetch already holds them. Run
-standalone, fetch the issue the way `jira-start` Step 1 does, because points
-and the sprint live in custom fields that a bare `getJiraIssue` leaves out. See
-"Fetching Custom Fields" in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
-Then print a short read and ask. `AskUserQuestion` is a deferred tool.
-Load its schema with `ToolSearch` before calling it.
+issues. When `jira-start` handed off, its fetch already holds them. When this
+skill runs standalone, fetch the issue the way `jira-start` Step 1 does,
+because points and the sprint live in custom fields that a bare `getJiraIssue`
+leaves out. See "Fetching Custom Fields" in
+`$CLAUDE_PLUGIN_ROOT/references/conventions.md`. Then print a short read and
+ask. `AskUserQuestion` is a deferred tool. Load its schema with `ToolSearch`
+before you call it.
 
 Print the read before the question. Include the repo, because nothing upstream
 proves the working directory is the right one for this issue:
@@ -52,48 +53,49 @@ Then ask, offering all five rows every time:
 | **Just do it** | Typo, mechanical chore, single-line change. | None |
 | **Stop here** | Jira kickoff only. No planning, no code. | None |
 
-**The election is always asked.** Show the recommendation; never apply it.
+**The election is always asked.** Show the recommendation. Never apply it.
 Choosing **Stop here** ends the session with the summary `jira-start` already
 printed.
 
 **`AskUserQuestion` caps at 4 option rows; this table has 5.** Pass Spike,
 Bounded, Architectural, and Just do it as the 4 explicit options. Do not fold
-two rows into one option or drop a row from the table — put **Stop here** in
-the question text itself (e.g. "or say stop here for Jira kickoff only") and
-rely on `AskUserQuestion`'s automatic free-text "Other" to carry that choice
-through. Match the user's free-text answer against **Stop here** the same as
+two rows into one option. Do not drop a row from the table. Put **Stop here**
+in the question text itself (e.g. "or say stop here for Jira kickoff only").
+Rely on the automatic free-text "Other" in `AskUserQuestion` to carry that
+choice. Match the user's free-text answer against **Stop here** the same as
 any listed option.
 
 ### Recommendation heuristics
 
-Guidance, not configuration. There is no depth config key.
+Treat these as guidance, not configuration. No config key sets the depth.
 
 - Issue type Spike, or a description phrased as a question → **Spike**
 - Bug with reproduction steps against existing code → **Bounded**
 - Acceptance criteria describing a new subsystem or a changed interface others
-  depend on → **Architectural**. This reads the ticket, not the working
+  depend on → **Architectural**. This rule reads the ticket, not the working
   directory.
 - Chore or single-line description with no acceptance criteria → **Just do it**
 
 ### The repo signal is asymmetric
 
-It may confirm **Bounded**: the flow is here, so this is a change to existing
-code. It may **never** argue for **Architectural**. "The flow doesn't exist
-here" is indistinguishable from standing in the wrong repo. Absence of a flow is
-evidence only once you know you are in the right place.
+The repo signal may confirm **Bounded**: the flow is here, so this is a change
+to existing code. It may **never** argue for **Architectural**. "The flow
+doesn't exist here" is indistinguishable from standing in the wrong repo.
+Absence of a flow is evidence only once you know you are in the right place.
 
 ### Inherited unresolved gaps
 
 Under `agile_stance: pragmatic` or `structural`, the gate passes with gaps the
-user knowingly left open. Two consequences, and only two:
+user knowingly left open. Two consequences follow, and only two:
 
 - **The recommendation has a floor.** An unresolved `FAIL` on
   `acceptance_criteria` means scope is unknown. Unknown scope is not a
-  **Just do it**. Floor the recommendation at **Bounded** and say why. All five
-  rows stay offered.
+  **Just do it**. Floor the recommendation at **Bounded** and say why. Still
+  offer all five rows.
 - **No write-back is seeded.** The gate already offered to fix these gaps and
   the user declined or deferred. Re-drafting the same amendment now relitigates
-  a decision made a minute ago. Report them in one line and stop there.
+  a decision the user made a minute ago. Report the gaps in one line and stop
+  there.
 
 A gap that planning independently rediscovers is no longer inherited. It is a
 finding with evidence from the code. It takes the normal draft-and-confirm path
@@ -128,17 +130,18 @@ repo. The issue key goes after the date so **Resume** can find it by glob.
 
 ## Step 7c — Jira write-back
 
-Three kinds of write, and at most two in any one run. The plan comment and the
-spike findings comment are mutually exclusive, because a single election cannot
-produce both. Each write is drafted, shown, and confirmed before it is sent.
-None is ever auto-applied, and no amount of "stop asking" changes that.
+This step covers three kinds of write, and a run makes at most two. The plan
+comment and the spike findings comment are mutually exclusive, because a single
+election cannot produce both. Draft each write, show it, and confirm it before
+you send it. Never auto-apply a write. No request to "stop asking" changes
+that.
 
 ### Plan comment
 
-Fires **once**, when an approved implementation plan exists. For Architectural
-work that is a specific moment: after the plan is written and approved, and
-before execution starts. At design-approval time the phase list does not exist
-yet, so there is nothing complete to post.
+The plan comment fires **once**, when an approved implementation plan exists.
+For Architectural work, that moment comes after the plan is written and
+approved and before execution starts. At design-approval time the phase list
+does not exist yet, so no complete plan exists to post.
 
 ```
 Implementation plan (architectural):
@@ -149,14 +152,15 @@ Spec: docs/superpowers/specs/<date>-<PROJ-KEY>-<topic>-design.md
 Branch: <branch>
 ```
 
-Skipped for **Just do it** (nothing to report), **Bounded** (the design was
-never written down), and **Stop here** (no work happened). If the user abandons
-at plan approval, post nothing. The spec file on disk is what Resume needs.
+Skip the plan comment for **Just do it** (nothing to report), **Bounded** (the
+design was never written down), and **Stop here** (no work happened). If the
+user abandons at plan approval, post nothing. The spec file on disk is what
+Resume needs.
 
 ### Spike findings comment
 
-Posted at report time, not plan time. The first line states the disposition. The
-report names the next transition:
+Post this comment at report time, not plan time. The first line states the
+disposition. The report names the next transition:
 
 ```
 Spike finding: NOT FEASIBLE — <one-line reason>
@@ -172,7 +176,7 @@ history. The disposition line states the mismatch where the next reader sees it.
 
 ### Acceptance-criteria amendment
 
-Input is the DoR report's `gaps[]` entries with `fixable: true` and
+The input is the DoR report's `gaps[]` entries with `fixable: true` and
 `criterion: acceptance_criteria`, plus anything planning discovered from the
 code. Wording comes from each gap's `message` and `fix_hint`, so an amendment
 reads like the check's original complaint.
@@ -181,13 +185,13 @@ reads like the check's original complaint.
 
 - Substance already present → report "already amended" and write nothing.
 - Absent → show the delta and confirm.
-- Ambiguous → show current text and delta side by side; the confirm resolves it.
+- Ambiguous → show current text and delta side by side. The confirm resolves it.
 
-The read populates the confirm prompt, so it costs no extra round-trip. It
-matters because code-informed gaps recur. "AC #3 says 200 but the endpoint
+The read fills in the confirm prompt, so it costs no extra round-trip. The
+guard matters because code-informed gaps recur. "AC #3 says 200 but the endpoint
 returns 202" is invisible to the check, so a re-plan would rediscover it and
-append a near-duplicate. Waiting for the check to go quiet is not a guard for
-those.
+append a near-duplicate. Waiting for the check to go quiet does not guard
+against such gaps.
 
 ## Step 7d — Implement
 
@@ -201,8 +205,8 @@ git branch --show-current
 ```
 
 If the current branch does not carry the issue key, create the recommended
-branch now. Otherwise this skill commits wherever the user happens to be
-standing. That is usually the default branch.
+branch now. Otherwise this skill commits on whatever branch the user is on,
+usually the default branch.
 
 ### Detect installed planning skills
 
@@ -212,7 +216,7 @@ claude plugin list --json | jq -r '.[] | select(.enabled) | .id'
 
 Match `superpowers@*` against the result. **Never** glob
 `~/.claude/plugins/cache/`. A plugin can be installed on disk but disabled, and
-a glob would dispatch into a skill that cannot load. **Never** cache this
+a glob then dispatches into a skill that cannot load. **Never** cache this
 result. Probe once per session, because enabling a plugin mid-session must take
 effect immediately.
 
@@ -246,12 +250,12 @@ Jira-Issue: PROJ-XXXX
 
 ## Step 7e — Test, commit, push
 
-Run the project's tests. Report them green, or state plainly that they fail.
+Run the project's tests. Report them green, or state that they fail.
 Never report completion without running them.
 
 Then commit, push the branch, and recommend the next action. Pushing is not a
 workflow claim. It backs work up and makes the branch fetchable, which the PR
-skill's own verification needs. Opening a PR **is** a workflow claim, so do not
+skill's verification needs. Opening a PR **is** a workflow claim, so do not
 open one.
 
 ```
@@ -291,7 +295,7 @@ git log "$base..HEAD" --format="%B" | grep -oE "Jira-Issue:[[:space:]]*[A-Z][A-Z
    sprint, transitions it, names the branch, and hands back here.
 
 Item 3 above is a **redirect, not a fallthrough**. Planning and writing code for a
-never-started issue would skip the Definition-of-Ready gate entirely. That
+never-started issue would skip the Definition-of-Ready gate. That
 bypass is what the two-skill split exists to prevent. `jira-start` is the only
 entry to starting work. This skill is the only entry to continuing it.
 

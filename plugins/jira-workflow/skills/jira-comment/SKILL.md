@@ -41,11 +41,11 @@ correctly.
 - Write only the user's intent. Never add a commitment the user did not make.
   Do not write "I'll do X" unless the user said "I'll do X". Avoid: "Reaching
   out to SRE", "I'll sync with the team", "Will post an update Friday",
-  "Following up with QA" — these commit the user to actions they may not have
-  agreed to. If a next step seems obvious, leave it out; the user can add it
-  in Step 2. Report current state instead (e.g. "No ETA on the cluster yet").
+  "Following up with QA". These commit the user to actions they may not have
+  agreed to. If a next step seems obvious, leave it out. The user can add it in
+  Step 2. Report current state instead (e.g. "No ETA on the cluster yet").
   A hedged proposal that binds no one ("may be worth checking pool behavior
-  at sustained load") is fine; a promise in the user's voice is not.
+  at sustained load") is fine. A promise in the user's voice is not.
 - Ground every concrete claim (numbers, dates, links, blocker keys) in
   context the user gave or the issue itself. Do not invent metrics or dates.
 - Use a professional teammate tone. For bad news, state the facts and
@@ -57,8 +57,8 @@ correctly.
 - Never write `TODO`, `TBD`, `<fill>`, `XXX`, or a bracketed placeholder. If
   you lack a value, ask the user before drafting.
 
-Format raw user text appropriately. Apply matching markdown structure to
-structured input (steps, lists).
+Format raw user text with the same rules. Give structured input (steps,
+lists) matching markdown structure.
 
 ### Step 2 — Display Draft
 

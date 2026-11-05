@@ -13,10 +13,11 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Cron — In-Session Scheduling
 
-Schedules jira-workflow tasks to fire automatically on a repeating schedule,
-within the active Claude Code session, using `CronCreate`. Jobs fire only
-when the REPL is idle. Use `--durable` to survive restarts (writes to
-`.claude/scheduled_tasks.json`). All recurring jobs auto-expire after 7 days.
+This skill schedules jira-workflow tasks to fire automatically on a repeating
+schedule in the active Claude Code session. It uses `CronCreate`. Jobs fire
+only when the REPL is idle. Use `--durable` to survive restarts. A durable
+job writes to `.claude/scheduled_tasks.json`. All recurring jobs auto-expire
+after 7 days.
 
 > **Deferred tools.** `CronCreate`, `CronList`, and `CronDelete` are
 > deferred-only. Load their schemas via `ToolSearch` before the first call
@@ -24,7 +25,7 @@ when the REPL is idle. Use `--durable` to survive restarts (writes to
 > Otherwise the call fails with `InputValidationError`.
 
 **When to choose this over `/jira-workflow:jira-routine`:**
-Use `jira-cron` for lightweight reminders while you actively work in
+Use `jira-cron` for lightweight reminders while you work in
 Claude Code. Use `jira-routine` for cloud agents that must run whether or
 not Claude Code is open.
 
@@ -58,19 +59,19 @@ Show a table:
 | ID  | Skill | Schedule (readable) | Durable | Fires |
 | --- | ----- | ------------------- | ------- | ----- |
 
-If no jira-workflow jobs exist, say so and show an example invocation.
+If no jira-workflow jobs exist, say so. Then show an example invocation.
 
 ### --cancel <id>
 
-Call `CronDelete` with the job ID. Look up the skill name from `CronList`
-first, then confirm cancellation by name.
+Look up the skill name from `CronList`. Call `CronDelete` with the job ID.
+Then confirm the cancellation by name.
 
 ### Schedule a skill
 
 **Step 1 — Resolve config**
 
-Read the merged config. This resolves from the project root, so it works from
-any working directory:
+Read the merged config. The script resolves from the project root, so it works
+from any working directory:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"
@@ -81,8 +82,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"
 Convert the `--at` expression to a UTC 5-field cron.
 Get the user's timezone via `date +%Z` or the `TZ` env var.
 Convert local time to UTC.
-Avoid :00 and :30 minutes unless the user names that exact time. Nudge a
-few minutes off to avoid thundering-herd effects.
+Avoid :00 and :30 minutes unless the user names that exact time. Offset the
+time by a few minutes to avoid thundering-herd effects.
 
 Common conversions (MDT = UTC-6 example):
 

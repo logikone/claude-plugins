@@ -12,8 +12,8 @@ allowed-tools: ["Bash", "Read", "Write", "Edit"]
 
 # Jira Issue Quality Check
 
-On-demand quality audit for a Jira issue. Evaluates every auto-evaluable
-Definition of Ready (DoR) criterion that applies to the issue's type, and
+This skill audits a Jira issue on demand. It evaluates every auto-evaluable
+Definition of Ready (DoR) criterion that applies to the issue's type, then
 produces a gap report with fixes.
 
 Dependencies is the 6th DoR criterion. It is not auto-evaluated. Detecting
@@ -26,7 +26,7 @@ Verify it manually.
 /jira-workflow:jira-quality PROJ-1234
 ```
 
-If no issue key is given, extract it from the current branch name.
+If the user gives no issue key, extract it from the current branch name.
 
 ## Workflow
 
@@ -45,8 +45,8 @@ in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
 ### Step 2 — Run the Check
 
-Write the issue to a file, keeping only the fields the check reads, and run
-the script. It reads the stance, the scale for this issue type, and
+Write the issue to a file that keeps only the fields the check reads. Then run
+the script. The script reads the stance, the scale for this issue type, and
 `require_epic_link` itself, and it skips each criterion that does not apply:
 
 ```bash
@@ -70,7 +70,7 @@ type. Step 4 reads them, so it makes no second lookup.
 
 ### Step 3 — Display Gap Report
 
-Show results clearly:
+Show the results in this format:
 
 ```
 PROJ-1234: Fix payment processor routing
@@ -123,12 +123,13 @@ For `fibonacci`, offer 1, 2, 3, 5, 8, 13, and 21. For `linear`, offer 1
 through 10. The pick is the value to write. Do not convert it to another
 scale.
 
-Write it with `editJiraIssue` using `resolved.points_field`, or the field in
+Write the pick with `editJiraIssue` using `resolved.points_field`, or the field in
 `discovered.points` when `resolved.points_field` is null. The scale and the
 field type must agree: `tshirt` needs a `type: "option"`
 field, and a numeric scale needs a `type: "number"` field. For an option
 field, write the `id` of the matching entry in `values`, not the label. For a
-number field, write the number. When they disagree, write nothing. Report the
+number field, write the number. When the scale and the field type disagree,
+write nothing. Report the
 mismatch and point to the per-type scale in
 `$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
 
@@ -137,31 +138,31 @@ Ask who to assign. Look up the account ID with
 `mcp__claude_ai_Atlassian__lookupJiraAccountId`, then call `editJiraIssue`.
 
 **Missing epic:** (only when `require_epic_link` is true — the criterion is
-absent from the report otherwise, so there is nothing to fix)
+absent from the report otherwise, so nothing needs a fix)
 Ask which epic to link. Use the project from the issue key.
 Search with JQL:
 `project = {project} AND issuetype = Epic AND statusCategory != Done`.
-Use `statusCategory`, not `status != Done` — an epic parked under a terminal
-status with another name (`Declined`, `Won't Do`) is not a valid link target
+Use `statusCategory`, not `status != Done`. An epic parked under a terminal
+status with another name (`Declined`, `Won't Do`) is not a valid link target,
 and a name filter would still offer it.
 Show results as a picker.
 
 ### Step 5 — Re-evaluate
 
-After fixes are applied, re-run the quality check. Show the updated DoR
+After you apply the fixes, re-run the quality check. Show the updated DoR
 status.
 
 ## Stance Behavior
 
 The quality check output is the same for every `agile_stance`. The stance
-only controls whether gaps *block* workflows in `jira-start` — this skill
+only controls whether gaps *block* workflows in `jira-start`. This skill
 always reports fully.
 
 ## Common Rationalizations
 
-A DoR check is a discipline gate. Under pressure — sunk cost, social
-authority, time — the agent may be tempted to mark an issue Ready without
-running the full rubric. Resist these moves. **Violating the letter of the
+A DoR check is a discipline gate. Pressure — sunk cost, social authority,
+time — tempts the agent to mark an issue Ready without running the full
+rubric. Resist these moves. **Violating the letter of the
 rule is violating the spirit.**
 
 | Excuse                                                            | Reality                                                                                                                                                                                            |

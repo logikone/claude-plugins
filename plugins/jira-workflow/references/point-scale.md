@@ -25,7 +25,7 @@
 Re-estimate during grooming if:
 - Scope has materially changed since last estimate
 - New technical information has surfaced
-- The issue has been in the backlog for > 2 sprints without being worked
+- The issue has stayed in the backlog for > 2 sprints with no work on it
 
 ## Configurable Scale
 
@@ -67,14 +67,13 @@ Aggregate per scale:
 
 ## Field Resolution
 
-This scale describes the values, not where Jira stores them. The actual
-custom field that holds story points (and, for a T-shirt scale, the
-option IDs behind each label) varies by project and can differ per issue
-type. `jira-setup` auto-detects this field per issue type and caches it in
+This scale describes the values, not where Jira stores them. The custom
+field that holds story points (and, for a T-shirt scale, the option IDs
+behind each label) varies by project and can differ per issue type. `jira-setup` auto-detects this field per issue type and caches it in
 `.jira-workflow.cache.json` under `fields[<project>][<issue type>].points`.
 
 Skills read that cache first instead of guessing a field ID. On a cache
-miss, they fall back to trying known candidate fields (`customfield_10016`,
-`customfield_10028`, `story_points`) and, where they have write access,
-record the discovered field back into the cache so the guess only happens
-once per issue type per project.
+miss, they try the known candidate fields (`customfield_10016`,
+`customfield_10028`, `story_points`). Where they have write access, they
+record the discovered field in the cache. The guess then happens once per
+issue type per project.

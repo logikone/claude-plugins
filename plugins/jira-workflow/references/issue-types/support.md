@@ -24,7 +24,7 @@ Name the requester. State what they need and by when. Record the answer in the i
 
 ## Parent and children
 
-Support is an intake type by default. It needs no parent, because requests arrive from outside the plan. A Support issue has no children.
+A Support issue is an intake type by default. It needs no parent, because requests arrive from outside the plan. A Support issue has no children.
 
 ## Ends when
 

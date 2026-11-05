@@ -15,11 +15,11 @@ When the type is unclear, use the lower one.
 
 ## Scale and duration
 
-A Strategic Initiative answers why we invest. It is larger than any one Program. It lasts until the objective is met or dropped.
+A Strategic Initiative answers why we invest. It is larger than any one Program. It lasts until the team meets or drops the objective.
 
 ## Owner
 
-The assignee owns the initiative and answers for its go/no-go. Record each go/no-go decision, with its date, under Decisions.
+The assignee owns the Strategic Initiative and answers for its go/no-go. Record each go/no-go decision, with its date, under Decisions.
 
 ## Required content
 
@@ -27,7 +27,7 @@ The description holds four sections. Put each heading on its own line, as `issue
 
 - **Purpose:** why we invest, in one or two sentences.
 - **KPIs:** the measurable outcomes that show the investment works.
-- **Out of scope:** what the initiative will not do.
+- **Out of scope:** what the Strategic Initiative will not do.
 - **Decisions:** each go/no-go decision, who made it, and when.
 
 Record scope changes in the description, not only in a comment. The alignment check reads the description.
@@ -38,7 +38,7 @@ A Strategic Initiative has no parent. It holds Programs.
 
 ## Ends when
 
-The objective is met or dropped. Record the outcome under Decisions, then close the issue.
+The team meets or drops the objective. Record the outcome under Decisions, then close the issue.
 
 ## Examples
 
@@ -48,5 +48,5 @@ The objective is met or dropped. Record the outcome under Decisions, then close 
 ## Common mistakes
 
 - Using it for a delivery milestone. A milestone with a date is a Project.
-- Leaving out Out of scope. Without it, nobody can tell when work moves away from the initiative.
+- Leaving out Out of scope. Without it, nobody can tell when work moves away from the Strategic Initiative.
 - Recording a go/no-go decision only in a comment. The alignment check does not read comments.

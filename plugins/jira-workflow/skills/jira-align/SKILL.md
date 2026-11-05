@@ -66,8 +66,8 @@ Steps 1 to 6 only read. Step 7 writes, and only after a yes.
 Resolve the project. An issue key, such as `PROJ-1234` or the key after `--epic`,
 names its project in the part before the hyphen. With no key, use
 `default_project`. Pass the project key to `resolve-project`, never an issue key.
-It exits 2 when the project is not in `jira_projects`. The skill works on one
-project per run.
+The command exits 2 when the project is not in `jira_projects`. The skill works on
+one project per run.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ]
@@ -133,7 +133,7 @@ level as a number.
 2. Shortlist at most five by summary.
 3. Fetch the descriptions of the five, with `key in (...)` and
    `responseContentFormat: "markdown"`.
-4. Suggest one, and quote its purpose line. Say so when none fits.
+4. Suggest one, and quote its purpose line. When none fits, say so.
 
 A suggestion is advice. Step 7 writes it only after a yes.
 
@@ -149,8 +149,8 @@ quoted purpose or scope line and the container's key, and state the mismatch in
 one sentence. Skip an issue that carries the `fit_reviewed` flag.
 
 **Can't tell.** A card with no purpose text and no scope text gives `can't tell`
-for every issue under it. An issue whose parent is in another project is
-reported and never judged. For `can't tell`, name the container and the reason.
+for every issue under it. Report an issue whose parent is in another project, and
+never judge it. For `can't tell`, name the container and the reason.
 Group the issues of one container on one line.
 
 Each judgment is one line, and it ends with the label that the rules name:

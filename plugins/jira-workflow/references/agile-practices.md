@@ -32,15 +32,15 @@ resolves per issue type. A repo tracking two projects can run `textbook` on one 
 
 Many teams run a flat backlog with no epic layer. Others organize with
 labels or components. On those projects the epic criterion can never pass.
-Leaving it on produces a permanent gap report, and people learn to ignore
+Leaving it on produces a permanent gap report, so people learn to ignore
 DoR output.
 
-**Neither key weakens the substantive criteria.** Description, acceptance
+Neither key weakens the substantive criteria. Description, acceptance
 criteria, and assignee have no off switch. `require_epic_link: false` does
 **not** allow AC to live on a parent epic. AC must be present on the issue
-under evaluation; see the `jira-start` rationalization table. Turning off
-epic tracking describes how the backlog is organized. It does not change
-what "ready" means.
+under evaluation. See the `jira-start` rationalization table. Turning off
+epic tracking describes how the team organizes the backlog. It does not
+change what "ready" means.
 
 ### Criteria that do not apply to every issue type
 
@@ -50,8 +50,8 @@ children, and an epic has no parent epic to link to. This skip is structural,
 not configurable: it holds regardless of `points_scale` and
 `require_epic_link`.
 
-A skipped criterion is omitted from the quality report, never reported as a
-pass, and it does not count toward the report's total.
+The quality report omits a skipped criterion. It never reports a skipped
+criterion as a pass, and the report's total does not count it.
 
 ## Definition of Done (DoD)
 
@@ -79,7 +79,7 @@ Good issues are:
 
 - **WIP limit**: no more than 2 in-progress issues per person at once
 - **Sprint goal**: every sprint has one unifying goal
-- **Capacity**: don't load a sprint above 85% of team velocity
+- **Capacity**: do not load a sprint above 85% of team velocity
 - **Carryover**: roll unfinished issues back to backlog with a carryover label. Re-estimate before you re-add them to a sprint
 - **Overloading**: flag the sprint if total points exceed (team_velocity × 0.85)
 
@@ -106,4 +106,4 @@ Flag these patterns automatically:
 - More than 2 issues carried over → capacity overloaded or stories too large
 - Velocity dropped more than 20% from the 3-sprint average → investigate blockers
 - Issues moved backward (Done → In Progress) → DoD not enforced
-- Issues with no commits in the sprint → may have been pulled in prematurely
+- Issues with no commits in the sprint → the team may have pulled them in prematurely

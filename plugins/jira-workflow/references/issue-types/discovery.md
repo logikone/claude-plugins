@@ -11,7 +11,7 @@ Use a Discovery when the main output is new knowledge, such as a research spike.
 
 ## Scale and duration
 
-A Discovery has a time box. Set the box before work starts, and stop at the box.
+A Discovery has a time box. Set the box before work starts. Stop at the box.
 
 ## Owner
 
@@ -23,7 +23,7 @@ State the question to answer, the time box, and what answer is good enough. The 
 
 ## Parent and children
 
-A Discovery needs a parent when an Epic or Project for the work exists. A spike that comes before the Epic has no parent to use. A team lists Discovery in `hierarchy.intake_types` to allow that. A Discovery has no children.
+A Discovery needs a parent when an Epic or Project for the work exists. A spike that comes before the Epic has no parent to use. A team lists Discovery in `hierarchy.intake_types` to allow a Discovery with no parent. A Discovery has no children.
 
 ## Ends when
 

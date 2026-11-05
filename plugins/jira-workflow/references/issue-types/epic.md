@@ -29,7 +29,7 @@ Record scope changes in the description, not only in a comment. The alignment ch
 
 ## Parent and children
 
-An Epic's parent is a Project, where your site defines Projects. It holds Stories, Bugs, and the other issues that deliver the capability.
+An Epic's parent is a Project, where your site defines Projects. An Epic holds Stories, Bugs, and the other issues that deliver the capability.
 
 ## Ends when
 

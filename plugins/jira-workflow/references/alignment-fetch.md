@@ -1,7 +1,7 @@
 # Alignment fetch
 
-The recipe that fetches a pile of issues and their ancestors, runs `jw-align.sh`,
-and produces one merged report. `jira-align` and every skill that shows alignment
+This recipe fetches a pile of issues and their ancestors, runs `jw-align.sh`, and
+produces one merged report. `jira-align` and every skill that shows alignment
 follow it, so it lives here once. The script contract is in
 `references/helper-scripts.md`, under `jw-align.sh`.
 
@@ -40,7 +40,7 @@ The recipe can end early. Each case below hands one reason to the caller:
 
 `jira-align` stops and says why. Every other skill prints "Alignment check
 skipped: <reason>" and carries on with its own job, except when no type sits above
-the Epic type. Then it says nothing about alignment.
+the Epic type. Then the skill says nothing about alignment.
 
 ## Check the types
 
@@ -93,8 +93,8 @@ Then fetch the ancestors, one level at a time:
    `description`, and `updated`. Set `responseContentFormat: "markdown"`.
 3. Collect the parent keys of what came back. Repeat until no new key appears.
 
-Never follow a parent in another project. Its nested `parent` object is the
-whole record, and the script ends the chain there.
+Never follow a parent in another project. The child's nested `parent` object is
+the whole record, and the script ends the chain there.
 
 ## Run the script
 
@@ -117,7 +117,7 @@ JSON
 ```
 
 Always run `merge` over the saved reports, even for one chunk. Pass the counts
-from "Take the counts", so Jira counts and the model does not:
+from "Take the counts", so Jira does the counting and the model does not:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" merge \
@@ -198,7 +198,8 @@ Re-typing rules:
   returns: `new`, `indeterminate`, or `done`.
 - `priority` is `{"name": ...}`, or `null` when Jira returns none.
 - `labels` holds only the labels that start with `fit-ok-`. The script reads no
-  other label. A caller that writes a label reads the full labels again from Jira.
+  other label. A caller that writes a label must read the full labels again from
+  Jira.
 - `issuelinks` holds every link that has an `outwardIssue`, in the form above.
   The script filters them by phrase.
 - A parent in the same project is `{"key": ...}`. A parent in another project

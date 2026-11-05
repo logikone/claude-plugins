@@ -28,9 +28,9 @@ Writes to Jira only after the user confirms.
 
 Arguments:
 - Optional free-text description of the work
-- `--type <issue type>` — any type the target project defines; validated in
-  Step 1 rather than assumed. A type above the Epic level is allowed when this
-  argument names it.
+- `--type <issue type>` — any type the target project defines. Step 1 validates
+  the type and never assumes it. This argument can name a type above the Epic
+  level.
 - `--epic PROJ-XXXX` to link to a parent epic. `--epic` keeps its meaning for work items.
 - `--parent PROJ-XXXX` names the parent of a container, which is an Epic or a type
   above it. The parent sits one level above the new type, in the same project.
@@ -39,22 +39,22 @@ Arguments:
 
 ### Step 1 — Resolve the Project and Its Issue Type
 
-Resolve the target project first. The set of issue types is a property of the
-project, not of this skill, so the project has to be known before a type can
-be chosen. `resolve-project` returns the argument if one was given, otherwise
-`default_project`, and exits 2 if the project is not in `jira_projects`:
+Resolve the target project first. The project, not this skill, defines the set
+of issue types, so resolve the project before you choose a type.
+`resolve-project` returns the argument if the user gave one, otherwise
+`default_project`. It exits 2 if the project is not in `jira_projects`:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 
 Then call `mcp__claude_ai_Atlassian__getJiraProjectIssueTypesMetadata` for
-that project and keep the names it returns. Narrow the list before using it:
+that project and keep the names it returns. Narrow the list before you use it:
 
 - Drop entries with `subtask: true` unless the user explicitly asked for a
   subtask.
-- Drop entries above the Epic level from the inferred list. Portfolio levels —
-  Program, Project, Strategic Initiative and similar — are not what a plain
+- Drop entries above the Epic level from the inferred list. Portfolio levels,
+  such as Program, Project, and Strategic Initiative, are not what a plain
   `jira-create` invocation means. Keep a type above the Epic level
   when the user names it with `--type`, because the user asked for it.
 
@@ -67,27 +67,27 @@ Now infer the *intent* from `--type` or from the description's keywords:
 | feature       | "feature", "add", "implement", "support" |
 | initiative    | "initiative", "phase", "milestone"       |
 
-Map that intent onto a name that is actually in the list. **Do not assume
+Map that intent onto a name that appears in the list. **Do not assume
 Story, Bug, Task and Epic exist.** Type sets vary widely: an investigation is
 `Task` in one project and `Discovery` in another, and plenty of projects
 define neither. `createJiraIssue` rejects a type the project has not defined,
 so this mapping is a correctness step, not a nicety.
 
 - Exactly one plausible match → use it, and name it in the draft so the user
-  can see which type was chosen.
+  can see which type you chose.
 - Several plausible matches, or none → show the project's real type list and
   ask via picker.
-- `--type X` was given but X is not in the list → say so, show the list, and
-  ask. Never silently substitute a different type for one the user named.
+- The user passed `--type X` but X is not in the list → say so, show the list,
+  and ask. Never silently substitute a different type for one the user named.
 - `--type X` names a type above the Epic level that the project defines → keep it
   and name it in the draft, as for any named type. The user confirms it in Step 4.
 
-**If the type list cannot be fetched** — no Atlassian connection, a
+**If you cannot fetch the type list** — no Atlassian connection, a
 permissions error, or an empty response — do not stall, and do not quietly
-assume the four common names are present. Fall back to the inferred name, say
-in the draft that the project's type set could not be verified, and let the
-user correct it at the Step 4 confirmation. A create Jira rejects is a
-recoverable error; a create silently filed under the wrong type is not.
+assume the four common names are present. Fall back to the inferred name. Say
+in the draft that you could not verify the project's type set, and let the
+user correct it at the Step 4 confirmation. A create that Jira rejects is a
+recoverable error. A create that Jira files silently under the wrong type is not.
 
 ### Step 2 — Gather Context
 
@@ -136,13 +136,13 @@ Epic: [needs linking]
 Assignee: user@example.com
 ```
 
-Apply Jira formatting: use plain prose with markdown-style structure
+Apply Jira formatting. Use plain prose with markdown-style structure
 (`-` bullets, `**bold**`, `[text](url)` links, fenced code blocks). The
 Atlassian MCP renders this correctly in Jira.
 
-The scale is per issue type. Read it once the type is chosen, before
-drafting. Under `none` the draft carries no `Story Points:` line. This type is
-not estimated, so there is no size to propose and nothing to ask for.
+The scale is per issue type. Read it after you choose the type and before you
+draft. Under `none` the draft carries no `Story Points:` line. This type is
+not estimated, so propose no size and ask for nothing.
 Propose the size on the resolved scale: a label from `XS` to `XL` under
 `tshirt`, one of 1, 2, 3, 5, 8, 13, and 21 under `fibonacci`, a whole number
 from 1 to 10 under `linear`. The example above uses `tshirt`.
@@ -166,19 +166,19 @@ type needs no parent, and neither does a type at the anchor level. Read the anch
 with `jw-config.sh hierarchy`, under `anchor_type`. A `null` anchor means the
 highest type in the project.
 
-Take the parent from `--parent PROJ-XXXX`. When none was given, ask for it.
+Take the parent from `--parent PROJ-XXXX`. When the user gave none, ask for it.
 Never guess a parent from the summary or from the branch. The user may name none.
-Say that the issue will report as an orphan, and go on.
+In that case, say that the issue will report as an orphan, and go on.
 
 Read the parent with `mcp__claude_ai_Atlassian__getJiraIssue`, then check two
 things:
 
 - Its type sits one level above the new type's level. Compare the `hierarchyLevel`
-  values from Step 1. When it sits at another level, warn and name the level that
-  the link skips, such as "this parent skips the Project level". The user may keep
-  it.
-- It belongs to the same project. A parent in another project draws a warning, and
-  the user may keep it.
+  values from Step 1. When the parent sits at another level, warn and name the
+  level that the link skips, such as "this parent skips the Project level". The
+  user may keep the parent.
+- It belongs to the same project. A parent in another project draws a warning,
+  and the user may keep the parent.
 
 Show the parent in the draft, as `Parent: PROJ-XXXX (Program)`.
 
@@ -192,13 +192,14 @@ Display the full draft and ask:
 ○  Cancel
 ```
 
-If "Edit description first", accept free-text input and update the draft.
+If the user picks "Edit description first", accept free-text input and update
+the draft.
 
 ### Step 5 — Resolve the Story Points Field
 
 **Skip this whole step when `points_scale` is `none`** (read in Step 3).
-Nothing is estimated, so there is no field to resolve and no value to write.
-Go straight to Step 6 and omit the points field from the payload.
+Nothing is estimated, so resolve no field and write no value. Go straight to
+Step 6 and omit the points field from the payload.
 
 Resolve the field for the project and issue type from Step 1:
 
@@ -219,8 +220,8 @@ scale. See `$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
 **Exit 1:** fall back to guessing. Try `customfield_10016`,
 `customfield_10028`, or `story_points` (confirm with
 `getJiraIssueTypeMetaWithFields` if available). Once a field succeeds, record
-it — omit `values` for a `number` field. This makes the guess a one-time cost
-per issue type per project.
+it. Omit `values` for a `number` field. Recording the field makes the guess a
+one-time cost per issue type per project.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
@@ -239,10 +240,11 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
   under `points_scale: none`
 - The parent of a container, when Step 4 settled one. Write it through
   the `parent` argument of the call, as the key from the draft. When Jira rejects
-  it, show the error and offer to create the issue without it and then link it with
+  the parent, show the error and offer a fallback: create the issue without the
+  parent, then link it with
   `mcp__claude_ai_Atlassian__editJiraIssue`, `fields: {"parent": {"key": "<KEY>"}}`.
   Never retry the create with a different parent on your own.
-- The epic link, when one is given. Resolve the field first:
+- The epic link, when the user gives one. Resolve the field first:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
@@ -258,14 +260,14 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
 
 ### Step 7 — Post-Creation
 
-After the issue is created:
+After you create the issue:
 
 1. Read the issue back with `mcp__claude_ai_Atlassian__getJiraIssue` on the
    new key, passing `fields: ["status", "<sprint field id>"]`, and report its
-   actual `status` and sprint field. The `fields` argument is what makes the
-   read-back work at all — a default call returns no custom field, so the
-   sprint would read as empty for every issue and the check would report
-   "no sprint" every time, including when automation had just added one.
+   actual `status` and sprint field. The `fields` argument makes the
+   read-back work. A default call returns no custom field, so the sprint
+   reads as empty for every issue, and the check reports "no sprint" every
+   time, including when automation added one.
 
    Use `getJiraIssue`, never JQL. The search index lags writes by seconds, so
    `searchJiraIssuesUsingJql` can report a stale or empty sprint for an issue
@@ -278,28 +280,28 @@ After the issue is created:
 
    On a cache miss, follow the sprint-field discovery steps in
    `references/helper-scripts.md`, or skip the sprint half of the read-back
-   and say so — do not report "no sprint" from a field you never resolved.
+   and say so. Do not report "no sprint" from a field you never resolved.
 
    Say plainly what the read-back found, and **flag any difference from the
    draft**. Project automation can set both fields at creation: an issue
-   created with no sprint can land in the active sprint anyway, and it does so
-   inconsistently — sibling issues created a minute apart may differ. This is
-   not cosmetic. An issue silently added to a running sprint changes what the
-   board reports and what sprint review counts, so the person who created it
-   has to see it now, not at review.
+   created with no sprint can land in the active sprint anyway. The automation
+   acts inconsistently, and sibling issues created a minute apart can differ.
+   A silent addition to a running sprint is not cosmetic. It changes what the
+   board reports and what sprint review counts. The person who created the
+   issue must see it now, not at review.
 
 2. Print the new issue key and URL.
 3. Offer to run `jira-start PROJ-XXXX` to begin work now.
-4. Read the stance with `jw-config.sh get agile_stance <project>`. If no epic
-   was linked and the stance is `textbook`, warn that the issue needs an epic
-   before it can enter a sprint — unless the epic criterion is off:
+4. Read the stance with `jw-config.sh get agile_stance <project>`. If you linked
+   no epic and the stance is `textbook`, warn that the issue needs an epic
+   before it can enter a sprint, unless the epic criterion is off:
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
    ```
 
    On `false`, skip the warning. The project does not track an epic layer,
-   so the warning would name a gap that will never be filled.
+   so the warning would name a gap that can never close.
 
 ## Reference Files
 

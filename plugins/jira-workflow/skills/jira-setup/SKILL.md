@@ -11,10 +11,10 @@ allowed-tools: ["Bash", "Read", "Write", "Edit"]
 
 # Jira Setup
 
-Configure the jira-workflow plugin for the current project. Creates or updates
+Configure the jira-workflow plugin for the current project. This skill creates or updates
 `.jira-workflow.json` (shared, committed), `.jira-workflow.local.json` (personal,
 gitignored), and `.jira-workflow.cache.json` (personal, gitignored, machine-generated
-Jira metadata cache). Run this anytime — it handles both first-time setup and updates to
+Jira metadata cache). Run it at any time. It handles first-time setup and updates to
 existing config.
 
 ## Step 1 — Detect Project Root and Existing Config
@@ -32,10 +32,10 @@ echo "root:$root"
 A linked worktree has its own toplevel, so the bare git command writes a second
 `.jira-workflow.json` into the worktree and shadows the real one.
 
-In a worktree of a project that has no config yet, `root` is the worktree. That is
-intended — the shared file lands on the worktree branch and merges. The local file
-and the cache die with the worktree, so rerun this skill in the main checkout to keep
-them.
+In a worktree of a project that has no config yet, `root` is the worktree. This is
+intended: the shared file lands on the worktree branch and merges. Removing the
+worktree deletes the local file and the cache, so rerun this skill in the main
+checkout to keep them.
 
 Report findings to the user:
 - "Found existing `.jira-workflow.json`. No `.jira-workflow.local.json`."
@@ -47,7 +47,7 @@ pre-selected defaults in all pickers.
 
 ### Legacy Config Migration
 
-If the shared config has `jira_project` (a single string) but no `jira_projects` (the
+If the shared config has `jira_project` (a single string) and no `jira_projects` (the
 new list field), it predates multi-project support. Offer to migrate:
 
 ```
@@ -61,13 +61,13 @@ Multi-project support needs jira_projects (a list) and default_project.
 
 - **[1]:** set `jira_projects` to a single-entry list containing the old value, and
   `default_project` to that same value. Drop `jira_project` when you write the file.
-- **[2]:** same as [1], then immediately run the `jira_projects` picker from Step 3 below
+- **[2]:** do the same as [1]. Then run the `jira_projects` picker from Step 3 below,
   so the user can add more projects before moving on.
 - **[3]:** skip migration. Do not write `jira_projects` or `default_project`. Leave
-  `jira_project` as the only project field. Every later step in this skill must still
-  work with a `jira_project`-only file. Treat it as an implicit single-entry
-  `jira_projects` list wherever this skill reads project config for its own logic (for
-  example, the cache seed pass in Step 5).
+  `jira_project` as the only project field. Every later step in this skill must work
+  with a `jira_project`-only file. Treat that file as an implicit single-entry
+  `jira_projects` list wherever this skill reads project config for its own logic, such
+  as the cache seed pass in Step 5.
 
 ## Step 2 — Choose Configuration Mode
 
@@ -92,13 +92,13 @@ Walk through each field in order. Show a short explanation, then the current val
 ---
 
 **`jira_projects`** (required, unless the user chose [3] Skip in Legacy Config
-Migration above — in that case skip this field and the `default_project` field
-below entirely; the file keeps its existing `jira_project` value untouched, and the
+Migration above. In that case, skip this field and the `default_project` field
+below. The file keeps its existing `jira_project` value untouched, and the
 write step later writes `jira_project` as before, not `jira_projects`/`default_project`)
 
 > The Jira project keys this repo tracks — the uppercase prefix on each project's issues
-> (e.g. `WEB`, `API`, `MOBILE`). Most repos need just one; list more if this repo tracks
-> work across multiple Jira projects.
+> (e.g. `WEB`, `API`, `MOBILE`). Most repos need one. List more if this repo tracks
+> work across several Jira projects.
 >
 > Current value: `[comma-separated list, or none if new]`
 
@@ -109,16 +109,16 @@ this required field empty. Normalize to uppercase and strip whitespace around ea
 
 **`default_project`** (required)
 
-> Which configured project to use when a skill needs one and none is given explicitly
-> (creating an issue, searching, grooming the backlog, sprint planning). Must be one of
-> the `jira_projects` you just set.
+> The configured project that a skill uses when it needs one and the user names none
+> (creating an issue, searching, grooming the backlog, sprint planning). It must be one
+> of the `jira_projects` you set above.
 >
 > Current value: `[value, or the first entry in jira_projects if new]`
 >
 > `[1] [project 1]  [2] [project 2]  ...` (one option per entry in `jira_projects`)
 
-If only one project is configured, skip this picker and set `default_project` to that
-project automatically — report this in the confirmation summary.
+If the user configured only one project, skip this picker and set `default_project` to
+that project automatically. Report this in the confirmation summary.
 
 ---
 
@@ -128,10 +128,10 @@ project automatically — report this in the confirmation summary.
 > issues:
 > - **pragmatic** — warns on gaps (missing description, no story points, etc.) but never
 >   blocks you. Default for most teams.
-> - **textbook** — enforces Definition of Ready and Definition of Done; blocks workflows
->   until gaps are fixed. For teams that want strict process.
-> - **structural** — enforces issue formatting only (title, description structure);
->   relaxed on sprint and process gaps. For lightweight process.
+> - **textbook** — enforces Definition of Ready and Definition of Done. Blocks workflows
+>   until you fix the gaps. For teams that want a strict process.
+> - **structural** — enforces issue formatting only (title, description structure).
+>   Relaxed on sprint and process gaps. For teams with a lightweight process.
 >
 > Current value: `[value, or pragmatic]`
 >
@@ -171,9 +171,9 @@ project automatically — report this in the confirmation summary.
 Show the current list (or the defaults `["main", "master"]` if no file exists):
 
 > Branch names and glob patterns that the commit validation and branch detection
-> hooks ignore. Branches matching any pattern skip those two checks. The session
-> start hook and the context monitor run on every branch. Standard glob syntax
-> applies (`*` matches anything, `?` matches one character).
+> hooks ignore. A branch that matches any pattern skips those two checks. The session
+> start hook and the context monitor run on every branch. Glob syntax is standard
+> (`*` matches anything, `?` matches one character).
 >
 > Current list:
 > ```
@@ -196,8 +196,8 @@ master"). Apply the changes and show the result:
 
 **`github_repo`** (optional)
 
-> URL of this project's GitHub repository. Used by `jira-routine` for remote agent git
-> context. Leave blank to skip.
+> The URL of this project's GitHub repository. `jira-routine` uses it for remote agent
+> git context. Leave blank to skip.
 >
 > Current value: `[value, or none]`
 
@@ -205,10 +205,10 @@ Accept free-text input (URL) or empty to skip.
 
 ---
 
-After all fields are collected, show a confirmation before writing. If the user chose
+After you collect all fields, show a confirmation before writing. If the user chose
 [3] Skip in Legacy Config Migration, show `jira_project` (its existing value, unchanged)
-instead of the `jira_projects`/`default_project` rows below. Nothing about the project
-field changes for that user:
+instead of the `jira_projects`/`default_project` rows below. The project field does
+not change for that user:
 
 ```
 Ready to write .jira-workflow.json:
@@ -228,8 +228,8 @@ Ready to write .jira-workflow.json:
 
 Read the current file values (or use defaults). Show a table. If the user chose [3]
 Skip in Legacy Config Migration, show a single `jira_project` row (its existing value,
-unchanged) instead of the `jira_projects`/`default_project` rows below. Nothing about
-the project field changes for that user:
+unchanged) instead of the `jira_projects`/`default_project` rows below. The project
+field does not change for that user:
 
 ```
 Field            Current/Default    Description
@@ -270,8 +270,7 @@ Use the mode chosen in Step 2. Do not ask again.
 
 ### If `.jira-workflow.local.json` does not exist
 
-Go straight into the config flow below, same as for a new file. Do not ask whether to
-create it.
+Go straight into the config flow below. Do not ask whether to create the file.
 
 ### If `.jira-workflow.local.json` exists
 
@@ -291,7 +290,7 @@ If [2]: skip to Step 5.
 
 **`user_prefix`**
 
-> Your personal prefix for branch names. When you run `jira-start`, branches are named
+> Your personal prefix for branch names. `jira-start` names each branch
 > `<user_prefix>/PROJ-123-short-desc`. Leave blank for no prefix.
 >
 > Current value: `[value, or none]`
@@ -303,7 +302,7 @@ Accept free-text input or empty to skip.
 **Override a shared setting?**
 
 > You can override any shared `.jira-workflow.json` value here. Local values always win.
-> Useful if you want a stricter or looser `agile_stance` than your team default.
+> Use this to set a stricter or looser `agile_stance` than your team default.
 >
 > `[1] No overrides  [2] Override agile_stance  [3] Override points_scale  [4] Override sprint_auto_add`
 
@@ -349,14 +348,14 @@ writing.
 
 Read the existing `.jira-workflow.local.json` first, and keep every key this step did
 not collect. The Write tool replaces the whole file, so write the complete merged
-object. Then write `.jira-workflow.local.json` with the Write tool. Report what was set.
+object. Then write `.jira-workflow.local.json` with the Write tool. Report what you set.
 
 ## Step 5 — Transition & Field Cache
 
 Populate `.jira-workflow.cache.json` (local, gitignored) so other skills can look up
 transition IDs, custom field ids, and the project's sprints without repeated live Jira
 calls. Every skill that reads this cache self-heals a cache miss on its own. This step
-only seeds what it can find up front.
+seeds only what it can find up front.
 
 ### Ensure the file exists
 
@@ -367,7 +366,8 @@ root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
 [ -f "$root/.jira-workflow.cache.json" ] && echo "cache:exists" || echo "cache:missing"
 ```
 
-If missing, create it with the Write tool using the `{}` scaffold before continuing.
+If the file is missing, create it with the Write tool and the `{}` scaffold before you
+continue.
 
 ### If the cache already has content
 
@@ -381,7 +381,7 @@ Found an existing .jira-workflow.cache.json with cached data.
 ```
 
 If [1]: skip the transitions/story-points seed pass below. Still run cloud ID
-discovery next, if `cloud_id` isn't already cached.
+discovery next, if `cloud_id` is not cached.
 
 If [2]: overwrite the file with the `{}` scaffold, then continue below. This also
 clears `cloud_id`, so cloud ID discovery below re-fetches it.
@@ -407,23 +407,23 @@ instance per repo config.
 
 ### Seed transitions and fields, per configured project (best-effort)
 
-This only seeds statuses that already have at least one existing issue. Anything else
-fills in later, the first time a skill hits a cache miss. That self-heal logic lives in
-the other skills, not here. Repeat this whole subsection for every project in
-`jira_projects` (or the single implicit project, if the config wasn't migrated).
+This subsection seeds only statuses that already have at least one issue. A skill fills
+in the rest the first time it hits a cache miss. That self-heal logic lives in the
+other skills, not here. Repeat this whole subsection for every project in
+`jira_projects` (or the single implicit project, if the config was not migrated).
 
 For each `{project}` in `jira_projects`:
 
-1. Find the distinct issue types in `{project}`: call
+1. Find the distinct issue types in `{project}`. Call
    `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
-   `project = {project} ORDER BY issuetype` and read the `issuetype` field off the
-   returned issues.
-2. For each issue type, sample issues across distinct statuses: call
+   `project = {project} ORDER BY issuetype` and read the `issuetype` field of each
+   returned issue.
+2. For each issue type, sample issues across distinct statuses. Call
    `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
    `project = {project} AND issuetype = "{type}" ORDER BY status`. One issue per
-   distinct status is enough — skip statuses you already have a sample for.
+   distinct status is enough. Skip statuses that already have a sample.
 3. For each sampled issue, call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`
-   and record every transition it returned, one `put` per target status:
+   and record every transition that it returns, one `put` per target status:
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put {project} {issueType} {fromStatus} {toStatus} <id>
@@ -442,11 +442,11 @@ For each `{project}` in `jira_projects`:
       - Select-list schema field → `{ "field_id": ..., "field_name": ..., "type":
         "option", "values": [...] }`. Build `values` from the field's `allowedValues`,
         one entry per option: `{ "id": "<option id>", "value": "<option label>" }`.
-        Cache the option IDs, not just the labels. Writing the field later requires
-        the ID.
-   4. Compare the resolved field's type against the configured `points_scale`
-      and report a mismatch before moving on. `tshirt` needs a field of type
-      `option`; a numeric scale (`fibonacci`, `linear`) needs `number`. When
+        Cache the option IDs, not only the labels. A later write to the field
+        requires the ID.
+   4. Compare the type of the resolved field with the configured `points_scale`.
+      Report a mismatch before you move on. `tshirt` needs a field of type
+      `option`. A numeric scale (`fibonacci`, `linear`) needs `number`. When
       they disagree, say so plainly and name both sides:
 
       ```
@@ -479,7 +479,7 @@ For each `{project}` in `jira_projects`:
 
       Do not resolve the mismatch by converting sizes to numbers. The
       Fibonacci column in `references/point-scale.md` is a reading aid, not a
-      conversion table — applying it would silently redefine what the team's
+      conversion table. Applying it would silently redefine what the team's
       existing estimates mean. Record the field as discovered, and leave the
       choice to the user.
 
@@ -495,11 +495,10 @@ For each `{project}` in `jira_projects`:
       [4] Skip this issue type
       ```
 
-      Cache whichever the user picks. If the user types a field ID manually, ask them
-      whether it is numeric or a select list and cache it accordingly. Run the
-      same `points_scale` comparison from step 4 against whatever gets
-      cached — a picked field can contradict the scale just as an
-      auto-matched one can.
+      Cache the field that the user picks. If the user types a field ID manually, ask
+      whether it is numeric or a select list, and cache it accordingly. Run the
+      same `points_scale` comparison from step 4 against the cached field.
+      A picked field can contradict the scale, just as an auto-matched field can.
 5. Discover the epic-link field from the **same** metadata response as step 4.
    It costs no extra call. Scan in this order and take the first hit:
    `customfield_10014`, `customfield_10008`, a field named "Epic Link", then
@@ -518,9 +517,9 @@ For each `{project}` in `jira_projects`:
    field, which links above the epic tier.
 
    Record `'{"field_id":null}'` only when neither a custom field nor `parent`
-   is available for this type. That means the criterion cannot be evaluated
-   here at all. It is rare, and recording it is what stops every later run
-   from repeating a `fields: ["*all"]` fetch to reach the same answer.
+   is available for this type. That means the skill cannot evaluate the
+   criterion here at all. It is rare, and recording it stops every later run from
+   repeating a `fields: ["*all"]` fetch to reach the same answer.
 6. Seed the sprints. First resolve the sprint field. Nothing above discovered
    it:
 
@@ -547,7 +546,7 @@ For each `{project}` in `jira_projects`:
 ### Write and report
 
 Each `put` above already merged into `.jira-workflow.cache.json` and refreshed
-`cached_at`, so there is nothing left to write. Report per project:
+`cached_at`, so no write remains. Report per project:
 
 ```
 Cloud ID cached: {cloud_id}
@@ -574,11 +573,10 @@ grep -q "\.jira-workflow\.cache\.json" "$root/.gitignore" 2>/dev/null \
 ```
 
 **Case 1 — Both entries present:** Report "`.jira-workflow.local.json` and
-`.jira-workflow.cache.json` are already in your `.gitignore`." No action needed.
+`.jira-workflow.cache.json` are already in your `.gitignore`." Take no further action.
 
-**Case 2 — `.gitignore` exists, but one or both entries are missing:** Name the
-specific missing file(s) in the report. For example, if only the cache entry is
-missing:
+**Case 2 — `.gitignore` exists, but one or both entries are missing:** Name each
+missing file in the report. For example, if only the cache entry is missing:
 
 ```
 .jira-workflow.cache.json is not in your .gitignore.
@@ -587,8 +585,8 @@ This file holds machine-generated cache data and should not be committed.
 [1] Add it to .gitignore   [2] Skip
 ```
 
-If [1]: append to `.gitignore` with the Edit tool, adding after the last line only the
-entries that are missing:
+If [1]: use the Edit tool to append to `.gitignore`. Add only the missing entries, after
+the last line:
 
 ```
 

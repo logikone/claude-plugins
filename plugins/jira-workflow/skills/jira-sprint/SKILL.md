@@ -30,9 +30,9 @@ through JQL. Make every write through `editJiraIssue`.
 
 ### Step 1 — Find the Active Sprint
 
-Resolve the target project — `resolve-project` returns the argument if one was
-given, otherwise `default_project`, and exits 2 if the project is not in
-`jira_projects`:
+Resolve the target project. `resolve-project` returns the argument when the
+user gave one, and `default_project` otherwise. It exits 2 if the project is
+not in `jira_projects`:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
@@ -58,21 +58,21 @@ Resolve the active sprint:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
 ```
 
-On exit 0 the printed object is the active sprint. On exit 1 query Jira and
-record the result — see "Resolving the active sprint" in
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query and read
+On exit 0, the printed object is the active sprint. On exit 1, query Jira and
+record the result. See "Resolving the active sprint" in
+`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query, and read
 the `state == "active"` entry. Never take the first or last element of a
-sprint array: a carried-over issue holds several.
+sprint array, because a carried-over issue holds several.
 
 If the project has no open sprint, say so and stop. Do not create one.
 
 ### Step 2 — Check Current Membership
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue` with `fields` naming the
-sprint field id resolved in Step 1 — a default call omits every custom field,
-so the sprint array would be absent and the issue would read as being in no
-sprint. Read the sprint field and filter its entries for `state == "active"`.
-Display current state: "PROJ-1234 is currently in [Sprint X / no sprint]."
+Call `mcp__claude_ai_Atlassian__getJiraIssue` with `fields` that name the
+sprint field id from Step 1. A default call omits every custom field, so the
+sprint array is absent and the issue reads as being in no sprint. Read the
+sprint field and filter its entries for `state == "active"`. Show the current
+state: "PROJ-1234 is currently in [Sprint X / no sprint]."
 
 ### Step 3 — Add to Sprint
 
@@ -107,11 +107,10 @@ clears the field.
 
 ### When the Sprint Field Is Not Writable
 
-Both writes above need the sprint field to be editable through the
-issue-edit API. Company-managed projects allow this. Team-managed projects
-(`simplified: true` on the project object) often expose the sprint field as
-read-only. Only the Agile endpoint can move an issue there, and this tool
-surface cannot reach it.
+Both writes above need the issue-edit API to accept edits to the sprint field.
+Company-managed projects allow this. Team-managed projects (`simplified: true`
+on the project object) often expose the sprint field as read-only. Only the
+Agile endpoint can move an issue there, and this tool surface cannot reach it.
 
 If `editJiraIssue` rejects the sprint field, stop. Report that the project's
 sprint field is not writable this way. Tell the user to move the issue on
@@ -126,8 +125,8 @@ Read the stance. Skip this step under any other value:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
-Under `textbook`, after adding the issue, fetch the sprint's issues with
-`sprint = {sprint id}` and total their story points. Build `fields` as
+Under `textbook`, after you add the issue, fetch the sprint's issues with
+`sprint = {sprint id}`. Total their story points. Build `fields` as
 `jira-sprint-plan` Step 2 does, and name every id from
 `jw-cache.sh field ids <project>`.
 
@@ -145,22 +144,22 @@ resolve the field for every other type:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
 ```
 
-On exit 0, read the issue's value at the returned `field_id`; if `type` is
+On exit 0, read the issue's value at the returned `field_id`. If `type` is
 `option`, map the id/value against `values` to get the T-shirt label. On exit
 1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
 
 Report one total per scale, each labeled. Never add across scales. See
 "Totals Across Mixed Scales" in `$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
 
-The capacity is the 3-sprint average velocity × 0.85, computed as
+The capacity is the 3-sprint average velocity × 0.85. Compute it as
 `jira-sprint-plan` Step 4 does. Warn "Sprint may be overloaded. Current total:
 X points." only when the sprint holds one scale and the velocity uses that
 scale. Otherwise show the totals beside the capacity, and give no verdict. If
-the velocity cannot be computed, say so and skip the comparison.
+you cannot compute the velocity, say so and skip the comparison.
 
 `points-field get` never writes, so the capacity check adds no self-heal
-write of its own; that write belongs to jira-quality and jira-create. This
-skill does write the sprint field in Steps 3 and 4, and records the sprint
+write of its own. That write belongs to jira-quality and jira-create. This
+skill does write the sprint field in Steps 3 and 4. It also records the sprint
 field id on a Step 1 cache miss.
 
 ## Reference Files

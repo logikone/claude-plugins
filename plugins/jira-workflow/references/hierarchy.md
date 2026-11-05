@@ -10,12 +10,12 @@ Never hard-code a level number, because sites differ. Hierarchy alignment applie
 
 ## The definitions
 
-| Type                 | Answers                                           | Ends when                                   |
-| -------------------- | ------------------------------------------------- | ------------------------------------------- |
-| Strategic Initiative | Why we invest. Has an owner and a go/no-go.       | The objective is met or dropped             |
-| Program              | Which long-running outcome, measured by KPIs      | The KPI target is met or it stops mattering |
-| Project              | One delivery milestone with a deliverable, a date | It ships                                    |
-| Epic                 | One capability, multi-sprint, one lead            | Its issues are done                         |
+| Type                 | Answers                                           | Ends when                                                        |
+| -------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| Strategic Initiative | Why we invest. Has an owner and a go/no-go.       | The team meets or drops the objective                            |
+| Program              | Which long-running outcome, measured by KPIs      | The Program meets its KPI target, or the outcome stops mattering |
+| Project              | One delivery milestone with a deliverable, a date | It ships                                                         |
+| Epic                 | One capability, multi-sprint, one lead            | Its issues are done                                              |
 
 These are the plugin's defaults. A repository can override the guides. See "Overriding a guide".
 

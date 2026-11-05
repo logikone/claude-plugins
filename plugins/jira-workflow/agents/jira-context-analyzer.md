@@ -49,7 +49,7 @@ relevant Jira issue association.
 
 1. Gather context from all available git signals.
 2. Extract Jira issue keys using priority ordering.
-3. Build JQL search queries when no direct key is found.
+3. Build JQL search queries when you find no direct key.
 4. Return structured context data for the calling skill.
 
 **Inputs (provided by the caller):**
@@ -81,8 +81,8 @@ key_pattern (optional)
 
 **Context Gathering Process:**
 
-If `key_pattern` was not given, read the project configuration first. With
-`key_pattern` given, skip this read:
+If the caller gave no `key_pattern`, read the project configuration first. If
+the caller gave `key_pattern`, skip this read:
 
 ```bash
 # jw-config.sh owns config resolution: the file merge, the worktree root, the
@@ -113,30 +113,30 @@ git diff --cached --name-only 2>/dev/null
 **Key Extraction (Priority Order — authoritative):**
 
 Use `key_pattern` when the caller gave it. Otherwise build the pattern from
-`$jira_projects` in the config read above. It is an alternation of every
-configured project (e.g. if `jira_projects=WEB|API`, the pattern is
-`(WEB|API)-[0-9]+`).
+`$jira_projects` in the config read above. The pattern is an alternation of
+every configured project. For example, `jira_projects=WEB|API` gives
+`(WEB|API)-[0-9]+`.
 
-1. **Branch name** — grep `({jira_projects})-[0-9]+` from the branch name. If
-   found, this is authoritative. Set `confidence: high` and `primary_key`
-   to the extracted key.
+1. **Branch name** — grep `({jira_projects})-[0-9]+` from the branch name. A
+   match is authoritative. Set `confidence: high` and `primary_key` to the
+   extracted key.
 
 2. **Commit trailers** — grep `Jira-Issue:\s*(({jira_projects})-[0-9]+)` from
-   commit bodies. Collect all unique keys. If at least one is found, set
-   `confidence: high` and `primary_key` to the most recent. Authoritative
-   regardless of branch — direct commits to main carrying a trailer still
-   count.
+   commit bodies. Collect all unique keys. If you find at least one, set
+   `confidence: high` and `primary_key` to the most recent. A trailer is
+   authoritative regardless of branch, so a direct commit to main that carries
+   one still counts.
 
-**Search-Term Sources (used when no direct key is found):**
+**Search-Term Sources (used when you find no direct key):**
 
-These contribute to the JQL keyword set but do not produce a `primary_key`:
+These sources add to the JQL keyword set. They do not produce a `primary_key`:
 
-- **file-path-keywords** — directory and file names from modified/staged
-  files, normalized to space-separated tokens. Example:
+- **file-path-keywords** — directory and file names from modified and staged
+  files. Normalize them to space-separated tokens. Example:
   `services/payment-processor/handler.go` → `"payment processor"`, `"handler"`.
-- **free_text** — passed in verbatim. Tokenize on whitespace, keep noun
-  phrases.
-- **conversation_summary** — passed in by the main agent. Extract noun
+- **free_text** — the caller passes it in verbatim. Tokenize it on whitespace
+  and keep noun phrases.
+- **conversation_summary** — the main agent passes it in. Extract noun
   phrases as keywords. Example summary "Refactoring the retry logic in the
   payment processor because of duplicate-charge reports" yields tokens
   `"retry logic"`, `"payment processor"`, `"duplicate charge"`.
@@ -152,8 +152,8 @@ These contribute to the JQL keyword set but do not produce a `primary_key`:
 - `none` — no search-term sources at all (no files, no free-text, no
   summary).
 
-The branch being `main`, `master`, or matching `branch_excludes` is **not**
-a disqualifier. Direct commit trailers on main remain authoritative. A
+A branch named `main` or `master`, or one that matches `branch_excludes`, is
+**not** a disqualifier. Direct commit trailers on main stay authoritative. A
 substantive `conversation_summary` on main yields `medium` confidence with
 search-term keywords.
 
@@ -182,14 +182,14 @@ Return structured JSON:
 
 **JQL Construction:**
 
-When no direct key is found, build a JQL query from the keyword set.
+If you find no direct key, build a JQL query from the keyword set.
 
-When `project` is given, search that project only, with `project = {project}`.
-A caller that acts on the result, such as `jira-find`, passes it, to avoid
-acting on the wrong issue. When `project` is omitted, use the single configured
-project if only one exists. If multiple are configured, search across all of
-them. The analyzer only finds candidates and takes no action, so that wider
-search is safe:
+When the caller gives `project`, search that project only, with
+`project = {project}`. A caller that acts on the result, such as `jira-find`,
+passes it to avoid acting on the wrong issue. When the caller omits
+`project`, use the single configured project if only one exists. If the config
+lists several, search across all of them. The analyzer only finds candidates
+and takes no action, so the wider search is safe:
 
 ```jql
 project in ({jira_projects_comma_separated})
@@ -199,27 +199,26 @@ ORDER BY updated DESC
 ```
 
 Limit results to 10. Prefer issues in the To Do and In Progress status
-categories over ones already resolved.
+categories over resolved issues.
 
-`statusCategory` is used in place of the literal status name because it is a
-built-in field every project has (To Do / In Progress / Done). A project's
-terminal statuses are not always named "Done" — a project can also have
-Declined and Won't Do — and filtering by name lets those keep surfacing as live
-candidates.
+Use `statusCategory`, not the literal status name, because every project has it
+as a built-in field (To Do / In Progress / Done). A project's terminal statuses
+are not always named "Done". A project can also have Declined and Won't Do
+statuses, and a name filter keeps showing those issues as live candidates.
 
 **should_suggest Logic:**
 
 - `true` when `confidence >= medium` and `primary_key` is null. The caller
   runs the JQL search and presents matches.
-- `false` when `primary_key` is set (the caller already has the key, so no
-  search is needed) or `confidence` is `low`/`none`.
+- `false` when `primary_key` is set (the caller already has the key and needs
+  no search) or `confidence` is `low` or `none`.
 
 **Edge Cases:**
 
-- If `git` is not available or returns an error, return `confidence: none`
+- If `git` is unavailable or returns an error, return `confidence: none`
   with an explanation.
-- If multiple project keys appear across signals (e.g. two different issues
-  in commits), list all in `extracted_keys` and pick the most recent as
+- If several issue keys appear across signals (for example, two different
+  issues in commits), list all in `extracted_keys` and pick the most recent as
   `primary_key`. Note the ambiguity in `reason`.
 - If `conversation_summary` and `free_text` contradict each other, prefer
-  `free_text` — it is user-typed and explicit.
+  `free_text`, because the user typed it and it is explicit.

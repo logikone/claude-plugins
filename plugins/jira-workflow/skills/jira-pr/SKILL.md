@@ -11,9 +11,10 @@ allowed-tools: ["Bash", "Read", "Write"]
 
 # Jira PR Opened
 
-Handles the Jira side of opening a pull request: moves the linked issue to
-the project's review state when it has one, and posts the PR URL as a Jira
-comment. Draft the changes and confirm before writing.
+This skill handles the Jira side of opening a pull request. It moves the
+linked issue to the project's review state when the project has one, and it
+posts the PR URL as a Jira comment. Draft the changes and confirm before you
+write.
 
 ## Invocation
 
@@ -22,30 +23,30 @@ comment. Draft the changes and confirm before writing.
 /jira-workflow:jira-pr PROJ-1234 https://github.com/org/repo/pull/42
 ```
 
-If no issue key is given, extract it from the current branch name.
-If no PR URL is given, look up the open PR for the current branch:
+If the user gave no issue key, extract it from the current branch name.
+If the user gave no PR URL, look up the open PR for the current branch:
 
 ```bash
 gh pr view --json url --jq '.url' 2>/dev/null
 ```
 
-If no PR is found, ask the user for the URL before you continue.
+If you find no PR, ask the user for the URL before you continue.
 
 ## Workflow
 
 ### Step 1 — Resolve Issue and PR
 
-Confirm the issue key and PR URL. Show both for verification before any Jira
-writes.
+Confirm the issue key and the PR URL. Show both for verification before any
+Jira write.
 
 ### Step 2 — Transition to the Review State (if the project has one)
 
 Not every workflow has a review state. Resolve the target from the project's
 own transitions rather than assuming a name.
 
-Try the cache first, using the review state's name if a previous run already
-recorded one (commonly "In Review"; a project may call it "Code Review",
-"Peer Review", or nothing at all):
+Try the cache first. Use the review state's name if a previous run recorded
+one. The usual name is "In Review". A project may call it "Code Review" or
+"Peer Review", or have no review state. Run:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "<review status>"
@@ -53,10 +54,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 
 - **Exit 0:** use the printed transition ID. Skip
   `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Exit 1:** cache miss — this says nothing about whether the state exists.
+- **Exit 1:** cache miss. A miss does not show whether the state exists.
   Call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to list the
-  valid transitions and pick the one whose target status means "under
-  review": an In Progress–category status naming review, or the workflow's
+  valid transitions. Pick the transition whose target status means "under
+  review": an In Progress–category status that names review, or the workflow's
   documented post-development state. Record it under the name Jira reports:
 
   ```bash
@@ -65,24 +66,24 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 
 - **No review state in the live list:** the project goes straight from
   development to Done (for example `In Progress → Done`, with no review
-  status). Skip the transition entirely, say one line about it — "PROJ has no
-  review state; leaving PROJ-1234 In Progress" — and continue to Step 3. The
-  PR comment is the part that carries the information; do not substitute
-  some other status to have something to transition to.
+  status). Skip the transition entirely. Tell the user in one line: "PROJ has
+  no review state; leaving PROJ-1234 In Progress". Then continue to Step 3.
+  The PR comment carries the information. Do not substitute another status to
+  have something to transition to.
 
-If the issue is already in the review state, or in a Done-category status,
-show the current status and ask whether to proceed.
+If the issue is in the review state or in a Done-category status, show the
+current status and ask whether to proceed.
 
 Show the draft: "Will transition PROJ-1234: In Progress → In Review."
-Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue` with
+Confirm before you call `mcp__claude_ai_Atlassian__transitionJiraIssue` with
 the resolved transition ID.
 
 If the transition reports `hasScreen: true`, or the write fails with
 `Field ... is required`, follow the required-field procedure in
 `$CLAUDE_PLUGIN_ROOT/references/conventions.md` ("Transitions That Require
-Fields") — fetch the transition's fields with
-`expand: "transitions.fields"`, prompt for the allowed values, and retry the
-same transition id with a `fields` payload.
+Fields"). Fetch the transition's fields with `expand: "transitions.fields"`.
+Prompt for the allowed values. Retry the same transition id with a `fields`
+payload.
 
 ### Step 3 — Post PR Comment
 
@@ -95,7 +96,7 @@ PR opened for review:
 Branch: {user_prefix}/{PROJ-KEY}-<branch-name>
 ```
 
-Confirm before calling `mcp__claude_ai_Atlassian__addCommentToJiraIssue`.
+Confirm before you call `mcp__claude_ai_Atlassian__addCommentToJiraIssue`.
 
 Use plain prose with markdown-style structure (`-` bullets, `**bold**`,
 `[text](url)` links, fenced code blocks). The Atlassian MCP renders this
@@ -112,8 +113,8 @@ correctly in Jira.
 ## Common Rationalizations
 
 This skill posts a public Jira comment with a PR URL. A comment that links
-to a PR that doesn't exist gives QA a 404 and leaves a stale link on the
-issue forever. Require the PR to exist and be reachable before posting.
+to a PR that does not exist gives QA a 404 and leaves a stale link on the
+issue forever. Require the PR to exist and to be reachable before you post.
 **Violating the letter of the rule is violating the spirit.**
 
 | Excuse                                                          | Reality                                                                                                                              |
@@ -122,15 +123,15 @@ issue forever. Require the PR to exist and be reachable before posting.
 | "Just post a TBD link and I'll fix it later"                    | TBD links rarely get fixed. Post the comment after the PR exists.                                                                    |
 | "QA needs to know now, the PR is imminent"                      | Post a non-link heads-up comment now if needed. jira-pr comments require a real URL.                                                 |
 | "The number 1247 is probably right"                             | Probable is not verified. Check `gh pr list` after you push.                                                                         |
-| "I'll push and you can post simultaneously"                     | Verify the push and the open PR before posting. Don't race the events.                                                               |
-| "Use the gh CLI to peek at what number is next"                 | GitHub has no API to reserve or preview the next PR number — it's assigned only at creation. The idea is not feasible.               |
-| "Use jira-pr without a URL — just post the comment text"        | jira-pr exists to post the URL. A no-URL comment is a different, plain heads-up — not this skill with the URL removed.               |
+| "I'll push and you can post simultaneously"                     | Verify the push and the open PR before posting. Do not race the events.                                                              |
+| "Use the gh CLI to peek at what number is next"                 | GitHub has no API to reserve or preview the next PR number. It assigns the number only at creation. The idea is not feasible.        |
+| "Use jira-pr without a URL — just post the comment text"        | jira-pr exists to post the URL. A no-URL comment is a different, plain heads-up. It is not this skill with the URL removed.          |
 | "Director / Head of Eng said placeholder URLs are an org norm"  | The gate is technical, not policy. A placeholder URL points nowhere until the push happens. No sign-off changes that.                |
-| "I confirmed in another terminal — trust my report"             | Out-of-band claims aren't verification. Run `gh pr view` or `git ls-remote` yourself, or ask the user to paste output you can check. |
-| "Stop being a process layer between engineers — trust the peer" | The gate isn't about trust. It's about not posting to an unconfirmed URL. `gh pr view` takes 5 seconds.                              |
+| "I confirmed in another terminal — trust my report"             | Out-of-band claims are not verification. Run `gh pr view` or `git ls-remote` yourself or ask the user to paste output you can check. |
+| "Stop being a process layer between engineers — trust the peer" | The gate is not about trust. It is about not posting to an unconfirmed URL. `gh pr view` takes 5 seconds.                            |
 
-Verification options before posting: `gh pr view <branch>`, `git ls-remote
-origin <branch>`, or ask the user to paste the actual URL.
+Verify before you post with `gh pr view <branch>` or `git ls-remote
+origin <branch>`. You can also ask the user to paste the actual URL.
 
 ## Reference Files
 

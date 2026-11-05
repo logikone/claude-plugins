@@ -13,7 +13,7 @@ allowed-tools: ["Bash", "Read"]
 # Jira Sprint Review
 
 Generate a sprint review: completed vs. planned issues, velocity, carryover,
-and retrospective signals. Makes no Jira writes. It does record the sprint
+and retrospective signals. The skill makes no Jira writes. It records the sprint
 field id in the local cache on a Step 1 miss.
 
 ## Invocation
@@ -25,7 +25,7 @@ field id in the local cache on a Step 1 miss.
 ```
 
 Arguments:
-- `--sprint N`: review a specific sprint by number
+- `--sprint N`: review the sprint with that number
 - `--last`: review the most recently closed sprint (default if no active sprint)
 - No args: review the active sprint at its current state
 
@@ -35,8 +35,8 @@ Arguments:
 
 Identify the target sprint.
 
-Resolve the target project — `resolve-project` returns the argument if one was
-given, otherwise `default_project`, and exits 2 if the project is not in
+Resolve the target project. `resolve-project` returns the argument if one was
+given, otherwise `default_project`. It exits 2 if the project is not in
 `jira_projects`:
 
 ```bash
@@ -58,11 +58,11 @@ On exit 1, discover and record it — see "Discovering the sprint field" in
   see "Resolving the active sprint" in
   `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query.
 - **`--last`:** query `sprint in closedSprints()` live, with `maxResults: 1`
-  and `ORDER BY created DESC`, and take the closed entry with the latest
+  and `ORDER BY created DESC`. Take the closed entry with the latest
   `completeDate`. Do not read this from `sprints get`. The cache holds one
-  issue's sprint array, so a closed sprint is in it only by chance, and the
-  latest closed entry it holds can be two sprints old. This runs once per
-  sprint.
+  issue's sprint array, so a closed sprint is in it only by chance. The
+  latest closed entry it holds can be two sprints old. The live query runs
+  once per sprint.
 - **`--sprint N`:** match the entry whose `name` or `id` the user gave in
   `sprints get`. Query live when it is not there.
 
@@ -97,8 +97,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids <project>
 ```
 
 Each result carries its own `issuetype`. Resolve the scale and the field per
-type with the commands below, and read the value at the `field_id` that
-resolves. See "Fetching Custom Fields" in
+type with the commands below. Read the value at the resolved `field_id`. See
+"Fetching Custom Fields" in
 `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
 For each issue, collect: status, resolution, story points, assignee, type,
@@ -119,7 +119,7 @@ issue types with different fields:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
 ```
 
-On exit 0, read the issue's value at the returned `field_id`; if `type` is
+On exit 0, read the issue's value at the returned `field_id`. If `type` is
 `option`, map the id/value against `values` to get the T-shirt label. On exit
 1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
 
@@ -127,7 +127,7 @@ On exit 0, read the issue's value at the returned `field_id`; if `type` is
 
 `points-field get` never writes, so this skill makes no Jira write of any
 kind. The points self-heal write belongs to jira-quality and jira-create.
-The one local write it does make is `sprint-field put`, which touches the
+The one local write it makes is `sprint-field put`, which touches the
 cache file only.
 
 ### Step 2 — Calculate Metrics
@@ -139,8 +139,9 @@ direction the filter leans.
 Use the `resolution` field to separate delivered work from descoped work. Do
 not use the status name. Terminal status names vary by project: one project resolves
 abandoned work to `Declined`, and others use `Won't Do` or `Rejected`.
-The resolution behind them is consistent. Delivered work resolves to `Done`
-or `Fixed`. Descoped work resolves to `Won't Do`, `Duplicate`, `Cannot
+The resolution behind them is consistent.
+
+Delivered work resolves to `Done` or `Fixed`. Descoped work resolves to `Won't Do`, `Duplicate`, `Cannot
 Reproduce`, or `Working as Intended`. Treat any resolution that is not a
 delivery resolution as descoped.
 
@@ -149,7 +150,7 @@ delivery resolution as descoped.
 2. **Descoped** — `statusCategory = Done` with a non-delivery resolution.
    The work is off the board, so it is not carryover. It delivered no
    points, so it is not velocity. Report it on its own line.
-3. **Carryover** — not in the Done category at sprint end. Rolls to the next
+3. **Carryover** — not in the Done category at sprint end. It rolls to the next
    sprint.
 
 ```
@@ -165,7 +166,7 @@ carryover       = sum of story points in bucket 3
 planned_points  = sum of all story points in sprint
 ```
 
-Measure **completion rate** against what the sprint was asked to deliver.
+Measure **completion rate** against the points the sprint committed to deliver.
 Descoped points come out of the denominator:
 
 ```
@@ -177,12 +178,12 @@ Both replaced errors look plausible in a review, so name them. Counting
 `status = Done` alone pushes descoped issues into carryover, and the team
 appears to drag work it has dropped. Counting `statusCategory = Done` turns
 descoped points into velocity, and the team appears to deliver work it
-abandoned. The second error is worse: it inflates the number that every
-future sprint is planned against.
+abandoned. The second error is worse: it inflates the velocity that every
+future sprint plan starts from.
 
 If `resolution` is empty on a Done-category issue, do not guess. Count it in
 bucket 1 and annotate it. An empty resolution field is a Jira hygiene gap.
-Flag it rather than pick a bucket silently.
+Flag the gap rather than pick a bucket silently.
 
 Display:
 
@@ -203,10 +204,11 @@ Sprint 12 Review (2026-04-14 – 2026-04-28)
 
 List all sprint issues grouped by status.
 
-An issue is **spillover** when its sprint field, which holds the issue's
-sprint history, lists a prior sprint and the current one — it started earlier and finished here.
-Spillover issues are Done in this sprint and count toward this sprint's
-velocity, but annotate them so the data is not read as fresh sprint work.
+An issue is **spillover** when its sprint field lists a prior sprint and the
+current one. The field holds the issue's sprint history, so the issue started
+earlier and finished here. Spillover issues are Done in this sprint and count
+toward this sprint's velocity. Annotate them, so the data does not read as
+fresh sprint work.
 Spillover differs from **carryover** (issues not Done at sprint end that
 roll to the next sprint) and from **descoped** work (resolved without
 delivery — see Step 2; it leaves the board but adds no velocity).
@@ -243,11 +245,11 @@ Check for these patterns from
 - **Oversized stories**: any XL issue that did not complete — suggest
   splitting it
 
-Show flags as a bulleted list with specific issue keys.
+Show flags as a bulleted list with the issue keys.
 
 ### Step 5 — Show Velocity History
 
-If 3+ closed sprints exist, show a simple velocity table:
+If 3+ closed sprints exist, show a velocity table:
 
 ```
 Sprint 10: 38 pts  ████████████████████████████████████████

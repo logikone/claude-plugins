@@ -14,10 +14,10 @@ allowed-tools: ["Bash", "Read", "Agent"]
 
 # Jira Find Issue
 
-Finds the Jira issue most relevant to the current work. The
-`jira-context-analyzer` agent reads the git signals — branch name, commit
-trailers, modified files — and returns either an issue key or a search query.
-This skill keeps the user-facing steps: it passes the agent what only the main
+This skill finds the Jira issue most relevant to the current work. The
+`jira-context-analyzer` agent reads the git signals (branch name, commit
+trailers, modified files) and returns either an issue key or a search query.
+This skill keeps the user-facing steps. It passes the agent what only the main
 session knows, shows matches in a picker, and offers to create a new issue if
 none fit.
 
@@ -28,17 +28,17 @@ none fit.
 /jira-workflow:jira-find "delta processor hardware replacement"
 ```
 
-An optional plain-text argument narrows the search. If omitted, the agent uses
-all available context signals.
+An optional plain-text argument narrows the search. If the user gives none, the
+agent uses all available context signals.
 
 ## Workflow
 
 ### 1. Resolve the Project and the Key Pattern
 
-`resolve-project` returns the argument if one was given, otherwise
-`default_project`, and exits 2 if the project is not in `jira_projects`.
-`key-pattern` prints a regex that matches an issue key in any configured
-project:
+`resolve-project` returns the argument when the user gave one, and
+`default_project` otherwise. It exits 2 if the project is not in
+`jira_projects`. `key-pattern` prints a regex that matches an issue key in any
+configured project:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
@@ -48,9 +48,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern
 ### 2. Summarize the Conversation
 
 The agent cannot see this session, so write the summary yourself. If the
-session discussed work that git does not show yet — files mentioned but not
-modified, errors discussed, a feature being designed — write 1–3 sentences.
-Name the domain, the filenames, the errors, and the action verbs.
+session discussed work that git does not show yet, write 1–3 sentences. Such
+work includes files mentioned but not modified, errors discussed, and a
+feature under design. Name the domain, the filenames, the errors, and the
+action verbs.
 
 If the session has nothing relevant, pass no summary. The agent ignores the
 summary when a branch name or commit trailer yields a key, because those are
@@ -89,9 +90,9 @@ issue key or a description. Do not gather the signals inline.
 
 ## Present Results
 
-`AskUserQuestion` is a deferred tool — its schema must be loaded via
-`ToolSearch` (`ToolSearch({query: "select:AskUserQuestion"})`) before the
-first call. Then use it to present up to 4 top matches:
+`AskUserQuestion` is a deferred tool. Before the first call, load its schema
+with `ToolSearch` (`ToolSearch({query: "select:AskUserQuestion"})`). Then use
+it to present up to 4 top matches:
 
 ```
 "Which Jira issue matches your current work?"
@@ -103,13 +104,13 @@ first call. Then use it to present up to 4 top matches:
 + Other: type a description to search again
 ```
 
-If only one strong match is found (branch key or a single commit trailer),
+If you find only one strong match (a branch key or a single commit trailer),
 confirm instead of showing a picker: "Found PROJ-1234 from branch name.
 Associate this issue? (yes / search instead)"
 
 ## After Selection
 
-Once an issue is selected:
+After the user selects an issue:
 
 1. Show a brief issue summary: key, summary, status, assignee, sprint. The
    sprint lives in a custom field, so resolve it with

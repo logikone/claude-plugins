@@ -16,12 +16,12 @@ stands for your configured `user_prefix`.
 
 Skills read transition IDs and the story-points field from this cache instead of
 calling Jira's transition/field-metadata APIs repeatedly. It self-heals: when a skill
-needs an entry that isn't cached yet, it looks it up live and writes the result back.
+needs an uncached entry, it fetches the entry live and writes the result back.
 
 ## Jira Workflow States
 
 **The project's own workflow is authoritative, not this table.** These are
-the state names the plugin's examples use; a real project may name them
+the state names the plugin's examples use. A real project may name them
 differently, omit some, or add others. Resolve the actual states from the
 transition cache (`jw-cache.sh transition get`) or, on a miss, from
 `getTransitionsForJiraIssue`. Never gate behavior on a status name that
@@ -34,14 +34,14 @@ appears only here.
 | In Review *(optional)* | PR open; awaiting code review              |
 | Done                   | PR merged, DoD met                         |
 
-Many workflows have no review state at all and go `In Progress → Done`.
-`jira-pr` skips its transition on those projects; `jira-done` accepts any
-status the workflow gives a Done transition from, including `Backlog`.
+Many workflows have no review state and go `In Progress → Done`.
+`jira-pr` skips its transition on those projects. `jira-done` accepts any
+status that has a Done transition in the workflow, including `Backlog`.
 
 For filtering rather than transitioning, prefer Jira's built-in
 `statusCategory` field (`To Do` / `In Progress` / `Done`) over status names.
-Every project has it, and it catches terminal statuses under other names —
-`Declined`, `Won't Do`, `Rejected` — that a `status != Done` filter misses.
+Every project has it. It catches terminal statuses under other names, such as
+`Declined`, `Won't Do`, and `Rejected`, that a `status != Done` filter misses.
 
 **One deliberate exception: the backlog filters in `jira-groom` and
 `jira-sprint-plan` stay name-based.** Both target accepted, unscheduled
@@ -51,9 +51,9 @@ Jira files those in the To Do category. A category filter would pull
 unaccepted requests into grooming and sprint planning. A flow with such a gate
 reads `Proposed → Backlog` (by automation) `→ In Progress → Done`.
 
-If your project names its accepted backlog something other than `Backlog`,
-edit the JQL in those two skills. There is no config key for it. A wrong
-default here corrupts a planning session silently instead of failing.
+If your project uses a name other than `Backlog` for its accepted backlog,
+edit the JQL in those two skills. No config key controls it. A wrong default
+silently corrupts a planning session instead of failing.
 
 ## Transitions That Require Fields
 
@@ -65,10 +65,10 @@ transition. A bare `transitionJiraIssue` call to such a transition fails:
 Field Resolution is required.
 ```
 
-`Declined` (and its cousins `Won't Do`, `Rejected`) is the common case: it
-requires a `resolution`. A project can allow Cannot Reproduce, Duplicate,
-Won't Do, and Working as Intended. Each value has a project-specific id, so
-read the ids and never hardcode them.
+`Declined` (and similar statuses such as `Won't Do` and `Rejected`) is the
+common case. It requires a `resolution`. A project can allow Cannot Reproduce,
+Duplicate, Won't Do, and Working as Intended. Each value has a
+project-specific id, so read the ids and never hardcode them.
 
 **Procedure — for every skill that transitions an issue:**
 
@@ -81,15 +81,15 @@ read the ids and never hardcode them.
 
 **The transition cache does not record `hasScreen`.** On a cache hit, a skill
 skips `getTransitionsForJiraIssue` entirely and learns about the screen only
-when the write fails. That is the expected path, not a bug: treat
+when the write fails. That is the expected path, not a bug. Treat
 `Field ... is required` as a recoverable error, run the procedure above, and
-retry the same transition id. Do not clear or distrust the cached id — it was
-correct; only the field payload was missing.
+retry the same transition id. Do not clear or distrust the cached id. The id was
+correct, and only the field payload was missing.
 
 **Reopening:** an issue that carries a `Resolution` from an earlier close can
-refuse a transition back into an active state. Clear it explicitly with
-`fields: {"resolution": null}` in the same call. Omitting the key leaves the
-old resolution in place.
+refuse a transition back into an active state. Clear the resolution explicitly
+with `fields: {"resolution": null}` in the same call. If you omit the key, the
+old resolution stays.
 
 ## Fetching Custom Fields
 
@@ -99,16 +99,16 @@ priority, labels, components, assignee, reporter, created, updated,
 resolution, project.
 
 That set holds no custom field. Story points, the sprint field, and `parent`
-are absent from a default response, even on an issue that has them. Verified
-live: a default `getJiraIssue` returned none of the three; the same call with
-`fields: ["parent","customfield_10020","customfield_10048"]` returned all
+are absent from a default response, even on an issue that has them. A live test
+showed this. A default `getJiraIssue` returned none of the three. The same call
+with `fields: ["parent","customfield_10020","customfield_10048"]` returned all
 three.
 
 An absent field is not an empty field. A skill that reads points or the epic
-link from a default response sees `undefined` and reports a gap. That is a
-false FAIL on a complete issue. The cached field ids exist to prevent it, and
-a default fetch defeats them silently: the response is well formed and the
-criterion is checked.
+link from a default response sees `undefined` and reports a gap. That result
+is a false FAIL on a complete issue. The cached field ids exist to prevent it,
+and a default fetch defeats them silently. The response is well formed, and the
+criterion still runs.
 
 ### Fetch twice
 
@@ -118,7 +118,7 @@ fetch" pass therefore cannot work.
 
 1. **Fetch the built-ins.** Call `getJiraIssue` with no `fields` argument.
    `issuetype`, `summary`, `description`, `status`, and `assignee` all arrive
-   in the default set. This is the call the skill already makes.
+   in the default set. The skill already makes this call.
 2. **Resolve against the returned type.** Run `points-scale <type>`,
    `points-field get <project> <type>`, `field get <project> <type>
    epic_link`, and `sprint-field get <project>`.
@@ -137,7 +137,7 @@ fetch" pass therefore cannot work.
    write the absence: `field put <project> <type> epic_link
    '{"field_id":null}'`. `get` then returns that object and exits 0, and the
    caller skips the criterion. Without it the `*all` fetch repeats on every
-   run, because a miss cannot say "already looked, there is none". See "The
+   run, because a miss cannot say "already looked, found none". See "The
    field role registry" in `references/helper-scripts.md`.
 
 Skip a resolution when its criterion is off for that type. Then leave the
@@ -147,7 +147,7 @@ A JQL search needs one call. Each result carries its own `issuetype`, but the
 query runs before the results name any type. Build `fields` before the query:
 the built-ins the skill displays, `parent` when the epic link is in scope, and
 every id from `jw-cache.sh field ids <project>` for each project in scope. On
-exit 1 nothing is cached, so name the fallback candidates from step 4 instead.
+exit 1 the cache holds no ids, so name the fallback candidates from step 4 instead.
 Resolve the scale and the field per type after the results arrive.
 
 A skill that runs the DoR check fetches once instead. `jw-dor.sh` resolves the
@@ -182,7 +182,8 @@ when unset, else the `accountId` alone), `status`, `issuetype` (`name` and
 `hierarchyLevel`), `parent`, and each custom field the array named. Drop the
 rest, and pass the description as received. The response nests the issue under
 `issues.nodes[0]`. The script accepts that shape, but its avatar URLs and
-status links make it long to write out. A file lets a rerun read the issue without writing it again.
+status links make it long to write out. A file lets a rerun read the issue
+without writing it again.
 
 ```bash
 f="${TMPDIR:-/tmp}/jira-dor-PROJ-1234.json"
@@ -198,7 +199,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 - **3:** the report is partial, because a field the cache could not name is
   missing from the issue. Fetch again with `fields: ["*all"]`, write the file
   again, and run `check --fetched all "$f"`. Never read gaps from a partial
-  report. A cold-cache fetch used `["*all"]` already, so it never gets exit 3.
+  report. A cold-cache fetch already used `["*all"]`, so it never gets exit 3.
 - **2:** the input or the config is wrong. Show the message and fix the input.
   Stop on a config error. Never guess a verdict.
 
@@ -253,9 +254,9 @@ Optional extended description wrapping at 72 chars.
 Jira-Issue: {jira_project}-1234
 ```
 
-Put the trailer on its own line, separated from the body by a blank line.
+Put the trailer on its own line, with a blank line between it and the body.
 The soft-warn hook fires when a `git commit` call has no trailer.
-Branches listed in `branch_excludes` in `.jira-workflow.json` are exempt.
+The hook exempts branches listed in `branch_excludes` in `.jira-workflow.json`.
 
 ## Branch Naming
 
@@ -263,8 +264,8 @@ Branches listed in `branch_excludes` in `.jira-workflow.json` are exempt.
 {user_prefix}/{jira_project}-KEY-<short-description>
 ```
 
-Set `user_prefix` in `.jira-workflow.local.json`. If it is not set, omit it:
-use `{jira_project}-KEY-<short-description>`.
+Set `user_prefix` in `.jira-workflow.local.json`. If you do not set it, omit it
+and use `{jira_project}-KEY-<short-description>`.
 
 Examples (with `jira_project: MYPROJ`, `user_prefix: jsmith`):
 - `jsmith/PROJ-1234-fix-handler`
@@ -276,8 +277,8 @@ The project key in the branch name is the primary signal for issue association.
 
 **The project's own issue-type set is authoritative, not this sketch.** These
 are the type names the plugin's examples use. Resolve the real set with
-`getJiraProjectIssueTypesMetadata`; `createJiraIssue` rejects a type the
-project has not defined, so a name that appears only here is not safe to send.
+`getJiraProjectIssueTypesMetadata`. `createJiraIssue` rejects a type that the
+project has not defined, so do not send a name that appears only here.
 
 ```
 [Strategic Initiative]     optional, where the site defines it
@@ -293,8 +294,8 @@ project has not defined, so a name that appears only here is not safe to send.
 - Subtasks are only for parallelizable work within a single story
 - The bracketed types above Epic are containers, not sprint-plannable units
 
-Real projects vary: an investigation type may be `Task`, `Discovery`, `Spike`,
-or absent; `Incident`, `Support`, `Operations`, and `Vulnerability` are common
+Real projects vary. An investigation type may be `Task`, `Discovery`, `Spike`,
+or absent. `Incident`, `Support`, `Operations`, and `Vulnerability` are common
 additions. The plugin reads levels from `hierarchyLevel` in the type metadata,
 never from a type name. `references/hierarchy.md` defines the types above Epic
 and says which type fits which work.
@@ -329,7 +330,7 @@ must follow it.
 
 ## Signal Hierarchy for Issue Association
 
-To decide which Jira issue a session is associated with, weigh signals in
+To decide which Jira issue a session belongs to, weigh signals in
 this order:
 
 1. **Branch key** — a project key in the current branch name
@@ -343,6 +344,6 @@ this order:
    the main agent wrote. This yields candidate issues to pick from, not
    a single authoritative key.
 
-The main model writes the `conversation_summary` when git signals alone
+The main agent writes the `conversation_summary` when git signals alone
 cannot identify the work scope. Make it a 1–3 sentence summary: domain,
 files involved, errors, and action verbs.

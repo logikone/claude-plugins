@@ -24,11 +24,11 @@ State the effect on users, the start time, the current status, and who responds.
 
 ## Parent and children
 
-Incident is an intake type by default. It needs no parent. Link the follow-up Stories and Bugs to it. An Incident is also a hard-signal type by default, so the alignment report lists it before other work.
+An Incident is an intake type by default. It needs no parent. Link the follow-up Stories and Bugs to the Incident. An Incident is also a hard-signal type by default, so the alignment report lists it before other work.
 
 ## Ends when
 
-Service is restored, and the follow-up work has its own issues.
+The team restores service, and the follow-up work has its own issues.
 
 ## Examples
 

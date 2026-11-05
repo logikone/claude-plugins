@@ -11,18 +11,18 @@ where you run Claude Code): two you configure, one it generates.
 
 **Skills** (slash commands) perform a full merge: local values always win
 over shared values. **Hooks** (background scripts) read only `user_prefix`
-and `branch_excludes` from the local file. Project-wide settings are locked
-to the shared file so team-wide quality gates stay consistent regardless of
-individual developer preferences.
+and `branch_excludes` from the local file. They read project-wide settings
+from the shared file only, so team-wide quality gates stay consistent
+regardless of individual developer preferences.
 
 ---
 
 ## Quick Start
 
 1. Copy `jira-workflow.example.json` to your project root as `.jira-workflow.json`.
-2. Set `jira_projects` to your Jira project key(s) (e.g. `["MYPROJ"]`) and
-   `default_project` to which one to use when a skill needs a project and none is
-   given (e.g. `"MYPROJ"`).
+2. Set `jira_projects` to your Jira project key(s) (e.g. `["MYPROJ"]`). Set
+   `default_project` to the key that a skill uses when it needs a project and
+   none is given (e.g. `"MYPROJ"`).
 3. Optionally copy `jira-workflow.local.example.json` as
    `.jira-workflow.local.json` and set your `user_prefix`.
 
@@ -90,12 +90,12 @@ Match the issue type name exactly, as Jira spells it.
 
 The map merges per type. `.jira-workflow.local.json` can override one type and
 leave the rest of the shared map in place. A top-level `issue_types` applies to
-every configured project; scope it with `projects` to limit it to one.
+every configured project. To limit it to one project, scope it with `projects`.
 
 Set a per-type scale when the cached points field does not match the project
 scale. A numeric field under a T-shirt project is the common case. The plugin
-reports that mismatch and does not convert between scales: a size label and a
-number are different measures.
+reports that mismatch. It does not convert between scales, because a size label
+and a number are different measures.
 
 ### `projects`
 
@@ -121,7 +121,7 @@ It also takes its own `issue_types` map.
 }
 ```
 
-Resolution runs most specific first. There are two ladders, because only
+Resolution runs most specific first. It uses two ladders, because only
 `points_scale` has a per-type dimension.
 
 `agile_stance`, `require_epic_link`, `sprint_auto_add`:
@@ -153,15 +153,15 @@ locally, name that project in the local file.
 The other keys stay flat. `user_prefix` is per developer, and `jira_projects`
 and `default_project` describe the set of projects rather than one member.
 
-An entry for a project that `jira_projects` does not list is ignored. A stale
-entry should not break every skill in the repo.
+The plugin ignores an entry for a project that `jira_projects` does not list,
+so a stale entry cannot break every skill in the repo.
 
 ### `branch_excludes`
 
-Branches matching any of these patterns are ignored by the commit trailer
-check and the branch detector. The session-start hook and the context monitor
-run on every branch, and a context monitor opt-out uses the skip file instead
-(see the README). Use standard glob syntax: `*` matches any characters, `?`
+The commit trailer check and the branch detector ignore branches that match any
+of these patterns. The session-start hook and the context monitor run on every
+branch. A context monitor opt-out uses the skip file instead (see the README).
+Use standard glob syntax: `*` matches any characters, `?`
 matches one character.
 
 ```json
@@ -170,11 +170,11 @@ matches one character.
 
 ### `agile_stance`
 
-| Value        | Behavior                                             |
-| ------------ | ---------------------------------------------------- |
-| `textbook`   | Enforces DoR, DoD, INVEST. Blocks on gaps.           |
-| `pragmatic`  | Surfaces gaps as warnings. Never blocks. *(default)* |
-| `structural` | Enforces issue format only. Relaxed about process.   |
+| Value        | Behavior                                              |
+| ------------ | ----------------------------------------------------- |
+| `textbook`   | Enforces DoR, DoD, INVEST. Blocks on gaps.            |
+| `pragmatic`  | Surfaces gaps as warnings. Never blocks. *(default)*  |
+| `structural` | Enforces issue format only. Does not enforce process. |
 
 ### `hierarchy`
 
@@ -215,7 +215,7 @@ Only this shared file supplies them. The local file ignores them, so every teamm
 
 ### `type_guide_dir`
 
-A directory, relative to the repository root. A file there with the same name as a shipped guide in `references/issue-types/` replaces that guide whole. See `references/hierarchy.md`.
+The value is a directory, relative to the repository root. A file there with the same name as a shipped guide in `references/issue-types/` replaces that guide whole. See `references/hierarchy.md`.
 
 ---
 
@@ -237,7 +237,7 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 | Key                      | Description                                                                                         |
 | ------------------------ | --------------------------------------------------------------------------------------------------- |
 | `user_prefix`            | Your username prefix for branch names (e.g. `jsmith` → `jsmith/PROJ-123-desc`)                      |
-| `branch_excludes`        | Additional branches to skip. Merged with, not replacing, the project list                           |
+| `branch_excludes`        | Additional branches to skip. They add to the project list and do not replace it                     |
 | `agile_stance`           | Personal override for quality gate behavior (skills only — see note below)                          |
 | `points_scale`           | Personal override for story point scale (skills only — see note below)                              |
 | `require_epic_link`      | Personal override for the epic-link DoR criterion (skills only)                                     |
@@ -250,7 +250,7 @@ Per-developer settings. Add `.jira-workflow.local.json` to your project's
 
 The local file ignores the `hierarchy` block, so a personal setting cannot split the team's results.
 
-> **Hooks vs. skills:** Same distinction as at the top of this doc. Hooks
+> **Hooks vs. skills:** This is the same distinction as at the top of this doc. Hooks
 > (`commit-validator`, `branch-detector`, `context-monitor`) ignore local
 > overrides of `agile_stance`, `points_scale`, and `sprint_auto_add`, and
 > always use the shared file's values. Skills honor them.
@@ -259,17 +259,17 @@ The local file ignores the `hierarchy` block, so a personal setting cannot split
 
 ## Cache File (`.jira-workflow.cache.json`)
 
-Per-developer, gitignored, and fully machine-generated — don't hand-edit it. It stores
+This file is per-developer, gitignored, and fully machine-generated. Do not hand-edit it. It stores
 Jira metadata that would otherwise mean a live API call every time a skill needs it:
 valid workflow transitions, the field role registry (story points, sprint, and epic
 link), the sprints of each project, a snapshot of each issue's parent and status, and
 the Atlassian cloud ID.
 
 `jira-setup` creates and seeds this file. Other skills read it before falling back to a
-live Jira lookup, and write back anything they discover, so the cache fills in over
+live Jira lookup. They write back anything they discover, so the cache fills in over
 time.
 
-Skills never read or write this file directly — they go through
+Skills never read or write this file directly. They use
 `scripts/jw-cache.sh`, which handles the read-modify-write merge, creates the
 file when absent, and refreshes `cached_at`. See
 `references/helper-scripts.md` for the contract.
@@ -310,7 +310,7 @@ file when absent, and refreshes `cached_at`. See
   `getAccessibleAtlassianResources`. Every MCP Atlassian call needs it.
 
 `transitions` and `fields` are both keyed by project, then issue type. Jira
-scopes workflows per project, not just per issue type.
+scopes workflows per project, not only per issue type.
 
 - `transitions` — current status → target status → transition ID.
 - `fields` — a **role** registry: which Jira field plays which part in this
@@ -332,7 +332,7 @@ scopes workflows per project, not just per issue type.
   Jira returns it, plus a per-project `refreshed_at`. Future sprints come
   along for free.
 
-  A cached `state` is trusted only until the active sprint's `endDate`. Past
-  that, the lookup reports a miss and the caller asks Jira. `endDate` is the
-  *planned* end. A sprint closes when a person clicks, so it routinely runs
-  late. The bound is a freshness check, not a verdict on the sprint.
+  The plugin trusts a cached `state` only until the active sprint's `endDate`.
+  After that date, the lookup reports a miss and the caller asks Jira. `endDate`
+  is the *planned* end. A sprint closes when a person closes it, so it routinely
+  runs late. The bound is a freshness check, not a verdict on the sprint.

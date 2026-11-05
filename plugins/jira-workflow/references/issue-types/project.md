@@ -35,11 +35,11 @@ Record scope changes in the description, not only in a comment. The alignment ch
 
 ## Parent and children
 
-A Project's parent is a Program. It holds Epics.
+A Project's parent is a Program. A Project holds Epics.
 
 ## Ends when
 
-The Project ships. Move the Due date if the date changes, and record why in the description.
+The Project ships. Move the Due date if the date changes. Record why in the description.
 
 ## Examples
 
