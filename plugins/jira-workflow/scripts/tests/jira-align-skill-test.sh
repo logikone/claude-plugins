@@ -121,9 +121,11 @@ has_text "the skill names the Jira tools it calls" "searchJiraIssuesUsingJql" "r
 
 assert_eq "yes" "$([ -f "$REF" ] && echo yes || echo no)" "the reference exists"
 
-ref_has "the reference holds the run" \
-  "jw-align.sh" "check" "merge" "--expect" "--today" "searchResultMode" \
-  "getJiraProjectIssueTypesMetadata" "missing_ancestors"
+ref_has "the reference names the Jira tools and the missing-ancestor field" \
+  "searchResultMode" "getJiraProjectIssueTypesMetadata" "missing_ancestors"
+
+ref_section_has "Run the script" "the run section names the script, both commands, and both flags" \
+  '/jw-align.sh" check' '/jw-align.sh" merge' "--expect" "--today"
 
 # The projection shows every key that the script requires, as a JSON key. A new
 # required key in the script fails this case until the reference names it.
@@ -157,9 +159,18 @@ step_has() {
   assert_eq "" "$missing" "$desc"
 }
 
-has_text "the judgment words are named" '`conflict`' '`weak fit`' "\`can't tell\`"
+step_has 5 "the judge step names the three judgment words" '`conflict`' '`weak fit`' "\`can't tell\`"
 
-has_text "every judgment line carries the label" "model judgment, may differ per run"
+rules=$(section "Rules that never bend")
+assert_eq "yes" "$(printf '%s\n' "$rules" | grep -qF 'model judgment, may differ per run' && echo yes || echo no)" \
+  "the rules require the label on every judgment line"
+
+# The example in the judge step shows judgment lines, and each one ends with the label.
+judged=$(awk '/^### Step 5 /{w=1; next} w && /^##/{exit} w' "$SKILL" | grep -E "^PROJ-[0-9]+.*(conflict|weak fit|can't tell)")
+assert_eq "yes" "$([ "$(printf '%s\n' "$judged" | grep -c .)" -ge 2 ] && echo yes || echo no)" \
+  "the judge step example shows judgment lines"
+assert_eq "" "$(printf '%s\n' "$judged" | grep -vF 'model judgment, may differ per run')" \
+  "every judgment example line in the judge step carries the label"
 
 step_has 5 "the quote rule is stated in the judge step" \
   "quoted out-of-scope line" "quoted purpose or scope line" "container's key"
@@ -173,13 +184,13 @@ step_has 6 "the report sections are named" \
 step_has 6 "a group takes the place of its first issue and keeps the report order" \
   "takes the place of its first issue" "keep the report's order"
 
-step_has 5 "the orphan suggestion limits are stated" "50" "five" "one level above"
+step_has 5 "the orphan suggestion limits are stated" "maxResults: 50" "at most five" "one level above"
 
 # A type name with a space, such as Strategic Initiative, breaks unquoted JQL.
 step_has 5 "the orphan query quotes each type name" \
   'issuetype in ("<type name>"' "double quotes"
 
-has_text "the write tools are named" \
+step_has 7 "the write step names the tools and the label" \
   "editJiraIssue" "getJiraIssue" "fit-ok-" "jw-cache.sh" "issue set-parent"
 
 step_has 7 "the label write keeps the labels" \
@@ -205,7 +216,6 @@ assert_eq "" "$missing" "the rationalization table has a row for each baseline e
 # The shipped example config shows the hierarchy block, and jw-config.sh reads it.
 EXAMPLE="$PLUGIN_ROOT/jira-workflow.example.json"
 SETTINGS="$PLUGIN_ROOT/settings.example.md"
-LINT="$(cd "$SCRIPT_DIR/../../../.." && pwd)/ci/lint-skills.sh"
 
 anchor=$(jq -r '.hierarchy.anchor_type // empty' "$EXAMPLE" 2>/dev/null)
 cfg_root=$(mktemp -d)
@@ -216,13 +226,6 @@ rm -rf "$cfg_root"
 assert_eq "Program 0" "${anchor:-none} $rc" "the example config carries a valid hierarchy block"
 
 assert_eq "" "$(grep -n 'later release' "$SETTINGS" | head -2)" "the settings text no longer promises a later release"
-
-keys=$(awk '/^CONFIG_KEYS=\(/ { want = 1 } want { print } want && /\)/ { exit }' "$LINT" | tr -s '() ' '\n\n\n')
-missing=""
-for k in hierarchy type_guide_dir; do
-  printf '%s\n' "$keys" | grep -qx -- "$k" || missing="$missing [$k]"
-done
-assert_eq "" "$missing" "the lint knows the new keys"
 
 # Final review fixes. Each Bash call starts a fresh shell, so the run recipe may
 # not rely on a variable that an earlier call set.

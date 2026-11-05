@@ -55,7 +55,7 @@ skill_step_has $SP 5 "sprint-plan adds the verdict to the table and the attentio
   "the verdict" "attention list" '`stale`' '`orphan`' '`partial`' '`external`'
 
 skill_step_has $SP 5 "sprint-plan treats order as a hint and never as a filter" \
-  "hint" "never removes" "never adds"
+  "is a hint" "It never removes an issue and never adds one"
 
 skill_has $SP "sprint-plan still lists four required sections" \
   "Required output sections" "**Proposed sprint table** —" "**Total** —" \
@@ -120,8 +120,8 @@ START="$SKILLS/$ST/SKILL.md"
 assert_eq "yes" "$(grep -q '^### Step 2b — Check Alignment' "$START" 2>/dev/null && echo yes || echo no)" \
   "start has the alignment step"
 
-skill_step_has $ST 2b "start warns on orphan, stale, and external" \
-  '`orphan`' '`stale`' '`external`'
+skill_step_has $ST 2b "start warns on orphan, stale, and external, and on nothing else" \
+  'Warn on three verdicts and on nothing else: `orphan`, `stale`, and `external`.'
 
 step2b=$(awk 'index($0, "### Step 2b ") == 1 { want = 1; next } want && /^##/ { exit } want { print }' "$START" 2>/dev/null)
 assert_eq "yes" "$(printf '%s\n' "$step2b" | grep -qE '[Nn]ever block' && echo yes || echo no)" \
@@ -150,7 +150,7 @@ skill_has $CR "create lists --parent in the invocation and the arguments" \
   "/jira-workflow:jira-create --type Epic --parent" '`--parent PROJ-XXXX`'
 
 skill_step_has $CR 1 "create keeps a portfolio type that --type names and still drops it from the inferred list" \
-  "above the Epic level" "inferred list" 'names it with `--type`'
+  "Drop entries above the Epic level from the inferred list" 'names it with `--type`'
 
 skill_step_has $CR 3 "create maps a container type to its template" \
   "Strategic Initiative Format" "Program Format" "Project Format" "Epic Format"
@@ -193,7 +193,8 @@ doc_has() {
 
 assert_eq "yes" "$(grep -qE '^\| `/jira-workflow:jira-align ' "$README" 2>/dev/null && echo yes || echo no)" \
   "the README lists the jira-align command"
-doc_has "$README" "the README names the script and the section" "jw-align.sh" "## Hierarchy alignment"
+doc_has "$README" "the README names the script and the section" \
+  '- `jw-align.sh` — checks a fetched pile' "## Hierarchy alignment"
 doc_has "$README" "the README lists the reference" "alignment-fetch.md"
 
 # Only jira-align stops when meta.applies is false. The wired skills stay silent.
