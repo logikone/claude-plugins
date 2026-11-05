@@ -6,7 +6,7 @@ description: >
   "create a story for X", "I need a Jira issue for this work", or
   "write up a ticket".
 version: 0.1.0
-argument-hint: "[project-key] [description] [--type <issue type>] [--epic PROJ-KEY]"
+argument-hint: "[project-key] [description] [--type <issue type>] [--epic PROJ-KEY] [--parent PROJ-KEY]"
 allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
@@ -23,13 +23,17 @@ Writes to Jira only after the user confirms.
 /jira-workflow:jira-create
 /jira-workflow:jira-create "fix the delta processor handler routing"
 /jira-workflow:jira-create --type Bug "nil pointer in handler"
+/jira-workflow:jira-create --type Epic --parent PROJ-100 "admin console polish"
 ```
 
 Arguments:
 - Optional free-text description of the work
 - `--type <issue type>` — any type the target project defines; validated in
-  Step 1 rather than assumed
-- `--epic PROJ-XXXX` to link to a parent epic
+  Step 1 rather than assumed. A type above the Epic level is allowed when this
+  argument names it.
+- `--epic PROJ-XXXX` to link to a parent epic. `--epic` keeps its meaning for work items.
+- `--parent PROJ-XXXX` names the parent of a container, which is an Epic or a type
+  above it. The parent sits one level above the new type, in the same project.
 
 ## Workflow
 
@@ -49,9 +53,10 @@ that project and keep the names it returns. Narrow the list before using it:
 
 - Drop entries with `subtask: true` unless the user explicitly asked for a
   subtask.
-- Drop entries with `hierarchyLevel` above 1. Portfolio levels — Program,
-  Project, Strategic Initiative and similar — are not what a `jira-create`
-  invocation means.
+- Drop entries above the Epic level from the inferred list. Portfolio levels —
+  Program, Project, Strategic Initiative and similar — are not what a plain
+  `jira-create` invocation means. Keep a type above the Epic level
+  when the user names it with `--type`, because the user asked for it.
 
 Now infer the *intent* from `--type` or from the description's keywords:
 
@@ -74,6 +79,8 @@ so this mapping is a correctness step, not a nicety.
   ask via picker.
 - `--type X` was given but X is not in the list → say so, show the list, and
   ask. Never silently substitute a different type for one the user named.
+- `--type X` names a type above the Epic level that the project defines → keep it
+  and name it in the draft, as for any named type. The user confirms it in Step 4.
 
 **If the type list cannot be fetched** — no Atlassian connection, a
 permissions error, or an empty response — do not stall, and do not quietly
@@ -92,7 +99,16 @@ Collect context to pre-fill the template:
 ### Step 3 — Draft the Issue
 
 Apply the correct template from
-`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`.
+`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`. A work item uses the template
+of its shape. A container uses the template of its level:
+
+- Strategic Initiative: "Strategic Initiative Format"
+- Program: "Program Format"
+- Project: "Project Format"
+- Epic: "Epic Format"
+
+When a site names a level differently, use the template of the same level. A
+container draft carries a `Parent:` line in place of the `Epic:` line.
 
 **Story draft example:**
 ```
@@ -143,6 +159,28 @@ Keep the draft tight:
 - Keep Notes to one short paragraph or a few bullets, not a discussion.
 
 ### Step 4 — Confirm
+
+**Settle the parent of a container.** A container is an Epic or a type above it.
+Its parent sits one level above the new type, in the same project. The highest
+type needs no parent, and neither does a type at the anchor level. Read the anchor
+with `jw-config.sh hierarchy`, under `anchor_type`. A `null` anchor means the
+highest type in the project.
+
+Take the parent from `--parent PROJ-XXXX`. When none was given, ask for it.
+Never guess a parent from the summary or from the branch. The user may name none.
+Say that the issue will report as an orphan, and go on.
+
+Read the parent with `mcp__claude_ai_Atlassian__getJiraIssue`, then check two
+things:
+
+- Its type sits one level above the new type's level. Compare the `hierarchyLevel`
+  values from Step 1. When it sits at another level, warn and name the level that
+  the link skips, such as "this parent skips the Project level". The user may keep
+  it.
+- It belongs to the same project. A parent in another project draws a warning, and
+  the user may keep it.
+
+Show the parent in the draft, as `Parent: PROJ-XXXX (Program)`.
 
 Display the full draft and ask:
 ```
@@ -199,6 +237,11 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
 - The story-points field resolved in Step 5: the size as a number, or the
   matching option id for a `type: "option"` field. Omit this field entirely
   under `points_scale: none`
+- The parent of a container, when Step 4 settled one. Write it through
+  the `parent` argument of the call, as the key from the draft. When Jira rejects
+  it, show the error and offer to create the issue without it and then link it with
+  `mcp__claude_ai_Atlassian__editJiraIssue`, `fields: {"parent": {"key": "<KEY>"}}`.
+  Never retry the create with a different parent on your own.
 - The epic link, when one is given. Resolve the field first:
 
   ```bash
@@ -269,6 +312,8 @@ After the issue is created:
 - **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide
 - **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Issue hierarchy,
   Jira formatting rules
+- **`$CLAUDE_PLUGIN_ROOT/references/hierarchy.md`** — the levels above the Epic and
+  their definitions, for a container's parent
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per issue type; read in Step 5, written on a cache miss. Also the
   cached sprint field per project, read in Step 7's read-back

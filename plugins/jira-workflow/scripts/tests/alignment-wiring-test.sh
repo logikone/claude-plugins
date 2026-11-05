@@ -102,4 +102,28 @@ skill_step_has $ST 2b "start points at the shared reference" "references/alignme
 
 skill_has $ST "start has the rationalization row" "textbook means block everything"
 
+# --- jira-create --------------------------------------------------------------
+
+CR=jira-create
+CREATE="$SKILLS/$CR/SKILL.md"
+
+assert_eq "yes" "$(grep -qE '^argument-hint:.*--parent PROJ-KEY' "$CREATE" 2>/dev/null && echo yes || echo no)" \
+  "create lists --parent in the argument-hint"
+skill_has $CR "create lists --parent in the invocation and the arguments" \
+  "/jira-workflow:jira-create --type Epic --parent" '`--parent PROJ-XXXX`'
+
+skill_step_has $CR 1 "create keeps a portfolio type that --type names and still drops it from the inferred list" \
+  "above the Epic level" "inferred list" 'names it with `--type`'
+
+skill_step_has $CR 3 "create maps a container type to its template" \
+  "Strategic Initiative Format" "Program Format" "Project Format" "Epic Format"
+
+skill_step_has $CR 4 "create states the parent rule and never guesses a parent" \
+  "one level above" "another project" "Never guess a parent"
+
+skill_step_has $CR 6 "create writes the parent through the create call and names the fallback" \
+  '`parent` argument' "editJiraIssue" "then link"
+
+skill_has $CR "create keeps --epic for work items" '`--epic` keeps its meaning for work items'
+
 align_finish
