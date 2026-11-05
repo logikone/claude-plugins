@@ -37,6 +37,7 @@ jobs:
           bash ci/test/validate-test.sh
           bash ci/test/version-bump-test.sh
           bash ci/test/hook-lib-test.sh
+          bash ci/test/gate-test.sh
 
       - name: Run docs-audit plugin tests
         run: bash plugins/docs-audit/tests/run-all.sh

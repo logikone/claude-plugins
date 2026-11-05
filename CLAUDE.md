@@ -46,6 +46,15 @@ since nothing told it a new version exists. Bump `plugin.json` and the
 matching `marketplace.json` entry together, every time, even for a small
 fix.
 
+## Run the gate before a commit
+
+`ci/gate.sh` runs the validator, then the same validator under jq 1.6 when a changed file
+ends in `.sh` or `.jq`, then every `ci/test/*-test.sh` as the CI workflow does, then the
+version check. It prints the time of each test file and of each stage. Set `JQ_COMPAT_DIR`
+to a directory that holds a jq 1.6 binary named `jq`, or the second pass reports "NOT RUN".
+While you work, run only the test file that your change touches, and run the gate once
+before the commit.
+
 ## Plugin manifest schema
 
 `plugin.json` fields (based on existing plugins and official marketplace schema):

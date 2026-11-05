@@ -10,6 +10,33 @@ MARKETPLACE_JSON="${MARKETPLACE_JSON:-$(cd "$SCRIPT_DIR/.." && pwd)/.claude-plug
 
 require_jq
 
+# Seconds that each test file took, as "seconds<TAB>label". The summary at the end
+# lists the slowest, so a slow suite shows up without a profiler.
+TIMINGS=()
+
+# run_timed LABEL COMMAND...: run the command, record how long it took, and return
+# its exit status.
+run_timed() {
+  local label="$1" start rc=0
+  shift
+  start=$(date +%s)
+  "$@" || rc=$?
+  TIMINGS+=("$(( $(date +%s) - start ))"$'\t'"$label")
+  return "$rc"
+}
+
+# print_timings: the ten slowest test files, then the total. awk does the cut, not
+# head, because head closing the pipe early can fail the run under pipefail.
+print_timings() {
+  [[ ${#TIMINGS[@]} -gt 0 ]] || return 0
+  echo
+  echo "Test time by file, slowest first:"
+  printf '%s\n' "${TIMINGS[@]}" | sort -t$'\t' -k1,1 -rn \
+    | awk -F'\t' 'NR <= 10 { printf "  %5ss  %s\n", $1, $2 }'
+  printf '%s\n' "${TIMINGS[@]}" \
+    | awk -F'\t' '{ t += $1 } END { printf "  %5ss  in all, over %d test files\n", t, NR }'
+}
+
 validate_plugin() {
   local plugin_dir="$1"
   local plugin_name; plugin_name="$(basename "$plugin_dir")"
@@ -116,26 +143,26 @@ main() {
   # MARKETPLACE_JSON env, so validate-test.sh fixtures stay in their own scope.
   if [[ -x "$SCRIPT_DIR/lint-skills.sh" ]]; then
     PLUGINS_DIR="$PLUGINS_DIR" MARKETPLACE_JSON="$MARKETPLACE_JSON" \
-      bash "$SCRIPT_DIR/lint-skills.sh" || FAILED=$((FAILED+1))
+      run_timed "ci/lint-skills.sh" bash "$SCRIPT_DIR/lint-skills.sh" || FAILED=$((FAILED+1))
   fi
 
   # Layer 6 hook contract tests. Verifies hook scripts produce the right JSON
   # shape and respect protections like timeouts and silent skip on excluded
   # branches. Set HOOK_TESTS=skip to opt out (e.g. environments without git).
   if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$SCRIPT_DIR/hook-tests/run.sh" ]]; then
-    bash "$SCRIPT_DIR/hook-tests/run.sh" || FAILED=$((FAILED+1))
+    run_timed "ci/hook-tests/run.sh" bash "$SCRIPT_DIR/hook-tests/run.sh" || FAILED=$((FAILED+1))
   fi
 
   # jira-workflow multi-project unit tests: load-config.sh's config-merge
   # fallback chain and jw_key_pattern's multi-project alternation.
   local jira_load_config_test="$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/load-config-test.sh"
   if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$jira_load_config_test" ]]; then
-    bash "$jira_load_config_test" || FAILED=$((FAILED+1))
+    run_timed "${jira_load_config_test#"$PLUGINS_DIR"/}" bash "$jira_load_config_test" || FAILED=$((FAILED+1))
   fi
 
   local jira_key_pattern_test="$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/key-pattern-test.sh"
   if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$jira_key_pattern_test" ]]; then
-    bash "$jira_key_pattern_test" || FAILED=$((FAILED+1))
+    run_timed "${jira_key_pattern_test#"$PLUGINS_DIR"/}" bash "$jira_key_pattern_test" || FAILED=$((FAILED+1))
   fi
 
   # Shared skill-helper unit tests for every plugin that ships them: the
@@ -145,9 +172,11 @@ main() {
     # -f, not -x. The test runs through bash, so its mode is irrelevant, and an
     # -x guard silently skipped any test committed without the executable bit.
     if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$helper_test" ]]; then
-      bash "$helper_test" || FAILED=$((FAILED+1))
+      run_timed "${helper_test#"$PLUGINS_DIR"/}" bash "$helper_test" || FAILED=$((FAILED+1))
     fi
   done
+
+  print_timings
 
   [[ $FAILED -eq 0 ]] || exit 1
 }

@@ -26,6 +26,16 @@ assert_output() {
   fi
 }
 
+# assert_no_output PATTERN OUTPUT DESC: pass when the pattern is absent.
+assert_no_output() {
+  local pattern="$1" output="$2" desc="$3"
+  if echo "$output" | grep -q "$pattern"; then
+    echo "FAIL: $desc (pattern '$pattern' found in output)"; ((FAIL++)) || true
+  else
+    echo "PASS: $desc"; ((PASS++)) || true
+  fi
+}
+
 # Build a minimal valid plugin in tmpdir/NAME and write a matching marketplace.json
 make_plugin() {
   local tmpdir="$1" name="$2"
@@ -44,9 +54,13 @@ JSON
 JSON
 }
 
+# run_validate PLUGINS_DIR MARKETPLACE: run the validator on a fixture. The hook suite
+# and the helper tests ignore the fixture and test the real plugins, so every run
+# would repeat the same 40 seconds of work. The cases here check plugin structure,
+# so they skip that part. A case that needs it runs this with HOOK_TESTS=run.
 run_validate() {
   local plugins_dir="$1" marketplace="$2"
-  PLUGINS_DIR="$plugins_dir" MARKETPLACE_JSON="$marketplace" \
+  HOOK_TESTS="${HOOK_TESTS:-skip}" PLUGINS_DIR="$plugins_dir" MARKETPLACE_JSON="$marketplace" \
     bash "$CI_DIR/validate-plugins.sh" 2>&1
 }
 
@@ -55,6 +69,7 @@ T=$(mktemp -d)
 make_plugin "$T" "valid-plugin"
 out=$(run_validate "$T" "$T/marketplace.json"); rc=$?
 assert_exit 0 $rc "valid plugin exits 0"
+assert_no_output "ci/hook-tests/run.sh" "$out" "a structure case does not repeat the hook suite"
 rm -rf "$T"
 
 # Test 2: missing plugin.json
@@ -159,9 +174,18 @@ make_plugin "$T" "valid-plugin"
 mkdir -p "$T/valid-plugin/scripts/tests"
 printf '#!/bin/bash\necho "FAIL: planted failure"\nexit 1\n' > "$T/valid-plugin/scripts/tests/planted-test.sh"
 chmod 644 "$T/valid-plugin/scripts/tests/planted-test.sh"
-out=$(run_validate "$T" "$T/marketplace.json"); rc=$?
+out=$(HOOK_TESTS=run run_validate "$T" "$T/marketplace.json"); rc=$?
 assert_exit 1 $rc "a failing helper test exits 1 even when its file is not executable"
 assert_output "planted failure" "$out" "the non-executable helper test actually ran"
+# The run prints how long each test file took, and it does so when a test fails,
+# because a slow suite matters most when the run is already red.
+assert_output "Test time by file" "$out" "the run prints a test-time summary even when a test fails"
+assert_output "valid-plugin/scripts/tests/planted-test.sh" "$out" "the summary names the helper test by its path under the plugins directory"
+# HOOK_TESTS=skip is what the other cases rely on. If it stopped skipping, they would
+# be slow again without a failure, so this case holds it to its word.
+out=$(HOOK_TESTS=skip run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 0 $rc "HOOK_TESTS=skip runs no helper test, so the planted failure does not fail the run"
+assert_no_output "planted failure" "$out" "the planted helper test did not run under skip"
 rm -rf "$T"
 
 echo ""
