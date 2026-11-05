@@ -204,6 +204,12 @@ doc_has "$PLUGIN_ROOT/references/helper-scripts.md" \
   "The wired skills print nothing"
 
 doc_has "$PLUGIN_ROOT/references/helper-scripts.md" \
+  "helper-scripts says that the noise warning names where the partial chains end" \
+  "names the types where those chains end" "most chains first"
+doc_has "$PLUGIN_ROOT/settings.example.md" \
+  "the settings text tells a reader what the noise warning offers" \
+  "The warning names the types where the partial chains end"
+doc_has "$PLUGIN_ROOT/references/helper-scripts.md" \
   "helper-scripts documents prepare, its flags, and its fills" \
   '### `prepare`' '`prepare --types FILE --pile FILE' "A bare array is the caller's own projection"
 

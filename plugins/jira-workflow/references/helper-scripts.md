@@ -692,8 +692,9 @@ top.
 The anchor level comes from `hierarchy.anchor_type`, a type name that the script
 resolves through `types`. When it is unset, the anchor level is the highest level
 in `types`. A name that no type carries exits 2. When more than half the pile is
-`partial`, `warnings` holds one line that tells the reader to check
-`hierarchy.anchor_type`.
+`partial`, `warnings` holds one line. It names the types where those chains end,
+with the count of issues for each and most chains first. A tie goes to the higher
+level. The line tells the reader to set `hierarchy.anchor_type` to one of them.
 
 **Flags** carry the secondary facts. A flag adds information. It never changes a
 verdict or an order, and it never removes an issue from a list. Each entry is

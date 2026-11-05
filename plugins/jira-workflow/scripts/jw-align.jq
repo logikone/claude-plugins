@@ -476,10 +476,34 @@ def summarize($issues):
 
 # More than half of the issues stop below the anchor level: the anchor type is
 # probably set too high for this site.
+# The types where the chains of the partial issues end, as {type, level, n}. The
+# most chains come first. A tie goes to the higher level, then to the name, so
+# the text never depends on the order of the input.
+def partial_tops($issues):
+  [$issues[] | select(.verdict == "partial" and (.chain | length) > 0) | .chain[-1] | {type, level}]
+  | group_by([.type, .level])
+  | map({type: .[0].type, level: .[0].level, n: length})
+  | sort_by([-.n, -.level, .type]);
+
+# One name, "A and B", or "A, B, and C".
+def name_list:
+  if length < 2 then (.[0] // "")
+  elif length == 2 then "\(.[0]) and \(.[1])"
+  else (.[:-1] | join(", ")) + ", and " + .[-1] end;
+
+# When more than half the pile is partial, the anchor is probably set too high. The
+# text names where those chains end, so the first run shows which type to set.
 def warnings($issues):
   if ($issues | length) > 0
      and ([$issues[] | select(.verdict == "partial")] | length) * 2 > ($issues | length)
-  then ["Most chains stop below the anchor level. Check `hierarchy.anchor_type`."]
+  then
+    partial_tops($issues) as $tops
+    | if ($tops | length) == 0
+      then ["Most chains stop below the anchor level. Check `hierarchy.anchor_type`."]
+      else
+        ($tops | map("\(.type) (\(.n) \(if .n == 1 then "issue" else "issues" end))") | name_list) as $where
+        | ["Most chains stop below the anchor level. The chains of those issues end at \($where). Set `hierarchy.anchor_type` to \(if ($tops | length) == 1 then "that type" else "one of these types" end)."]
+      end
   else [] end;
 
 # --- check -------------------------------------------------------------------

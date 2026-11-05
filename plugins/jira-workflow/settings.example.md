@@ -195,6 +195,10 @@ Only this shared file supplies them. The local file ignores them, so every teamm
 
 `anchor_type` is a type name, such as `Program`. The script resolves it to a level through the project's issue types. A name that matches no type is an error.
 
+When more than half the pile is `partial`, the anchor is probably too high.
+The warning names the types where the partial chains end, with the count of issues for
+each. Set `anchor_type` to one of them.
+
 ```json
 "hierarchy": {
   "anchor_type": "Program",

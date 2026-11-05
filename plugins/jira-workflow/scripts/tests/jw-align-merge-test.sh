@@ -91,6 +91,19 @@ assert_jq "a chunk of only partial issues carries the warning" "$(cat "$T/partia
 mrg "$T/partials.json" "$T/others.json"
 assert_eq "[]" "$(printf '%s' "$OUT" | jq -c .warnings)" "the merged report takes its warning from the union"
 assert_eq "11" "$(printf '%s' "$OUT" | jq -r .summary.count_in)" "the summary is recomputed over the union"
+
+# The warning names the chain tops of the union. Each chunk alone names its own
+# count, and the merged report names the sum, as one check over the whole pile does.
+MORE=$(arr "$(issue PROJ-28 Story 0 new PROJ-7)" "$(issue PROJ-29 Story 0 new PROJ-7)" "$(issue PROJ-30 Story 0 new null)")
+check_to "$T/more.json" "$(pile "$MORE" "$ANCESTORS")"
+assert_eq "Epic (3 issues)" "$(jq -r '.warnings[0]' "$T/partials.json" | sed -n 's/.*end at \(.*\)\. Set.*/\1/p')" \
+  "one chunk names its own three issues"
+mrg "$T/partials.json" "$T/more.json"
+assert_eq "Epic (5 issues)" "$(printf '%s' "$OUT" | jq -r '.warnings[0]' | sed -n 's/.*end at \(.*\)\. Set.*/\1/p')" \
+  "the merged warning counts the union"
+MERGED="$OUT"
+chk "$(pile "$(jq -nc --argjson a "$PARTIALS" --argjson b "$MORE" '$a + $b')" "$ANCESTORS")"
+assert_eq "$OUT" "$MERGED" "the merged report with a warning equals the check of the whole"
 chk "$(pile "$(jq -nc --argjson a "$PARTIALS" --argjson b "$OTHERS" '$a + $b')" "$ANCESTORS")"
 assert_eq "$OUT" "$(mrg "$T/partials.json" "$T/others.json"; printf '%s' "$OUT")" "the union of those chunks equals the check of the whole"
 

@@ -392,12 +392,41 @@ assert_jq "count_in equals the input count and every key appears once" "$OUT" \
 assert_jq "the mixed pile holds one issue of each verdict" "$OUT" \
   '.summary.verdicts | to_entries | all(.value == 1)'
 
-WARN='["Most chains stop below the anchor level. Check `hierarchy.anchor_type`."]'
+WARN='["Most chains stop below the anchor level. The chains of those issues end at Program (3 issues). Set `hierarchy.anchor_type` to that type."]'
 hier '{}'
 chk "$(pile "$(arr "$ST" "$(issue PROJ-51 Story 0 new PROJ-4)" "$(issue PROJ-52 Story 0 new PROJ-4)" "$OR" "$(issue PROJ-53 Story 0 new null)")" "$ANC")"
 assert_eq "$WARN" "$(printf '%s' "$OUT" | jq -c .warnings)" "three partial issues of five print the noise warning"
 chk "$(pile "$(arr "$ST" "$(issue PROJ-51 Story 0 new PROJ-4)" "$OR" "$(issue PROJ-53 Story 0 new null)")" "$ANC")"
 assert_eq "[]" "$(printf '%s' "$OUT" | jq -c .warnings)" "two partial issues of four print no warning"
+
+# The warning names the types where the partial chains end, most chains first, so
+# the first run shows which type to set. A tie goes to the higher level. Every
+# container above a story needs its own ancestors entry.
+PJT=$(issue PROJ-8 Project 2 indeterminate null)
+ANC_TOPS=$(arr "$EPO" "$PJT" "$PG")
+under() { issue "$1" Story 0 new "$2"; }
+warn_for() { chk "$(pile "$1" "$ANC_TOPS")"; printf '%s' "$OUT" | jq -r '.warnings[0] // "none"'; }
+
+assert_eq 'Most chains stop below the anchor level. The chains of those issues end at Epic (3 issues) and Project (1 issue). Set `hierarchy.anchor_type` to one of these types.' \
+  "$(warn_for "$(arr "$(under PROJ-61 PROJ-7)" "$(under PROJ-62 PROJ-7)" "$(under PROJ-63 PROJ-7)" "$(under PROJ-64 PROJ-8)" "$(under PROJ-65 null)")")" \
+  "the warning lists two types, most chains first, with a singular count"
+assert_eq 'Most chains stop below the anchor level. The chains of those issues end at Project (2 issues) and Epic (2 issues). Set `hierarchy.anchor_type` to one of these types.' \
+  "$(warn_for "$(arr "$(under PROJ-61 PROJ-7)" "$(under PROJ-62 PROJ-7)" "$(under PROJ-64 PROJ-8)" "$(under PROJ-66 PROJ-8)" "$(under PROJ-65 null)")")" \
+  "a tie in the count goes to the higher level"
+assert_eq 'Most chains stop below the anchor level. The chains of those issues end at Project (2 issues), Epic (2 issues), and Program (1 issue). Set `hierarchy.anchor_type` to one of these types.' \
+  "$(warn_for "$(arr "$(under PROJ-61 PROJ-7)" "$(under PROJ-62 PROJ-7)" "$(under PROJ-64 PROJ-8)" "$(under PROJ-66 PROJ-8)" "$(under PROJ-67 PROJ-2)" "$(under PROJ-65 null)")")" \
+  "the warning lists three types with a comma before the last"
+# An aligned issue sits in the pile, and its chain top is the anchor type. Only the
+# partial chains count, or the warning would offer the anchor it came from.
+EP9=$(issue PROJ-9 Epic 1 indeterminate PROJ-1)
+chk "$(pile "$(arr "$(under PROJ-61 PROJ-7)" "$(under PROJ-62 PROJ-7)" "$(under PROJ-63 PROJ-7)" "$(under PROJ-69 PROJ-9)")" "$(arr "$EPO" "$EP9" "$SI")")"
+assert_eq "aligned" "$(printf '%s' "$OUT" | jq -r '.issues[] | select(.key == "PROJ-69") | .verdict')" \
+  "the fixture holds one aligned issue"
+assert_eq 'Most chains stop below the anchor level. The chains of those issues end at Epic (3 issues). Set `hierarchy.anchor_type` to that type.' \
+  "$(printf '%s' "$OUT" | jq -r '.warnings[0] // "none"')" \
+  "an aligned issue adds no type to the warning"
+assert_eq "none" "$(warn_for "$(arr "$(under PROJ-61 PROJ-7)" "$(under PROJ-65 null)" "$(under PROJ-68 null)")")" \
+  "one partial issue of three prints no warning, whatever type it ends at"
 new_root
 
 chk "$(pile "$(arr "$(issue PROJ-10 Story 0 new null)" "$(issue PROJ-9 Story 0 new null)" "$(issue OTHER-3 Story 0 new null)" "$(issue PROJ-1 Story 0 new null)")" '[]')"
