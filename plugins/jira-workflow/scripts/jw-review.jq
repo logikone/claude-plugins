@@ -49,6 +49,8 @@ def CONTAINER_FIELDS:
   ["summary", "status", "issuetype", "parent", "labels", "priority", "assignee", "description", "created", "updated"];
 def CHILD_FIELDS: ["summary", "status", "issuetype", "parent", "labels", "created", "updated"];
 def LINK_FIELDS: ["parent", "updated"];
+# A probe holds every child of an empty container, so it also carries the status of each.
+def PROBE_FIELDS: ["parent", "updated", "status"];
 
 # The types as a list: an array, or the issueTypes object of the metadata call.
 def type_list:
@@ -100,8 +102,8 @@ def probe_main:
   | [range(0; length; PROBE_CHUNK) as $i | $keys[$i:$i + PROBE_CHUNK]]
   | to_entries[]
   | both("probe-\(.key + 1)";
-         "parent in (\(.value | join(", "))) AND statusCategory = Done ORDER BY key ASC";
-         LINK_FIELDS);
+         "parent in (\(.value | join(", "))) ORDER BY key ASC";
+         PROBE_FIELDS);
 
 # --- Prepare -------------------------------------------------------------------------
 
@@ -240,7 +242,7 @@ def REQ: {
   containers: ["status", "issuetype", "parent", "labels", "priority", "assignee", "description", "created", "updated", "summary"],
   children: ["status", "issuetype", "parent", "labels", "created", "updated", "summary"],
   recent_closed: ["parent", "updated"],
-  probe: ["parent", "updated"]
+  probe: ["parent", "updated", "status"]
 };
 
 # The JSON types that a key may hold when it is present. The caller re-types the
@@ -492,6 +494,8 @@ def check_main:
       | ($kraw | map(record($tmap; $cset; $mark))) as $kids
       | ($today | days) as $today_n
       | ([$conts[], $kids[] | select(.cat != "done")]) as $open
+      | ([($open[] | select(.parent != null) | {p: .parent.key, k: .key}),
+          ($praw[] | select((.fields.status | cat) != "done" and pkey != null) | {p: pkey, k: .key})] | unique) as $edges
       | ($cfg.anchor_type) as $at
       | (if $at == null then ($tmap | [.[]] | max)
          elif ($at | type) == "string" and ($tmap | has($at)) then $tmap[$at]
@@ -504,10 +508,10 @@ def check_main:
                      ({}; .[$e.p] = ([.[$e.p], $e.u] | map(select(. != null)) | max))),
           open_containers: [$conts[] | select(.cat != "done")],
           open_issues: $open,
-          open_n: (reduce ($open[] | select(.parent != null) | .parent.key) as $p ({}; .[$p] += 1)),
-          open_child_keys: (reduce ($open[] | select(.parent != null) | {p: .parent.key, k: .key}) as $e ({}; .[$e.p] += [$e.k])
+          open_n: (reduce $edges[] as $e ({}; .[$e.p] += 1)),
+          open_child_keys: (reduce $edges[] as $e ({}; .[$e.p] += [$e.k])
                             | map_values(sort_by([(. | project_of), (. | sub("^.*-"; "") | tonumber)]))),
-          closed_n: (reduce (($rraw[], $praw[]) | select(pkey != null) | {p: pkey, k: .key}) as $e ({}; .[$e.p][$e.k] = true)
+          closed_n: (reduce (($rraw[], ($praw[] | select((.fields.status | cat) == "done"))) | select(pkey != null) | {p: pkey, k: .key}) as $e ({}; .[$e.p][$e.k] = true)
                      | map_values(length)) } as $x
       | (reduce ($conts[], $kids[]) as $r ({}; .[$r.key] = $r.labels)) as $labels
       | (all_findings($x)) as $all

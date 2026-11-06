@@ -678,4 +678,28 @@ for k in types containers children recent_closed probe; do
   assert_eq "2/jw-review.sh: the input has no $k key" "$RC/$ERR" "an input with no $k key exits 2"
 done
 
+# --- A child in another project (review finding C1) ------------------------------------------------
+# children is scoped to one project, so an open child in another project reaches check only
+# through the probe. The probe holds every child of an empty container, with its status.
+
+FX_EPIC=$(rissue PROJ-860 Epic 1 indeterminate)
+FX_CLOSED=$(rissue OTHER-7 Story 0 done "$(par PROJ-860 Epic 1 indeterminate)")
+FX_OPEN=$(rissue OTHER-8 Story 0 new "$(par PROJ-860 Epic 1 indeterminate)")
+chk "$(chk_input "$(arr "$FX_EPIC")" '[]' '[]' "$(arr "$FX_CLOSED" "$FX_OPEN")")"
+assert_eq "" "$(codes_of PROJ-860)" "an open child in another project stops ready-to-close"
+chk "$(chk_input "$(arr "$FX_EPIC")" '[]' '[]' "$(arr "$FX_OPEN")")"
+assert_eq "" "$(codes_of PROJ-860)" "an open child in another project stops empty-container"
+assert_jq "the open foreign child is an open child of its container" "$OUT" \
+  '.containers[0].open_child_keys == ["OTHER-8"] and (.containers[0].key == "PROJ-860")'
+chk "$(chk_input "$(arr "$FX_EPIC")" '[]' '[]' "$(arr "$FX_CLOSED")")"
+assert_eq "ready-to-close" "$(codes_of PROJ-860)" "a closed child in another project still makes a container ready to close"
+NOSTATUS_PROBE=$(rissue OTHER-8 Story 0 new "$(par PROJ-860 Epic 1 indeterminate)" | jq -c 'del(.fields.status)')
+chk "$(chk_input "$(arr "$FX_EPIC")" '[]' '[]' "$(arr "$NOSTATUS_PROBE")")"
+assert_eq "2/jw-review.sh: OTHER-8: missing required key status" "$RC/$ERR" "a probe record with no status exits 2"
+FX_OPEN2=$(rissue OTHER-9 Story 0 new "$(par PROJ-860 Epic 1 indeterminate)")
+hier '{"anchor_type":"Epic","review":{"max_children":{"Epic":1}}}'
+chk "$(chk_input "$(arr "$FX_EPIC")" '[]' '[]' "$(arr "$FX_OPEN" "$FX_OPEN2")")"
+assert_eq "yes" "$(has_code PROJ-860 too-large)" "open children in another project count toward too-large"
+base_root
+
 align_finish

@@ -837,7 +837,9 @@ order, because the count sets the page bound. A line holds `name`, `kind`, `tool
 type above the Epic level, the command prints `{"applies":false}` and nothing else.
 
 `queries --probe-from FILE` reads the output of `prepare`. It selects the open containers that have no
-open child, in key order, 100 to a query, and prints their `probe-1`, `probe-2`, and later lines. It
+open child, in key order, 100 to a query, and prints their `probe-1`, `probe-2`, and later lines. A
+probe asks for every child of those containers, in any project and any status. `check` counts an open
+probe record as an open child, so work in another project stops a false `ready-to-close`. The command
 prints nothing when no container qualifies.
 
 ### `pages`

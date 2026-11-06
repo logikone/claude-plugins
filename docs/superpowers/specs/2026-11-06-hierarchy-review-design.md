@@ -137,14 +137,16 @@ The skill or the fetcher follows the recipe in `alignment-fetch.md`: pages of 50
 
 `queries` emits each query twice, once for the pages and once with `searchResultMode: count`. The counts go to `check --expect`. A dropped page therefore exits 2 and names the query. No rule runs on partial data.
 
-| Name            | Query                                                                       | Fields                                                                                   |
-| --------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `containers`    | open issues of every type with level 1 or more                              | type, status, parent, labels, priority, assignee, description, created, updated, summary |
-| `children`      | open issues of every other type                                             | summary, type, status, parent (with its status), labels, created, updated                |
-| `recent-closed` | closed issues below Epic level, resolved within `stale_days`, with a parent | parent, updated                                                                          |
-| `probe`         | closed children of every open container that has no open child              | parent, updated                                                                          |
+| Name            | Query                                                                                     | Fields                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `containers`    | open issues of every type with level 1 or more                                            | type, status, parent, labels, priority, assignee, description, created, updated, summary |
+| `children`      | open issues of every other type                                                           | summary, type, status, parent (with its status), labels, created, updated                |
+| `recent-closed` | closed issues below Epic level, resolved within `stale_days`, with a parent               | parent, updated                                                                          |
+| `probe`         | every child of every open container that has no open child, in any project and any status | parent, updated, status                                                                  |
 
 `types` comes from the project's issue types with their levels.
+
+The `children` query is scoped to one project, so an open child in another project reaches `check` only through the probe. The probe asks for every child, closed or open, whatever its project. `check` counts an open probe record as an open child. A container therefore never gets `ready-to-close` or `empty-container` while it has open work in another project.
 
 ## Termination
 

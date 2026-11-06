@@ -151,10 +151,10 @@ assert_eq "100/100/50" \
   "each probe query holds at most 100 container keys"
 assert_eq "parent in (PROJ-1, PROJ-2, PROJ-3" "$(line_of probe-1 pages | jq -r '.jql' | cut -c1-33)" \
   "probe keys are in key order, by number and not by text"
-assert_eq "parent in (PROJ-1, PROJ-2) AND statusCategory = Done ORDER BY key ASC" \
+assert_eq "parent in (PROJ-1, PROJ-2) ORDER BY key ASC" \
   "$(review queries --probe-from "$(types_file p2.json "$(prepared_with "$(open_containers 1 2)" '[]')")"; line_of probe-1 pages | jq -r '.jql')" \
-  "a probe query asks for the closed children of those containers"
-assert_eq '["parent","updated"]' "$(line_of probe-2 pages | jq -c '.fields')" "probe fields"
+  "a probe query asks for every child of those containers, whatever its project or status"
+assert_eq '["parent","updated","status"]' "$(line_of probe-2 pages | jq -c '.fields')" "probe fields carry the status of each child"
 assert_eq "count/pages" "$(printf '%s\n' "$OUT" | jq -r 'select(.name == "probe-3") | .kind' | tr '\n' '/' | sed 's|/$||')" \
   "a probe query lists its count line first"
 assert_eq "probe-3-count.json" "$(line_of probe-3 count | jq -r '.save')" "a probe count has its own file name"
