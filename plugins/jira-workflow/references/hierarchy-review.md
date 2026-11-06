@@ -20,7 +20,7 @@ server counts verified. A query that is not verified has no `--expect` count beh
 | `== no-parent`       | A container below the anchor level with no parent, in the fields of a finding.           |
 | `== catch-all-hints` | A marked catch-all, or an unmarked container whose title suggests one.                   |
 | `== candidate-text`  | The whole description of each `ready-to-close` candidate and each catch-all.             |
-| `== containers`      | Every open container: key, type, status, open child count, parent, summary.              |
+| `== containers`      | Every open container: key, type, status, open child count, parent, updated, summary.     |
 
 A group name starts with `label:` or `word:`, or it is `ungrouped`. A group is a hint that
 issues belong together. It is not a verdict. `== containers` is the list of parents that a
@@ -67,7 +67,9 @@ Transitions: Done, Declined, Backlog.
   container as `@new-1`. Put a `create-container` and the moves into it in one proposal, or in a
   proposal that sorts before the proposals that use the ref.
 - `expect_updated` is the `updated` value that the digest saw. Copy it from the container row of
-  the report. A later apply step stops when the issue changed since.
+  the digest, where it sits before the summary. `plan` checks it against the report. A later apply
+  step stops when the issue changed since. The digest shows `updated` for containers only, so edit
+  the description of a container, and not of another issue.
 - A `move` never has a null `to` in this version.
 - A container closes only after every open child moved or closed first, in the same proposal.
 

@@ -330,4 +330,12 @@ md_has "md shows an edit with its stamp and its text" 'edit-description PROJ-903
 md_has "md quotes the text of an edit" '    > New text'
 md_has "md shows a move of an orphan with no parent" 'move PROJ-912 from no parent to PROJ-902'
 
+# --- The stamp of an edit is checked for a child too (review finding I1) ---------------------------------------------
+
+rejects "an edit of a child whose expect_updated differs from the report" \
+  "[$(prop edit 'Stale child edit' '["PROJ-910"]' '[{"action":"edit-description","issue":"PROJ-910","text":"T","expect_updated":"2026-01-01T00:00:00.000+0000"}]')]" \
+  'proposal "Stale child edit": expect_updated of PROJ-910 does not match the report'
+plan_run "[$(prop edit 'Child edit' '["PROJ-910"]' '[{"action":"edit-description","issue":"PROJ-910","text":"T","expect_updated":"2026-11-06T00:00:00.000+0000"}]')]"
+assert_eq "0" "$RC" "an edit of a child with the right stamp is accepted"
+
 align_finish

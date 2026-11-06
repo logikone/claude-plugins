@@ -85,9 +85,9 @@ assert_eq "$(printf '%s' "$REPORT" | jq -r '.candidates[].key' | sort)" \
 # The containers section lists every open container once, so the skill can pick a parent.
 assert_eq "$(printf '%s' "$REPORT" | jq -r '.containers[].key' | sort)" "$(section containers | cut -f1 | sort)" \
   "every open container appears exactly once in the containers section"
-assert_eq "PROJ-700	Epic	In Progress	0	PROJ-799	$LONG" "$(section containers | grep '^PROJ-700')" \
-  "a container row holds key, type, status, the open child count, the parent, and the whole summary"
-assert_eq "PROJ-702	Epic	To Do	0		No parent here" "$(section containers | grep '^PROJ-702')" \
+assert_eq "PROJ-700	Epic	In Progress	0	PROJ-799	2026-11-06T00:00:00.000+0000	$LONG" "$(section containers | grep '^PROJ-700')" \
+  "a container row holds key, type, status, the open child count, the parent, the last update, and the whole summary"
+assert_eq "PROJ-702	Epic	To Do	0		2026-11-06T00:00:00.000+0000	No parent here" "$(section containers | grep '^PROJ-702')" \
   "a container with no parent has an empty parent field"
 
 # A finding line holds the code, the key, the type, the status, and the full summary.

@@ -532,7 +532,7 @@ def check_main:
           containers: [$x.open_containers[]
                        | {key, type, level, status, summary, parent: (.parent | if . == null then null else .key end),
                           updated: .updated_full, open_child_keys: ($x.open_child_keys[.key] // [])}],
-          children: [$kids[] | select(.cat != "done") | {key, type, parent: (.parent | if . == null then null else .key end)}],
+          children: [$kids[] | select(.cat != "done") | {key, type, parent: (.parent | if . == null then null else .key end), updated: .updated_full}],
           catch_alls: ($cas | map({key, type, summary, open_children: ($x.open_n[.key] // 0)})),
           orphans: [$kids[] | select(.cat != "done" and .parent == null and (.type | IN($cfg.intake_types[]) | not))
                     | {key, summary, type, labels}],
@@ -625,7 +625,7 @@ def step($a; $st; $ctx; $pn):
     known_issue($a.issue; $ctx; $pn) as $i
     | (if ($a.text | nonempty) then . else die("\($pn): text must be a non-empty string") end)
     | (if ($a.expect_updated | type) == "string" then . else die("\($pn): expect_updated must be a string") end)
-    | (if $ctx.cidx[$a.issue] != null and $ctx.cidx[$a.issue].updated != $a.expect_updated
+    | (if $ctx.uidx[$a.issue] != null and $ctx.uidx[$a.issue] != $a.expect_updated
        then die("\($pn): expect_updated of \($a.issue) does not match the report")
        else . end)
     | $st
@@ -667,7 +667,8 @@ def shape($p; $i; $ctx):
 def plan_json($r; $props):
   ($props | if type == "array" then . else die("the proposals must be a list") end) as $plist
   | (reduce $r.containers[] as $c ({}; .[$c.key] = $c)) as $cidx
-  | { known: known_keys($r), cidx: $cidx, levels: $r.meta.levels } as $ctx
+  | (reduce (($r.containers[]), ($r.children[])) as $e ({}; .[$e.key] = $e.updated)) as $uidx
+  | { known: known_keys($r), cidx: $cidx, uidx: $uidx, levels: $r.meta.levels } as $ctx
   | ([range(0; $plist | length) as $i | shape($plist[$i]; $i; $ctx)]
      | sort_by([(. as $p | PLAN_KINDS | index($p.kind)), (.evidence[0] | natural_str), .title, (.actions | tojson)])) as $sorted
   | (reduce $sorted[] as $p ({refs: {}};
@@ -823,7 +824,7 @@ def digest_main:
           "== candidate-text",
           ($r.candidates[] | "-- \(.key)", (.description | if . == "" then empty else split("\n")[] | "\t" + . end)),
           "== containers",
-          ($r.containers[] | [.key, .type, .status, (.open_child_keys | length), .parent, .summary] | row)
+          ($r.containers[] | [.key, .type, .status, (.open_child_keys | length), .parent, .updated, .summary] | row)
         ]
       | join("\n")
     end;

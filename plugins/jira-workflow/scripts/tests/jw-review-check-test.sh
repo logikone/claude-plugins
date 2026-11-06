@@ -606,7 +606,8 @@ assert_jq "the report holds an index of every open container, in key order" "$OU
      {key: "PROJ-802", type: "Project", level: 2, status: "In Progress", summary: "Summary of PROJ-802", parent: null,
       updated: "2026-11-06T00:00:00.000+0000", open_child_keys: ["PROJ-800"]}]'
 assert_jq "the report holds an index of every open child, in key order" "$OUT" \
-  '.children == [{key: "PROJ-809", type: "Story", parent: "PROJ-800"}, {key: "PROJ-810", type: "Story", parent: "PROJ-800"}]'
+  '.children == [{key: "PROJ-809", type: "Story", parent: "PROJ-800", updated: "2026-11-06T00:00:00.000+0000"},
+                 {key: "PROJ-810", type: "Story", parent: "PROJ-800", updated: "2026-11-06T00:00:00.000+0000"}]'
 assert_jq "the report holds the level of every type" "$OUT" \
   '.meta.levels == {"Strategic Initiative": 4, "Program": 3, "Project": 2, "Epic": 1, "Story": 0, "Bug": 0, "Task": 0, "Support": 0, "Incident": 0, "Sub-task": -1}'
 chk "$(chk_input "$(arr "$IX_EPIC")" '[]' | jq -c '.types = {issueTypes: .types}')"
