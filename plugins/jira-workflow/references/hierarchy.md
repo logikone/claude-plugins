@@ -35,14 +35,15 @@ When unclear, use the lower type.
 
 The check reads each container's description. It matches section labels by name, so an existing issue counts without a rewrite when its headings match.
 
-| Key            | Accepted headings                                         |
-| -------------- | --------------------------------------------------------- |
-| `purpose`      | Purpose, Objective, Motivation, Problem, Why, Deliverable |
-| `kpis`         | KPIs, Success Metrics, Key Outcomes, Outcomes             |
-| `in_scope`     | Scope, In scope                                           |
-| `out_of_scope` | Out of scope, Not in scope, Not doing, Non-goals          |
-| `decisions`    | Decisions, Key Decisions                                  |
-| `ends_when`    | Ends when, Definition of Done, Exit criteria              |
+| Key              | Accepted headings                                         |
+| ---------------- | --------------------------------------------------------- |
+| `purpose`        | Purpose, Objective, Motivation, Problem, Why, Deliverable |
+| `kpis`           | KPIs, Success Metrics, Key Outcomes, Outcomes             |
+| `in_scope`       | Scope, In scope                                           |
+| `out_of_scope`   | Out of scope, Not in scope, Not doing, Non-goals          |
+| `decisions`      | Decisions, Key Decisions                                  |
+| `ends_when`      | Ends when, Done when, Definition of Done, Exit criteria   |
+| `admission_test` | Admission test, Admission rule                            |
 
 A container needs these sections by default:
 

@@ -38,6 +38,12 @@ while IFS=$'\t' read -r key alias; do
   assert_eq "Text for $alias" "$got" "the heading '$alias' maps to $key"
 done <<<"$rows"
 
+# The other direction: every heading that the program accepts is a row of the
+# document, so a heading cannot work without being written down.
+doc_aliases=$(printf '%s\n' "$rows" | awk -F'\t' '{ print tolower($2) }' | sort)
+prog_aliases=$(jq -n -r -L "$PLUGIN_DIR" 'include "jw-sections"; ALIAS | keys[]' 2>/dev/null | sort)
+assert_eq "$doc_aliases" "$prog_aliases" "every heading in jw-sections.jq is a row of the table in hierarchy.md"
+
 # Each shipped container template fills its own required sections.
 # template_block HEADING: the first fenced block under that heading.
 template_block() {

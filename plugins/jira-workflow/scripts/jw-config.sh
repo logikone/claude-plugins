@@ -175,7 +175,7 @@ _HIERARCHY_DEFAULTS='{
 }'
 
 # The section keys that hierarchy.required_sections may hold.
-_HIERARCHY_SECTION_KEYS='["purpose","kpis","in_scope","out_of_scope","decisions","ends_when"]'
+_HIERARCHY_SECTION_KEYS='["purpose","kpis","in_scope","out_of_scope","decisions","ends_when","admission_test"]'
 
 # jq text for the hierarchy block. `user` is the shared file's block, or {} when
 # it has none. A null value counts as unset, so strip_nulls drops it before the

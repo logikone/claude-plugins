@@ -93,7 +93,7 @@ run_program() {
   errf=$(mktemp)
   set +e
   out=$(printf '%s' "$input" \
-    | jq -S -c -s --argjson cfg "$hier" --arg today "$today" --arg mode "$mode" \
+    | jq -S -c -s -L "$SCRIPT_DIR" --argjson cfg "$hier" --arg today "$today" --arg mode "$mode" \
         --argjson expect "$expect" -f "$PROGRAM" 2>"$errf")
   rc=$?
   set -e

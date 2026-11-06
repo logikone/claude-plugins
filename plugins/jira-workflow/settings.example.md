@@ -212,7 +212,7 @@ each. Set `anchor_type` to one of them.
 "required_sections": { "Program": ["purpose", "kpis", "in_scope"], "*": ["purpose", "ends_when"] }
 ```
 
-- Each array holds only `purpose`, `kpis`, `in_scope`, `out_of_scope`, `decisions`, and `ends_when`. An unknown key is a config error.
+- Each array holds only `purpose`, `kpis`, `in_scope`, `out_of_scope`, `decisions`, `ends_when`, and `admission_test`. An unknown key is a config error.
 - A listed type replaces its own default whole. Unlisted types keep their defaults.
 - The key `"*"` sets the rule for any container with no entry of its own. Its built-in default is `["purpose"]`.
 - An empty array requires nothing.

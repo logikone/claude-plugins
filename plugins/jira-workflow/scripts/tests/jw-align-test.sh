@@ -512,6 +512,17 @@ hier '{"required_sections":{"Epic":["ends_when","purpose","kpis"]}}'
 assert_eq '["purpose","kpis","ends_when"]' "$(miss "$(epic '')")" "missing lists keys in the canonical order"
 new_root
 
+# Done when and Admission test, added for the hierarchy review.
+assert_eq '[]' "$(miss "$(desc_anc PROJ-4 Project 2 null $'## Purpose\nP\n## Scope\nS\n## Not doing\nN\n## Done when\nAll issues are done.')")" \
+  "a Done when heading fills ends_when"
+hier '{"required_sections":{"Epic":["purpose","admission_test"]}}'
+assert_eq '[]/["admission_test"]' \
+  "$(miss "$(epic $'## Purpose\nP\n## Admission test\nA')")/$(miss "$(epic $'## Purpose\nP')")" \
+  "an Admission test section fills admission_test"
+assert_eq '"A"' "$(sec "$(epic $'## Purpose\nP\n## Admission rule\nA')" admission_test)" \
+  "an Admission rule heading also fills admission_test"
+new_root
+
 STORY_ANC=$(issue PROJ-10 Story 0 indeterminate null '{"description":"## Purpose\nP"}')
 chk "$(pile "$(arr "$(issue PROJ-30 Sub-task -1 new PROJ-10)")" "$(arr "$STORY_ANC")")"
 assert_jq "a level-0 ancestor has no card and raises no card flag" "$OUT" \

@@ -410,6 +410,10 @@ err=$(run_cfg_err '{"hierarchy":{"required_sections":{"Program":["purpose","scop
 assert_eq "2/named" "$RC/$([[ "$err" == *"hierarchy.required_sections.Program"* && "$err" == *"scope"* ]] && echo named || echo "$err")" \
   "an unknown section key exits 2 and names the type and the key"
 
+out=$(run_cfg '{"hierarchy":{"required_sections":{"Epic":["purpose","admission_test"]}}}' '-' hierarchy); RC=$?
+jcmp "required_sections accepts admission_test" \
+  "$(hier_with '.required_sections.Epic = ["purpose","admission_test"]')" "$out"
+
 # expect_h_error JSON PATH: the shared file holds JSON. RC is 2 and stderr
 # names PATH.
 expect_h_error() {
