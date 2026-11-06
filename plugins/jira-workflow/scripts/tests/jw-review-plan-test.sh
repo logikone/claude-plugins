@@ -151,7 +151,7 @@ rejects "an action outside the vocabulary" \
 rejects "an action with no name" \
   "[$(prop move 'No action' '["PROJ-912"]' '[{"issue":"PROJ-912"}]')]" 'proposal "No action"'
 rejects "a kind outside the five" \
-  "[$(prop erase 'Bad kind' '["PROJ-912"]' '[]')]" 'proposal "Bad kind": kind must be one of close, move, create, edit, label'
+  "[$(prop erase 'Bad kind' '["PROJ-912"]' '[]')]" 'proposal "Bad kind": kind must be one of close, move, create, edit, label, none'
 rejects "a proposal with no evidence" \
   "[$(prop move 'No evidence' '[]' '[]')]" 'proposal "No evidence": evidence must be a list of at least one key'
 rejects "a proposal with no title" \
@@ -337,5 +337,56 @@ rejects "an edit of a child whose expect_updated differs from the report" \
   'proposal "Stale child edit": expect_updated of PROJ-910 does not match the report'
 plan_run "[$(prop edit 'Child edit' '["PROJ-910"]' '[{"action":"edit-description","issue":"PROJ-910","text":"T","expect_updated":"2026-11-06T00:00:00.000+0000"}]')]"
 assert_eq "0" "$RC" "an edit of a child with the right stamp is accepted"
+
+# --- covers and the none kind (review findings I3 and I4) ---------------------------------------------------------
+
+# A container with two act findings: empty, and with no description.
+TWO=$(rissue PROJ-905 Epic 1 indeterminate "$(par PROJ-900 Project 2 indeterminate)" '{"description":null}')
+printf '%s\n' "$(chk_input "$(arr "$P_PROJECT" "$TWO")" '[]')" > "$T/two-in.json"
+review check --today "$TODAY" "$T/two-in.json"
+printf '%s\n' "$OUT" > "$T/two-report.json"
+assert_jq "the second report has two act findings on one key" "$OUT" \
+  '[.findings[] | select(.level == "act" and .key == "PROJ-905") | .code] == ["empty-container", "missing-section"]'
+two_run() { printf '%s\n' "$1" > "$T/two-props.json"; review plan --report "$T/two-report.json" --proposals "$T/two-props.json" ${2:+"$2"} ${3:+"$3"}; }
+
+two_run "[$(prop none 'Keep 905' '["PROJ-905"]' '[]')]"
+assert_eq "2" "$RC" "a proposal that cites a key with several act findings and has no covers is refused"
+case "$ERR" in
+  'jw-review.sh: proposal "Keep 905": PROJ-905 has several act findings (empty-container, missing-section). List the codes that the proposal answers in covers') G=named ;;
+  *) G="$ERR" ;;
+esac
+assert_eq "named" "$G" "the message names the key and its codes"
+
+COVER_ONE=$(jq -nc '{kind:"none", title:"Keep 905", rationale:"The owner keeps it empty on purpose.", evidence:["PROJ-905"], covers:["empty-container"], actions:[]}')
+two_run "[$COVER_ONE]"
+assert_eq "0" "$RC" "a proposal with covers is accepted"
+assert_jq "a covered code leaves the other act finding uncovered" "$OUT" \
+  '.uncovered_act == [{code: "missing-section", key: "PROJ-905", type: "Epic", summary: "Summary of PROJ-905"}]'
+assert_jq "the plan keeps covers, sorted" "$OUT" '.proposals[0].covers == ["empty-container"]'
+COVER_BOTH=$(jq -nc '{kind:"none", title:"Keep 905", rationale:"r", evidence:["PROJ-905"], covers:["missing-section","empty-container"], actions:[]}')
+two_run "[$COVER_BOTH]"
+assert_jq "covers that name both codes leave nothing uncovered" "$OUT" '.uncovered_act == [] and .proposals[0].covers == ["empty-container","missing-section"]'
+COVER_BAD=$(jq -nc '{kind:"none", title:"Bad covers", rationale:"r", evidence:["PROJ-905"], covers:["stale"], actions:[]}')
+two_run "[$COVER_BAD]"
+assert_eq "2/jw-review.sh: proposal \"Bad covers\": covers \"stale\" is not an act finding on the evidence keys" "$RC/$ERR" "covers that names a code with no act finding on the keys is refused"
+COVER_STR=$(jq -nc '{kind:"none", title:"Odd covers", rationale:"r", evidence:["PROJ-905"], covers:"empty-container", actions:[]}')
+two_run "[$COVER_STR]"
+assert_eq "2/jw-review.sh: proposal \"Odd covers\": covers must be a list of finding codes" "$RC/$ERR" "covers that is not a list is refused"
+plan_run "[$CLOSE_READY]"
+assert_jq "a key with one act finding needs no covers" "$OUT" '.proposals[0].covers == null'
+
+# The none kind: no action, with a reason.
+NONE_OK=$(prop none 'No change to 903' '["PROJ-903"]' '[]')
+plan_run "[$NONE_OK,$CLOSE_READY,$LABEL_EMPTY]"
+assert_eq "0" "$RC" "a none proposal with no action is accepted"
+assert_jq "a none proposal sorts last" "$OUT" '[.proposals[] | .kind] == ["close", "label", "none"]'
+assert_jq "and it covers the finding of its key" "$OUT" '.uncovered_act == []'
+rejects "a none proposal that carries an action" \
+  "[$(prop none 'None with action' '["PROJ-903"]' '[{"action":"label","issue":"PROJ-903","add":["x"],"remove":[]}]')]" \
+  'proposal "None with action": a none proposal takes no actions'
+plan_run "[$NONE_OK]" --format md
+assert_eq "yes" "$(printf '%s\n' "$OUT" | grep -qF 'Kind: none (no action)' && echo yes || echo no)" "md shows a none proposal as no action"
+two_run "[$COVER_ONE]" --format md
+assert_eq "yes" "$(printf '%s\n' "$OUT" | grep -qF -- '- Covers: empty-container' && echo yes || echo no)" "md shows what a proposal covers"
 
 align_finish

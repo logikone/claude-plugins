@@ -45,9 +45,15 @@ Write the proposals as one JSON array. Each proposal is an object:
 - `title`: a short name. The messages of `plan` use it.
 - `rationale`: one or two sentences, in plain words.
 - `evidence`: the keys from the digest that led to the proposal. At least one.
-- `actions`: a list of actions. It can be empty for a proposal that only explains.
+- `covers`: the finding codes that the proposal answers. Give it when an evidence key has more than
+  one `act` finding, and `plan` refuses the proposal without it. Without `covers`, a proposal answers
+  every `act` finding on its evidence keys.
+- `actions`: a list of actions. It can be empty only for kind `none`.
 
-Kinds: close, move, create, edit, label.
+A kind `none` proposal is the explicit "no action" line. Use it for an `act` finding that the owner
+keeps on purpose. It takes no actions, and its `rationale` gives the reason. It sorts last.
+
+Kinds: close, move, create, edit, label, none.
 
 Each action names itself in `action`. The vocabulary is closed:
 
@@ -81,9 +87,9 @@ Transitions: Done, Declined, Backlog.
 1. Never judge priority. The review finds structure, and it never ranks work.
 2. Read a container's own text before you propose a close. Find it under `== candidate-text`.
    Never infer a definition of done from the children.
-3. Give each `act` finding a proposal or a one-line reason. A reason such as "the owner keeps
-   this epic open on purpose" is enough. An `act` finding that has neither shows up in
-   `uncovered_act`, and the owner sees it.
+3. Give each `act` finding a proposal or a one-line reason. Write the reason as a kind `none`
+   proposal. A reason such as "the owner keeps this epic open on purpose" is enough. An `act`
+   finding that has neither shows up in `uncovered_act`, and the owner sees it.
 4. Never invent a definition of done. For a `missing-section` finding, draft the section from
    the container's own text and its children, and mark the draft as a draft in the rationale.
 5. Cite only keys that the digest shows. `plan` refuses a key that the report lacks.

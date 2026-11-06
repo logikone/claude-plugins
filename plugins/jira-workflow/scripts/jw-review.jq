@@ -546,7 +546,8 @@ def check_main:
 # plan checks the proposals of the skill against the report, assigns the ids, and prints
 # the plan. The vocabulary is closed. Every refusal names the proposal.
 
-def PLAN_KINDS: ["close", "move", "create", "edit", "label"];
+# none is an explicit "no action" proposal, with a reason in the rationale. It sorts last.
+def PLAN_KINDS: ["close", "move", "create", "edit", "label", "none"];
 def TRANSITIONS: ["Done", "Declined", "Backlog"];
 
 def is_ref: type == "string" and startswith("@");
@@ -655,32 +656,45 @@ def shape($p; $i; $ctx):
   (if ($p | isobj) then $p else die("proposal #\($i + 1) is not an object") end)
   | (if ($p.title | nonempty) then "proposal \($p.title | tojson)" else "proposal #\($i + 1)" end) as $pn
   | (if ($p.title | nonempty) then . else die("\($pn): title must be a non-empty string") end)
-  | (if (PLAN_KINDS | any(. == $p.kind)) then . else die("\($pn): kind must be one of close, move, create, edit, label") end)
+  | (if (PLAN_KINDS | any(. == $p.kind)) then . else die("\($pn): kind must be one of close, move, create, edit, label, none") end)
   | (if ($p.rationale | type) == "string" then . else die("\($pn): rationale must be a string") end)
   | (if ($p.evidence | strings) and ($p.evidence | length) > 0 then . else die("\($pn): evidence must be a list of at least one key") end)
   | reduce $p.evidence[] as $k (.; if $ctx.known[$k] != null then . else die("\($pn): evidence key \($k | tojson) is not in the report") end)
   | (if ($p.actions | type) == "array" then . else die("\($pn): actions must be a list") end)
+  | (if $p.kind == "none" and ($p.actions | length) > 0 then die("\($pn): a none proposal takes no actions") else . end)
+  | ($p.covers // null) as $cv
+  | (if $cv != null and ($cv | strings | not) then die("\($pn): covers must be a list of finding codes") else . end)
+  | ([$p.evidence[] | select(($ctx.acts[.] // []) | length > 1)]) as $multi
+  | (if $cv == null and ($multi | length) > 0
+     then die("\($pn): \($multi[0]) has several act findings (\($ctx.acts[$multi[0]] | join(", "))). List the codes that the proposal answers in covers")
+     else . end)
+  | (if $cv != null then
+       ([$p.evidence[] | ($ctx.acts[.] // [])[]]) as $have
+       | reduce $cv[] as $c (.; if ($have | any(. == $c)) then . else die("\($pn): covers \($c | tojson) is not an act finding on the evidence keys") end)
+     else . end)
   | { kind: $p.kind, title: $p.title, rationale: $p.rationale,
       evidence: ($p.evidence | unique | sort_by(natural_str)),
-      actions: $p.actions, pn: $pn };
+      actions: $p.actions, pn: $pn }
+    + (if $cv != null then {covers: ($cv | unique)} else {} end);
 
 def plan_json($r; $props):
   ($props | if type == "array" then . else die("the proposals must be a list") end) as $plist
   | (reduce $r.containers[] as $c ({}; .[$c.key] = $c)) as $cidx
   | (reduce (($r.containers[]), ($r.children[])) as $e ({}; .[$e.key] = $e.updated)) as $uidx
-  | { known: known_keys($r), cidx: $cidx, uidx: $uidx, levels: $r.meta.levels } as $ctx
+  | (reduce ($r.findings[] | select(.level == "act")) as $f ({}; .[$f.key] += [$f.code]) | map_values(unique)) as $acts
+  | { known: known_keys($r), cidx: $cidx, uidx: $uidx, acts: $acts, levels: $r.meta.levels } as $ctx
   | ([range(0; $plist | length) as $i | shape($plist[$i]; $i; $ctx)]
      | sort_by([(. as $p | PLAN_KINDS | index($p.kind)), (.evidence[0] | natural_str), .title, (.actions | tojson)])) as $sorted
   | (reduce $sorted[] as $p ({refs: {}};
        (reduce $p.actions[] as $a ({refs: .refs, done: {}}; step($a; .; $ctx; $p.pn))) as $s
        | .refs = $s.refs)) as $_
   | ($sorted | to_entries | map(.value + {id: "P\(.key + 1)"} | del(.pn))) as $final
-  | ([$final[].evidence[]] | unique) as $cited
+  | (reduce ($final[] | . as $p | $p.evidence[] as $k | ($p.covers // ($acts[$k] // []))[] | {c: ., k: $k}) as $e ({}; .["\($e.c)|\($e.k)"] = true)) as $covered
   | { plan_version: 1, vocab: 1, project: $r.meta.project, today: $r.meta.today,
       counts: $r.counts,
       findings: [$r.findings[] | {code, level, key}],
       proposals: $final,
-      uncovered_act: [$r.findings[] | select(.level == "act" and (.key | IN($cited[]) | not))
+      uncovered_act: [$r.findings[] | select(.level == "act" and ($covered["\(.code)|\(.key)"] | not))
                       | {code, key, type, summary}] };
 
 # The lines that describe one action in the md plan.
@@ -713,8 +727,10 @@ def plan_md:
     "",
     "## Proposals (\(.proposals | length))",
     "",
-    (.proposals[] | "### \(.id): \(.title)", "", "- Kind: \(.kind)", "- Why: \(.rationale)",
-       "- Evidence: \(.evidence | join(", "))", "- Actions:", (.actions[] | action_lines | "  - " + .[0], .[1:][]), ""),
+    (.proposals[] | "### \(.id): \(.title)", "", "- Kind: \(.kind)\(if .kind == "none" then " (no action)" else "" end)", "- Why: \(.rationale)",
+       "- Evidence: \(.evidence | join(", "))",
+       (if .covers != null then "- Covers: \(.covers | join(", "))" else empty end),
+       "- Actions:", (.actions[] | action_lines | "  - " + .[0], .[1:][]), ""),
     "## Act findings without a proposal (\(.uncovered_act | length))",
     "",
     (.uncovered_act[] | "- \(.code) \(.key): \(.summary)")

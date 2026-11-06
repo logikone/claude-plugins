@@ -901,8 +901,11 @@ of the report appears once, and no summary or description is cut. The size goes 
 `plan --report FILE --proposals FILE [--format json|md]` checks the proposals against the report and
 the closed action vocabulary, sorts them, and gives them the ids `P1` to `Pn`. It prints `plan_version`,
 `vocab`, `project`, `today`, `counts`, `findings`, `proposals`, and `uncovered_act`. The `act` findings
-that no proposal cites stay in `uncovered_act`. A proposal that the report or the vocabulary does not
-support exits 2 with its title in the message.
+that no proposal answers stay in `uncovered_act`. A proposal answers a finding through its evidence
+keys and its optional `covers` list of finding codes. The list is required when an evidence key has
+more than one `act` finding. The kind `none` is the explicit "no action" proposal, with no actions
+and a reason in its rationale. A proposal that the report or the vocabulary does not support exits 2
+with its title in the message.
 
 ### Exit codes
 
