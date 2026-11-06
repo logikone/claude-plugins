@@ -304,7 +304,7 @@ def pkey: (.fields.parent // null) | if isobj then .key else null end;
 def finding($code; $r; $detail):
   { code: $code,
     level: (if ACT | any(. == $code) then "act" else "notice" end),
-    key: $r.key, type: $r.type, summary: $r.summary }
+    key: $r.key, type: $r.type, status: $r.status, summary: $r.summary }
   + (if $detail == null then {} else {detail: $detail} end);
 
 # The nested parent of an entry: its key, status, and whether it is a container. A
@@ -441,6 +441,15 @@ def all_findings($x):
     rule_too_large($x),
     rule_catch_all_large($x) ];
 
+# A string as plain text inside a regular expression.
+def re_escape: gsub("(?<c>[\\\\.^$|?*+()\\[\\]{}])"; "\\" + .c);
+
+# The hint words that a summary holds. A hint matches from the start of a word, in any
+# case, so "debt" finds "Technical Debt" and not "indebted". The words come back in
+# the order of the setting.
+def hints_in($summary; $words):
+  [$words[] | select(. as $h | $summary | test("(^|[^a-z0-9])" + ($h | re_escape); "i"))];
+
 # --- Check: entry ------------------------------------------------------------------------------------
 
 def EXPECT_NAMES: ["children", "containers", "probe", "recent_closed"];
@@ -493,7 +502,10 @@ def check_main:
           open_n: (reduce ($open[] | select(.parent != null) | .parent.key) as $p ({}; .[$p] += 1)),
           closed_n: (reduce (($rraw[], $praw[]) | select(pkey != null) | {p: pkey, k: .key}) as $e ({}; .[$e.p][$e.k] = true)
                      | map_values(length)) } as $x
-      | (all_findings($x)) as $found
+      | (reduce ($conts[], $kids[]) as $r ({}; .[$r.key] = $r.labels)) as $labels
+      | (all_findings($x)) as $all
+      | ([$all[] | select(. as $f | ($labels[$f.key] // []) | any(. == ("review-ok-" + $f.code)) | not)]) as $found
+      | ($all | length - ($found | length)) as $dismissed
       | ($found | sort_by([(if .level == "act" then 0 else 1 end), (. as $f | CODES | index($f.code)), (.key | project_of), (.key | sub("^.*-"; "") | tonumber)])) as $findings
       | ([$conts[] | select(.catch_all)]) as $cas
       | ([$findings[] | select(.code == "ready-to-close") | .key]) as $rtc
@@ -502,11 +514,17 @@ def check_main:
                   input: $held, expected: $expect },
           counts: { by_code: (reduce CODES[] as $c ({}; .[$c] = ([$findings[] | select(.code == $c)] | length))),
                     by_type: (reduce $findings[] as $f ({}; .[$f.type] += 1)),
-                    dismissed: 0 },
+                    dismissed: $dismissed },
           findings: $findings,
           candidates: ([$conts[] | select(.catch_all or (.key | IN($rtc[])))
                         | {key, description: (.description | desc_text)}]),
-          catch_alls: ($cas | map({key, type, summary, open_children: ($x.open_n[.key] // 0)})) }
+          catch_alls: ($cas | map({key, type, summary, open_children: ($x.open_n[.key] // 0)})),
+          orphans: [$kids[] | select(.cat != "done" and .parent == null and (.type | IN($cfg.intake_types[]) | not))
+                    | {key, summary, type, labels}],
+          hints: [$x.open_containers[] | select(.catch_all | not)
+                  | . as $c | hints_in($c.summary; $cfg.review.catch_all_hints) as $m
+                  | select(($m | length) > 0)
+                  | {key, type, summary, matched: $m}] }
     end;
 
 # --- Entry -----------------------------------------------------------------------------

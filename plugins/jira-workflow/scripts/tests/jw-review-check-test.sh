@@ -95,8 +95,8 @@ READY=$(rissue PROJ-20 Epic 1 indeterminate)
 CLOSED_KID=$(rissue PROJ-21 Story 0 done "$(par PROJ-20 Epic 1 indeterminate)")
 chk "$(chk_input "$(arr "$READY")" '[]' '[]' "$(arr "$CLOSED_KID")")"
 assert_eq "ready-to-close" "$(codes_of PROJ-20)" "an open container with only closed children is ready to close"
-assert_jq "the finding names the issue, its type, and its level" "$OUT" \
-  '.findings[0] | .key == "PROJ-20" and .type == "Epic" and .level == "act" and .summary == "Summary of PROJ-20"'
+assert_jq "the finding names the issue, its type, its status, and its level" "$OUT" \
+  '.findings[0] | .key == "PROJ-20" and .type == "Epic" and .status == "In Progress" and .level == "act" and .summary == "Summary of PROJ-20"'
 assert_eq "$REVIEW_DESC" "$(printf '%s' "$OUT" | jq -r '.candidates[0].description')" \
   "a ready-to-close container is a candidate with its description"
 assert_jq "only the container is a candidate" "$OUT" '[.candidates[].key] == ["PROJ-20"]'
@@ -402,5 +402,192 @@ assert_jq "the catch-all-large detail gives the count and the limit" "$OUT" \
   '.findings[] | select(.code == "catch-all-large") | .detail == {open_children: 41, max_children_catch_all: 40} and .level == "notice"'
 chk "$(chk_input "$(arr "$TL_EPIC")" "$(kids_of PROJ-110 41 500)")"
 assert_eq "no" "$(has_code PROJ-110 catch-all-large)" "an unmarked container never gets catch-all-large"
+
+# --- Part 5d: orphans, hints, dismissal, determinism -------------------------------------
+
+# orphans: every open child with no parent, minus the intake types.
+O_STORY=$(rissue PROJ-10 Story 0 new '{"labels":["x"]}')
+O_STORY9=$(rissue PROJ-9 Story 0 new)
+O_SUPPORT=$(rissue PROJ-11 Support 0 new)
+O_INCIDENT=$(rissue PROJ-12 Incident 0 new)
+O_PARENTED=$(rissue PROJ-13 Story 0 new "$(par PROJ-4 Epic 1 new)")
+O_EXT=$(rissue PROJ-14 Story 0 new "$(par OTHER-5 Epic 1 new)")
+O_CLOSED=$(rissue PROJ-15 Story 0 done)
+chk "$(chk_input "$(arr "$E1")" "$(arr "$O_STORY" "$O_STORY9" "$O_SUPPORT" "$O_INCIDENT" "$O_PARENTED" "$O_EXT" "$O_CLOSED")")"
+assert_jq "orphans are the open children with no parent, minus the intake types, in natural key order" "$OUT" \
+  '.orphans == [{key: "PROJ-9", summary: "Summary of PROJ-9", type: "Story", labels: []},
+                {key: "PROJ-10", summary: "Summary of PROJ-10", type: "Story", labels: ["x"]}]'
+hier '{"anchor_type":"Epic","intake_types":["Story"]}'
+chk "$(chk_input "$(arr "$E1")" "$(arr "$O_STORY" "$O_SUPPORT")")"
+assert_jq "intake_types is a setting" "$OUT" '[.orphans[].key] == ["PROJ-11"]'
+base_root
+chk "$(chk_input "$(arr "$E1")" '[]')"
+assert_jq "a report with no orphan holds an empty list" "$OUT" '.orphans == [] and .hints == []'
+
+# hints: an unmarked container whose summary holds a catch_all_hints word.
+H1=$(rissue PROJ-20 Epic 1 new '{"summary":"Technical Debt cleanup"}')
+H2=$(rissue PROJ-21 Epic 1 new '{"summary":"MISC work"}')
+H3=$(rissue PROJ-22 Epic 1 new '{"summary":"Very indebted code"}')
+H4=$(rissue PROJ-23 Epic 1 new '{"summary":"General improvements","labels":["catch-all"]}')
+H5=$(rissue PROJ-24 Epic 1 new '{"summary":"General improvements and one-off fixes"}')
+H6=$(rissue PROJ-25 Epic 1 new '{"summary":"Plain delivery"}')
+chk "$(chk_input "$(arr "$H1" "$H2" "$H3" "$H4" "$H5" "$H6")" '[]')"
+assert_jq "a hint word is found, whatever its case" "$OUT" \
+  '.hints | map(select(.key == "PROJ-20" or .key == "PROJ-21")) | map({key, matched}) == [{key: "PROJ-20", matched: ["debt"]}, {key: "PROJ-21", matched: ["misc"]}]'
+assert_jq "a hint must start a word" "$OUT" '[.hints[].key] | index("PROJ-22") == null'
+assert_jq "a marked container is no hint" "$OUT" '[.hints[].key] | index("PROJ-23") == null'
+assert_jq "hints list every word that matched, in the order of the setting" "$OUT" \
+  '.hints[] | select(.key == "PROJ-24") | .matched == ["improvement", "general", "one-off"]'
+assert_jq "a plain summary is no hint" "$OUT" '[.hints[].key] | index("PROJ-25") == null'
+assert_jq "a hint holds the key, type, and summary" "$OUT" \
+  '.hints[0] == {key: "PROJ-20", type: "Epic", summary: "Technical Debt cleanup", matched: ["debt"]}'
+hier '{"anchor_type":"Epic","review":{"catch_all_hints":["delivery"]}}'
+chk "$(chk_input "$(arr "$H1" "$H6")" '[]')"
+assert_jq "catch_all_hints is a setting" "$OUT" '[.hints[].key] == ["PROJ-25"]'
+hier '{"anchor_type":"Epic","review":{"catch_all_hints":["c++ (old)"]}}'
+HR=$(rissue PROJ-26 Epic 1 new '{"summary":"Port the c++ (old) tools"}')
+chk "$(chk_input "$(arr "$HR" "$H6")" '[]')"
+assert_jq "a hint with regex characters matches as plain text" "$OUT" '[.hints[].key] == ["PROJ-26"]'
+base_root
+
+# Dismissal: the label review-ok-<code> on the issue removes that finding.
+D_READY=$(rissue PROJ-30 Epic 1 indeterminate '{"labels":["review-ok-ready-to-close"]}')
+D_READY2=$(rissue PROJ-31 Epic 1 indeterminate)
+D_K30=$(rissue PROJ-32 Story 0 done "$(par PROJ-30 Epic 1 indeterminate)")
+D_K31=$(rissue PROJ-33 Story 0 done "$(par PROJ-31 Epic 1 indeterminate)")
+chk "$(chk_input "$(arr "$D_READY" "$D_READY2")" '[]' '[]' "$(arr "$D_K30" "$D_K31")")"
+assert_eq "/ready-to-close" "$(codes_of PROJ-30)/$(codes_of PROJ-31)" \
+  "the label removes ready-to-close on its own container only"
+assert_jq "a dismissed finding is counted" "$OUT" '.counts.dismissed == 1 and .counts.by_code["ready-to-close"] == 1'
+assert_jq "a dismissed container is no candidate" "$OUT" '[.candidates[].key] == ["PROJ-31"]'
+
+D_WRONG=$(rissue PROJ-34 Epic 1 indeterminate '{"labels":["review-ok-empty-container"]}')
+D_K34=$(rissue PROJ-35 Story 0 done "$(par PROJ-34 Epic 1 indeterminate)")
+chk "$(chk_input "$(arr "$D_WRONG")" '[]' '[]' "$(arr "$D_K34")")"
+assert_eq "ready-to-close" "$(codes_of PROJ-34)" "a label for another code changes nothing"
+assert_jq "and counts nothing" "$OUT" '.counts.dismissed == 0'
+
+D_EMPTY=$(rissue PROJ-36 Epic 1 indeterminate '{"labels":["review-ok-empty-container"]}')
+chk "$(chk_input "$(arr "$D_EMPTY")" '[]')"
+assert_eq "" "$(codes_of PROJ-36)" "review-ok-empty-container removes empty-container"
+
+D_UNDER=$(rissue PROJ-37 Story 0 new "$(par PROJ-38 Epic 1 done)" '{"labels":["review-ok-open-under-closed"]}')
+chk "$(chk_input "$(arr "$E1")" "$(arr "$D_UNDER")")"
+assert_eq "" "$(codes_of PROJ-37)" "review-ok-open-under-closed on the open issue removes the finding"
+D_UNDER_PARENT=$(rissue PROJ-39 Story 0 new "$(par PROJ-38 Epic 1 done '{"labels":["review-ok-open-under-closed"]}')")
+chk "$(chk_input "$(arr "$E1")" "$(arr "$D_UNDER_PARENT")")"
+assert_eq "open-under-closed" "$(codes_of PROJ-39)" "the label counts on the issue that the finding names, not on its parent"
+
+D_SECTION=$(rissue PROJ-40 Epic 1 new '{"description":null,"labels":["review-ok-missing-section"]}')
+chk "$(chk_input "$(arr "$D_SECTION")" '[]')"
+assert_eq "" "$(codes_of PROJ-40)" "review-ok-missing-section removes missing-section"
+
+hier '{"anchor_type":"Program"}'
+D_NOPARENT=$(rissue PROJ-41 Epic 1 new '{"labels":["review-ok-no-parent"]}')
+chk "$(chk_input "$(arr "$D_NOPARENT")" '[]')"
+assert_eq "" "$(codes_of PROJ-41)" "a notice can be dismissed as well"
+base_root
+
+# A catch-all label and a dismissal label can sit together.
+D_BOTH=$(rissue PROJ-42 Epic 1 new '{"description":"## Purpose\nP","labels":["catch-all","review-ok-missing-section"]}')
+chk "$(chk_input "$(arr "$D_BOTH")" '[]')"
+assert_eq "" "$(codes_of PROJ-42)" "the dismissal works on a marked catch-all"
+assert_jq "and the catch-all stays marked" "$OUT" '[.catch_alls[].key] == ["PROJ-42"] and .counts.dismissed == 1'
+D_BOTH2=$(rissue PROJ-43 Epic 1 new '{"description":"## Purpose\nP","labels":["catch-all","review-ok-stale"]}')
+chk "$(chk_input "$(arr "$D_BOTH2")" '[]')"
+assert_eq "missing-section" "$(codes_of PROJ-43)" "a dismissal for another code leaves the finding of a catch-all"
+
+# Determinism: the same bytes when the input arrays run in reverse order.
+MX_READY=$(rissue PROJ-700 Epic 1 indeterminate)
+MX_EMPTY=$(rissue PROJ-701 Epic 1 indeterminate)
+MX_UNDER=$(rissue PROJ-702 Epic 1 indeterminate "$(par PROJ-709 Project 2 done)")
+MX_NODESC=$(rissue PROJ-703 Epic 1 new '{"description":null}')
+MX_CA=$(rissue PROJ-704 Epic 1 new '{"labels":["catch-all"]}')
+MX_HINT=$(rissue PROJ-705 Epic 1 new '{"summary":"Misc stuff"}')
+MX_KID=$(rissue PROJ-711 Story 0 new "$(par PROJ-702 Epic 1 indeterminate)")
+MX_ORPHAN=$(rissue PROJ-712 Story 0 new)
+MX_CLOSED_700=$(rissue PROJ-710 Story 0 done "$(par PROJ-700 Epic 1 indeterminate)")
+MX_CLOSED_702=$(rissue PROJ-713 Story 0 done "$(par PROJ-702 Epic 1 indeterminate)")
+MIX_C=$(arr "$MX_READY" "$MX_EMPTY" "$MX_UNDER" "$MX_NODESC" "$MX_CA" "$MX_HINT")
+MIX_K=$(jq -c --argjson a "$(arr "$MX_KID" "$MX_ORPHAN")" '. + $a' <<<"$(kids_of PROJ-704 41 900)")
+MIX_IN=$(chk_input "$MIX_C" "$MIX_K" "$(arr "$MX_CLOSED_702")" "$(arr "$MX_CLOSED_700")")
+chk "$MIX_IN"
+FORWARD="$OUT"
+assert_eq "0" "$RC" "a mixed input runs"
+assert_jq "the mixed input gives findings of several codes" "$FORWARD" '[.findings[].code] | unique | length >= 3'
+chk "$(printf '%s' "$MIX_IN" | jq -c '.containers |= reverse | .children |= reverse | .recent_closed |= reverse | .probe |= reverse')"
+assert_eq "$FORWARD" "$OUT" "the report has the same bytes when the input arrays run in reverse order"
+assert_eq "$(printf '%s' "$FORWARD" | jq -S -c .)" "$FORWARD" "the report is compact JSON with sorted keys"
+
+# --- Input checks, one case for each key and each rule ---------------------------------------
+
+# Every required key is required.
+for k in status issuetype parent labels priority assignee description created updated summary; do
+  REC=$(rissue PROJ-4 Epic 1 indeterminate | jq -c --arg k "$k" 'del(.fields[$k])')
+  chk "$(chk_input "$(arr "$REC")" '[]')"
+  assert_eq "2/jw-review.sh: PROJ-4: missing required key $k" "$RC/$ERR" "a container with no $k exits 2"
+done
+for k in status issuetype parent labels created updated summary; do
+  REC=$(rissue PROJ-10 Story 0 new | jq -c --arg k "$k" 'del(.fields[$k])')
+  chk "$(chk_input "$(arr "$E1")" "$(arr "$REC")")"
+  assert_eq "2/jw-review.sh: PROJ-10: missing required key $k" "$RC/$ERR" "a child with no $k exits 2"
+done
+for k in parent updated; do
+  REC=$(rissue PROJ-11 Story 0 done | jq -c --arg k "$k" 'del(.fields[$k])')
+  chk "$(chk_input "$(arr "$E1")" '[]' "$(arr "$REC")")"
+  assert_eq "2/jw-review.sh: PROJ-11: missing required key $k" "$RC/$ERR" "a recent-closed issue with no $k exits 2"
+  chk "$(chk_input "$(arr "$E1")" '[]' '[]' "$(arr "$REC")")"
+  assert_eq "2/jw-review.sh: PROJ-11: missing required key $k" "$RC/$ERR" "a probe issue with no $k exits 2"
+done
+
+# Every key has a type.
+for pair in 'summary:5' 'labels:"x"' 'status:"Done"' 'issuetype:"Epic"' 'priority:5' 'assignee:5' 'description:5' 'created:5' 'updated:5'; do
+  f="${pair%%:*}"; v="${pair#*:}"
+  REC=$(rissue PROJ-4 Epic 1 indeterminate | jq -c --arg f "$f" --argjson v "$v" '.fields[$f] = $v')
+  chk "$(chk_input "$(arr "$REC")" '[]')"
+  case "$ERR" in
+    "jw-review.sh: PROJ-4: $f must be "*) GOT=named ;;
+    *) GOT="$ERR" ;;
+  esac
+  assert_eq "2/named" "$RC/$GOT" "a $f of the wrong type exits 2 and names the key"
+done
+
+# The shape of an entry, of its parent, and of its type
+printf '%s' "$(chk_input '[1]' '[]')" > "$T/bad-entry.json"
+review check --today "$TODAY" "$T/bad-entry.json"
+assert_eq "2/jw-review.sh: an entry in containers is not an object" "$RC/$ERR" "an entry that is not an object exits 2"
+printf '%s' "$(chk_input '[{"key":"X","fields":{}}]' '[]')" > "$T/bad-key.json"
+review check --today "$TODAY" "$T/bad-key.json"
+assert_eq '2/jw-review.sh: issue key "X" has no project prefix' "$RC/$ERR" "a key with no number exits 2"
+printf '%s' "$(chk_input '[{"key":"PROJ-1"}]' '[]')" > "$T/no-fields.json"
+review check --today "$TODAY" "$T/no-fields.json"
+assert_eq "2/jw-review.sh: PROJ-1: no fields object" "$RC/$ERR" "an entry with no fields exits 2"
+STR_PARENT=$(rissue PROJ-10 Story 0 new '{"parent":"PROJ-4"}')
+chk "$(chk_input "$(arr "$E1")" "$(arr "$STR_PARENT")")"
+assert_eq "2/jw-review.sh: PROJ-10: parent must be null or an object with a key" "$RC/$ERR" "a parent that is a bare string exits 2"
+NOCAT_PARENT=$(rissue PROJ-10 Story 0 new "$(par PROJ-4 Epic 1 new | jq -c '.parent.fields.status = {"name":"Odd"}')")
+chk "$(chk_input "$(arr "$E1")" "$(arr "$NOCAT_PARENT")")"
+assert_eq "2/jw-review.sh: PROJ-10: parent PROJ-4 has a status with no category" "$RC/$ERR" "a nested parent status with no category exits 2"
+NOTYPE=$(rissue PROJ-4 Mystery 1 new '{"issuetype":{"name":"Mystery"}}')
+chk "$(chk_input "$(arr "$NOTYPE")" '[]')"
+assert_eq '2/jw-review.sh: PROJ-4: no hierarchy level for type "Mystery"' "$RC/$ERR" "a type with no level exits 2"
+chk "$(chk_input "$(arr "$E1")" '[]' | jq -c '.containers = {}')"
+assert_eq "2/jw-review.sh: containers must be an array" "$RC/$ERR" "a list that is not an array exits 2"
+chk "$(chk_input "$(arr "$E1")" '[]' | jq -c '.types = 5')"
+assert_eq "2/jw-review.sh: types must be an array or an issueTypes object" "$RC/$ERR" "types of the wrong shape exit 2"
+chk "$(chk_input "$(arr "$E1")" '[]' | jq -c '.types = [{"name":"Epic"}]')"
+assert_eq "2/jw-review.sh: every entry in types needs a name and a hierarchyLevel" "$RC/$ERR" "a type with no level exits 2"
+hier '{"anchor_type":"Nonesuch"}'
+chk "$(chk_input "$(arr "$E1")" '[]')"
+assert_eq '2/jw-review.sh: hierarchy.anchor_type "Nonesuch" names no issue type in types' "$RC/$ERR" "an anchor_type that names no type exits 2"
+base_root
+
+# A status can be named by its category name alone, or be named Done.
+NAMEONLY=$(rissue PROJ-4 Epic 1 new '{"status":{"name":"Anything","statusCategory":{"name":"In Progress"}}}')
+chk "$(chk_input "$(arr "$NAMEONLY")" '[]')"
+assert_eq "empty-container" "$(codes_of PROJ-4)" "a category name stands in for a category key"
+DONENAME=$(rissue PROJ-4 Epic 1 new '{"status":{"name":"Done"}}')
+chk "$(chk_input "$(arr "$DONENAME")" '[]')"
+assert_eq "0/" "$RC/$(codes_of PROJ-4)" "a status named Done counts as closed when it has no category object"
 
 align_finish
