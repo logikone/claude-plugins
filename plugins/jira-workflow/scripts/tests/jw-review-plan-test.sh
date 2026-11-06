@@ -279,4 +279,55 @@ printf '{"meta":{"applies":true}}' > "$T/short.json"
 review plan --report "$T/short.json" --proposals "$T/props.json"
 assert_eq "2/jw-review.sh: the report has no findings key" "$RC/$ERR" "a report with no findings exits 2"
 
+# --- Cases from the mutation audit ------------------------------------------------------------------------------
+
+# A report that is no object, or that has no meta, is no report.
+printf '[1]' > "$T/arr-report.json"
+review plan --report "$T/arr-report.json" --proposals "$T/props.json"
+assert_eq "2/jw-review.sh: the report must be one JSON object" "$RC/$ERR" "a report that is an array exits 2"
+printf '{}' > "$T/empty-report.json"
+review plan --report "$T/empty-report.json" --proposals "$T/props.json"
+assert_eq "2/jw-review.sh: the report must be one JSON object" "$RC/$ERR" "a report with no meta exits 2"
+
+# Every action is an object with a name.
+rejects "an action that is a bare string" \
+  "[$(prop move 'String action' '["PROJ-912"]' '["move"]')]" 'proposal "String action": every action needs an action name'
+rejects "an action with no name, by its whole message" \
+  "[$(prop move 'No action name' '["PROJ-912"]' '[{"issue":"PROJ-912"}]')]" 'proposal "No action name": every action needs an action name'
+
+# A site whose types skip a level: a container of the type just below the gap needs no parent.
+GAPPED=$(chk_input "$(arr "$(rissue PROJ-950 Epic 1 new)")" '[]' | jq -c '.types = [{"name":"Epic","hierarchyLevel":1},{"name":"Program","hierarchyLevel":3},{"name":"Story","hierarchyLevel":0}]')
+printf '%s\n' "$GAPPED" > "$T/gap-in.json"
+review check --today "$TODAY" "$T/gap-in.json"
+printf '%s\n' "$OUT" > "$T/gap-report.json"
+printf '%s\n' "[$(prop create 'Gap epic' '["PROJ-950"]' "[$(mk '{"parent":null}')]")]" > "$T/gap-props.json"
+review plan --report "$T/gap-report.json" --proposals "$T/gap-props.json"
+assert_eq "0" "$RC" "a type with no type exactly one level above it needs no parent"
+printf '%s\n' "[$(prop create 'Gap program' '["PROJ-950"]' "[$(mk '{"type":"Program","parent":"PROJ-950"}')]")]" > "$T/gap-props2.json"
+review plan --report "$T/gap-report.json" --proposals "$T/gap-props2.json"
+assert_eq "2" "$RC" "a program under an epic is refused, because the epic is below it"
+
+# The md plan shows each action in full.
+FULL=$(prop create 'Full' '["PROJ-912"]' '[
+  {"action":"create-container","ref":"new-1","type":"Epic","summary":"A new epic","parent":"PROJ-900","description":"## Purpose\nP","adopt":["PROJ-912"]},
+  {"action":"create-container","ref":"new-2","type":"Epic","summary":"Bare epic","parent":"PROJ-900","description":"","adopt":[]},
+  {"action":"move","issue":"PROJ-911","from":"PROJ-902","to":"@new-1"}]')
+RES=$(prop close 'Resolved' '["PROJ-901"]' '[{"action":"transition","issue":"PROJ-901","to":"Declined","resolution":"Wont Do"}]')
+PLAIN=$(prop close 'Plain' '["PROJ-903"]' '[{"action":"transition","issue":"PROJ-903","to":"Backlog"}]')
+plan_run "[$FULL,$RES,$PLAIN,$LABEL_EMPTY,$EDIT_EMPTY,$MOVE_ORPH]" --format md
+MD="$OUT"
+md_has() { assert_eq "ok" "$(printf '%s\n' "$MD" | grep -qF -- "$2" && echo ok || echo "missing: $2")" "$1"; }
+md_has "md shows a created container with its type, summary, parent, and adopted issues" 'create-container new-1: Epic "A new epic" under PROJ-900, adopting PROJ-912'
+md_has "md shows the description of a created container as a quote" '    > ## Purpose'
+md_has "md shows a created container with no adopt and no description in one line" 'create-container new-2: Epic "Bare epic" under PROJ-900'
+assert_eq "no" "$(printf '%s\n' "$MD" | grep -F 'new-2' | grep -q 'adopting' && echo yes || echo no)" "md says nothing about adopting when the list is empty"
+md_has "md shows a move" 'move PROJ-911 from PROJ-902 to @new-1'
+md_has "md shows a transition with its resolution" 'transition PROJ-901 to Declined with resolution Wont Do'
+md_has "md shows a transition with no resolution" 'transition PROJ-903 to Backlog'
+assert_eq "no" "$(printf '%s\n' "$MD" | grep -F 'transition PROJ-903' | grep -q 'resolution' && echo yes || echo no)" "md says nothing about a resolution that the action lacks"
+md_has "md shows a label action" 'label PROJ-903: add [catch-all], remove []'
+md_has "md shows an edit with its stamp and its text" 'edit-description PROJ-903 (expect updated 2026-11-06T00:00:00.000+0000)'
+md_has "md quotes the text of an edit" '    > New text'
+md_has "md shows a move of an orphan with no parent" 'move PROJ-912 from no parent to PROJ-902'
+
 align_finish
