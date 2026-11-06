@@ -527,10 +527,75 @@ def check_main:
                   | {key, type, summary, matched: $m}] }
     end;
 
+# --- Digest --------------------------------------------------------------------------------
+# The digest is plain text, one tab-separated row for each item that needs judgment. A
+# tab or a line break in a field becomes a space, so a row always has its fields. No
+# field is cut. The candidate texts are the one exception to the one-row rule: each text
+# line carries one tab in front, so a line of a description can never pass for a header.
+
+def one_line: gsub("[\t\n\r]"; " ");
+def row: map(if . == null then "" else tostring end | one_line) | join("\t");
+
+# Words that name no theme. A word of fewer than 3 letters never counts either.
+def STOP_WORDS: ["the", "and", "for", "with", "from", "into", "that", "this", "are", "not", "how",
+                 "when", "why", "what", "use", "using", "add", "fix", "update", "make", "new",
+                 "all", "can", "does", "our", "out"];
+def words_of:
+  ascii_downcase | [scan("[a-z0-9]+")]
+  | map(select(length >= 3 and (. as $w | STOP_WORDS | index($w) | not))) | unique;
+
+# Each orphan in exactly one group. The group is the first shared label, else the most
+# frequent title word that two or more orphans share, else ungrouped. "First" and "most
+# frequent" both mean: shared by the most orphans, then first in the alphabet.
+def grouped:
+  . as $orphans
+  | (reduce ($orphans[] | .labels | unique[]) as $l ({}; .[$l] += 1)) as $lf
+  | (reduce ($orphans[] | .summary | words_of[]) as $w ({}; .[$w] += 1)) as $wf
+  | ($orphans | map(. as $o
+      | ([$o.labels | unique[] | select($lf[.] >= 2) | {n: ., f: $lf[.]}] | sort_by([-.f, .n]) | .[0].n) as $l
+      | ([$o.summary | words_of[] | select($wf[.] >= 2) | {n: ., f: $wf[.]}] | sort_by([-.f, .n]) | .[0].n) as $w
+      | $o + {group: (if $l != null then "label:" + $l
+                      elif $w != null then "word:" + $w
+                      else "ungrouped" end)})) as $assigned
+  | (reduce $assigned[] as $o ({}; .[$o.group] += 1)) as $size
+  | $assigned
+  | sort_by([(.group == "ungrouped"), -($size[.group]), .group] + natural_key);
+
+def finding_row: [.code, .key, .type, .status, .summary] | row;
+
+def digest_main:
+  (if length == 1 and (.[0] | isobj) then .[0] else die("the report must be one JSON object") end) as $r
+  | (if ($r.meta | isobj) then . else die("the report has no meta key") end)
+  | if $r.meta.applies == false then "# applies=false today=\($r.meta.today)"
+    else
+      (["findings", "orphans", "candidates", "catch_alls", "hints"] | map(. as $k | select($r | has($k) | not)) | .[0]) as $absent
+      | (if $absent != null then die("the report has no \($absent) key") else . end)
+      | ($r.meta.expected // {}) as $ex
+      | (["containers", "children", "recent_closed", "probe"] | map(select(. as $n | $ex | has($n)))) as $verified
+      | ($r.meta.input) as $in
+      | [ "# today=\($r.meta.today) project=\($r.meta.project // "none") containers=\($in.containers) children=\($in.children) recent_closed=\($in.recent_closed) probe=\($in.probe) verified=\(if ($verified | length) == 0 then "none" else ($verified | join(",")) end)",
+          "== act",
+          ($r.findings[] | select(.level == "act") | finding_row),
+          "== notice",
+          ($r.findings[] | select(.level == "notice" and .code != "no-parent") | finding_row),
+          "== orphans",
+          ($r.orphans | grouped[] | [.group, .key, .type, (.labels | join(",")), .summary] | row),
+          "== no-parent",
+          ($r.findings[] | select(.code == "no-parent") | finding_row),
+          "== catch-all-hints",
+          ($r.catch_alls[] | ["catch-all", .key, .type, .open_children, .summary] | row),
+          ($r.hints[] | ["hint", .key, .type, (.matched | join(",")), .summary] | row),
+          "== candidate-text",
+          ($r.candidates[] | "-- \(.key)", (.description | if . == "" then empty else split("\n")[] | "\t" + . end))
+        ]
+      | join("\n")
+    end;
+
 # --- Entry -----------------------------------------------------------------------------
 
 if $mode == "queries" then queries_main
 elif $mode == "probe" then probe_main
 elif $mode == "prepare" then prepare_main
 elif $mode == "check" then check_main
+elif $mode == "digest" then digest_main
 else die("unknown mode \($mode)") end

@@ -8,6 +8,7 @@
 #   jw-review.sh pages COUNT         Print the page bound for a query of COUNT issues
 #   jw-review.sh check [--today YYYY-MM-DD] [--expect NAME=N]... [FILE]
 #                                    Read prepared input, print the report
+#   jw-review.sh digest REPORT       Print the compact text that the skill judges
 #   jw-review.sh prepare --types FILE --containers FILE... --children FILE...
 #                        [--recent-closed FILE...] [--probe FILE...]
 #                                    Turn saved Jira responses into check input
@@ -51,6 +52,11 @@
 # settings from jw-config.sh, and the date. --today pins the date. The default is the
 # system date.
 #
+# digest reads a report from check and prints plain text, tab separated, in six
+# sections: act, notice, orphans, no-parent, catch-all-hints, and candidate-text. It
+# lists every finding, orphan, catch-all, hint, and candidate once, with each summary
+# and each description whole. No limit applies. The size goes to stderr as one line.
+#
 # Exit codes:
 #   0  the output was printed
 #   2  a usage error, or input that cannot be read
@@ -69,6 +75,7 @@ usage() {
   echo "usage: jw-review.sh queries --types FILE [--project KEY]" >&2
   echo "       jw-review.sh queries --probe-from PREPARED_INPUT" >&2
   echo "       jw-review.sh pages COUNT" >&2
+  echo "       jw-review.sh digest REPORT" >&2
   echo "       jw-review.sh check [--today YYYY-MM-DD] [--expect NAME=N]... [FILE]" >&2
   echo "       jw-review.sh prepare --types FILE --containers FILE... --children FILE... [--recent-closed FILE...] [--probe FILE...]" >&2
   exit 2
@@ -97,10 +104,14 @@ calendar_ok() {
 # "jw-review: " is bad input and exits 2.
 run_program() {
   local mode="$1" hier="$2" project="$3" today="$4" expect="$5" input="$6" out rc errf msg
+  # The digest is text. Every other mode prints compact JSON with sorted keys.
+  local flags="-S -c"
+  [ "$mode" != digest ] || flags="-r"
   errf=$(mktemp)
   set +e
+  # shellcheck disable=SC2086
   out=$(printf '%s' "$input" \
-    | jq -S -c -s -L "$SCRIPT_DIR" --argjson cfg "$hier" --arg project "$project" --arg mode "$mode" \
+    | jq $flags -s -L "$SCRIPT_DIR" --argjson cfg "$hier" --arg project "$project" --arg mode "$mode" \
         --arg today "$today" --argjson expect "$expect" \
         -f "$PROGRAM" 2>"$errf")
   rc=$?
@@ -279,6 +290,24 @@ cmd_check() {
   run_program check "$hier" '' "$today" "$expect" "$input"
 }
 
+cmd_digest() {
+  local file="" input out
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -*) echo "jw-review.sh: unknown flag $1" >&2; exit 2 ;;
+      *)
+        [ -z "$file" ] || { echo "jw-review.sh: digest takes one report file" >&2; exit 2; }
+        file="$1"; shift ;;
+    esac
+  done
+  [ -n "$file" ] || usage
+  [ -r "$file" ] || { echo "jw-review.sh: cannot read $file" >&2; exit 2; }
+  input=$(cat "$file")
+  out=$(run_program digest '{}' '' '' '{}' "$input")
+  printf '%s\n' "$out"
+  echo "jw-review.sh: digest: $(printf '%s\n' "$out" | wc -c | tr -d ' ') bytes, $(printf '%s\n' "$out" | wc -l | tr -d ' ') lines" >&2
+}
+
 cmd_pages() {
   [ $# -eq 1 ] || usage
   # At most 12 digits keep the arithmetic far from overflow. The 10# prefix stops
@@ -293,5 +322,6 @@ case "${1:-}" in
   pages) shift; cmd_pages "$@" ;;
   prepare) shift; cmd_prepare "$@" ;;
   check) shift; cmd_check "$@" ;;
+  digest) shift; cmd_digest "$@" ;;
   *) usage ;;
 esac
