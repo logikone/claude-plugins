@@ -11,6 +11,8 @@
 #   jw-review.sh digest REPORT       Print the compact text that the skill judges
 #   jw-review.sh plan --report FILE --proposals FILE [--format json|md]
 #                                    Check the proposals and print the plan
+#   jw-review.sh paginate --state FILE [--expect-count N] PAGE_FILE
+#                                    Read one saved page, and say whether the fetch is done
 #   jw-review.sh prepare --types FILE --containers FILE... --children FILE...
 #                        [--recent-closed FILE...] [--probe FILE...]
 #                                    Turn saved Jira responses into check input
@@ -68,9 +70,21 @@
 # vocabulary does not support exits 2, and the message names it. The plan lists the act
 # findings that no proposal cites. --format md prints the plan as a document.
 #
+# paginate reads one saved page of a search and keeps the paging state in the state file,
+# which it creates on the first page. It prints {done, cursor, pages, bound}. done is true
+# when the page says that no page follows. The cursor is the one to ask for next. bound is
+# ceil(N / 50) + 2 when --expect-count gives the server count N. A fetch that does not end
+# stops here. Each of three cases exits 3, prints {"error": NAME, ...} on stdout, and
+# prints one line on stderr that names the state file:
+#   cursor_repeat  the cursor that this page offers came back from an earlier page
+#   no_new_keys    this page adds no new issue key and promises another page
+#   page_bound     the page count passes the bound
+# The state file is updated in each case, so it shows how far the fetch went.
+#
 # Exit codes:
 #   0  the output was printed
 #   2  a usage error, or input that cannot be read
+#   3  paginate stopped a fetch that does not end
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -88,6 +102,7 @@ usage() {
   echo "       jw-review.sh pages COUNT" >&2
   echo "       jw-review.sh digest REPORT" >&2
   echo "       jw-review.sh plan --report FILE --proposals FILE [--format json|md]" >&2
+  echo "       jw-review.sh paginate --state FILE [--expect-count N] PAGE_FILE" >&2
   echo "       jw-review.sh check [--today YYYY-MM-DD] [--expect NAME=N]... [FILE]" >&2
   echo "       jw-review.sh prepare --types FILE --containers FILE... --children FILE... [--recent-closed FILE...] [--probe FILE...]" >&2
   exit 2
@@ -354,6 +369,54 @@ cmd_plan() {
   run_program plan '{}' '' '' '{}' "$input" "$format"
 }
 
+cmd_paginate() {
+  local state="" count="" page="" input expect='{}' out tmp err
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --state|--expect-count)
+        [ $# -ge 2 ] || { echo "jw-review.sh: $1 needs a value" >&2; exit 2; }
+        case "$1" in
+          --state) state="$2" ;;
+          --expect-count)
+            [[ "$2" =~ ^[0-9]{1,12}$ ]] \
+              || { echo "jw-review.sh: --expect-count needs a whole number of at most 12 digits, got '$2'" >&2; exit 2; }
+            count=$((10#$2)) ;;
+        esac
+        shift 2
+        ;;
+      -*) echo "jw-review.sh: unknown flag $1" >&2; exit 2 ;;
+      *)
+        [ -z "$page" ] || { echo "jw-review.sh: paginate takes one page file" >&2; exit 2; }
+        page="$1"; shift ;;
+    esac
+  done
+
+  [ -n "$state" ] || { echo "jw-review.sh: paginate needs --state FILE" >&2; exit 2; }
+  [ -n "$page" ] || { echo "jw-review.sh: paginate needs a page file" >&2; exit 2; }
+  [ -z "$count" ] || expect=$(jq -nc --argjson c "$count" '{count: $c}')
+
+  input=""
+  if [ -e "$state" ]; then
+    input=$(tag_file state "$state")$'\n'
+  fi
+  input+=$(tag_file page "$page")
+
+  out=$(run_program paginate '{}' '' '' "$expect" "$input")
+
+  # Write the new state in one move, so a stop in the middle leaves the old file whole.
+  tmp=$(mktemp "${state}.XXXXXX")
+  printf '%s\n' "$out" | jq -c '.state' > "$tmp"
+  mv "$tmp" "$state"
+
+  printf '%s\n' "$out" | jq -S -c '.result'
+  err=$(printf '%s\n' "$out" | jq -r '.result.error // empty')
+  if [ -n "$err" ]; then
+    echo "jw-review.sh: $err: $state: page $(printf '%s\n' "$out" | jq -r '.result.pages'), bound $(printf '%s\n' "$out" | jq -r '.result.bound // "none"')" >&2
+    exit 3
+  fi
+}
+
 cmd_pages() {
   [ $# -eq 1 ] || usage
   # At most 12 digits keep the arithmetic far from overflow. The 10# prefix stops
@@ -370,5 +433,6 @@ case "${1:-}" in
   check) shift; cmd_check "$@" ;;
   digest) shift; cmd_digest "$@" ;;
   plan) shift; cmd_plan "$@" ;;
+  paginate) shift; cmd_paginate "$@" ;;
   *) usage ;;
 esac

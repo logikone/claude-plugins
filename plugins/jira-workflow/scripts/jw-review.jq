@@ -722,6 +722,42 @@ def plan_main:
   | plan_json($r; $props)
   | if $format == "md" then plan_md else . end;
 
+# --- Paginate ----------------------------------------------------------------------------------
+# One saved page and the state of the query so far go in. The new state and the result come
+# out. The result carries an error key when the fetch does not end. The input is a list of
+# {kind, data}: at most one state, and one page. $expect holds {count: N} when the caller
+# knows the server count.
+
+def paginate_main:
+  (map(select(.kind == "state")) | .[0].data // null) as $st0
+  | (map(select(.kind == "page")) | .[0].data) as $raw
+  | ($st0 // {pages: 0, seen: [], cursors: []}) as $st
+  | (if ($st | isobj) and ($st.pages | type) == "number" and ($st.seen | type) == "array" and ($st.cursors | type) == "array"
+     then . else die("the state file is not a paginate state") end)
+  | ($raw | if isobj and (.issues | isobj) then .issues
+            elif isobj then .
+            else die("the page must be a search response or a nodes object") end) as $pg
+  | (if ($pg.nodes | type) == "array" then . else die("the page must be a search response or a nodes object") end)
+  | ($pg.pageInfo) as $pi
+  | (if ($pi | isobj) and ($pi.hasNextPage | type) == "boolean" then . else die("the page has no pageInfo.hasNextPage") end)
+  | (if $pi.hasNextPage and (($pi.endCursor | type) != "string" or ($pi.endCursor | length) == 0)
+     then die("the page promises a next page but has no endCursor") else . end)
+  | (if ($pg.nodes | all(.[]; isobj and (.key | type) == "string")) then . else die("a node on the page has no key") end)
+  | ([$pg.nodes[].key]) as $keys
+  | (reduce $st.seen[] as $k ({}; .[$k] = true)) as $seen
+  | ([$keys[] | select($seen[.] | not)] | unique) as $new
+  | ($st.pages + 1) as $pages
+  | (if $expect.count != null then ((($expect.count + PAGE_SIZE - 1) / PAGE_SIZE | floor) + 2) else null end) as $bound
+  | $pi.hasNextPage as $more
+  | ($pi.endCursor // null) as $cur
+  | (if $more and any($st.cursors[]; . == $cur) then "cursor_repeat"
+     elif $more and ($new | length) == 0 then "no_new_keys"
+     elif $bound != null and $pages > $bound then "page_bound"
+     else null end) as $err
+  | { state: {pages: $pages, seen: ($st.seen + $new), cursors: (if $more then $st.cursors + [$cur] else $st.cursors end)},
+      result: ({done: ($more | not), cursor: (if $more then $cur else null end), pages: $pages, bound: $bound}
+               + (if $err != null then {error: $err} else {} end)) };
+
 # --- Digest --------------------------------------------------------------------------------
 # The digest is plain text, one tab-separated row for each item that needs judgment. A
 # tab or a line break in a field becomes a space, so a row always has its fields. No
@@ -796,4 +832,5 @@ elif $mode == "prepare" then prepare_main
 elif $mode == "check" then check_main
 elif $mode == "digest" then digest_main
 elif $mode == "plan" then plan_main
+elif $mode == "paginate" then paginate_main
 else die("unknown mode \($mode)") end
