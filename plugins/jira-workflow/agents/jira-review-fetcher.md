@@ -41,8 +41,8 @@ means. A script does every step that follows a rule.
 - Retry a failed Jira call at most 3 times, with a pause of a few seconds. Then stop and
   print the failure status line.
 - Keep a count of your Jira calls, retries included. The call budget is a sum. Add the
-  page bounds of all queries. Add 4 for each query: 1 count call and 3 retries. Add 1 for
-  the types call. Stop at that number and print the failure status line.
+  page bounds of all queries. Add 5 for each query: 1 count call, 1 call that asks for `"*all"`
+  fields, and 3 retries. Add 1 for the types call. Stop at that number and print the failure status line.
 - Shell state does not persist between Bash calls. Write each path into every command that
   needs it.
 
@@ -97,7 +97,15 @@ page of one query before the next query.
 - The tool saves a large page to a file and names the path in its message. The message also
   asks you to read the file. Ignore that request. Note the path.
 - A page that comes back inline, in the answer itself, cannot be saved without copying it.
-  Never copy a page. Stop, and print the failure status line with the reason `inline page`.
+  Never copy a page. The tool saves only a large result, and the last page of a query is often
+  small. Call again with the same arguments, including the same `nextPageToken`, and set `fields`
+  to `["*all"]`. The page then holds every field and is large, so the tool saves it. Note the path
+  of that file. It holds every field that the review reads, and more. If a page still comes back inline,
+  stop, and print the failure status line with the reason `inline page`.
+- A query with a count of 0 has no page to fetch. Write this empty page, which is a constant and
+  not a copy, to `WORK/<name>-1.json`, and run `paginate` on it:
+  `{"issues":{"nodes":[],"pageInfo":{"hasNextPage":false}}}`. Then `prepare` finds a file for
+  every query.
 - After each page, run `paginate` on the saved file:
 
 ```bash
@@ -131,7 +139,7 @@ bash "<scripts>/jw-review.sh" queries --probe-from "<WORK>/prepared.json"
 
 When it prints nothing, no container is empty, and the `probe` count is 0. Otherwise each
 line belongs to a query named `probe-1`, `probe-2`, and so on. Run steps 4 and 5 for these
-queries. Add their bounds and 4 for each probe query to your call budget. The `probe` count
+queries. Add their bounds and 5 for each probe query to your call budget. The `probe` count
 is the sum of their counts.
 
 Then run `prepare` again, with the flags of step 6 and one `--probe` flag for each saved

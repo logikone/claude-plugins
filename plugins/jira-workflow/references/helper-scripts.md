@@ -918,7 +918,8 @@ support exits 2 with its title in the message.
   counts the updates of its children too.
 - `check` cannot tell a container with no child from one whose children the probe did not fetch. Give
   `--expect probe=N`, so that `meta.expected` shows the probe was counted.
-- A page that comes back inline cannot be saved without copying it, so the fetcher stops on it.
+- A page that comes back inline cannot be saved without copying it. The fetcher asks again for the
+  same page with all fields, which the tool saves. It stops only when the page is still inline.
 
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence
 

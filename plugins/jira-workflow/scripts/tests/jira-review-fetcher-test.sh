@@ -76,7 +76,9 @@ has_text "the agent keeps the page files that the tool saved" 'Note the path' 'n
 
 # --- The stops --------------------------------------------------------------------------------------
 
-has_text "an inline page stops the run" 'inline' 'cannot be saved without copying it'
+has_text "an inline page is fetched again with all fields, and a second inline page stops the run" \
+  'inline' 'cannot be saved without copying it' '`["*all"]`' 'still comes back inline' 'inline page'
+has_text "a count of 0 gets a constant empty page" 'count of 0' 'empty page' '"hasNextPage":false'
 has_text "a failed call is retried 3 times" 'at most 3 times'
 has_text "the call budget is a sum, and the agent stops at it" 'call budget' 'sum' 'Stop at that number'
 has_text "paginate exit 3 stops the run and names the query" 'exits 3' 'paginate'

@@ -101,7 +101,7 @@ Efficiency comes from projection, not from truncation. A script leaves out field
 - **`queries`** prints the exact fetch calls: tool, JQL, fields, page size, and the file name to save as. The skill or agent runs them as written and reasons about none of them.
 - **`digest`** gives the model a compact table, not Jira JSON. It holds every item that needs judgment, with its full summary. A `ready-to-close` candidate and a catch-all show their full description, because the skill must read a container's own text before it proposes a close. Each orphan appears in exactly one group. Groups come from labels and repeated title words, and an `ungrouped` group holds the rest.
 - **`plan`** renders the plan document. The model writes the proposals as small JSON and a short summary. It does not write the long document.
-- **`jira-review-fetcher`** is a subagent on a small model. It runs the `queries`, saves each answer as a file, runs `prepare`, and returns one status line with the input path and the counts. Raw pages never reach the main thread. A page small enough to return inline cannot be saved without retyping it, so the agent reports that case and stops.
+- **`jira-review-fetcher`** is a subagent on a small model. It runs the `queries`, saves each answer as a file, runs `prepare`, and returns one status line with the input path and the counts. Raw pages never reach the main thread. A page small enough to return inline cannot be saved without retyping it. The agent then asks for the same page again with all fields, which the tool saves. If the page still comes back inline, the agent reports that case and stops.
 - **The skill stays short by design.** It names the scripts and the order. Detail lives in references that load on demand. No test caps its length.
 
 No size limit applies at run time. The tests measure sizes on a fixture and print them, so a regression is visible. They never fail on size. They do fail when the digest omits an item that `check` reported (see "Verification").
@@ -276,5 +276,5 @@ Project 2 may add vocabulary entries. It may not change an entry without raising
 
 - The review reads descriptions, so a label that is not on its own line can hide a section, as in `jw-align.sh`.
 - `updated` on a container changes only when someone edits the container. The `stale` rule therefore counts the children's updates too.
-- The fetcher cannot save a page that comes back inline. A site whose pages are small may need a smaller query.
+- The fetcher cannot copy a page that comes back inline, and it never does. The tool saves only a large result, so the fetcher asks again for the same page with all fields, which is large. The run stops if the page still comes back inline.
 - The weekly routine works only where the routine environment has the plugin scripts and jq.
