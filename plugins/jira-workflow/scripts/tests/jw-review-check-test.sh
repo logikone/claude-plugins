@@ -97,8 +97,9 @@ chk "$(chk_input "$(arr "$READY")" '[]' '[]' "$(arr "$CLOSED_KID")")"
 assert_eq "ready-to-close" "$(codes_of PROJ-20)" "an open container with only closed children is ready to close"
 assert_jq "the finding names the issue, its type, and its level" "$OUT" \
   '.findings[0] | .key == "PROJ-20" and .type == "Epic" and .level == "act" and .summary == "Summary of PROJ-20"'
-assert_jq "a ready-to-close container is a candidate with its description" "$OUT" \
-  '.candidates == [{key: "PROJ-20", description: ""}]'
+assert_eq "$REVIEW_DESC" "$(printf '%s' "$OUT" | jq -r '.candidates[0].description')" \
+  "a ready-to-close container is a candidate with its description"
+assert_jq "only the container is a candidate" "$OUT" '[.candidates[].key] == ["PROJ-20"]'
 
 DESC=$(rissue PROJ-20 Epic 1 indeterminate '{"description":"## Purpose\nShip it."}')
 chk "$(chk_input "$(arr "$DESC")" '[]' '[]' "$(arr "$CLOSED_KID")")"
@@ -208,5 +209,77 @@ assert_jq "the counts hold every code, with zeros" "$OUT" \
   '.counts.by_code == {"ready-to-close":1,"empty-container":1,"open-under-closed":1,"missing-section":0,"no-parent":0,"stale":0,"long-running":0,"too-large":0,"catch-all-large":0}
    and .counts.by_type == {"Epic": 3} and .counts.dismissed == 0'
 assert_jq "the project comes from the issue keys" "$OUT" '.meta.project == "PROJ"'
+
+# --- Part 5b: missing-section --------------------------------------------------------
+
+# ADF as the Jira editor stores it: a heading, then a paragraph.
+ADF_PURPOSE='{"type":"doc","version":1,"content":[{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Purpose"}]},{"type":"paragraph","content":[{"type":"text","text":"Why."}]}]}'
+ADF_OTHER='{"type":"doc","version":1,"content":[{"type":"paragraph","content":[{"type":"text","text":"No sections here."}]}]}'
+
+# missing_of KEY: the detail.missing list of the missing-section finding for KEY, or "none".
+missing_of() {
+  printf '%s' "$OUT" | jq -r --arg k "$1" \
+    '[.findings[] | select(.key == $k and .code == "missing-section") | .detail.missing] | if length == 0 then "none" else (.[0] | tojson) end'
+}
+
+NOPURPOSE=$(rissue PROJ-60 Epic 1 new '{"description":null}')
+chk "$(chk_input "$(arr "$NOPURPOSE")" '[]')"
+assert_eq '["purpose"]' "$(missing_of PROJ-60)" "an epic with no description lacks the purpose section"
+assert_jq "a missing-section finding is act level" "$OUT" '.findings[] | select(.code == "missing-section") | .level == "act"'
+
+HASPURPOSE=$(rissue PROJ-61 Epic 1 new '{"description":"## Purpose\nShip it."}')
+chk "$(chk_input "$(arr "$HASPURPOSE")" '[]')"
+assert_eq "none" "$(missing_of PROJ-61)" "an epic with a purpose section lacks nothing"
+
+ADF_OK=$(rissue PROJ-62 Epic 1 new "$(jq -nc --argjson d "$ADF_PURPOSE" '{description: $d}')")
+ADF_BAD=$(rissue PROJ-63 Epic 1 new "$(jq -nc --argjson d "$ADF_OTHER" '{description: $d}')")
+chk "$(chk_input "$(arr "$ADF_OK" "$ADF_BAD")" '[]')"
+assert_eq "none" "$(missing_of PROJ-62)" "an ADF description with a Purpose heading counts"
+assert_eq '["purpose"]' "$(missing_of PROJ-63)" "an ADF description with no section lacks the purpose"
+
+SHARED_LINE=$(rissue PROJ-64 Epic 1 new '{"description":"Purpose: ship the thing"}')
+chk "$(chk_input "$(arr "$SHARED_LINE")" '[]')"
+assert_eq '["purpose"]' "$(missing_of PROJ-64)" "a label that shares its line with text does not count"
+
+# A Project needs purpose, in_scope, out_of_scope, and ends_when. Done when fills ends_when.
+PROJ_DESC_NO_END=$'## Purpose\nP\n## Scope\nS\n## Out of scope\nO'
+PROJ_NOEND=$(rissue PROJ-65 Project 2 new "$(jq -nc --arg d "$PROJ_DESC_NO_END" '{description: $d}')")
+PROJ_DONEWHEN=$(rissue PROJ-66 Project 2 new "$(jq -nc --arg d "$PROJ_DESC_NO_END"$'\n## Done when\nAll closed.' '{description: $d}')")
+chk "$(chk_input "$(arr "$PROJ_NOEND" "$PROJ_DONEWHEN")" '[]')"
+assert_eq '["ends_when"]' "$(missing_of PROJ-65)" "a project with no end condition lacks ends_when"
+assert_eq "none" "$(missing_of PROJ-66)" "a Done when heading satisfies ends_when"
+
+# A marked catch-all uses catch_all_sections in place of the rule of its type.
+PROJ_CA=$(rissue PROJ-67 Project 2 new '{"labels":["catch-all"],"description":"## Purpose\nP\n## Admission test\nA"}')
+chk "$(chk_input "$(arr "$PROJ_CA")" '[]')"
+assert_eq "none" "$(missing_of PROJ-67)" "a marked project needs no ends_when, because catch_all_sections replaces the rule"
+CA_NOADMIT=$(rissue PROJ-68 Epic 1 new '{"labels":["catch-all"],"description":"## Purpose\nP"}')
+chk "$(chk_input "$(arr "$CA_NOADMIT")" '[]')"
+assert_eq '["admission_test"]' "$(missing_of PROJ-68)" "a catch-all with no admission test lacks it"
+
+# The missing keys run in the canonical order.
+hier '{"anchor_type":"Epic","required_sections":{"Epic":["decisions","purpose","kpis"]}}'
+chk "$(chk_input "$(arr "$NOPURPOSE")" '[]')"
+assert_eq '["purpose","kpis","decisions"]' "$(missing_of PROJ-60)" "the missing keys run in the canonical order"
+
+hier '{"anchor_type":"Epic","required_sections":{"Epic":[]}}'
+chk "$(chk_input "$(arr "$NOPURPOSE")" '[]')"
+assert_eq "none" "$(missing_of PROJ-60)" "an empty required list requires nothing"
+
+# A type with no entry of its own uses the star rule. Theme is a custom container type.
+hier '{"anchor_type":"Epic","required_sections":{"*":["purpose","kpis"]}}'
+THEME=$(rissue PROJ-69 Theme 2 new '{"description":"## Purpose\nP"}')
+chk "$(chk_input "$(arr "$THEME")" '[]' | jq -c '.types += [{"name":"Theme","hierarchyLevel":2}]')"
+assert_eq '["kpis"]' "$(missing_of PROJ-69)" "a type with no entry of its own uses the star rule"
+
+hier '{"anchor_type":"Epic","review":{"catch_all_sections":["purpose"]}}'
+chk "$(chk_input "$(arr "$CA_NOADMIT")" '[]')"
+assert_eq "none" "$(missing_of PROJ-68)" "catch_all_sections is a setting"
+base_root
+
+# A closed container is not judged for sections.
+CLOSED_NODESC=$(rissue PROJ-70 Epic 1 done '{"description":null}')
+chk "$(chk_input "$(arr "$CLOSED_NODESC")" '[]')"
+assert_eq "none" "$(missing_of PROJ-70)" "a closed container is not judged for sections"
 
 align_finish

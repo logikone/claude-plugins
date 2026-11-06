@@ -367,10 +367,25 @@ def rule_open_under_closed($x):
   | select(.parent != null and .parent.cat == "done" and .parent.container)
   | finding("open-under-closed"; .; {parent: .parent.key, parent_status: .parent.status});
 
+# An open container that lacks a section its rule requires. A marked catch-all uses
+# catch_all_sections in place of the rule of its type. The missing keys run in the
+# canonical order.
+def rule_missing_section($x):
+  ($x.cfg.required_sections // {}) as $rs
+  | $x.open_containers[]
+  | . as $c
+  | (if .catch_all then $x.cfg.review.catch_all_sections
+     else ((if .type == null then null else $rs[.type] end) // $rs["*"] // []) end) as $req
+  | (.description | sections) as $sec
+  | [SECTION_KEYS[] | select(. as $k | ($req | any(. == $k)) and ($sec | has($k) | not))] as $miss
+  | select(($miss | length) > 0)
+  | finding("missing-section"; $c; {missing: $miss});
+
 def all_findings($x):
   [ rule_ready_to_close($x),
     rule_empty_container($x),
-    rule_open_under_closed($x) ];
+    rule_open_under_closed($x),
+    rule_missing_section($x) ];
 
 # --- Check: entry ------------------------------------------------------------------------------------
 

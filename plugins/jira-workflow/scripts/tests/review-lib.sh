@@ -70,11 +70,14 @@ par() {
 # parent is null, so EXTRA sets one with par. Created and updated default to
 # REVIEW_DAY, so no age rule fires until a test sets a date.
 REVIEW_DAY=2026-11-06
+# The default description holds every section, so no section rule fires until a test
+# sets a description.
+REVIEW_DESC=$'## Purpose\nP\n## Scope\nS\n## Out of scope\nO\n## Ends when\nE\n## KPIs\nK\n## Decisions\nD\n## Admission test\nA'
 rissue() {
   local extra="${5:-}"
   [ -n "$extra" ] || extra='{}'
-  issue "$1" "$2" "$3" "$4" null "$(jq -nc --argjson o "$extra" --arg d "${REVIEW_DAY}T00:00:00.000+0000" \
-    '{created: $d, updated: $d, assignee: null} + $o')"
+  issue "$1" "$2" "$3" "$4" null "$(jq -nc --argjson o "$extra" --arg d "${REVIEW_DAY}T00:00:00.000+0000" --arg desc "$REVIEW_DESC" \
+    '{created: $d, updated: $d, assignee: null, description: $desc} + $o')"
 }
 
 # chk_input CONTAINERS CHILDREN [RECENT_CLOSED] [PROBE]: the input of check, with the
