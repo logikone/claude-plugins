@@ -171,7 +171,18 @@ _HIERARCHY_DEFAULTS='{
     "blocks_phrases": ["blocks"]
   },
   "priority_order": ["Highest", "High", "Medium", "Low", "Lowest"],
-  "intake_types": ["Support", "Incident"]
+  "intake_types": ["Support", "Incident"],
+  "review": {
+    "catch_all_label": "catch-all",
+    "catch_all_sections": ["purpose", "admission_test"],
+    "catch_all_hints": ["improvement", "misc", "general", "one-off", "toil", "debt"],
+    "stale_days": 90,
+    "empty_grace_days": 14,
+    "max_children_catch_all": 40,
+    "report_issue": null,
+    "max_age_days": {"Epic": 180, "Project": 365},
+    "max_children": {"Epic": 20, "Project": 30}
+  }
 }'
 
 # The section keys that hierarchy.required_sections may hold.
@@ -182,6 +193,7 @@ _HIERARCHY_SECTION_KEYS='["purpose","kpis","in_scope","out_of_scope","decisions"
 # checks run. problems($keys) lists each fault, and the caller prints the first.
 _JQ_HIERARCHY='
   def strs: type == "array" and all(.[]; type == "string");
+  def nonneg: type == "number" and . >= 0 and . == floor;
   def strip_nulls:
     walk(if type == "object" then with_entries(select(.value != null)) else . end);
   def user: if .hierarchy == null then {} else .hierarchy end;
@@ -219,7 +231,40 @@ _JQ_HIERARCHY='
          else empty end),
         ((("priority_order", "intake_types") as $f
           | if has($f) and (.[$f] | strs | not)
-            then "hierarchy.\($f) must be an array of strings" else empty end))
+            then "hierarchy.\($f) must be an array of strings" else empty end)),
+        (if has("review") then
+           (.review
+            | if type != "object"
+              then "hierarchy.review must be an object"
+              else ((if has("catch_all_label") and ((.catch_all_label | type == "string" and length > 0) | not)
+                     then "hierarchy.review.catch_all_label must be a non-empty string" else empty end),
+                    (if has("catch_all_sections") then
+                       (if (.catch_all_sections | strs | not)
+                        then "hierarchy.review.catch_all_sections must be an array of section keys"
+                        else (.catch_all_sections[] as $k
+                              | select(($k | IN($keys[])) | not)
+                              | "hierarchy.review.catch_all_sections has an unknown section key: \($k | tojson)")
+                        end)
+                     else empty end),
+                    (if has("catch_all_hints") and (.catch_all_hints | strs | not)
+                     then "hierarchy.review.catch_all_hints must be an array of strings" else empty end),
+                    (("stale_days", "empty_grace_days", "max_children_catch_all") as $f
+                     | if has($f) and (.[$f] | nonneg | not)
+                       then "hierarchy.review.\($f) must be a non-negative integer" else empty end),
+                    (if has("report_issue") and (.report_issue | type) != "string"
+                     then "hierarchy.review.report_issue must be a string" else empty end),
+                    (("max_age_days", "max_children") as $f
+                     | if has($f) then
+                         (.[$f]
+                          | if type != "object"
+                            then "hierarchy.review.\($f) must be an object"
+                            else (to_entries[]
+                                  | select(.value | nonneg | not)
+                                  | "hierarchy.review.\($f).\(.key) must be a non-negative integer")
+                            end)
+                       else empty end))
+              end)
+         else empty end)
       ]
     end;
 '
@@ -358,7 +403,12 @@ case "${1:-}" in
     printf '%s' "$shared_json" | jq -S -c --argjson defaults "$_HIERARCHY_DEFAULTS" \
       "$_JQ_HIERARCHY"'
       $defaults * (user | strip_nulls)
-      | .hard_signals.due_soon_days |= floor'
+      | .hard_signals.due_soon_days |= floor
+      | .review |= (.stale_days |= floor
+                    | .empty_grace_days |= floor
+                    | .max_children_catch_all |= floor
+                    | .max_age_days |= map_values(floor)
+                    | .max_children |= map_values(floor))'
     ;;
 
   *)

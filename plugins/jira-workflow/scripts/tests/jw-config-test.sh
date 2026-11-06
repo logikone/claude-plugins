@@ -371,7 +371,7 @@ run_cfg_err() {
   return $rc
 }
 
-DEFAULT_H='{"anchor_type":null,"required_sections":{"Strategic Initiative":["purpose","kpis","out_of_scope","decisions"],"Program":["purpose","kpis","in_scope","out_of_scope","decisions"],"Project":["purpose","in_scope","out_of_scope","ends_when"],"Epic":["purpose"],"*":["purpose"]},"hard_signals":{"priorities":["Highest","High"],"types":["Incident"],"due_soon_days":7,"blocks_phrases":["blocks"]},"priority_order":["Highest","High","Medium","Low","Lowest"],"intake_types":["Support","Incident"]}'
+DEFAULT_H='{"anchor_type":null,"required_sections":{"Strategic Initiative":["purpose","kpis","out_of_scope","decisions"],"Program":["purpose","kpis","in_scope","out_of_scope","decisions"],"Project":["purpose","in_scope","out_of_scope","ends_when"],"Epic":["purpose"],"*":["purpose"]},"hard_signals":{"priorities":["Highest","High"],"types":["Incident"],"due_soon_days":7,"blocks_phrases":["blocks"]},"priority_order":["Highest","High","Medium","Low","Lowest"],"intake_types":["Support","Incident"],"review":{"catch_all_label":"catch-all","catch_all_sections":["purpose","admission_test"],"catch_all_hints":["improvement","misc","general","one-off","toil","debt"],"stale_days":90,"empty_grace_days":14,"max_children_catch_all":40,"report_issue":null,"max_age_days":{"Epic":180,"Project":365},"max_children":{"Epic":20,"Project":30}}}'
 
 # jcmp DESC EXPECTED_JSON ACTUAL_JSON: equal as sorted compact JSON.
 jcmp() {
@@ -432,6 +432,53 @@ expect_h_error '{"hierarchy":{"hard_signals":{"due_soon_days":1.5}}}' 'hierarchy
 expect_h_error '{"hierarchy":{"hard_signals":{"priorities":"High"}}}' 'hierarchy.hard_signals.priorities'
 expect_h_error '{"hierarchy":{"intake_types":"Support"}}' 'hierarchy.intake_types'
 expect_h_error '{"hierarchy":{"priority_order":["High",5]}}' 'hierarchy.priority_order'
+
+# --- hierarchy.review: the settings of the hierarchy review ----------------
+
+out=$(run_cfg '-' '-' hierarchy)
+assert_eq "catch-all/90/14/40/null" \
+  "$(printf '%s' "$out" | jq -r '.review | "\(.catch_all_label)/\(.stale_days)/\(.empty_grace_days)/\(.max_children_catch_all)/\(.report_issue)"')" \
+  "the review defaults appear under .review"
+
+out=$(run_cfg '{"hierarchy":{"review":{"max_age_days":{"Program":500}}}}' '-' hierarchy)
+jcmp "a max_age_days entry for a new type keeps the default types" \
+  "$(hier_with '.review.max_age_days.Program = 500')" "$out"
+
+out=$(run_cfg '{"hierarchy":{"review":{"max_children":{"Epic":0}}}}' '-' hierarchy)
+jcmp "a value of 0 is kept and exempts only that type" \
+  "$(hier_with '.review.max_children.Epic = 0')" "$out"
+
+out=$(run_cfg '{"hierarchy":{"review":{"catch_all_hints":["misc"],"catch_all_sections":[],"report_issue":"PROJ-1","stale_days":30}}}' '-' hierarchy)
+jcmp "a listed array replaces its default whole, and scalars replace their defaults" \
+  "$(hier_with '.review.catch_all_hints = ["misc"] | .review.catch_all_sections = [] | .review.report_issue = "PROJ-1" | .review.stale_days = 30')" "$out"
+
+out=$(run_cfg '{"hierarchy":{"review":{"report_issue":null,"stale_days":null,"max_age_days":{"Epic":null}}}}' '-' hierarchy)
+jcmp "a null review value counts as unset" "$DEFAULT_H" "$out"
+
+out=$(run_cfg '{"hierarchy":{"review":{"stale_days":30.0,"max_age_days":{"Epic":90.0},"max_children":{"Project":5.0}}}}' '-' hierarchy)
+assert_eq "30/90/5" \
+  "$(printf '%s' "$out" | jq -c '.review | "\(.stale_days)/\(.max_age_days.Epic)/\(.max_children.Project)"' | tr -d '"')" \
+  "a whole number written as 30.0 prints as 30 on every jq"
+
+expect_h_error '{"hierarchy":{"review":"x"}}' 'hierarchy.review'
+expect_h_error '{"hierarchy":{"review":{"catch_all_label":5}}}' 'hierarchy.review.catch_all_label'
+expect_h_error '{"hierarchy":{"review":{"catch_all_label":""}}}' 'hierarchy.review.catch_all_label'
+expect_h_error '{"hierarchy":{"review":{"catch_all_sections":"purpose"}}}' 'hierarchy.review.catch_all_sections'
+expect_h_error '{"hierarchy":{"review":{"catch_all_sections":["purpose","scope"]}}}' 'hierarchy.review.catch_all_sections'
+expect_h_error '{"hierarchy":{"review":{"catch_all_hints":"misc"}}}' 'hierarchy.review.catch_all_hints'
+expect_h_error '{"hierarchy":{"review":{"catch_all_hints":["misc",5]}}}' 'hierarchy.review.catch_all_hints'
+expect_h_error '{"hierarchy":{"review":{"stale_days":"90"}}}' 'hierarchy.review.stale_days'
+expect_h_error '{"hierarchy":{"review":{"stale_days":-1}}}' 'hierarchy.review.stale_days'
+expect_h_error '{"hierarchy":{"review":{"empty_grace_days":1.5}}}' 'hierarchy.review.empty_grace_days'
+expect_h_error '{"hierarchy":{"review":{"max_children_catch_all":"40"}}}' 'hierarchy.review.max_children_catch_all'
+expect_h_error '{"hierarchy":{"review":{"report_issue":5}}}' 'hierarchy.review.report_issue'
+expect_h_error '{"hierarchy":{"review":{"max_age_days":[]}}}' 'hierarchy.review.max_age_days'
+expect_h_error '{"hierarchy":{"review":{"max_age_days":{"Epic":-1}}}}' 'hierarchy.review.max_age_days.Epic'
+expect_h_error '{"hierarchy":{"review":{"max_children":"20"}}}' 'hierarchy.review.max_children'
+expect_h_error '{"hierarchy":{"review":{"max_children":{"Project":"x"}}}}' 'hierarchy.review.max_children.Project'
+
+out=$(run_cfg '-' '{"hierarchy":{"review":{"stale_days":5}}}' hierarchy)
+assert_eq "90" "$(printf '%s' "$out" | jq -c '.review.stale_days')" "a review block in the local file changes nothing"
 
 # A day count written as 7.0 prints as 7 on every jq.
 out=$(run_cfg '{"hierarchy":{"hard_signals":{"due_soon_days":7.0}}}' '-' hierarchy); RC=$?
