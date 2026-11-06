@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Shared helpers for the jw-review tests. A test sources this file and never runs
+# it alone. It builds on align-lib.sh: the assert harness, new_root, hier, and the
+# issue builders come from there. This file adds the runner for jw-review.sh and
+# the builders for review input.
+#
+# Fixture keys use the prefix PROJ. A key from another project uses OTHER.
+
+REVIEW_TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=align-lib.sh
+. "$REVIEW_TESTS_DIR/align-lib.sh"
+REVIEW="$PLUGIN_DIR/jw-review.sh"
+
+# review ARGS...: run jw-review.sh with the project root. Sets OUT, ERR, and RC in
+# the caller's shell. Stdin is empty, so a command that waits for input fails here
+# instead of hanging.
+review() {
+  local errf
+  errf=$(mktemp)
+  OUT=$(CLAUDE_PROJECT_DIR="$WORK" bash "$REVIEW" "$@" 2>"$errf" </dev/null)
+  RC=$?
+  ERR=$(cat "$errf")
+  rm -f "$errf"
+}
+
+# nlines TEXT: the number of non-empty lines in TEXT.
+nlines() { printf '%s\n' "$1" | grep -c . || true; }
+
+# prepared_with CONTAINERS_JSON CHILDREN_JSON: the input that prepare prints, with
+# the two lists that probe selection reads. The types stay the standard ones.
+prepared_with() {
+  jq -nc --argjson t "$(types_json)" --argjson c "$1" --argjson k "$2" \
+    '{types: $t, containers: $c, children: $k, recent_closed: [], probe: []}'
+}
+
+# open_containers FIRST LAST: open Epics PROJ-FIRST to PROJ-LAST, as a JSON array.
+# Each has no parent, so none has an open child unless the caller adds one.
+open_containers() {
+  local n out=() first="$1" last="$2"
+  for ((n = first; n <= last; n++)); do
+    out+=("$(issue "PROJ-$n" Epic 1 indeterminate null)")
+  done
+  arr "${out[@]}"
+}

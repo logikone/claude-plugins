@@ -1,0 +1,148 @@
+#!/bin/bash
+# jw-review.sh — the hierarchy review. No Jira call and no model call.
+#
+#   jw-review.sh queries --types FILE [--project KEY]
+#                                    Print the fetch plan, one JSON line per query
+#   jw-review.sh queries --probe-from PREPARED_INPUT
+#                                    Print the fetch plan for the probe queries
+#   jw-review.sh pages COUNT         Print the page bound for a query of COUNT issues
+#
+# The calling skill or subagent fetches the data, and these commands turn it into
+# rules. The report is a pure function of the saved Jira data, the hierarchy
+# settings from jw-config.sh, and the date. Every command prints with `jq -S -c`,
+# so the bytes never depend on how an object was built. The program lives in
+# jw-review.jq. This script follows jw-align.sh: files in, JSON out.
+#
+# queries prints the exact calls to make. Each query has two lines: a count line
+# (searchResultMode count) and a pages line. The count line comes first, because
+# its answer sets the page bound. Each line holds name, kind, tool, jql, fields,
+# maxResults, and save. The save value of a pages line holds {page}, which the
+# caller replaces with the page number from 1. With no type above the Epic level,
+# queries prints {"applies":false} and nothing else.
+#
+# queries --probe-from reads the output of prepare. It selects every open
+# container that has no open child, in key order, 100 to a query. It prints
+# nothing when no container qualifies.
+#
+# pages prints ceil(COUNT / 50) + 2. A fetch that needs more pages than that has
+# not ended, so the caller stops and reports the query.
+#
+# Exit codes:
+#   0  the output was printed
+#   2  a usage error, or input that cannot be read
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG="$SCRIPT_DIR/jw-config.sh"
+PROGRAM="$SCRIPT_DIR/jw-review.jq"
+
+# The page size of every search. jw-review.jq holds the same number as maxResults.
+PAGE_SIZE=50
+
+usage() {
+  echo "usage: jw-review.sh queries --types FILE [--project KEY]" >&2
+  echo "       jw-review.sh queries --probe-from PREPARED_INPUT" >&2
+  echo "       jw-review.sh pages COUNT" >&2
+  exit 2
+}
+
+# run_program <mode> <cfg> <project> <input>: run jw-review.jq on the input text and
+# map the result to the exit codes above. A program error that starts with
+# "jw-review: " is bad input and exits 2.
+run_program() {
+  local mode="$1" hier="$2" project="$3" input="$4" out rc errf msg
+  errf=$(mktemp)
+  set +e
+  out=$(printf '%s' "$input" \
+    | jq -S -c -s -L "$SCRIPT_DIR" --argjson cfg "$hier" --arg project "$project" --arg mode "$mode" \
+        -f "$PROGRAM" 2>"$errf")
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    msg=$(sed -n 's/^jq: error (at [^)]*): jw-review: /jw-review.sh: /p' "$errf" | head -n 1)
+    if [ -z "$msg" ]; then
+      if [ "$rc" -eq 2 ]; then
+        msg="jw-review.sh: the input is not valid JSON"
+      else
+        msg="jw-review.sh: internal error: $(head -n 1 "$errf")"
+      fi
+    fi
+    rm -f "$errf"
+    echo "$msg" >&2
+    exit 2
+  fi
+  rm -f "$errf"
+  [ -z "$out" ] || printf '%s\n' "$out"
+}
+
+# tag_file <kind> <file>: print each JSON value in the file as {kind, data}. A file
+# that is missing, not JSON, or empty exits 2, because a page that vanishes without
+# a word would leave a hole in the data.
+tag_file() {
+  local kind="$1" f="$2" out
+  [ -r "$f" ] || { echo "jw-review.sh: cannot read $f" >&2; exit 2; }
+  out=$(jq -c --arg k "$kind" '{kind: $k, data: .}' "$f" 2>/dev/null) \
+    || { echo "jw-review.sh: $f is not valid JSON" >&2; exit 2; }
+  [ -n "$out" ] || { echo "jw-review.sh: $f is empty" >&2; exit 2; }
+  printf '%s\n' "$out"
+}
+
+cmd_queries() {
+  local types="" probe="" project="" hier='{}' input
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --types|--probe-from|--project)
+        [ $# -ge 2 ] || { echo "jw-review.sh: $1 needs a value" >&2; exit 2; }
+        case "$1" in
+          --types)
+            [ -z "$types" ] || { echo "jw-review.sh: --types is given twice" >&2; exit 2; }
+            types="$2" ;;
+          --probe-from)
+            [ -z "$probe" ] || { echo "jw-review.sh: --probe-from is given twice" >&2; exit 2; }
+            probe="$2" ;;
+          --project) project="$2" ;;
+        esac
+        shift 2
+        ;;
+      -*) echo "jw-review.sh: unknown flag $1" >&2; exit 2 ;;
+      *) echo "jw-review.sh: queries takes flags only, got $1" >&2; exit 2 ;;
+    esac
+  done
+
+  if [ -n "$types" ] && [ -n "$probe" ]; then
+    echo "jw-review.sh: --types and --probe-from do not go together" >&2
+    exit 2
+  fi
+
+  if [ -n "$probe" ]; then
+    input=$(tag_file prepared "$probe")
+    run_program probe '{}' '' "$input"
+    return
+  fi
+
+  [ -n "$types" ] || { echo "jw-review.sh: queries needs --types FILE or --probe-from FILE" >&2; exit 2; }
+  if [ -z "$project" ]; then
+    project=$(bash "$CONFIG" get default_project)
+  fi
+  [[ "$project" =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] \
+    || { echo "jw-review.sh: '$project' is not a Jira project key" >&2; exit 2; }
+  input=$(tag_file types "$types")
+  hier=$(bash "$CONFIG" hierarchy)
+  run_program queries "$hier" "$project" "$input"
+}
+
+cmd_pages() {
+  [ $# -eq 1 ] || usage
+  # At most 12 digits keep the arithmetic far from overflow. The 10# prefix stops
+  # bash from reading a leading zero as octal.
+  [[ "$1" =~ ^[0-9]{1,12}$ ]] \
+    || { echo "jw-review.sh: pages needs a count of at most 12 digits, got '$1'" >&2; exit 2; }
+  echo $(( (10#$1 + PAGE_SIZE - 1) / PAGE_SIZE + 2 ))
+}
+
+case "${1:-}" in
+  queries) shift; cmd_queries "$@" ;;
+  pages) shift; cmd_pages "$@" ;;
+  *) usage ;;
+esac

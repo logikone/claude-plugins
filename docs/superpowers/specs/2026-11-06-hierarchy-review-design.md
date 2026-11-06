@@ -84,7 +84,7 @@ What is missing is a sweep over the containers. `jira-done` catches a parent onl
 The sections below give the detail. In short:
 
 - **Names.** Script `jw-review.sh` with `jw-review.jq`, skill `jira-hierarchy-review`, agent `jira-review-fetcher`.
-- **Commands.** `queries`, `prepare`, `check`, `digest`, and `plan`.
+- **Commands.** `queries`, `pages`, `paginate`, `prepare`, `check`, `digest`, and `plan`.
 - **Marker and dismissal.** A catch-all is a container with the label `catch-all`. A label `review-ok-<code>` dismisses one finding on one issue.
 - **Section vocabulary.** Add `admission_test` ("Admission test", "Admission rule"). Accept "Done when" as a heading for `ends_when`, because live containers already use it.
 - **Per-level thresholds.** `long-running`, `too-large`, and `stale` apply to Epics and Projects only, with the defaults below.
@@ -108,9 +108,12 @@ No size limit applies at run time. The tests measure sizes on a fixture and prin
 
 ## The commands
 
-All five commands follow `jw-align.sh`: files in, JSON out, exit codes 0, 2, and 3.
+All commands follow `jw-align.sh`: files in, JSON out, exit codes 0, 2, and 3.
 
-- `queries --types types.json [--project KEY]` prints the fetch plan as JSON lines.
+- `queries --types types.json [--project KEY]` prints the fetch plan as JSON lines. Each query has a count line and a pages line. The count line comes first, because its answer sets the page bound.
+- `queries --probe-from PREPARED_INPUT` prints the plan for the `probe` queries. It selects the open containers that have no open child, in key order, 100 to a query. It prints nothing when none qualifies.
+- `pages COUNT` prints the page bound `ceil(COUNT / 50) + 2` for a query that the server counted.
+- `paginate --state FILE [--expect-count N] PAGE_FILE` reads one saved page, keeps the paging state, and says whether the query is done. It enforces the rules in "Termination".
 - `prepare` joins the saved answers into the input of `check`, as `jw-align.sh prepare` does. Flags: `--types`, `--containers`, `--children`, `--recent-closed`, and `--probe`, each repeatable for pages.
 - `check [--today YYYY-MM-DD] --expect NAME=N ... FILE` runs the rules and prints the report. It exits 2 when a count from `--expect` differs from the count of records that it holds.
 - `digest REPORT` prints the compact table for judgment. It has no size limit.
