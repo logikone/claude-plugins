@@ -90,6 +90,9 @@ has_text "the agent judges nothing" 'no judgment'
 has_text "the success shape" '{"ok":true,"input":' '"counts":' '"complete":'
 has_text "the failure shape" '{"ok":false,"query":' '"reason":' '"saved":'
 has_text "a second run skips the names that are complete" 'previous' 'complete' 'skips'
+has_text "a stop carries the counts that the run took, and a resume reuses them" \
+  '"counts":{"<query name>":N}' 'previous.counts' 'Reuse the counts'
+has_text "a fetch that does not end is never resumed" 'must not be resumed' 'cursor_repeat' 'no_new_keys' 'page_bound'
 has_text "the counts hold the four names that check takes" 'containers' 'children' 'recent_closed' 'probe'
 
 # --- The shipped scripts accept what the agent runs -------------------------------------------------

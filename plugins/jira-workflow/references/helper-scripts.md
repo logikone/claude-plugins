@@ -923,6 +923,9 @@ with its title in the message.
   counts the updates of its children too.
 - `check` cannot tell a container with no child from one whose children the probe did not fetch. Give
   `--expect probe=N`, so that `meta.expected` shows the probe was counted.
+- The server count and the pages come from separate calls. An issue created or closed between them
+  makes a count differ, and `check` exits 2. A count that is higher than the records held means the
+  project changed during the fetch. Run the review again. A count that is lower means a page is missing.
 - A page that comes back inline cannot be saved without copying it. The fetcher asks again for the
   same page with all fields, which the tool saves. It stops only when the page is still inline.
 

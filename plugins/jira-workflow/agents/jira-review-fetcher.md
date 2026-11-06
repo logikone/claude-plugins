@@ -159,18 +159,25 @@ the values that `check` takes with `--expect`.
 On a stop:
 
 ```json
-{"ok":false,"query":"<name>","reason":"<text>","complete":["..."],"saved":[{"query":"<name>","page":1,"path":"<path>"}],"workdir":"<WORK>"}
+{"ok":false,"query":"<name>","reason":"<text>","complete":["..."],"counts":{"<query name>":N},"saved":[{"query":"<name>","page":1,"path":"<path>"}],"workdir":"<WORK>"}
 ```
 
-`query` names the query that stopped, and `reason` says why. `saved` lists every page that
-you saved so far, with its query name and page number.
+`query` names the query that stopped, and `reason` says why. `counts` holds every count that you
+took, keyed by query name, such as `"containers":48` and `"probe-1":15`. `saved` lists every page
+that you saved so far, with its query name and page number.
 
 ## Resume
 
-A caller can give you the failure status line as `previous`. Use its `workdir`. Skip every
-query that its `complete` lists. Use the pages that `saved` lists for those queries, and
-fetch none of them again. For the query that `query` names, read the last cursor from its
-state file and go on from there:
+A caller can give you the failure status line as `previous`. A failure whose `reason` is
+`cursor_repeat`, `no_new_keys`, or `page_bound` must not be resumed, because the same fetch
+provably does not end. Print `previous` again as your failure line and stop.
+
+For any other reason, use its `workdir`. Reuse the counts in `previous.counts`, and count only the
+queries that it lacks. A new count could differ from the one that the saved pages were fetched
+under, and then `check` would exit 2. Skip every query that `complete` lists. Use the pages that
+`saved` lists for those queries, and fetch none of them again. For the query that `query` names,
+read the last cursor from its state file and go on from there. This is safe after a failed Jira
+call or an inline page:
 
 ```bash
 jq -r '.cursors[-1]' "<WORK>/<name>.state"

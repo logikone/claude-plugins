@@ -92,6 +92,10 @@ assert_eq "yes" "$ORDER" "the skill resolves the project, dispatches the fetcher
 has_text "$SKILL" "check takes every count that the fetcher returned" \
   '--expect containers=' '--expect children=' '--expect recent_closed=' '--expect probe='
 has_text "$SKILL" "the skill stops when the fetcher reports a failure" '"ok":false' 'Stop'
+has_text "$SKILL" "the skill offers a resume only for a failed call, and never for a fetch that does not end" \
+  'previous' 'cursor_repeat' 'no_new_keys' 'page_bound' 'does not end'
+has_text "$SKILL" "the skill tells a count that is too high from one that is too low" \
+  'held more' 'held fewer' 'changed during the fetch'
 has_text "$SKILL" "the skill says that it writes nothing to Jira" 'This release writes nothing to Jira'
 has_text "$SKILL" "the skill passes the fetcher its inputs" '`scripts`' '`project`' '`cloud_id`'
 has_text "$SKILL" "the skill points at the reference" 'references/hierarchy-review.md'

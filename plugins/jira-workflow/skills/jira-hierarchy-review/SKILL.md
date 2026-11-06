@@ -66,8 +66,10 @@ Invoke the `jira-review-fetcher` agent with these inputs:
 
 The agent returns one status line.
 
-- `{"ok":false,...}`: stop. Say which query failed and why. Offer to run again with the status line
-  as `previous`, so that the agent skips the queries that finished.
+- `{"ok":false,...}`: stop. Say which query failed and why. When the reason is `cursor_repeat`,
+  `no_new_keys`, or `page_bound`, the fetch does not end. Say so, and offer no resume. For any other
+  reason, offer to run again with the status line as `previous`. The agent then skips the queries
+  that finished and reuses their counts.
 - `{"ok":true,"applies":false}`: say that the project defines no issue type above Epic, so
   nothing needs review. Stop.
 - `{"ok":true,"input":...}`: go on. Note `input` and the four counts.
@@ -81,7 +83,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" check --today <date> \
 ```
 
 Give every count from the status line. A count that differs from the records held exits 2 and
-names the query. Data is missing then. Stop, say which query, and offer to fetch again.
+names the query with both numbers. Stop, and read the direction:
+
+- The query held fewer than expected: pages are missing. Say which query, and offer to fetch again.
+- The query held more than expected: the project changed during the fetch, because an issue appeared
+  between the count and the last page. Say so, and offer to run the review again from Step 2.
 
 ### Step 4 — Read the digest
 
