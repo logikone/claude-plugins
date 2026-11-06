@@ -154,7 +154,8 @@ base_root
 NEW_READY=$(rissue PROJ-33 Epic 1 new '{"created":"2026-01-01T00:00:00.000+0000"}')
 CLOSED33=$(rissue PROJ-34 Story 0 done "$(par PROJ-33 Epic 1 new)")
 chk "$(chk_input "$(arr "$NEW_READY")" '[]' '[]' "$(arr "$CLOSED33")")"
-assert_eq "ready-to-close" "$(codes_of PROJ-33)" "a container with only closed children is not empty"
+assert_eq "yes/no" "$(has_code PROJ-33 ready-to-close)/$(has_code PROJ-33 empty-container)" \
+  "a container with only closed children is not empty"
 
 # open-under-closed
 CLOSED_EPIC_KID=$(rissue PROJ-40 Story 0 new "$(par PROJ-41 Epic 1 done)")
@@ -281,5 +282,125 @@ base_root
 CLOSED_NODESC=$(rissue PROJ-70 Epic 1 done '{"description":null}')
 chk "$(chk_input "$(arr "$CLOSED_NODESC")" '[]')"
 assert_eq "none" "$(missing_of PROJ-70)" "a closed container is not judged for sections"
+
+# --- Part 5c: the notices -------------------------------------------------------------
+
+# no-parent: a container below the anchor level with no parent. The anchor is Program.
+hier '{"anchor_type":"Program"}'
+NP_EPIC=$(rissue PROJ-80 Epic 1 new)
+NP_PROJECT=$(rissue PROJ-81 Project 2 new)
+NP_PROGRAM=$(rissue PROJ-82 Program 3 new)
+NP_EXT=$(rissue PROJ-83 Epic 1 new "$(par OTHER-5 Program 3 indeterminate)")
+NP_IN=$(rissue PROJ-84 Epic 1 new "$(par PROJ-82 Program 3 new)")
+chk "$(chk_input "$(arr "$NP_EPIC" "$NP_PROJECT" "$NP_PROGRAM" "$NP_EXT" "$NP_IN")" '[]')"
+assert_eq "yes" "$(has_code PROJ-80 no-parent)" "an epic with no parent fires when the anchor is above it"
+assert_eq "yes" "$(has_code PROJ-81 no-parent)" "a project one level below the anchor fires"
+assert_eq "no" "$(has_code PROJ-82 no-parent)" "a container at the anchor level does not fire"
+assert_eq "no" "$(has_code PROJ-83 no-parent)" "a parent in another project is a parent"
+assert_eq "no" "$(has_code PROJ-84 no-parent)" "an epic with a parent in the project does not fire"
+assert_jq "a no-parent finding is notice level" "$OUT" '.findings[] | select(.code == "no-parent") | .level == "notice"'
+hier '{}'
+chk "$(chk_input "$(arr "$NP_PROGRAM")" '[]')"
+assert_eq "yes" "$(has_code PROJ-82 no-parent)" "with no anchor_type, the highest type is the anchor"
+NP_CA=$(rissue PROJ-85 Epic 1 new '{"labels":["catch-all"]}')
+hier '{"anchor_type":"Program"}'
+chk "$(chk_input "$(arr "$NP_CA")" '[]')"
+assert_eq "yes" "$(has_code PROJ-85 no-parent)" "a marked catch-all still needs a parent"
+base_root
+
+# stale: an Epic or Project in progress, with no update in stale_days (90).
+S90=$(rissue PROJ-90 Epic 1 indeterminate '{"created":"2026-08-01T00:00:00.000+0000","updated":"2026-08-08T00:00:00.000+0000"}')
+S89=$(rissue PROJ-91 Epic 1 indeterminate '{"created":"2026-08-01T00:00:00.000+0000","updated":"2026-08-09T00:00:00.000+0000"}')
+S_NEW=$(rissue PROJ-92 Epic 1 new '{"created":"2026-08-01T00:00:00.000+0000","updated":"2026-08-08T00:00:00.000+0000"}')
+S_PROG=$(rissue PROJ-93 Program 3 indeterminate '{"created":"2026-08-01T00:00:00.000+0000","updated":"2026-08-08T00:00:00.000+0000"}')
+S_PROJ=$(rissue PROJ-94 Project 2 indeterminate '{"created":"2026-08-01T00:00:00.000+0000","updated":"2026-08-08T00:00:00.000+0000"}')
+chk "$(chk_input "$(arr "$S90" "$S89" "$S_NEW" "$S_PROG" "$S_PROJ")" '[]')"
+assert_eq "yes" "$(has_code PROJ-90 stale)" "an epic in progress with no update in 90 days is stale"
+assert_eq "no" "$(has_code PROJ-91 stale)" "89 days is not stale"
+assert_eq "no" "$(has_code PROJ-92 stale)" "an epic that is not in progress is never stale"
+assert_eq "no" "$(has_code PROJ-93 stale)" "a program is exempt from stale"
+assert_eq "yes" "$(has_code PROJ-94 stale)" "a project in progress can be stale"
+assert_jq "the stale detail gives the days and the newest update" "$OUT" \
+  '.findings[] | select(.code == "stale" and .key == "PROJ-90") | .detail == {days_since_update: 90, newest_update: "2026-08-08", stale_days: 90}'
+
+# The newest update of an open child, a recent-closed child, or a probed child counts.
+RECENT='2026-11-01T00:00:00.000+0000'
+OPEN_K=$(rissue PROJ-95 Story 0 new "$(par PROJ-90 Epic 1 indeterminate)" "{\"updated\":\"$RECENT\"}")
+chk "$(chk_input "$(arr "$S90")" "$(arr "$OPEN_K")")"
+assert_eq "no" "$(has_code PROJ-90 stale)" "a recent update of an open child prevents stale"
+CLOSED_K=$(rissue PROJ-96 Story 0 done "$(par PROJ-90 Epic 1 indeterminate)" "{\"updated\":\"$RECENT\"}")
+chk "$(chk_input "$(arr "$S90")" '[]' "$(arr "$CLOSED_K")")"
+assert_eq "no" "$(has_code PROJ-90 stale)" "one recent close in a quiet epic prevents stale"
+chk "$(chk_input "$(arr "$S90")" '[]' '[]' "$(arr "$CLOSED_K")")"
+assert_eq "no" "$(has_code PROJ-90 stale)" "a recent update of a probed child prevents stale"
+OLD_K=$(rissue PROJ-97 Story 0 new "$(par PROJ-90 Epic 1 indeterminate)" '{"updated":"2026-07-01T00:00:00.000+0000"}')
+chk "$(chk_input "$(arr "$S90")" "$(arr "$OLD_K")")"
+assert_eq "yes" "$(has_code PROJ-90 stale)" "an old child does not prevent stale"
+OTHER_K=$(rissue PROJ-98 Story 0 new "$(par PROJ-91 Epic 1 indeterminate)" "{\"updated\":\"$RECENT\"}")
+chk "$(chk_input "$(arr "$S90")" "$(arr "$OTHER_K")")"
+assert_eq "yes" "$(has_code PROJ-90 stale)" "a child of another container does not count"
+
+# long-running: age from created to today, at max_age_days (Epic 180, Project 365).
+L180=$(rissue PROJ-100 Epic 1 new '{"created":"2026-05-10T00:00:00.000+0000"}')
+L179=$(rissue PROJ-101 Epic 1 new '{"created":"2026-05-11T00:00:00.000+0000"}')
+L365=$(rissue PROJ-102 Project 2 new '{"created":"2025-11-06T00:00:00.000+0000"}')
+L364=$(rissue PROJ-103 Project 2 new '{"created":"2025-11-07T00:00:00.000+0000"}')
+L_PROG=$(rissue PROJ-104 Program 3 new '{"created":"2020-01-01T00:00:00.000+0000"}')
+chk "$(chk_input "$(arr "$L180" "$L179" "$L365" "$L364" "$L_PROG")" '[]')"
+assert_eq "yes" "$(has_code PROJ-100 long-running)" "an epic of 180 days is long-running"
+assert_eq "no" "$(has_code PROJ-101 long-running)" "an epic of 179 days is not"
+assert_eq "yes" "$(has_code PROJ-102 long-running)" "a project of 365 days is long-running"
+assert_eq "no" "$(has_code PROJ-103 long-running)" "a project of 364 days is not"
+assert_eq "no" "$(has_code PROJ-104 long-running)" "a program is exempt from long-running"
+assert_jq "the long-running detail gives the age and the limit" "$OUT" \
+  '.findings[] | select(.code == "long-running" and .key == "PROJ-100") | .detail == {age_days: 180, max_age_days: 180}'
+
+# too-large: more open children than max_children (Epic 20).
+TL_EPIC=$(rissue PROJ-110 Epic 1 new)
+chk "$(chk_input "$(arr "$TL_EPIC")" "$(kids_of PROJ-110 20 200)")"
+assert_eq "no" "$(has_code PROJ-110 too-large)" "20 open children is not too large"
+chk "$(chk_input "$(arr "$TL_EPIC")" "$(kids_of PROJ-110 21 200)")"
+assert_eq "yes" "$(has_code PROJ-110 too-large)" "21 open children is too large"
+assert_jq "the too-large detail gives the count and the limit" "$OUT" \
+  '.findings[] | select(.code == "too-large") | .detail == {open_children: 21, max_children: 20}'
+TL_PROG=$(rissue PROJ-111 Program 3 new)
+chk "$(chk_input "$(arr "$TL_PROG")" "$(kids_of PROJ-111 100 300 Program 3)")"
+assert_eq "no" "$(has_code PROJ-111 too-large)" "a program is exempt from too-large"
+
+# An open container under a container counts as an open child.
+hier '{"anchor_type":"Epic","review":{"max_children":{"Project":2}}}'
+TL_PROJECT=$(rissue PROJ-112 Project 2 new)
+SUB1=$(rissue PROJ-113 Epic 1 new "$(par PROJ-112 Project 2 new)")
+SUB2=$(rissue PROJ-114 Epic 1 new "$(par PROJ-112 Project 2 new)")
+SUB3=$(rissue PROJ-115 Epic 1 new "$(par PROJ-112 Project 2 new)")
+chk "$(chk_input "$(arr "$TL_PROJECT" "$SUB1" "$SUB2")" '[]')"
+assert_eq "no" "$(has_code PROJ-112 too-large)" "a project with 2 open epics is not too large at a limit of 2"
+chk "$(chk_input "$(arr "$TL_PROJECT" "$SUB1" "$SUB2" "$SUB3")" '[]')"
+assert_eq "yes" "$(has_code PROJ-112 too-large)" "a project with 3 open epics is too large at a limit of 2"
+base_root
+
+# A map value of 0 exempts a type.
+hier '{"anchor_type":"Epic","review":{"max_children":{"Epic":0},"max_age_days":{"Epic":0}}}'
+chk "$(chk_input "$(arr "$TL_EPIC" "$S90" "$L180")" "$(kids_of PROJ-110 25 200)")"
+assert_eq "no/no/no" "$(has_code PROJ-110 too-large)/$(has_code PROJ-90 stale)/$(has_code PROJ-100 long-running)" \
+  "a map value of 0 exempts the type from too-large, stale, and long-running"
+base_root
+
+# A marked catch-all skips the three delivery rules.
+CA_OLD=$(rissue PROJ-120 Epic 1 indeterminate '{"labels":["catch-all"],"created":"2025-01-01T00:00:00.000+0000","updated":"2025-01-01T00:00:00.000+0000"}')
+chk "$(chk_input "$(arr "$CA_OLD")" "$(kids_of PROJ-120 30 400)")"
+assert_eq "no/no/no" "$(has_code PROJ-120 stale)/$(has_code PROJ-120 long-running)/$(has_code PROJ-120 too-large)" \
+  "a marked catch-all skips stale, long-running, and too-large"
+
+# catch-all-large: more than max_children_catch_all (40) open children.
+CA_BIG=$(rissue PROJ-121 Epic 1 new '{"labels":["catch-all"]}')
+chk "$(chk_input "$(arr "$CA_BIG")" "$(kids_of PROJ-121 40 500)")"
+assert_eq "no" "$(has_code PROJ-121 catch-all-large)" "40 open children is not too large for a catch-all"
+chk "$(chk_input "$(arr "$CA_BIG")" "$(kids_of PROJ-121 41 500)")"
+assert_eq "yes" "$(has_code PROJ-121 catch-all-large)" "41 open children is too large for a catch-all"
+assert_jq "the catch-all-large detail gives the count and the limit" "$OUT" \
+  '.findings[] | select(.code == "catch-all-large") | .detail == {open_children: 41, max_children_catch_all: 40} and .level == "notice"'
+chk "$(chk_input "$(arr "$TL_EPIC")" "$(kids_of PROJ-110 41 500)")"
+assert_eq "no" "$(has_code PROJ-110 catch-all-large)" "an unmarked container never gets catch-all-large"
 
 align_finish

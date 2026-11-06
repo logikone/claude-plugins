@@ -381,11 +381,65 @@ def rule_missing_section($x):
   | select(($miss | length) > 0)
   | finding("missing-section"; $c; {missing: $miss});
 
+# A threshold from a per-type map, or 0 when the map holds no entry for the type.
+# A value of 0 exempts the type from the rule.
+def limit($m; $type): (if $type == null then null else $m[$type] end) // 0;
+
+# An open container below the anchor level with no parent. A parent in another
+# project is a parent.
+def rule_no_parent($x):
+  $x.open_containers[]
+  | select(.parent == null and .level < $x.anchor)
+  | finding("no-parent"; .; null);
+
+# An Epic or Project in progress, with no update in stale_days. The newest update of
+# the container, its open children, and its closed children counts.
+def rule_stale($x):
+  $x.open_containers[]
+  | select((.catch_all | not) and .cat == "indeterminate" and limit($x.cfg.review.max_age_days; .type) > 0)
+  | ([.updated, $x.newest[.key]] | map(select(. != null)) | max) as $newest
+  | ($x.today - ($newest | days)) as $since
+  | select($since >= $x.cfg.review.stale_days)
+  | finding("stale"; .; {days_since_update: $since, newest_update: $newest, stale_days: $x.cfg.review.stale_days});
+
+# An open container that is as old as max_age_days for its type, or older.
+def rule_long_running($x):
+  $x.open_containers[]
+  | select((.catch_all | not) and limit($x.cfg.review.max_age_days; .type) > 0)
+  | limit($x.cfg.review.max_age_days; .type) as $max
+  | ($x.today - (.created | days)) as $age
+  | select($age >= $max)
+  | finding("long-running"; .; {age_days: $age, max_age_days: $max});
+
+# An open container with more open children than max_children for its type.
+def rule_too_large($x):
+  $x.open_containers[]
+  | select((.catch_all | not) and limit($x.cfg.review.max_children; .type) > 0)
+  | limit($x.cfg.review.max_children; .type) as $max
+  | ($x.open_n[.key] // 0) as $n
+  | select($n > $max)
+  | finding("too-large"; .; {open_children: $n, max_children: $max});
+
+# A marked catch-all with more open children than max_children_catch_all. A value of
+# 0 turns the rule off.
+def rule_catch_all_large($x):
+  $x.cfg.review.max_children_catch_all as $max
+  | $x.open_containers[]
+  | select(.catch_all and $max > 0)
+  | ($x.open_n[.key] // 0) as $n
+  | select($n > $max)
+  | finding("catch-all-large"; .; {open_children: $n, max_children_catch_all: $max});
+
 def all_findings($x):
   [ rule_ready_to_close($x),
     rule_empty_container($x),
     rule_open_under_closed($x),
-    rule_missing_section($x) ];
+    rule_missing_section($x),
+    rule_no_parent($x),
+    rule_stale($x),
+    rule_long_running($x),
+    rule_too_large($x),
+    rule_catch_all_large($x) ];
 
 # --- Check: entry ------------------------------------------------------------------------------------
 
@@ -424,8 +478,16 @@ def check_main:
       | ($kraw | map(record($tmap; $cset; $mark))) as $kids
       | ($today | days) as $today_n
       | ([$conts[], $kids[] | select(.cat != "done")]) as $open
+      | ($cfg.anchor_type) as $at
+      | (if $at == null then ($tmap | [.[]] | max)
+         elif ($at | type) == "string" and ($tmap | has($at)) then $tmap[$at]
+         else die("hierarchy.anchor_type \($at | tojson) names no issue type in types") end) as $anchor
       | { today: $today_n,
           cfg: $cfg,
+          anchor: $anchor,
+          newest: (reduce (($open[] | select(.parent != null) | {p: .parent.key, u: .updated}),
+                           (($rraw[], $praw[]) | select(pkey != null) | {p: pkey, u: .fields.updated[0:10]})) as $e
+                     ({}; .[$e.p] = ([.[$e.p], $e.u] | map(select(. != null)) | max))),
           open_containers: [$conts[] | select(.cat != "done")],
           open_issues: $open,
           open_n: (reduce ($open[] | select(.parent != null) | .parent.key) as $p ({}; .[$p] += 1)),

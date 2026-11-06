@@ -66,18 +66,20 @@ par() {
                        issuetype: {name: $t, hierarchyLevel: $l}}}}'
 }
 
-# rissue KEY TYPE LEVEL CAT [EXTRA_FIELDS_JSON]: one complete record for check. The
-# parent is null, so EXTRA sets one with par. Created and updated default to
-# REVIEW_DAY, so no age rule fires until a test sets a date.
+# rissue KEY TYPE LEVEL CAT [FIELDS_JSON] [MORE_FIELDS_JSON]: one complete record for
+# check. The parent is null, so a test sets one with par in FIELDS_JSON. MORE_FIELDS_JSON
+# merges after it, so a call reads rissue K T L C "$(par ...)" '{"updated":"..."}'.
+# Created and updated default to REVIEW_DAY, so no age rule fires until a test sets a date.
 REVIEW_DAY=2026-11-06
 # The default description holds every section, so no section rule fires until a test
 # sets a description.
 REVIEW_DESC=$'## Purpose\nP\n## Scope\nS\n## Out of scope\nO\n## Ends when\nE\n## KPIs\nK\n## Decisions\nD\n## Admission test\nA'
 rissue() {
-  local extra="${5:-}"
+  local extra="${5:-}" more="${6:-}"
   [ -n "$extra" ] || extra='{}'
-  issue "$1" "$2" "$3" "$4" null "$(jq -nc --argjson o "$extra" --arg d "${REVIEW_DAY}T00:00:00.000+0000" --arg desc "$REVIEW_DESC" \
-    '{created: $d, updated: $d, assignee: null, description: $desc} + $o')"
+  [ -n "$more" ] || more='{}'
+  issue "$1" "$2" "$3" "$4" null "$(jq -nc --argjson o "$extra" --argjson m "$more" --arg d "${REVIEW_DAY}T00:00:00.000+0000" --arg desc "$REVIEW_DESC" \
+    '{created: $d, updated: $d, assignee: null, description: $desc} + $o + $m')"
 }
 
 # chk_input CONTAINERS CHILDREN [RECENT_CLOSED] [PROBE]: the input of check, with the
@@ -99,4 +101,23 @@ chk() {
 # codes_of KEY: the finding codes of one issue in the last report, as a sorted, comma-joined list.
 codes_of() {
   printf '%s' "$OUT" | jq -r --arg k "$1" '[.findings[] | select(.key == $k) | .code] | sort | join(",")'
+}
+
+# kids_of PARENT_KEY COUNT FIRST_N [PARENT_TYPE PARENT_LEVEL]: COUNT open stories,
+# PROJ-FIRST_N onward, under one parent, as a JSON array. One jq call builds them all.
+kids_of() {
+  jq -nc --arg p "$1" --argjson n "$2" --argjson f "$3" --arg pt "${4:-Epic}" --argjson pl "${5:-1}" \
+    --arg d "${REVIEW_DAY}T00:00:00.000+0000" '
+    [range($f; $f + $n) | {key: "PROJ-\(.)",
+      fields: {summary: "S\(.)", status: {name: "To Do", statusCategory: {key: "new"}},
+               issuetype: {name: "Story", hierarchyLevel: 0},
+               parent: {key: $p, fields: {status: {name: "In Progress", statusCategory: {key: "indeterminate"}},
+                                          issuetype: {name: $pt, hierarchyLevel: $pl}}},
+               labels: [], created: $d, updated: $d}}]'
+}
+
+# has_code KEY CODE: yes when the last report holds a finding with that code for KEY.
+has_code() {
+  printf '%s' "$OUT" | jq -r --arg k "$1" --arg c "$2" \
+    'if any(.findings[]; .key == $k and .code == $c) then "yes" else "no" end'
 }
