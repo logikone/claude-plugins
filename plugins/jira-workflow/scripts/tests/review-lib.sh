@@ -42,3 +42,13 @@ open_containers() {
   done
   arr "${out[@]}"
 }
+
+# raw ISSUE_JSON: the issue as Jira returns it. Jira Cloud leaves out a parent that
+# is null, so the parent key goes away.
+raw() { printf '%s' "$1" | jq -c 'if .fields.parent == null then del(.fields.parent) else . end'; }
+
+# wrap ISSUES_JSON: a whole search response, as searchJiraIssuesUsingJql returns it.
+wrap() { jq -nc --argjson n "$1" '{issues: {nodes: $n, pageInfo: {hasNextPage: false}}}'; }
+
+# save NAME JSON: write JSON to a file in the directory $T and print the path.
+save() { printf '%s\n' "$2" > "$T/$1"; printf '%s' "$T/$1"; }

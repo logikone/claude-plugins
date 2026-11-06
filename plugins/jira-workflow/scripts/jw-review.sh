@@ -6,6 +6,9 @@
 #   jw-review.sh queries --probe-from PREPARED_INPUT
 #                                    Print the fetch plan for the probe queries
 #   jw-review.sh pages COUNT         Print the page bound for a query of COUNT issues
+#   jw-review.sh prepare --types FILE --containers FILE... --children FILE...
+#                        [--recent-closed FILE...] [--probe FILE...]
+#                                    Turn saved Jira responses into check input
 #
 # The calling skill or subagent fetches the data, and these commands turn it into
 # rules. The report is a pure function of the saved Jira data, the hierarchy
@@ -27,6 +30,17 @@
 # pages prints ceil(COUNT / 50) + 2. A fetch that needs more pages than that has
 # not ended, so the caller stops and reports the query.
 #
+# prepare builds the input of check from files that hold the Jira responses as
+# saved. A large answer lands in a file, and the model must not copy it by hand.
+# Each --containers, --children, --recent-closed, and --probe file holds one page
+# of a search: a whole search response, a nodes object, or an array of issues. Each
+# flag repeats for each page. --types holds the issue types, once. A wrapped
+# response gets a default for each key that Jira left out because the field was
+# null or empty. A bare array is the caller's own projection and gets none, so a
+# forgotten key still stops check. A key on two pages counts once, and the first
+# page wins. prepare prints {types, containers, children, recent_closed, probe},
+# makes no Jira call, and reads no settings.
+#
 # Exit codes:
 #   0  the output was printed
 #   2  a usage error, or input that cannot be read
@@ -43,6 +57,7 @@ usage() {
   echo "usage: jw-review.sh queries --types FILE [--project KEY]" >&2
   echo "       jw-review.sh queries --probe-from PREPARED_INPUT" >&2
   echo "       jw-review.sh pages COUNT" >&2
+  echo "       jw-review.sh prepare --types FILE --containers FILE... --children FILE... [--recent-closed FILE...] [--probe FILE...]" >&2
   exit 2
 }
 
@@ -132,6 +147,55 @@ cmd_queries() {
   run_program queries "$hier" "$project" "$input"
 }
 
+cmd_prepare() {
+  local types="" conts=() kids=() recs=() probes=() input="" tagged f
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --types|--containers|--children|--recent-closed|--probe)
+        [ $# -ge 2 ] || { echo "jw-review.sh: $1 needs a file" >&2; exit 2; }
+        case "$1" in
+          --types)
+            [ -z "$types" ] || { echo "jw-review.sh: --types is given twice" >&2; exit 2; }
+            types="$2" ;;
+          --containers) conts+=("$2") ;;
+          --children) kids+=("$2") ;;
+          --recent-closed) recs+=("$2") ;;
+          --probe) probes+=("$2") ;;
+        esac
+        shift 2
+        ;;
+      -*) echo "jw-review.sh: unknown flag $1" >&2; exit 2 ;;
+      *) echo "jw-review.sh: prepare takes flags only, got $1" >&2; exit 2 ;;
+    esac
+  done
+
+  [ -n "$types" ] || { echo "jw-review.sh: prepare needs --types FILE" >&2; exit 2; }
+  [ "${#conts[@]}" -gt 0 ] || { echo "jw-review.sh: prepare needs --containers FILE" >&2; exit 2; }
+  [ "${#kids[@]}" -gt 0 ] || { echo "jw-review.sh: prepare needs --children FILE" >&2; exit 2; }
+
+  tagged=$(tag_file types "$types")
+  input+="$tagged"$'\n'
+  for f in "${conts[@]}"; do
+    tagged=$(tag_file containers "$f")
+    input+="$tagged"$'\n'
+  done
+  for f in "${kids[@]}"; do
+    tagged=$(tag_file children "$f")
+    input+="$tagged"$'\n'
+  done
+  for f in ${recs[@]+"${recs[@]}"}; do
+    tagged=$(tag_file recent_closed "$f")
+    input+="$tagged"$'\n'
+  done
+  for f in ${probes[@]+"${probes[@]}"}; do
+    tagged=$(tag_file probe "$f")
+    input+="$tagged"$'\n'
+  done
+
+  run_program prepare '{}' '' "$input"
+}
+
 cmd_pages() {
   [ $# -eq 1 ] || usage
   # At most 12 digits keep the arithmetic far from overflow. The 10# prefix stops
@@ -144,5 +208,6 @@ cmd_pages() {
 case "${1:-}" in
   queries) shift; cmd_queries "$@" ;;
   pages) shift; cmd_pages "$@" ;;
+  prepare) shift; cmd_prepare "$@" ;;
   *) usage ;;
 esac

@@ -100,8 +100,65 @@ def probe_main:
          "parent in (\(.value | join(", "))) AND statusCategory = Done ORDER BY key ASC";
          LINK_FIELDS);
 
+# --- Prepare -------------------------------------------------------------------------
+
+# The input is an array of {kind, data}, one per JSON value in the saved files: kind
+# is types, containers, children, recent_closed, or probe. The result is the input
+# of check.
+#
+# A search that names its fields gets back no null or empty one, so a wrapped
+# response gets these defaults for a key that is absent. The defaults follow the
+# fields of each query, and a key that the query never asked for stays absent. A
+# bare array is the caller's own projection and gets none, so a forgotten key still
+# stops check.
+def CONTAINER_FILL: {parent: null, labels: [], priority: null, assignee: null, description: null};
+def CHILD_FILL: {parent: null, labels: []};
+def LINK_FILL: {parent: null};
+
+# An array, a nodes object, or a whole search response.
+def as_list($name):
+  if type == "array" then .
+  elif isobj and (.nodes | type) == "array" then .nodes
+  elif isobj and (.issues | isobj) and (.issues.nodes | type) == "array" then .issues.nodes
+  else die("\($name) must be an array, a nodes object, or a search response") end;
+
+# Add the defaults to one issue's fields. An entry that is not an issue stays as it
+# is, and check judges it.
+def fill($d):
+  if isobj and (.fields | isobj) then .fields |= ($d + .) else . end;
+
+# The issues of one saved page.
+def page_issues($name; $d):
+  . as $raw
+  | as_list($name)
+  | if ($raw | type) == "array" then . else map(fill($d)) end;
+
+# Keep the first entry for each key. A page can repeat an issue that changed while
+# the pages loaded, and the server count still shows a missed one.
+def first_of_each:
+  reduce .[] as $e ({seen: {}, out: []};
+    if ($e | isobj) and (($e.key | type) == "string") then
+      if .seen[$e.key] then . else .seen[$e.key] = true | .out += [$e] end
+    else .out += [$e] end)
+  | .out;
+
+# All the pages of one kind, joined.
+def joined($all; $kind; $name; $d):
+  [$all[] | select(.kind == $kind) | .data | page_issues($name; $d)] | add // [] | first_of_each;
+
+def prepare_main:
+  . as $all
+  | ([$all[] | select(.kind == "types") | .data]) as $types
+  | (if ($types | length) != 1 then die("the types file must hold one JSON value") else . end)
+  | { types: $types[0],
+      containers: joined($all; "containers"; "a containers file"; CONTAINER_FILL),
+      children: joined($all; "children"; "a children file"; CHILD_FILL),
+      recent_closed: joined($all; "recent_closed"; "a recent-closed file"; LINK_FILL),
+      probe: joined($all; "probe"; "a probe file"; LINK_FILL) };
+
 # --- Entry -----------------------------------------------------------------------------
 
 if $mode == "queries" then queries_main
 elif $mode == "probe" then probe_main
+elif $mode == "prepare" then prepare_main
 else die("unknown mode \($mode)") end
