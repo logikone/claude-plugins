@@ -309,15 +309,17 @@ def finding($code; $r; $detail):
 
 # The nested parent of an entry: its key, status, and whether it is a container. A
 # container is a parent whose type has level 1 or more. A parent without a nested
-# type counts as a container when it is among the fetched containers.
+# type counts as a container when it is among the fetched containers. A parent that
+# is among the fetched containers keeps the status of that record, because the nested
+# status is only a copy that the child carries.
 def parent_info($tmap; $cset):
   (.fields.parent // null) as $p
   | if $p == null then null
     else
       ($p | if (.fields | isobj) then .fields else . end) as $n
       | { key: $p.key,
-          cat: ($n.status | cat),
-          status: ($n.status.name // null),
+          cat: (if $cset[$p.key] != null then $cset[$p.key].cat else ($n.status | cat) end),
+          status: (if $cset[$p.key] != null then $cset[$p.key].status else ($n.status.name // null) end),
           container: (if ($n.issuetype | isobj)
                       then (level_of($p.key; $n.issuetype; $tmap) >= EPIC_LEVEL)
                       else ($cset[$p.key] != null) end) }
@@ -334,6 +336,7 @@ def record($tmap; $cset; $mark):
     labels: (.fields.labels // []),
     created: (.fields.created[0:10]),
     updated: (.fields.updated[0:10]),
+    updated_full: .fields.updated,
     description: .fields.description,
     parent: parent_info($tmap; $cset),
     catch_all: ((.fields.labels // []) | any(. == $mark)) };
@@ -482,7 +485,7 @@ def check_main:
       | ($in.probe | map(check_entry("probe"))) as $praw
       | (([$craw[].key] + [$kraw[].key]) | group_by(.) | map(select(length > 1)) | .[0][0]) as $dup
       | (if $dup != null then die("duplicate key \($dup) in the input") else . end)
-      | (reduce $craw[] as $c ({}; .[$c.key] = true)) as $cset
+      | (reduce $craw[] as $c ({}; .[$c.key] = {cat: ($c.fields.status | cat), status: ($c.fields.status.name // null)})) as $cset
       | ($craw | map(record($tmap; $cset; $mark))) as $conts
       | ($kraw | map(record($tmap; $cset; $mark))) as $kids
       | ($today | days) as $today_n
@@ -500,6 +503,8 @@ def check_main:
           open_containers: [$conts[] | select(.cat != "done")],
           open_issues: $open,
           open_n: (reduce ($open[] | select(.parent != null) | .parent.key) as $p ({}; .[$p] += 1)),
+          open_child_keys: (reduce ($open[] | select(.parent != null) | {p: .parent.key, k: .key}) as $e ({}; .[$e.p] += [$e.k])
+                            | map_values(sort_by([(. | project_of), (. | sub("^.*-"; "") | tonumber)]))),
           closed_n: (reduce (($rraw[], $praw[]) | select(pkey != null) | {p: pkey, k: .key}) as $e ({}; .[$e.p][$e.k] = true)
                      | map_values(length)) } as $x
       | (reduce ($conts[], $kids[]) as $r ({}; .[$r.key] = $r.labels)) as $labels
@@ -509,7 +514,7 @@ def check_main:
       | ($found | sort_by([(if .level == "act" then 0 else 1 end), (. as $f | CODES | index($f.code)), (.key | project_of), (.key | sub("^.*-"; "") | tonumber)])) as $findings
       | ([$conts[] | select(.catch_all)]) as $cas
       | ([$findings[] | select(.code == "ready-to-close") | .key]) as $rtc
-      | { meta: { applies: true, today: $today,
+      | { meta: { applies: true, today: $today, levels: $tmap,
                   project: ([$conts[], $kids[] | .key | project_of] | group_by(.) | map({p: .[0], n: length}) | sort_by([-.n, .p]) | .[0].p),
                   input: $held, expected: $expect },
           counts: { by_code: (reduce CODES[] as $c ({}; .[$c] = ([$findings[] | select(.code == $c)] | length))),
@@ -518,6 +523,9 @@ def check_main:
           findings: $findings,
           candidates: ([$conts[] | select(.catch_all or (.key | IN($rtc[])))
                         | {key, description: (.description | desc_text)}]),
+          containers: [$x.open_containers[]
+                       | {key, type, level, status, summary, parent: (.parent | if . == null then null else .key end),
+                          updated: .updated_full, open_child_keys: ($x.open_child_keys[.key] // [])}],
           catch_alls: ($cas | map({key, type, summary, open_children: ($x.open_n[.key] // 0)})),
           orphans: [$kids[] | select(.cat != "done" and .parent == null and (.type | IN($cfg.intake_types[]) | not))
                     | {key, summary, type, labels}],
@@ -586,7 +594,9 @@ def digest_main:
           ($r.catch_alls[] | ["catch-all", .key, .type, .open_children, .summary] | row),
           ($r.hints[] | ["hint", .key, .type, (.matched | join(",")), .summary] | row),
           "== candidate-text",
-          ($r.candidates[] | "-- \(.key)", (.description | if . == "" then empty else split("\n")[] | "\t" + . end))
+          ($r.candidates[] | "-- \(.key)", (.description | if . == "" then empty else split("\n")[] | "\t" + . end)),
+          "== containers",
+          ($r.containers[] | [.key, .type, .status, (.open_child_keys | length), .parent, .summary] | row)
         ]
       | join("\n")
     end;

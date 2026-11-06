@@ -53,8 +53,8 @@ assert_eq "0" "$RC" "digest exits 0 for a mixed report"
 
 # --- The shape ----------------------------------------------------------------------------
 
-assert_eq "== act|== notice|== orphans|== no-parent|== catch-all-hints|== candidate-text" \
-  "$(printf '%s\n' "$DIGEST" | grep '^== ' | tr '\n' '|' | sed 's/|$//')" "the six sections come in the specified order"
+assert_eq "== act|== notice|== orphans|== no-parent|== catch-all-hints|== candidate-text|== containers" \
+  "$(printf '%s\n' "$DIGEST" | grep '^== ' | tr '\n' '|' | sed 's/|$//')" "the seven sections come in the specified order"
 assert_eq "#" "$(printf '%s\n' "$DIGEST" | head -n 1 | cut -c1-1)" "the first line is a comment that gives the date and the counts"
 case "$(printf '%s\n' "$DIGEST" | head -n 1)" in
   "# today=2026-11-06 project=PROJ containers=6 children=6 recent_closed=0 probe=1 verified=none") HEAD_OK=yes ;;
@@ -81,6 +81,14 @@ assert_eq "$(printf '%s' "$REPORT" | jq -r '(.catch_alls[] | "catch-all\t\(.key)
   "$(section catch-all-hints | cut -f1,2 | sort)" "every catch-all and every hint appears exactly once"
 assert_eq "$(printf '%s' "$REPORT" | jq -r '.candidates[].key' | sort)" \
   "$(section candidate-text | grep '^-- ' | cut -c4- | sort)" "every candidate appears exactly once"
+
+# The containers section lists every open container once, so the skill can pick a parent.
+assert_eq "$(printf '%s' "$REPORT" | jq -r '.containers[].key' | sort)" "$(section containers | cut -f1 | sort)" \
+  "every open container appears exactly once in the containers section"
+assert_eq "PROJ-700	Epic	In Progress	0	PROJ-799	$LONG" "$(section containers | grep '^PROJ-700')" \
+  "a container row holds key, type, status, the open child count, the parent, and the whole summary"
+assert_eq "PROJ-702	Epic	To Do	0		No parent here" "$(section containers | grep '^PROJ-702')" \
+  "a container with no parent has an empty parent field"
 
 # A finding line holds the code, the key, the type, the status, and the full summary.
 assert_eq "ready-to-close	PROJ-700	Epic	In Progress	$LONG" "$(section act | grep '^ready-to-close')" \
@@ -119,8 +127,8 @@ assert_eq "word:apple/word:apple" "$(group_of PROJ-732)/$(group_of PROJ-733)" \
 
 digest_of "$(chk_input "$(arr "$E1")" '[]')"
 assert_eq "0" "$RC" "a quiet report gives a digest"
-assert_eq "0/0/0/0/0" "$(section act | wc -l | tr -d ' ')/$(section notice | wc -l | tr -d ' ')/$(section orphans | wc -l | tr -d ' ')/$(section no-parent | wc -l | tr -d ' ')/$(section candidate-text | wc -l | tr -d ' ')" \
-  "a quiet report gives six empty sections"
+assert_eq "0/0/0/0/0/1" "$(section act | wc -l | tr -d ' ')/$(section notice | wc -l | tr -d ' ')/$(section orphans | wc -l | tr -d ' ')/$(section no-parent | wc -l | tr -d ' ')/$(section candidate-text | wc -l | tr -d ' ')/$(section containers | wc -l | tr -d ' ')" \
+  "a quiet report gives six empty sections and a containers section with its one container"
 
 digest_of "$MIX"
 FIRST="$DIGEST"

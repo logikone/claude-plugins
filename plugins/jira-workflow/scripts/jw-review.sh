@@ -52,10 +52,12 @@
 # settings from jw-config.sh, and the date. --today pins the date. The default is the
 # system date.
 #
-# digest reads a report from check and prints plain text, tab separated, in six
-# sections: act, notice, orphans, no-parent, catch-all-hints, and candidate-text. It
-# lists every finding, orphan, catch-all, hint, and candidate once, with each summary
-# and each description whole. No limit applies. The size goes to stderr as one line.
+# digest reads a report from check and prints plain text, tab separated, in seven
+# sections: act, notice, orphans, no-parent, catch-all-hints, candidate-text, and
+# containers. It lists every finding, orphan, catch-all, hint, candidate, and open
+# container once, with each summary and each description whole. The container list is
+# the set of parents that a proposal can name. No limit applies. The size goes to
+# stderr as one line.
 #
 # Exit codes:
 #   0  the output was printed

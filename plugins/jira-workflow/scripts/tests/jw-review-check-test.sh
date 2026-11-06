@@ -590,4 +590,56 @@ DONENAME=$(rissue PROJ-4 Epic 1 new '{"status":{"name":"Done"}}')
 chk "$(chk_input "$(arr "$DONENAME")" '[]')"
 assert_eq "0/" "$RC/$(codes_of PROJ-4)" "a status named Done counts as closed when it has no category object"
 
+# --- The container index and the type levels, which plan reads ---------------------------------
+
+IX_EPIC=$(rissue PROJ-800 Epic 1 indeterminate "$(par PROJ-802 Project 2 indeterminate)" '{"updated":"2026-11-05T10:00:00.000+0000"}')
+IX_PROJECT=$(rissue PROJ-802 Project 2 indeterminate)
+IX_CLOSED=$(rissue PROJ-803 Epic 1 done)
+IX_K10=$(rissue PROJ-810 Story 0 new "$(par PROJ-800 Epic 1 indeterminate)")
+IX_K9=$(rissue PROJ-809 Story 0 new "$(par PROJ-800 Epic 1 indeterminate)")
+IX_DONE_KID=$(rissue PROJ-811 Story 0 done "$(par PROJ-800 Epic 1 indeterminate)")
+chk "$(chk_input "$(arr "$IX_EPIC" "$IX_PROJECT" "$IX_CLOSED")" "$(arr "$IX_K10" "$IX_K9")" '[]' "$(arr "$IX_DONE_KID")")"
+assert_jq "the report holds an index of every open container, in key order" "$OUT" \
+  '.containers == [
+     {key: "PROJ-800", type: "Epic", level: 1, status: "In Progress", summary: "Summary of PROJ-800", parent: "PROJ-802",
+      updated: "2026-11-05T10:00:00.000+0000", open_child_keys: ["PROJ-809", "PROJ-810"]},
+     {key: "PROJ-802", type: "Project", level: 2, status: "In Progress", summary: "Summary of PROJ-802", parent: null,
+      updated: "2026-11-06T00:00:00.000+0000", open_child_keys: ["PROJ-800"]}]'
+assert_jq "the report holds the level of every type" "$OUT" \
+  '.meta.levels == {"Strategic Initiative": 4, "Program": 3, "Project": 2, "Epic": 1, "Story": 0, "Bug": 0, "Task": 0, "Support": 0, "Incident": 0, "Sub-task": -1}'
+chk "$(chk_input "$(arr "$IX_EPIC")" '[]' | jq -c '.types = {issueTypes: .types}')"
+assert_eq "0" "$RC" "types in an issueTypes object work for check"
+assert_jq "and give the same levels" "$OUT" '.meta.levels.Project == 2'
+
+# A parent with no nested type counts as a container when it is among the fetched containers.
+NONEST=$(rissue PROJ-812 Story 0 new "$(par PROJ-802 Project 2 done | jq -c 'del(.parent.fields.issuetype)')")
+chk "$(chk_input "$(arr "$IX_PROJECT")" "$(arr "$NONEST")")"
+assert_eq "no" "$(has_code PROJ-812 open-under-closed)" "an untyped parent that is a fetched container is a container, and a fetched container is open"
+NONEST2=$(rissue PROJ-813 Story 0 new "$(par PROJ-899 Project 2 done | jq -c 'del(.parent.fields.issuetype)')")
+chk "$(chk_input "$(arr "$IX_PROJECT")" "$(arr "$NONEST2")")"
+assert_eq "no" "$(has_code PROJ-813 open-under-closed)" "an untyped parent that is not fetched cannot be judged a container"
+NONEST3=$(rissue PROJ-814 Story 0 new "$(par PROJ-802 Project 2 done)")
+chk "$(chk_input "$(arr "$IX_PROJECT")" "$(arr "$NONEST3")")"
+assert_eq "no" "$(has_code PROJ-814 open-under-closed)" "a parent that is a fetched container is open, whatever its nested status says"
+
+# --- Thresholds at the edge ---------------------------------------------------------------------
+
+# A threshold of 1 still applies. Only 0 exempts.
+hier '{"anchor_type":"Epic","review":{"max_age_days":{"Epic":1},"max_children":{"Epic":1},"stale_days":1}}'
+T1_AGED=$(rissue PROJ-830 Epic 1 indeterminate '{"created":"2026-11-05T00:00:00.000+0000","updated":"2026-11-05T00:00:00.000+0000"}')
+T1_BIG=$(rissue PROJ-831 Epic 1 new)
+chk "$(chk_input "$(arr "$T1_AGED" "$T1_BIG")" "$(kids_of PROJ-831 2 840)")"
+assert_eq "yes/yes/yes" "$(has_code PROJ-830 stale)/$(has_code PROJ-830 long-running)/$(has_code PROJ-831 too-large)" \
+  "a limit of 1 day or 1 child still applies"
+chk "$(chk_input "$(arr "$T1_BIG")" "$(kids_of PROJ-831 1 840)")"
+assert_eq "no" "$(has_code PROJ-831 too-large)" "1 open child is not too large at a limit of 1"
+base_root
+
+# A catch-all limit of 0 turns catch-all-large off.
+hier '{"anchor_type":"Epic","review":{"max_children_catch_all":0}}'
+CA0=$(rissue PROJ-832 Epic 1 new '{"labels":["catch-all"]}')
+chk "$(chk_input "$(arr "$CA0")" "$(kids_of PROJ-832 5 850)")"
+assert_eq "no" "$(has_code PROJ-832 catch-all-large)" "a max_children_catch_all of 0 turns the rule off"
+base_root
+
 align_finish
