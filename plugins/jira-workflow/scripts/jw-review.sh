@@ -9,6 +9,8 @@
 #   jw-review.sh check [--today YYYY-MM-DD] [--expect NAME=N]... [FILE]
 #                                    Read prepared input, print the report
 #   jw-review.sh digest REPORT       Print the compact text that the skill judges
+#   jw-review.sh plan --report FILE --proposals FILE [--format json|md]
+#                                    Check the proposals and print the plan
 #   jw-review.sh prepare --types FILE --containers FILE... --children FILE...
 #                        [--recent-closed FILE...] [--probe FILE...]
 #                                    Turn saved Jira responses into check input
@@ -59,6 +61,13 @@
 # the set of parents that a proposal can name. No limit applies. The size goes to
 # stderr as one line.
 #
+# plan reads a report from check and the proposals that the skill wrote, a JSON list.
+# It checks each proposal against the report and the closed action vocabulary, sorts the
+# proposals by kind, first evidence key, and title, and gives them the ids P1 to Pn. The
+# same proposals in any order give the same plan. A proposal that the report or the
+# vocabulary does not support exits 2, and the message names it. The plan lists the act
+# findings that no proposal cites. --format md prints the plan as a document.
+#
 # Exit codes:
 #   0  the output was printed
 #   2  a usage error, or input that cannot be read
@@ -78,6 +87,7 @@ usage() {
   echo "       jw-review.sh queries --probe-from PREPARED_INPUT" >&2
   echo "       jw-review.sh pages COUNT" >&2
   echo "       jw-review.sh digest REPORT" >&2
+  echo "       jw-review.sh plan --report FILE --proposals FILE [--format json|md]" >&2
   echo "       jw-review.sh check [--today YYYY-MM-DD] [--expect NAME=N]... [FILE]" >&2
   echo "       jw-review.sh prepare --types FILE --containers FILE... --children FILE... [--recent-closed FILE...] [--probe FILE...]" >&2
   exit 2
@@ -101,20 +111,20 @@ calendar_ok() {
   [ "$d" -le "$dim" ]
 }
 
-# run_program <mode> <cfg> <project> <today> <expect> <input>: run jw-review.jq on the input text and
+# run_program <mode> <cfg> <project> <today> <expect> <input> [format]: run jw-review.jq on the input text and
 # map the result to the exit codes above. A program error that starts with
 # "jw-review: " is bad input and exits 2.
 run_program() {
-  local mode="$1" hier="$2" project="$3" today="$4" expect="$5" input="$6" out rc errf msg
-  # The digest is text. Every other mode prints compact JSON with sorted keys.
+  local mode="$1" hier="$2" project="$3" today="$4" expect="$5" input="$6" format="${7:-json}" out rc errf msg
+  # The digest and the md plan are text. Every other output is compact JSON with sorted keys.
   local flags="-S -c"
-  [ "$mode" != digest ] || flags="-r"
+  { [ "$mode" = digest ] || { [ "$mode" = plan ] && [ "$format" = md ]; }; } && flags="-r"
   errf=$(mktemp)
   set +e
   # shellcheck disable=SC2086
   out=$(printf '%s' "$input" \
     | jq $flags -s -L "$SCRIPT_DIR" --argjson cfg "$hier" --arg project "$project" --arg mode "$mode" \
-        --arg today "$today" --argjson expect "$expect" \
+        --arg today "$today" --argjson expect "$expect" --arg format "$format" \
         -f "$PROGRAM" 2>"$errf")
   rc=$?
   set -e
@@ -310,6 +320,40 @@ cmd_digest() {
   echo "jw-review.sh: digest: $(printf '%s\n' "$out" | wc -c | tr -d ' ') bytes, $(printf '%s\n' "$out" | wc -l | tr -d ' ') lines" >&2
 }
 
+cmd_plan() {
+  local report="" proposals="" format=json input
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --report|--proposals|--format)
+        [ $# -ge 2 ] || { echo "jw-review.sh: $1 needs a value" >&2; exit 2; }
+        case "$1" in
+          --report)
+            [ -z "$report" ] || { echo "jw-review.sh: --report is given twice" >&2; exit 2; }
+            report="$2" ;;
+          --proposals)
+            [ -z "$proposals" ] || { echo "jw-review.sh: --proposals is given twice" >&2; exit 2; }
+            proposals="$2" ;;
+          --format) format="$2" ;;
+        esac
+        shift 2
+        ;;
+      -*) echo "jw-review.sh: unknown flag $1" >&2; exit 2 ;;
+      *) echo "jw-review.sh: plan takes flags only, got $1" >&2; exit 2 ;;
+    esac
+  done
+
+  [ -n "$report" ] || { echo "jw-review.sh: plan needs --report FILE" >&2; exit 2; }
+  [ -n "$proposals" ] || { echo "jw-review.sh: plan needs --proposals FILE" >&2; exit 2; }
+  case "$format" in
+    json|md) ;;
+    *) echo "jw-review.sh: --format takes json or md, got '$format'" >&2; exit 2 ;;
+  esac
+
+  input=$(tag_file report "$report")$'\n'$(tag_file proposals "$proposals")
+  run_program plan '{}' '' '' '{}' "$input" "$format"
+}
+
 cmd_pages() {
   [ $# -eq 1 ] || usage
   # At most 12 digits keep the arithmetic far from overflow. The 10# prefix stops
@@ -325,5 +369,6 @@ case "${1:-}" in
   prepare) shift; cmd_prepare "$@" ;;
   check) shift; cmd_check "$@" ;;
   digest) shift; cmd_digest "$@" ;;
+  plan) shift; cmd_plan "$@" ;;
   *) usage ;;
 esac

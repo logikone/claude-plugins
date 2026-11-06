@@ -605,6 +605,8 @@ assert_jq "the report holds an index of every open container, in key order" "$OU
       updated: "2026-11-05T10:00:00.000+0000", open_child_keys: ["PROJ-809", "PROJ-810"]},
      {key: "PROJ-802", type: "Project", level: 2, status: "In Progress", summary: "Summary of PROJ-802", parent: null,
       updated: "2026-11-06T00:00:00.000+0000", open_child_keys: ["PROJ-800"]}]'
+assert_jq "the report holds an index of every open child, in key order" "$OUT" \
+  '.children == [{key: "PROJ-809", type: "Story", parent: "PROJ-800"}, {key: "PROJ-810", type: "Story", parent: "PROJ-800"}]'
 assert_jq "the report holds the level of every type" "$OUT" \
   '.meta.levels == {"Strategic Initiative": 4, "Program": 3, "Project": 2, "Epic": 1, "Story": 0, "Bug": 0, "Task": 0, "Support": 0, "Incident": 0, "Sub-task": -1}'
 chk "$(chk_input "$(arr "$IX_EPIC")" '[]' | jq -c '.types = {issueTypes: .types}')"
@@ -641,5 +643,39 @@ CA0=$(rissue PROJ-832 Epic 1 new '{"labels":["catch-all"]}')
 chk "$(chk_input "$(arr "$CA0")" "$(kids_of PROJ-832 5 850)")"
 assert_eq "no" "$(has_code PROJ-832 catch-all-large)" "a max_children_catch_all of 0 turns the rule off"
 base_root
+
+# --- Cases from the mutation audit ---------------------------------------------------------------
+
+# A catch-all limit of 1 still applies.
+hier '{"anchor_type":"Epic","review":{"max_children_catch_all":1}}'
+CA1=$(rissue PROJ-840 Epic 1 new '{"labels":["catch-all"]}')
+chk "$(chk_input "$(arr "$CA1")" "$(kids_of PROJ-840 1 860)")"
+assert_eq "no" "$(has_code PROJ-840 catch-all-large)" "1 open child is not too large for a catch-all with a limit of 1"
+chk "$(chk_input "$(arr "$CA1")" "$(kids_of PROJ-840 2 860)")"
+assert_eq "yes" "$(has_code PROJ-840 catch-all-large)" "2 open children are too large for a catch-all with a limit of 1"
+base_root
+
+# The newest update among several children counts, not the oldest.
+MX_EPIC=$(rissue PROJ-841 Epic 1 indeterminate '{"created":"2026-08-01T00:00:00.000+0000","updated":"2026-08-08T00:00:00.000+0000"}')
+MX_OLD=$(rissue PROJ-842 Story 0 new "$(par PROJ-841 Epic 1 indeterminate)" '{"updated":"2026-07-01T00:00:00.000+0000"}')
+MX_NEW=$(rissue PROJ-843 Story 0 new "$(par PROJ-841 Epic 1 indeterminate)" '{"updated":"2026-11-01T00:00:00.000+0000"}')
+chk "$(chk_input "$(arr "$MX_EPIC")" "$(arr "$MX_OLD" "$MX_NEW")")"
+assert_eq "no" "$(has_code PROJ-841 stale)" "the newest of two children counts for stale, in either order"
+chk "$(chk_input "$(arr "$MX_EPIC")" "$(arr "$MX_NEW" "$MX_OLD")")"
+assert_eq "no" "$(has_code PROJ-841 stale)" "the order of the children does not matter"
+
+# The input must be one JSON value, and it must be an object.
+printf '%s\n%s\n' "$(chk_input "$(arr "$E1")" '[]')" "$(chk_input '[]' '[]')" > "$T/two.json"
+review check --today "$TODAY" "$T/two.json"
+assert_eq "2/jw-review.sh: the input must be one JSON object" "$RC/$ERR" "two JSON values in the input exit 2"
+: > "$T/none.json"
+review check --today "$TODAY" "$T/none.json"
+assert_eq "2/jw-review.sh: the input must be one JSON object" "$RC/$ERR" "an empty input exits 2"
+
+# One missing key is enough to stop the run.
+for k in types containers children recent_closed probe; do
+  chk "$(chk_input "$(arr "$E1")" '[]' | jq -c --arg k "$k" 'del(.[$k])')"
+  assert_eq "2/jw-review.sh: the input has no $k key" "$RC/$ERR" "an input with no $k key exits 2"
+done
 
 align_finish

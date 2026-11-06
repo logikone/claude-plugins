@@ -6,7 +6,7 @@
 # jq 1.6 built-ins only. Always write else. The development machine runs a newer
 # jq, so the tests also run under a real 1.6.
 #
-# Variables from the command line: $cfg, $project, $mode, $today, $expect. The input is a list of
+# Variables from the command line: $cfg, $project, $mode, $today, $expect, $format. The input is a list of
 # {kind, data} values, one for each file that jw-review.sh read.
 
 # The section parser is shared with jw-align.jq. jw-review.sh passes -L for it.
@@ -293,6 +293,8 @@ def check_entry($kind):
 
 # --- Check: the report --------------------------------------------------------------------------
 
+# The order of the spec table. The four act codes come first, so this order also puts the
+# act findings before the notices.
 def CODES: ["ready-to-close", "empty-container", "open-under-closed", "missing-section",
             "no-parent", "stale", "long-running", "too-large", "catch-all-large"];
 def ACT: ["ready-to-close", "empty-container", "open-under-closed", "missing-section"];
@@ -511,7 +513,7 @@ def check_main:
       | (all_findings($x)) as $all
       | ([$all[] | select(. as $f | ($labels[$f.key] // []) | any(. == ("review-ok-" + $f.code)) | not)]) as $found
       | ($all | length - ($found | length)) as $dismissed
-      | ($found | sort_by([(if .level == "act" then 0 else 1 end), (. as $f | CODES | index($f.code)), (.key | project_of), (.key | sub("^.*-"; "") | tonumber)])) as $findings
+      | ($found | sort_by([(. as $f | CODES | index($f.code)), (.key | project_of), (.key | sub("^.*-"; "") | tonumber)])) as $findings
       | ([$conts[] | select(.catch_all)]) as $cas
       | ([$findings[] | select(.code == "ready-to-close") | .key]) as $rtc
       | { meta: { applies: true, today: $today, levels: $tmap,
@@ -526,6 +528,7 @@ def check_main:
           containers: [$x.open_containers[]
                        | {key, type, level, status, summary, parent: (.parent | if . == null then null else .key end),
                           updated: .updated_full, open_child_keys: ($x.open_child_keys[.key] // [])}],
+          children: [$kids[] | select(.cat != "done") | {key, type, parent: (.parent | if . == null then null else .key end)}],
           catch_alls: ($cas | map({key, type, summary, open_children: ($x.open_n[.key] // 0)})),
           orphans: [$kids[] | select(.cat != "done" and .parent == null and (.type | IN($cfg.intake_types[]) | not))
                     | {key, summary, type, labels}],
@@ -534,6 +537,190 @@ def check_main:
                   | select(($m | length) > 0)
                   | {key, type, summary, matched: $m}] }
     end;
+
+# --- Plan ------------------------------------------------------------------------------------
+# plan checks the proposals of the skill against the report, assigns the ids, and prints
+# the plan. The vocabulary is closed. Every refusal names the proposal.
+
+def PLAN_KINDS: ["close", "move", "create", "edit", "label"];
+def TRANSITIONS: ["Done", "Declined", "Backlog"];
+
+def is_ref: type == "string" and startswith("@");
+def is_name: type == "string" and test("^[A-Za-z][A-Za-z0-9_-]*$");
+def nonempty: type == "string" and length > 0;
+def strings: type == "array" and all(.[]; type == "string");
+
+def natural_str: [(project_of), (sub("^.*-"; "") | tonumber)];
+
+# The report, checked for the keys that plan reads.
+def plan_report($r):
+  (if ($r | isobj) and ($r.meta | isobj) then $r else die("the report must be one JSON object") end)
+  | (if $r.meta.applies == false then die("the report does not apply: the site has no type above the Epic level") else . end)
+  | (["findings", "orphans", "candidates", "catch_alls", "hints", "containers", "children", "counts"]
+     | map(. as $k | select($r | has($k) | not)) | .[0]) as $absent
+  | (if $absent != null then die("the report has no \($absent) key") else $r end);
+
+# Every key that the report names, with its type. A proposal may cite only these.
+def known_keys($r):
+  reduce (($r.containers[]), ($r.children[]), ($r.findings[]), ($r.orphans[]), ($r.hints[]), ($r.catch_alls[])) as $e ({};
+    .[$e.key] = {type: $e.type});
+
+# The target of a move or the parent of a new container: a container in the report, or a
+# ref that an earlier action created. It returns the level and the type.
+def target($to; $st; $ctx; $pn):
+  if ($to | is_ref) then
+    ($st.refs[$to[1:]] // die("\($pn): \($to) is not created by an earlier action"))
+  elif $ctx.cidx[$to] != null then $ctx.cidx[$to]
+  else die("\($pn): \($to | tojson) is not an open container in the report") end;
+
+def known_issue($k; $ctx; $pn):
+  if ($k | type) == "string" and $ctx.known[$k] != null then $ctx.known[$k]
+  else die("\($pn): \($k | tojson) is not in the report") end;
+
+# One action. It takes the state of the proposal so far and returns the new state. The
+# state holds refs (the names that earlier actions created, in the whole plan) and done
+# (the issues that this proposal has moved or closed so far).
+def step($a; $st; $ctx; $pn):
+  if ($a | isobj | not) or (($a.action // null) | type) != "string" then
+    die("\($pn): every action needs an action name")
+  elif $a.action == "move" then
+    known_issue($a.issue; $ctx; $pn) as $i
+    | (if ($a.from // null) == null or ($a.from | type) == "string" then . else die("\($pn): from must be a key or null") end)
+    | (if $a.to == null then die("\($pn): a move needs a container in to, and null is not allowed in version 1") else . end)
+    | target($a.to; $st; $ctx; $pn) as $t
+    | ($ctx.levels[$i.type]) as $il
+    | (if $il == null or $t.level != $il + 1
+       then die("\($pn): move of \($a.issue) (level \($il)) to \($a.to) (level \($t.level)): the target must be exactly one level above")
+       else . end)
+    | $st | .done[$a.issue] = true
+  elif $a.action == "create-container" then
+    ($a.type) as $ty
+    | ($ctx.levels[$ty // ""]) as $L
+    | (if ($a.ref | is_name) then . else die("\($pn): ref must be a name of letters, digits, hyphens, and underscores") end)
+    | (if $st.refs[$a.ref] != null then die("\($pn): ref \($a.ref | tojson) is created twice") else . end)
+    | (if $L == null or $L < EPIC_LEVEL then die("\($pn): type \($ty | tojson) is not a container type") else . end)
+    | (if ($a.summary | nonempty) then . else die("\($pn): summary must be a non-empty string") end)
+    | (if ($a.description // "") | type == "string" then . else die("\($pn): description must be a string") end)
+    | (if ($a.parent == null) then
+         (if ($ctx.levels | [.[]] | any(. == $L + 1)) then die("\($pn): a parent is needed, because the type \($ty) has a type above it") else . end)
+       else
+         (target($a.parent; $st; $ctx; $pn) as $t
+          | if $t.level != $L + 1
+            then die("\($pn): parent \($a.parent) (level \($t.level)) is not exactly one level above \($ty) (level \($L))")
+            else . end)
+       end)
+    | (if ($a.adopt // []) | strings then . else die("\($pn): adopt must be a list of keys") end)
+    | reduce ($a.adopt // [])[] as $k (.;
+        (known_issue($k; $ctx; $pn)) as $i
+        | if $ctx.levels[$i.type] != $L - 1
+          then die("\($pn): \($k) (level \($ctx.levels[$i.type])) cannot move into a new \($ty)")
+          else . end)
+    | $st | .refs[$a.ref] = {type: $ty, level: $L}
+          | reduce ($a.adopt // [])[] as $k (.; .done[$k] = true)
+  elif $a.action == "edit-description" then
+    known_issue($a.issue; $ctx; $pn) as $i
+    | (if ($a.text | nonempty) then . else die("\($pn): text must be a non-empty string") end)
+    | (if ($a.expect_updated | type) == "string" then . else die("\($pn): expect_updated must be a string") end)
+    | (if $ctx.cidx[$a.issue] != null and $ctx.cidx[$a.issue].updated != $a.expect_updated
+       then die("\($pn): expect_updated of \($a.issue) does not match the report")
+       else . end)
+    | $st
+  elif $a.action == "transition" then
+    known_issue($a.issue; $ctx; $pn) as $i
+    | (if (TRANSITIONS | any(. == $a.to)) then . else die("\($pn): to must be Done, Declined, or Backlog") end)
+    | (if ($a.resolution // "") | type == "string" then . else die("\($pn): resolution must be a string") end)
+    | (if ($a.to | IN("Done", "Declined")) and $ctx.cidx[$a.issue] != null then
+         ([$ctx.cidx[$a.issue].open_child_keys[] | select($st.done[.] | not)]) as $open
+         | if ($open | length) > 0
+           then die("\($pn): \($a.issue) has an open child, \($open[0]). Move it or close it first in the same proposal")
+           else . end
+       else . end)
+    | $st | if ($a.to | IN("Done", "Declined")) then .done[$a.issue] = true else . end
+  elif $a.action == "label" then
+    known_issue($a.issue; $ctx; $pn) as $i
+    | (if ($a.add // []) | strings then . else die("\($pn): add must be a list of strings") end)
+    | (if ($a.remove // []) | strings then . else die("\($pn): remove must be a list of strings") end)
+    | (if (($a.add // []) + ($a.remove // []) | length) == 0
+       then die("\($pn): a label action needs at least one label to add or remove") else . end)
+    | $st
+  else die("\($pn): action \($a.action | tojson) is outside the vocabulary") end;
+
+# One proposal, checked for its shape, with its evidence sorted. _pn is the name that the
+# messages use.
+def shape($p; $i; $ctx):
+  (if ($p | isobj) then $p else die("proposal #\($i + 1) is not an object") end)
+  | (if ($p.title | nonempty) then "proposal \($p.title | tojson)" else "proposal #\($i + 1)" end) as $pn
+  | (if ($p.title | nonempty) then . else die("\($pn): title must be a non-empty string") end)
+  | (if (PLAN_KINDS | any(. == $p.kind)) then . else die("\($pn): kind must be one of close, move, create, edit, label") end)
+  | (if ($p.rationale | type) == "string" then . else die("\($pn): rationale must be a string") end)
+  | (if ($p.evidence | strings) and ($p.evidence | length) > 0 then . else die("\($pn): evidence must be a list of at least one key") end)
+  | reduce $p.evidence[] as $k (.; if $ctx.known[$k] != null then . else die("\($pn): evidence key \($k | tojson) is not in the report") end)
+  | (if ($p.actions | type) == "array" then . else die("\($pn): actions must be a list") end)
+  | { kind: $p.kind, title: $p.title, rationale: $p.rationale,
+      evidence: ($p.evidence | unique | sort_by(natural_str)),
+      actions: $p.actions, pn: $pn };
+
+def plan_json($r; $props):
+  ($props | if type == "array" then . else die("the proposals must be a list") end) as $plist
+  | (reduce $r.containers[] as $c ({}; .[$c.key] = $c)) as $cidx
+  | { known: known_keys($r), cidx: $cidx, levels: $r.meta.levels } as $ctx
+  | ([range(0; $plist | length) as $i | shape($plist[$i]; $i; $ctx)]
+     | sort_by([(. as $p | PLAN_KINDS | index($p.kind)), (.evidence[0] | natural_str), .title, (.actions | tojson)])) as $sorted
+  | (reduce $sorted[] as $p ({refs: {}};
+       (reduce $p.actions[] as $a ({refs: .refs, done: {}}; step($a; .; $ctx; $p.pn))) as $s
+       | .refs = $s.refs)) as $_
+  | ($sorted | to_entries | map(.value + {id: "P\(.key + 1)"} | del(.pn))) as $final
+  | ([$final[].evidence[]] | unique) as $cited
+  | { plan_version: 1, vocab: 1, project: $r.meta.project, today: $r.meta.today,
+      counts: $r.counts,
+      findings: [$r.findings[] | {code, level, key}],
+      proposals: $final,
+      uncovered_act: [$r.findings[] | select(.level == "act" and (.key | IN($cited[]) | not))
+                      | {code, key, type, summary}] };
+
+# The lines that describe one action in the md plan.
+def action_lines:
+  if .action == "move" then ["move \(.issue) from \(.from // "no parent") to \(.to)"]
+  elif .action == "create-container" then
+    ["create-container \(.ref): \(.type) \(.summary | tojson) under \(.parent // "no parent")"
+       + (if (.adopt // []) | length > 0 then ", adopting " + (.adopt | join(", ")) else "" end)]
+    + ((.description // "") | if . == "" then [] else (split("\n") | map("    > " + .)) end)
+  elif .action == "edit-description" then
+    ["edit-description \(.issue) (expect updated \(.expect_updated))"] + (.text | split("\n") | map("    > " + .))
+  elif .action == "transition" then ["transition \(.issue) to \(.to)" + (if .resolution != null then " with resolution \(.resolution)" else "" end)]
+  elif .action == "label" then
+    ["label \(.issue): add [\((.add // []) | join(", "))], remove [\((.remove // []) | join(", "))]"]
+  else [tojson] end;
+
+def plan_md:
+  [ "# Hierarchy review plan",
+    "",
+    "Date: \(.today). Project: \(.project // "none"). Plan version \(.plan_version), vocabulary \(.vocab).",
+    "",
+    "## Counts",
+    "",
+    (.counts.by_code | to_entries[] | "- \(.key): \(.value)"),
+    "- dismissed: \(.counts.dismissed)",
+    "",
+    "## Findings (\(.findings | length))",
+    "",
+    (.findings[] | "- \(.code) \(.key) (\(.level))"),
+    "",
+    "## Proposals (\(.proposals | length))",
+    "",
+    (.proposals[] | "### \(.id): \(.title)", "", "- Kind: \(.kind)", "- Why: \(.rationale)",
+       "- Evidence: \(.evidence | join(", "))", "- Actions:", (.actions[] | action_lines | "  - " + .[0], .[1:][]), ""),
+    "## Act findings without a proposal (\(.uncovered_act | length))",
+    "",
+    (.uncovered_act[] | "- \(.code) \(.key): \(.summary)")
+  ] | join("\n");
+
+def plan_main:
+  (map(select(.kind == "report")) | .[0].data) as $raw
+  | (map(select(.kind == "proposals")) | .[0].data) as $props
+  | plan_report($raw) as $r
+  | plan_json($r; $props)
+  | if $format == "md" then plan_md else . end;
 
 # --- Digest --------------------------------------------------------------------------------
 # The digest is plain text, one tab-separated row for each item that needs judgment. A
@@ -608,4 +795,5 @@ elif $mode == "probe" then probe_main
 elif $mode == "prepare" then prepare_main
 elif $mode == "check" then check_main
 elif $mode == "digest" then digest_main
+elif $mode == "plan" then plan_main
 else die("unknown mode \($mode)") end
