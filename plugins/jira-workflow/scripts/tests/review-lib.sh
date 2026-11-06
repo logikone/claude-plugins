@@ -52,3 +52,48 @@ wrap() { jq -nc --argjson n "$1" '{issues: {nodes: $n, pageInfo: {hasNextPage: f
 
 # save NAME JSON: write JSON to a file in the directory $T and print the path.
 save() { printf '%s\n' "$2" > "$T/$1"; printf '%s' "$T/$1"; }
+
+# --- Builders for check input ------------------------------------------------
+
+# par KEY TYPE LEVEL CAT: FIELDS_JSON that sets a nested parent, with its status and
+# type, as a search returns it.
+par() {
+  jq -nc --arg key "$1" --arg t "$2" --argjson l "$3" --arg c "$4" '
+    {parent: {key: $key,
+              fields: {summary: ("Summary of " + $key),
+                       status: {name: ({new: "To Do", indeterminate: "In Progress", done: "Done"}[$c]),
+                                statusCategory: {key: $c}},
+                       issuetype: {name: $t, hierarchyLevel: $l}}}}'
+}
+
+# rissue KEY TYPE LEVEL CAT [EXTRA_FIELDS_JSON]: one complete record for check. The
+# parent is null, so EXTRA sets one with par. Created and updated default to
+# REVIEW_DAY, so no age rule fires until a test sets a date.
+REVIEW_DAY=2026-11-06
+rissue() {
+  local extra="${5:-}"
+  [ -n "$extra" ] || extra='{}'
+  issue "$1" "$2" "$3" "$4" null "$(jq -nc --argjson o "$extra" --arg d "${REVIEW_DAY}T00:00:00.000+0000" \
+    '{created: $d, updated: $d, assignee: null} + $o')"
+}
+
+# chk_input CONTAINERS CHILDREN [RECENT_CLOSED] [PROBE]: the input of check, with the
+# standard types.
+chk_input() {
+  jq -nc --argjson t "$(types_json)" --argjson c "$1" --argjson k "$2" \
+    --argjson r "${3:-[]}" --argjson p "${4:-[]}" \
+    '{types: $t, containers: $c, children: $k, recent_closed: $r, probe: $p}'
+}
+
+# chk INPUT_JSON ARGS...: write the input to a file and run check at the pinned date.
+# Sets OUT, ERR, and RC. The caller sets T and TODAY.
+chk() {
+  local input="$1"; shift
+  printf '%s\n' "$input" > "$T/chk-input.json"
+  review check --today "$TODAY" "$@" "$T/chk-input.json"
+}
+
+# codes_of KEY: the finding codes of one issue in the last report, as a sorted, comma-joined list.
+codes_of() {
+  printf '%s' "$OUT" | jq -r --arg k "$1" '[.findings[] | select(.key == $k) | .code] | sort | join(",")'
+}

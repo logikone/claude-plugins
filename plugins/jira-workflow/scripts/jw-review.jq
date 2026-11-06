@@ -6,8 +6,11 @@
 # jq 1.6 built-ins only. Always write else. The development machine runs a newer
 # jq, so the tests also run under a real 1.6.
 #
-# Variables from the command line: $cfg, $project, $mode. The input is a list of
+# Variables from the command line: $cfg, $project, $mode, $today, $expect. The input is a list of
 # {kind, data} values, one for each file that jw-review.sh read.
+
+# The section parser is shared with jw-align.jq. jw-review.sh passes -L for it.
+include "jw-sections";
 
 # Jira fixes the Epic level. This is the one level number the program names.
 def EPIC_LEVEL: 1;
@@ -156,9 +159,283 @@ def prepare_main:
       recent_closed: joined($all; "recent_closed"; "a recent-closed file"; LINK_FILL),
       probe: joined($all; "probe"; "a probe file"; LINK_FILL) };
 
+# --- Check: dates and statuses -------------------------------------------------------
+# The next definitions repeat the date arithmetic and the status category of
+# jw-align.jq. They use integer arithmetic only, because the C library date functions
+# differ between machines.
+
+# A number from digits that may carry leading zeros. Some jq versions read "08" as a
+# bad number, so strip the zeros first.
+def num: sub("^0+(?=[0-9])"; "") | tonumber;
+
+def leap($y): ($y % 4 == 0 and $y % 100 != 0) or $y % 400 == 0;
+def dim($y; $m):
+  if $m == 2 then (if leap($y) then 29 else 28 end)
+  elif ($m | IN(4, 6, 9, 11)) then 30
+  else 31 end;
+
+# A valid YYYY-MM-DD date: the pattern, and a day that the month has.
+def vdate:
+  type == "string"
+  and test("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
+  and ((.[8:10] | num) <= dim((.[0:4] | num); (.[5:7] | num)));
+
+# The day number of a valid YYYY-MM-DD date.
+def days:
+  (.[0:4] | num) as $Y
+  | (.[5:7] | num) as $M
+  | (.[8:10] | num) as $D
+  | (if $M <= 2 then $Y - 1 else $Y end) as $y
+  | (($y / 400) | floor) as $era
+  | ($y - $era * 400) as $yoe
+  | (((153 * (if $M > 2 then $M - 3 else $M + 9 end) + 2) / 5) | floor) as $mp
+  | ($mp + $D - 1) as $doy
+  | ($yoe * 365 + (($yoe / 4) | floor) - (($yoe / 100) | floor) + $doy) as $doe
+  | $era * 146097 + $doe - 719468;
+
+# A status as new, indeterminate, done, or null. The category key wins, then the
+# category name, then a status named Done.
+def cat:
+  if isobj | not then null
+  else
+    (.statusCategory // null) as $c
+    | (if ($c | isobj) then
+         (($c.key // "") | ascii_downcase) as $k
+         | if $k == "new" or $k == "indeterminate" or $k == "done" then $k
+           else (($c.name // "") | ascii_downcase
+                 | if . == "to do" then "new"
+                   elif . == "in progress" then "indeterminate"
+                   elif . == "done" then "done"
+                   else null end)
+           end
+       else null end) as $fromcat
+    | if $fromcat != null then $fromcat
+      elif ((.name // "") | ascii_downcase) == "done" then "done"
+      else null end
+  end;
+
+# --- Check: keys and levels ---------------------------------------------------------------
+
+def keyok: type == "string" and test("^.+-[0-9]+$");
+def project_of: sub("-[0-9]+$"; "");
+def natural_key: [(.key | project_of), (.key | sub("^.*-"; "") | tonumber)];
+
+# The level of an issue type. The first step that works wins: the level on the issue
+# type, the level that $tmap gives for its name, then EPIC_LEVEL for a type named
+# Epic. When none works, the run stops. A dropped level must never turn a container
+# into a level-0 issue in silence.
+def level_of($key; $it; $tmap):
+  (if ($it | isobj) then $it else {} end) as $o
+  | ($o.hierarchyLevel | lvl) as $own
+  | ($o.name // null) as $name
+  | if $own != null then $own
+    elif ($name | type) == "string" and ($tmap | has($name)) then $tmap[$name]
+    elif $name == "Epic" then EPIC_LEVEL
+    else die("\($key): no hierarchy level for type \($name | tojson)") end;
+
+# --- Check: the input -----------------------------------------------------------------------
+
+# The keys that each kind of entry must carry. A value may be null.
+def REQ: {
+  containers: ["status", "issuetype", "parent", "labels", "priority", "assignee", "description", "created", "updated", "summary"],
+  children: ["status", "issuetype", "parent", "labels", "created", "updated", "summary"],
+  recent_closed: ["parent", "updated"],
+  probe: ["parent", "updated"]
+};
+
+# The JSON types that a key may hold when it is present. The caller re-types the
+# projection, and a flattened value would otherwise change a finding with exit 0.
+def TYPE_RULES: [
+  {f: "summary", ok: ["string"], say: "a string"},
+  {f: "labels", ok: ["null", "array"], say: "null or an array"},
+  {f: "status", ok: ["object"], say: "an object"},
+  {f: "issuetype", ok: ["object"], say: "an object"},
+  {f: "priority", ok: ["null", "object", "string"], say: "null, an object, or a string"},
+  {f: "assignee", ok: ["null", "object", "string"], say: "null, an object, or a string"},
+  {f: "description", ok: ["null", "string", "object"], say: "null, a string, or an object"},
+  {f: "created", ok: ["string"], say: "a string"},
+  {f: "updated", ok: ["string"], say: "a string"}
+];
+
+# One issue entry, checked for its required keys, their types, its dates, and its
+# status category. An open or closed state that cannot be read must stop the run.
+def check_entry($kind):
+  (if isobj then . else die("an entry in \($kind) is not an object") end)
+  | (if (.key | keyok) then . else die("issue key \(.key | tojson) has no project prefix") end)
+  | (if (.fields | isobj) then . else die("\(.key): no fields object") end)
+  | .key as $k
+  | reduce REQ[$kind][] as $r (.;
+      if (.fields | has($r)) then .
+      else die("\($k): missing required key \($r)") end)
+  | reduce TYPE_RULES[] as $t (.;
+      if (.fields | has($t.f)) then
+        (.fields[$t.f] | type) as $ty
+        | if ($t.ok | any(. == $ty)) then .
+          else die("\($k): \($t.f) must be \($t.say)") end
+      else . end)
+  | reduce ["created", "updated"][] as $f (.;
+      if (.fields | has($f)) and ((.fields[$f][0:10] | vdate) | not)
+      then die("\($k): \($f) must start with a date, YYYY-MM-DD")
+      else . end)
+  | (if (.fields | has("status")) and ((.fields.status | cat) == null)
+     then die("\($k): status has no category") else . end)
+  | (.fields.parent) as $p
+  | if $p == null then .
+    elif ($p | isobj | not) or (($p.key | keyok) | not) then
+      die("\($k): parent must be null or an object with a key")
+    elif ($kind | IN("containers", "children")) | not then .
+    else
+      ($p | if (.fields | isobj) then .fields else . end) as $n
+      | (if ($n | has("status")) then .
+         else die("\($k): parent \($p.key) lacks required key status") end)
+      | (if ($n.status | cat) == null then die("\($k): parent \($p.key) has a status with no category") else . end)
+    end;
+
+# --- Check: the report --------------------------------------------------------------------------
+
+def CODES: ["ready-to-close", "empty-container", "open-under-closed", "missing-section",
+            "no-parent", "stale", "long-running", "too-large", "catch-all-large"];
+def ACT: ["ready-to-close", "empty-container", "open-under-closed", "missing-section"];
+
+# The key of an issue's parent, or null.
+def pkey: (.fields.parent // null) | if isobj then .key else null end;
+
+# One finding. The level is act for the first four codes and notice for the rest.
+def finding($code; $r; $detail):
+  { code: $code,
+    level: (if ACT | any(. == $code) then "act" else "notice" end),
+    key: $r.key, type: $r.type, summary: $r.summary }
+  + (if $detail == null then {} else {detail: $detail} end);
+
+# The nested parent of an entry: its key, status, and whether it is a container. A
+# container is a parent whose type has level 1 or more. A parent without a nested
+# type counts as a container when it is among the fetched containers.
+def parent_info($tmap; $cset):
+  (.fields.parent // null) as $p
+  | if $p == null then null
+    else
+      ($p | if (.fields | isobj) then .fields else . end) as $n
+      | { key: $p.key,
+          cat: ($n.status | cat),
+          status: ($n.status.name // null),
+          container: (if ($n.issuetype | isobj)
+                      then (level_of($p.key; $n.issuetype; $tmap) >= EPIC_LEVEL)
+                      else ($cset[$p.key] != null) end) }
+    end;
+
+# A record of one container or child, with the facts that the rules read.
+def record($tmap; $cset; $mark):
+  { key: .key,
+    type: (.fields.issuetype.name // null),
+    level: level_of(.key; .fields.issuetype; $tmap),
+    summary: .fields.summary,
+    cat: (.fields.status | cat),
+    status: (.fields.status.name // null),
+    labels: (.fields.labels // []),
+    created: (.fields.created[0:10]),
+    updated: (.fields.updated[0:10]),
+    description: .fields.description,
+    parent: parent_info($tmap; $cset),
+    catch_all: ((.fields.labels // []) | any(. == $mark)) };
+
+# The type names with their levels, from the types entry.
+def type_list:
+  if type == "array" then .
+  elif isobj and (.issueTypes | type) == "array" then .issueTypes
+  else die("types must be an array or an issueTypes object") end;
+
+# --- Check: the rules -------------------------------------------------------------------------------
+# One function for each rule. Each takes the context and prints findings.
+
+# An open container with at least one child, and no open child.
+def rule_ready_to_close($x):
+  $x.open_containers[]
+  | select((.catch_all | not) and ($x.open_n[.key] // 0) == 0 and ($x.closed_n[.key] // 0) >= 1)
+  | finding("ready-to-close"; .; {closed_children: $x.closed_n[.key]});
+
+# An open container with no child of any status, in progress or past the grace period.
+def rule_empty_container($x):
+  $x.open_containers[]
+  | select((.catch_all | not) and ($x.open_n[.key] // 0) == 0 and ($x.closed_n[.key] // 0) == 0)
+  | ((($x.today) - (.created | days))) as $age
+  | select(.cat == "indeterminate" or $age >= $x.cfg.review.empty_grace_days)
+  | finding("empty-container"; .; {age_days: $age, status: .status});
+
+# An open issue under a parent that is a closed container.
+def rule_open_under_closed($x):
+  $x.open_issues[]
+  | select(.parent != null and .parent.cat == "done" and .parent.container)
+  | finding("open-under-closed"; .; {parent: .parent.key, parent_status: .parent.status});
+
+def all_findings($x):
+  [ rule_ready_to_close($x),
+    rule_empty_container($x),
+    rule_open_under_closed($x) ];
+
+# --- Check: entry ------------------------------------------------------------------------------------
+
+def EXPECT_NAMES: ["children", "containers", "probe", "recent_closed"];
+
+def check_main:
+  (if length == 1 and (.[0] | isobj) then .[0]
+   else die("the input must be one JSON object") end) as $in
+  | (["types", "containers", "children", "recent_closed", "probe"] | map(. as $k | select($in | has($k) | not))) as $absent
+  | (if ($absent | length) > 0 then die("the input has no \($absent[0]) key") else . end)
+  | (["containers", "children", "recent_closed", "probe"] | map(select(($in[.] | type) != "array"))) as $notlist
+  | (if ($notlist | length) > 0 then die("\($notlist[0]) must be an array") else . end)
+  | ($in.types | type_list
+     | map(if isobj and (.name | type) == "string" and ((.hierarchyLevel | lvl) != null)
+           then {key: .name, value: (.hierarchyLevel | lvl)}
+           else die("every entry in types needs a name and a hierarchyLevel") end)
+     | from_entries) as $tmap
+  | ({containers: ($in.containers | length), children: ($in.children | length),
+      recent_closed: ($in.recent_closed | length), probe: ($in.probe | length)}) as $held
+  | ([EXPECT_NAMES[] as $n | select($expect | has($n)) | select($expect[$n] != $held[$n])
+      | "\($n) expected \($expect[$n]), held \($held[$n])"]) as $off
+  | (if ($off | length) > 0 then die("count mismatch: " + ($off | join("; "))) else . end)
+  | ($tmap | [.[]] | any(. > EPIC_LEVEL)) as $applies
+  | if ($applies | not) then
+      {meta: {applies: false, today: $today, project: null, input: $held, expected: $expect}}
+    else
+      ($cfg.review.catch_all_label) as $mark
+      | ($in.containers | map(check_entry("containers")) | sort_by(natural_key)) as $craw
+      | ($in.children | map(check_entry("children")) | sort_by(natural_key)) as $kraw
+      | ($in.recent_closed | map(check_entry("recent_closed"))) as $rraw
+      | ($in.probe | map(check_entry("probe"))) as $praw
+      | (([$craw[].key] + [$kraw[].key]) | group_by(.) | map(select(length > 1)) | .[0][0]) as $dup
+      | (if $dup != null then die("duplicate key \($dup) in the input") else . end)
+      | (reduce $craw[] as $c ({}; .[$c.key] = true)) as $cset
+      | ($craw | map(record($tmap; $cset; $mark))) as $conts
+      | ($kraw | map(record($tmap; $cset; $mark))) as $kids
+      | ($today | days) as $today_n
+      | ([$conts[], $kids[] | select(.cat != "done")]) as $open
+      | { today: $today_n,
+          cfg: $cfg,
+          open_containers: [$conts[] | select(.cat != "done")],
+          open_issues: $open,
+          open_n: (reduce ($open[] | select(.parent != null) | .parent.key) as $p ({}; .[$p] += 1)),
+          closed_n: (reduce (($rraw[], $praw[]) | select(pkey != null) | {p: pkey, k: .key}) as $e ({}; .[$e.p][$e.k] = true)
+                     | map_values(length)) } as $x
+      | (all_findings($x)) as $found
+      | ($found | sort_by([(if .level == "act" then 0 else 1 end), (. as $f | CODES | index($f.code)), (.key | project_of), (.key | sub("^.*-"; "") | tonumber)])) as $findings
+      | ([$conts[] | select(.catch_all)]) as $cas
+      | ([$findings[] | select(.code == "ready-to-close") | .key]) as $rtc
+      | { meta: { applies: true, today: $today,
+                  project: ([$conts[], $kids[] | .key | project_of] | group_by(.) | map({p: .[0], n: length}) | sort_by([-.n, .p]) | .[0].p),
+                  input: $held, expected: $expect },
+          counts: { by_code: (reduce CODES[] as $c ({}; .[$c] = ([$findings[] | select(.code == $c)] | length))),
+                    by_type: (reduce $findings[] as $f ({}; .[$f.type] += 1)),
+                    dismissed: 0 },
+          findings: $findings,
+          candidates: ([$conts[] | select(.catch_all or (.key | IN($rtc[])))
+                        | {key, description: (.description | desc_text)}]),
+          catch_alls: ($cas | map({key, type, summary, open_children: ($x.open_n[.key] // 0)})) }
+    end;
+
 # --- Entry -----------------------------------------------------------------------------
 
 if $mode == "queries" then queries_main
 elif $mode == "probe" then probe_main
 elif $mode == "prepare" then prepare_main
+elif $mode == "check" then check_main
 else die("unknown mode \($mode)") end

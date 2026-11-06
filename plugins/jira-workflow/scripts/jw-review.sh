@@ -6,6 +6,8 @@
 #   jw-review.sh queries --probe-from PREPARED_INPUT
 #                                    Print the fetch plan for the probe queries
 #   jw-review.sh pages COUNT         Print the page bound for a query of COUNT issues
+#   jw-review.sh check [--today YYYY-MM-DD] [--expect NAME=N]... [FILE]
+#                                    Read prepared input, print the report
 #   jw-review.sh prepare --types FILE --containers FILE... --children FILE...
 #                        [--recent-closed FILE...] [--probe FILE...]
 #                                    Turn saved Jira responses into check input
@@ -41,6 +43,14 @@
 # page wins. prepare prints {types, containers, children, recent_closed, probe},
 # makes no Jira call, and reads no settings.
 #
+# check reads the output of prepare from FILE, or from stdin when FILE is absent or
+# "-". Each --expect gives a count that the caller got from the server: containers,
+# children, recent_closed, or probe. A count that differs from the records held
+# exits 2 at once, and the message names every query that differs. check runs the
+# rules and prints the report. It is a pure function of that input, the hierarchy
+# settings from jw-config.sh, and the date. --today pins the date. The default is the
+# system date.
+#
 # Exit codes:
 #   0  the output was printed
 #   2  a usage error, or input that cannot be read
@@ -53,23 +63,45 @@ PROGRAM="$SCRIPT_DIR/jw-review.jq"
 # The page size of every search. jw-review.jq holds the same number as maxResults.
 PAGE_SIZE=50
 
+DATE_RE='^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
+
 usage() {
   echo "usage: jw-review.sh queries --types FILE [--project KEY]" >&2
   echo "       jw-review.sh queries --probe-from PREPARED_INPUT" >&2
   echo "       jw-review.sh pages COUNT" >&2
+  echo "       jw-review.sh check [--today YYYY-MM-DD] [--expect NAME=N]... [FILE]" >&2
   echo "       jw-review.sh prepare --types FILE --containers FILE... --children FILE... [--recent-closed FILE...] [--probe FILE...]" >&2
   exit 2
 }
 
-# run_program <mode> <cfg> <project> <input>: run jw-review.jq on the input text and
+# calendar_ok YYYY-MM-DD: succeed when the day exists in that month. The date
+# pattern alone accepts 2026-02-30.
+calendar_ok() {
+  local y=$((10#${1:0:4})) m=$((10#${1:5:2})) d=$((10#${1:8:2})) dim
+  case "$m" in
+    4|6|9|11) dim=30 ;;
+    2)
+      if { [ $((y % 4)) -eq 0 ] && [ $((y % 100)) -ne 0 ]; } || [ $((y % 400)) -eq 0 ]; then
+        dim=29
+      else
+        dim=28
+      fi
+      ;;
+    *) dim=31 ;;
+  esac
+  [ "$d" -le "$dim" ]
+}
+
+# run_program <mode> <cfg> <project> <today> <expect> <input>: run jw-review.jq on the input text and
 # map the result to the exit codes above. A program error that starts with
 # "jw-review: " is bad input and exits 2.
 run_program() {
-  local mode="$1" hier="$2" project="$3" input="$4" out rc errf msg
+  local mode="$1" hier="$2" project="$3" today="$4" expect="$5" input="$6" out rc errf msg
   errf=$(mktemp)
   set +e
   out=$(printf '%s' "$input" \
     | jq -S -c -s -L "$SCRIPT_DIR" --argjson cfg "$hier" --arg project "$project" --arg mode "$mode" \
+        --arg today "$today" --argjson expect "$expect" \
         -f "$PROGRAM" 2>"$errf")
   rc=$?
   set -e
@@ -132,7 +164,7 @@ cmd_queries() {
 
   if [ -n "$probe" ]; then
     input=$(tag_file prepared "$probe")
-    run_program probe '{}' '' "$input"
+    run_program probe '{}' '' '' '{}' "$input"
     return
   fi
 
@@ -144,7 +176,7 @@ cmd_queries() {
     || { echo "jw-review.sh: '$project' is not a Jira project key" >&2; exit 2; }
   input=$(tag_file types "$types")
   hier=$(bash "$CONFIG" hierarchy)
-  run_program queries "$hier" "$project" "$input"
+  run_program queries "$hier" "$project" '' '{}' "$input"
 }
 
 cmd_prepare() {
@@ -193,7 +225,58 @@ cmd_prepare() {
     input+="$tagged"$'\n'
   done
 
-  run_program prepare '{}' '' "$input"
+  run_program prepare '{}' '' '' '{}' "$input"
+}
+
+cmd_check() {
+  local today="" file="" expect='{}' spec name count input hier
+  local re='^(containers|children|recent_closed|probe)=([0-9]{1,12})$'
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --today)
+        [ $# -ge 2 ] || { echo "jw-review.sh: --today needs a date" >&2; exit 2; }
+        today="$2"
+        shift 2
+        ;;
+      --expect)
+        [ $# -ge 2 ] || { echo "jw-review.sh: --expect needs NAME=N" >&2; exit 2; }
+        spec="$2"
+        [[ "$spec" =~ $re ]] || {
+          echo "jw-review.sh: --expect takes NAME=N, with NAME containers, children, recent_closed, or probe. Got '$spec'" >&2
+          exit 2
+        }
+        name="${spec%=*}"
+        count=$((10#${spec##*=}))
+        if printf '%s' "$expect" | jq -e --arg n "$name" 'has($n)' >/dev/null; then
+          echo "jw-review.sh: --expect $name is given twice" >&2
+          exit 2
+        fi
+        expect=$(printf '%s' "$expect" | jq -c --arg n "$name" --argjson c "$count" '. + {($n): $c}')
+        shift 2
+        ;;
+      -) file=-; shift ;;
+      -*) echo "jw-review.sh: unknown flag $1" >&2; exit 2 ;;
+      *) file="$1"; shift ;;
+    esac
+  done
+
+  if [ -n "$today" ]; then
+    [[ "$today" =~ $DATE_RE ]] && calendar_ok "$today" \
+      || { echo "jw-review.sh: --today must be a calendar date, YYYY-MM-DD, got '$today'" >&2; exit 2; }
+  else
+    today=$(date +%Y-%m-%d)
+  fi
+
+  if [ -n "$file" ] && [ "$file" != - ]; then
+    [ -r "$file" ] || { echo "jw-review.sh: cannot read $file" >&2; exit 2; }
+    input=$(cat "$file")
+  else
+    input=$(cat)
+  fi
+
+  hier=$(bash "$CONFIG" hierarchy)
+  run_program check "$hier" '' "$today" "$expect" "$input"
 }
 
 cmd_pages() {
@@ -209,5 +292,6 @@ case "${1:-}" in
   queries) shift; cmd_queries "$@" ;;
   pages) shift; cmd_pages "$@" ;;
   prepare) shift; cmd_prepare "$@" ;;
+  check) shift; cmd_check "$@" ;;
   *) usage ;;
 esac
