@@ -199,6 +199,10 @@ If the user declines to close a ready parent, stop the walk. Do not ask
 again higher up the chain about a decision the user already declined at this
 level.
 
+This walk runs only when a close goes through this skill. `/jira-workflow:jira-hierarchy-review`
+sweeps up what the walk misses. Three cases slip past it: a child closed in Jira itself, a
+container that never had a child, and an epic that grew without limit.
+
 ### Step 4 — Optional Closing Comment
 
 Offer to post a brief closing comment that summarizes the work. Draft:

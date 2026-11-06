@@ -803,6 +803,123 @@ message.
 - A section label must own its line. `Out of scope: text` on one line does not
   count.
 
+## `jw-review.sh` — the hierarchy review
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" queries --types types.json --project PROJ
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" pages 120
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" paginate --state containers.state --expect-count 120 page-1.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" prepare --types types.json \
+  --containers c-1.json --children k-1.json --recent-closed r-1.json > prepared.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" check --today 2026-11-06 \
+  --expect containers=120 --expect children=900 --expect recent_closed=40 --expect probe=12 \
+  prepared.json > report.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" digest report.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" plan --report report.json --proposals proposals.json --format md
+```
+
+The review finds the containers that need a decision. Some can close, some are empty, some have no
+parent, and some grew too large. Its rules need no model call, so scripts run them. The `jira-review-fetcher` agent fetches and saves the Jira data. The `jira-hierarchy-review`
+skill reads `digest` and adds judgment. No script makes a Jira call or writes the cache. Each report
+is a pure function of the saved data, the `hierarchy` settings from `jw-config.sh hierarchy`, and
+`--today`. Every teammate who runs it on the same Jira state gets the same bytes. All printed JSON is
+compact, with sorted keys.
+
+No cap drops an item or cuts a text. Every loop has a bound that comes from the data, and every stop
+is loud.
+
+### `queries`
+
+`queries --types FILE [--project KEY]` prints the fetch plan as JSON lines. The queries are
+`containers`, `children`, and `recent-closed`. Each has a `count` line and a `pages` line, in that
+order, because the count sets the page bound. A line holds `name`, `kind`, `tool`, `jql`, `fields`,
+`maxResults`, and `save`. A `pages` line has `{page}` in `save`, for the caller to replace. With no
+type above the Epic level, the command prints `{"applies":false}` and nothing else.
+
+`queries --probe-from FILE` reads the output of `prepare`. It selects the open containers that have no
+open child, in key order, 100 to a query, and prints their `probe-1`, `probe-2`, and later lines. It
+prints nothing when no container qualifies.
+
+### `pages`
+
+`pages COUNT` prints `ceil(COUNT / 50) + 2`, the number of pages that a query of COUNT issues may
+take. A fetch that needs more has not ended.
+
+### `paginate`
+
+`paginate --state FILE [--expect-count N] PAGE_FILE` reads one saved page and keeps the paging state in
+FILE. It prints `{done, cursor, pages, bound}`. The cursor is the `endCursor` that the next call takes
+as `nextPageToken`. A fetch that does not end stops here with exit 3. Stdout holds `{"error": NAME, ...}`
+and stderr holds one line that names the state file:
+
+| Error           | Meaning                                                                     |
+| --------------- | --------------------------------------------------------------------------- |
+| `cursor_repeat` | The cursor that the page offers came back from an earlier page.             |
+| `no_new_keys`   | The page adds no new issue key and promises another page.                   |
+| `page_bound`    | The page count passes the bound, `ceil(N / 50) + 2`, from `--expect-count`. |
+
+### `prepare`
+
+`prepare --types FILE --containers FILE... --children FILE... [--recent-closed FILE...] [--probe FILE...]`
+joins the saved pages into the input of `check`. A page is a search response, a `nodes` object, or an
+array of issues. A wrapped page gets a default for each key that Jira left out, and the defaults follow
+the fields of each query. A bare array gets none. A key on two pages counts once, and the first page
+wins. A file that is missing, empty, or not JSON exits 2.
+
+### `check`
+
+`check [--today YYYY-MM-DD] [--expect NAME=N]... [FILE]` runs the rules. NAME is `containers`,
+`children`, `recent_closed`, or `probe`. A count that differs from the records held exits 2, and the
+message names every query that differs. The report has these keys:
+
+- `meta`: `applies`, `today`, `project`, `levels`, `input` (the record counts), and `expected`.
+  With no type above the Epic level, `meta` is the only key.
+- `counts`: `by_code`, `by_type`, and `dismissed`.
+- `findings`: `code`, `level`, `key`, `type`, `status`, `summary`, and `detail` when a rule needs it.
+- `orphans`: open issues with no parent, apart from the `intake_types`.
+- `candidates`: `key` and the whole `description` of each `ready-to-close` container and each catch-all.
+- `catch_alls`: the marked containers, with their open child counts.
+- `hints`: unmarked containers whose title holds a `catch_all_hints` word.
+- `containers`: every open container, with its level, parent, last update, and open child keys.
+- `children`: every open child, with its type and parent.
+
+The finding codes, with the `act` codes first: `ready-to-close`, `empty-container`,
+`open-under-closed`, `missing-section`, `no-parent`, `stale`, `long-running`, `too-large`, and
+`catch-all-large`. A marked catch-all skips the rules for delivery containers. A label
+`review-ok-<code>` on the issue that a finding names removes that finding.
+
+### `digest`
+
+`digest REPORT` prints the text that the skill reads, in seven sections: `== act`, `== notice`,
+`== orphans`, `== no-parent`, `== catch-all-hints`, `== candidate-text`, and `== containers`. Each item
+of the report appears once, and no summary or description is cut. The size goes to stderr.
+
+### `plan`
+
+`plan --report FILE --proposals FILE [--format json|md]` checks the proposals against the report and
+the closed action vocabulary, sorts them, and gives them the ids `P1` to `Pn`. It prints `plan_version`,
+`vocab`, `project`, `today`, `counts`, `findings`, `proposals`, and `uncovered_act`. The `act` findings
+that no proposal cites stay in `uncovered_act`. A proposal that the report or the vocabulary does not
+support exits 2 with its title in the message.
+
+### Exit codes
+
+- `0`: the command printed its output.
+- `2`: a usage error, or input that cannot be read. The same code covers a missing or wrong-typed
+  required key, an unresolvable level, and a duplicate key. It also covers a count that differs
+  from the records held, invalid settings, and a proposal that `plan` refuses.
+- `3`: `paginate` stopped a fetch that does not end. See its table above.
+
+### Known limits
+
+- The review reads descriptions, so a label that is not on its own line can hide a section, as in
+  `jw-align.sh`.
+- `updated` on a container changes only when someone edits the container. The `stale` rule therefore
+  counts the updates of its children too.
+- `check` cannot tell a container with no child from one whose children the probe did not fetch. Give
+  `--expect probe=N`, so that `meta.expected` shows the probe was counted.
+- A page that comes back inline cannot be saved without copying it, so the fetcher stops on it.
+
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence
 
 ```bash

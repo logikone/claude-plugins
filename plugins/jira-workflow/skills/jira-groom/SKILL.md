@@ -108,6 +108,10 @@ finish, skip it and carry on. Print "Alignment check skipped: <reason>". The rea
 are a backlog of more than 300 issues, a Jira error, a missing connection, and a
 script failure. Never stop the groom for an alignment failure.
 
+**Hierarchy review.** When the alignment step finds orphans, end the summary with one line that
+offers `/jira-workflow:jira-hierarchy-review`. The review reads the containers, which this pass
+does not fetch. Offer it, and say what it does in one phrase. Never run it unasked.
+
 ### Step 2 — Evaluate Each Issue
 
 For each issue, check all DoR criteria and INVEST flags. The `jw-dor.sh` entry of

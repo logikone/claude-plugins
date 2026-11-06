@@ -86,12 +86,13 @@ See `settings.example.md` for full documentation of all config options.
 
 ### Scrum Master Ceremonies
 
-| Command                                           | Purpose                                                 |
-| ------------------------------------------------- | ------------------------------------------------------- |
-| `/jira-workflow:jira-sprint-plan [project-key]`   | Sprint planning: backlog review, capacity, draft sprint |
-| `/jira-workflow:jira-sprint-review [project-key]` | Sprint review: velocity, carryover, retro signals       |
-| `/jira-workflow:jira-groom [project-key]`         | Backlog grooming: find and fix quality gaps in bulk     |
-| `/jira-workflow:jira-align [PROJ-KEY]`            | Hierarchy alignment: orphans, stale parents, fit        |
+| Command                                           | Purpose                                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------------------ |
+| `/jira-workflow:jira-sprint-plan [project-key]`   | Sprint planning: backlog review, capacity, draft sprint                  |
+| `/jira-workflow:jira-sprint-review [project-key]` | Sprint review: velocity, carryover, retro signals                        |
+| `/jira-workflow:jira-groom [project-key]`         | Backlog grooming: find and fix quality gaps in bulk                      |
+| `/jira-workflow:jira-align [PROJ-KEY]`            | Hierarchy alignment: orphans, stale parents, fit                         |
+| `/jira-workflow:jira-hierarchy-review [PROJ-KEY]` | Hierarchy review: containers that can close, are empty, or lack a parent |
 
 ### Additional Skills
 
@@ -211,6 +212,22 @@ that dismisses a weak fit.
 blocks or filters on it. Where the project defines no type above Epic, they say
 nothing about it.
 
+### Hierarchy review
+
+Alignment judges one issue at a time. `/jira-workflow:jira-hierarchy-review` looks at the
+containers themselves: Epics, Projects, Programs, and Strategic Initiatives. It finds a container
+whose children are all closed and an empty container. It finds an open issue under a closed
+container and a container that lacks a required section. It also finds a container that is too old,
+too large, or stale. It lists the open issues that have no parent and groups them, so a new
+container can be proposed. A container with the label `catch-all` is an allowed exception with its
+own rule.
+
+The `jira-review-fetcher` agent fetches and saves the Jira data on a small model. A script,
+`jw-review.sh`, finds the problems. It checks every count against the server. A dropped page
+therefore stops the review, and it never gives a smaller report. The skill reads a compact digest and writes
+proposals. A second script checks them and prints a plan. This release writes nothing to Jira.
+`jira-groom` offers the review when it finds orphans, and `jira-routine` can run it every week.
+
 Settings live in the `hierarchy` block of `.jira-workflow.json`: `anchor_type`,
 `required_sections`, `hard_signals`, `priority_order`, and `intake_types`. Only
 the shared file supplies them. `type_guide_dir` points at your own issue type
@@ -228,6 +245,7 @@ The `references/` directory holds the canonical knowledge the plugin uses:
 - `conventions.md` — State names, commit trailer format, branch naming
 - `helper-scripts.md` — `jw-config.sh` / `jw-cache.sh` contracts for skill authors
 - `alignment-fetch.md` — the recipe that fetches a pile and its ancestors and runs `jw-align.sh`
+- `hierarchy-review.md` — the digest guide, the proposal schema, and the rules of judgment for `jira-hierarchy-review`
 
 Edit these files to tune the plugin's behavior for your team's conventions.
 
@@ -252,6 +270,10 @@ writing the config and cache files by hand:
   its input from saved Jira responses, so a large answer is never copied by hand.
   `merge` checks the counts. `jira-align` and the skills that show alignment
   follow the recipe in `references/alignment-fetch.md`
+- `jw-review.sh` — reviews the containers of a project. `queries`, `pages`, and
+  `paginate` plan and bound the fetch. `prepare` joins the saved pages. `check`
+  finds the problems. `digest` prints the text that the skill reads. `plan`
+  checks the proposals and prints the plan
 - `jw-parent-walk.sh` — walks an issue's parent chain through the cache, for
   `jira-done`
 - `jw-gh-evidence.sh` — finds the merged PR that proves an issue is done, and
@@ -264,11 +286,14 @@ project-wide settings. Unit tests live in `scripts/tests/` and run as part of
 
 ## Agents
 
-The plugin ships one subagent under `agents/`:
+The plugin ships two subagents under `agents/`:
 
 - `jira-context-analyzer` — analyzes branch, commit, and diff context to
   surface the most likely Jira issue association. `jira-find` dispatches it
   and presents the result.
+- `jira-review-fetcher` — fetches the Jira data of one hierarchy review on a
+  small model, saves every page as a file, and returns one status line.
+  `jira-hierarchy-review` dispatches it.
 
 The Definition of Ready check is a script, `scripts/jw-dor.sh`, not an agent.
 

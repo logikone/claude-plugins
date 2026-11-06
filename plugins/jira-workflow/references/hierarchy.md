@@ -65,6 +65,19 @@ Record scope changes in the description, not only in a comment. The check does n
 
 A team can change the required sections with `hierarchy.required_sections`. See `settings.example.md`.
 
+## What the review reads
+
+`jw-review.sh` reads the same section headings as the alignment check, so a container that
+passes one passes the other. It adds three more inputs:
+
+- The label `catch-all` marks a container as a catch-all. A catch-all is an allowed exception. It
+  needs the sections in `hierarchy.review.catch_all_sections`, which are `purpose` and
+  `admission_test` by default, and it skips the rules for delivery containers.
+- A label `review-ok-<code>` on an issue dismisses one finding on that issue. The code is the
+  finding code, such as `review-ok-ready-to-close`.
+- The settings under `hierarchy.review` set the limits for age, size, and staleness. See
+  `settings.example.md`.
+
 ## Owners and dates
 
 The owner is the assignee. Dates go in the standard Due date field, and the alignment check reads that field on containers.
