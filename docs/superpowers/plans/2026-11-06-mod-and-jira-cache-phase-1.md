@@ -36,7 +36,9 @@ These rulings adjust the spec. Each costs little if wrong.
 5. **The `.gitignore` note for the mirror moves to phase 2.** Phase 1 creates no mirror.
 6. **`jira-create` already reads back by key.** Its read-back step says "Use `getJiraIssue`, never JQL". Phase 1 pins that text with a test and changes nothing else there.
 7. **The cache section is `project_types`.** The config key `issue_types` means per-type settings, so the cache must not reuse that name. Each entry keeps `id`, `name`, `subtask`, and `hierarchyLevel`.
-8. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
+8. **The owner dropped the routine row.** `jira-routine` ran the review in a cloud agent, and a cloud agent cannot run the mod. Task 8 removes the row and the claims that name it.
+9. **The `report_issue` key stays.** Only the routine row read it. The key, its validation, and its docs stay in place, so an existing config keeps loading. `settings.example.md` says that no skill reads it now. Removing it later is a separate change.
+10. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
 
 ## Review Focus
 
@@ -337,11 +339,11 @@ Port steps 7 and 8 and the Resume section of the runbook.
 
 **Files:**
 - Delete: `plugins/jira-workflow/agents/jira-review-fetcher.md`, `plugins/jira-workflow/scripts/tests/jira-review-fetcher-test.sh`
-- Modify: `skills/jira-hierarchy-review/SKILL.md`, `scripts/tests/jira-hierarchy-review-skill-test.sh`, `scripts/tests/review-wiring-test.sh`, `README.md`, `references/helper-scripts.md`, and the repo `CLAUDE.md` (all under `plugins/jira-workflow/` except `CLAUDE.md`)
+- Modify: `skills/jira-hierarchy-review/SKILL.md`, `skills/jira-routine/SKILL.md`, `scripts/tests/jira-hierarchy-review-skill-test.sh`, `scripts/tests/review-wiring-test.sh`, `README.md`, `settings.example.md`, `references/helper-scripts.md`, and the repo `CLAUDE.md` (all under `plugins/jira-workflow/` except `CLAUDE.md`)
 
-- [ ] **Step 1: Update the tests first.** In `jira-hierarchy-review-skill-test.sh`, change the assertions that name the fetcher: the skill calls `mcp__jira-workflow__review_fetch` after it resolves the project, then runs check, digest, and plan. The skill passes `project` and `cloud_id`. The skill stops when the status is `"ok":false`. Check takes every count the tool returns. In `review-wiring-test.sh`, change the README assertion so it names the tool and not the agent. Add one case: no file under `agents/` or `scripts/tests/` mentions `jira-review-fetcher`.
+- [ ] **Step 1: Update the tests first.** In `jira-hierarchy-review-skill-test.sh`, change the assertions that name the fetcher: the skill calls `mcp__jira-workflow__review_fetch` after it resolves the project, then runs check, digest, and plan. The skill passes `project` and `cloud_id`. The skill stops when the status is `"ok":false`. Check takes every count the tool returns. In `review-wiring-test.sh`, change the README assertion so it names the tool and not the agent. Add one case: no file under `agents/` or `scripts/tests/`, other than `review-wiring-test.sh` itself, mentions `jira-review-fetcher`. Replace the two routine assertions with one case. The two old assertions check the `| hierarchy-review` row and the "only print" rule. The new case says that `skills/jira-routine/SKILL.md` has no `hierarchy-review` row. It also says that neither `README.md` nor the root `CLAUDE.md` claims that `jira-routine` runs the review.
 - [ ] **Step 2: Run** `bash plugins/jira-workflow/scripts/tests/jira-hierarchy-review-skill-test.sh` and `review-wiring-test.sh`. Expected: FAIL.
-- [ ] **Step 3: Edit** the skill. Step 2 calls the tool with `project` and `cloud_id`. The `allowed-tools` list becomes `["Bash", "Read", "mcp__jira-workflow__review_fetch"]`. The resume offer passes the failure object as `previous`. Replace "A small agent fetches the data" with the mod tool. Delete the two files. Edit the README, `CLAUDE.md`, and the `jw-review.sh` section of `helper-scripts.md`. In that section, replace the sentence that names the agent. Replace the last "Known limits" bullet about inline pages with a bullet that says the mod writes inline pages directly.
+- [ ] **Step 3: Edit** the skill. Step 2 calls the tool with `project` and `cloud_id`. The `allowed-tools` list becomes `["Bash", "Read", "mcp__jira-workflow__review_fetch"]`. The resume offer passes the failure object as `previous`. Replace "A small agent fetches the data" with the mod tool. Delete the two files. Edit `jira-routine`: delete the `hierarchy-review` table row and the paragraph under the table that starts "The hierarchy review needs the plugin scripts". A cloud routine cannot run the mod, so the scheduled review ends here. Point to `jira-cron` in the README for a recurring in-session run. Edit the README, where one sentence says that `jira-routine` can run it every week. Edit `CLAUDE.md`, where one clause says that `jira-routine` can schedule it. Edit the `jw-review.sh` section of `helper-scripts.md`. In the `report_issue` row of `settings.example.md`, add that no skill reads the key now. In the `jw-review.sh` section, replace the sentence that names the agent. Replace the last "Known limits" bullet about inline pages with a bullet that says the mod writes inline pages directly.
 - [ ] **Step 4: Run** the two test files, `bash ci/validate-plugins.sh`, and `bash ci/lint-skills.sh`. Expected: PASS. Run `ste-lint.pl --no-advisory` on each changed `.md` file.
 - [ ] **Step 5: Commit** `refactor(jira-workflow): remove the fetcher agent for the mod tool`.
 
@@ -381,6 +383,7 @@ An audit grep showed that only `jira-create` calls `getJiraProjectIssueTypesMeta
   - It needs Claude Code 2.1.287 or later, in a terminal, with an early-access API.
   - Tests miss engine shape errors, so a smoke run is part of each release.
   - An API key in the environment disables the connectors.
+  - A cloud routine cannot run the mod, so `jira-routine` no longer schedules the review.
 - [ ] **Step 2: Document** the mod in the README and `CLAUDE.md`. Cover the `review_fetch` and `issue_types` tools, the guard and its fail-open rule, the requirements above, and the `jw-cache.sh issue-types` commands. Keep each addition short.
 - [ ] **Step 3: Write `dev/jira-workflow/smoke-mod.sh PROJECT`.** It runs each check headless with `env -u ANTHROPIC_API_KEY claude -p --plugin-dir plugins/jira-workflow --allowedTools <tool>` and prints `PASS` or `FAIL` for each:
   1. `issue_types` for the project returns a list that includes `Epic`.
