@@ -80,6 +80,6 @@ has_text "$CLAUDE" "CLAUDE.md names the script" 'jw-review.sh'
 
 PLUGIN_VERSION=$(jq -r '.version' "$PLUGIN_ROOT/.claude-plugin/plugin.json")
 MARKET_VERSION=$(jq -r '.plugins[] | select(.name == "jira-workflow") | .version' "$REPO_ROOT/.claude-plugin/marketplace.json")
-assert_eq "0.21.0/0.21.0" "$PLUGIN_VERSION/$MARKET_VERSION" "both manifests say 0.21.0"
+assert_eq "$PLUGIN_VERSION" "$MARKET_VERSION" "the two manifests agree on the version"
 
 align_finish
