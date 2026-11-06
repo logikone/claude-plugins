@@ -48,6 +48,7 @@ A throwaway mod ran against the live DEMO project on Claude Code 2.1.319. It pro
 - A rewrite of the jq scripts in TypeScript. `prepare`, `check`, `digest`, and `plan` stay as they are.
 - Any write to Jira beyond what skills already do. The guard blocks or passes a create call. It never rewrites one.
 - Support for a Claude Code older than 2.1.287, for a surface other than the terminal, or for a user other than the owner.
+- KPI ids, and a check that each issue names the KPI it moves. In phase 2, `chain_context` hands the model the KPI section of each ancestor, and the model judges which KPI an issue moves. A later project can add the ids and a mechanical link check.
 - A background sync process.
 - A shared mirror. Each person builds a mirror from Jira.
 
@@ -70,6 +71,7 @@ The owner made these decisions:
 - The mod is the only fetch path. The `jira-review-fetcher` agent goes away, with its tests.
 - The owner is the only user. The design targets Claude Code 2.1.287 or later in a terminal.
 - The other session's request for issue-type discovery joins this effort as part of phase 1.
+- A Strategic Initiative is not a standing charter. It keeps its lifecycle: it ends when the team meets or drops the objective. The review gains no charter exemption and no `review-due` check. Its description still holds Purpose, KPIs, Out of scope, and Decisions, and the KPIs stay the yardstick for the Programs under it.
 
 I made these calls. Each is open to change:
 
