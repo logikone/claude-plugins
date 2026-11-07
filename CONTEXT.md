@@ -107,6 +107,19 @@ A judgment that an issue's summary does not match the purpose or scope of its
 container. It asks for a look and never changes the issue's rank.
 _Avoid_: drift, mismatch, creep
 
+### Mod
+
+**Configured repo**:
+A repo that has opted in to jira-workflow by holding the shared config file at
+its root. The mod acts only in a configured repo.
+_Avoid_: jira repo, enabled repo, initialized repo
+
+**Guard**:
+The mod's refusal of a Jira create call whose issue type the project does not
+have. It never refuses for any other reason, and it passes the call when it
+cannot check.
+_Avoid_: validator, blocker, type check
+
 ## Language — deep
 
 **Run**:
@@ -165,6 +178,8 @@ _Avoid_: secondary artifact, extra research
 - A **chain** runs from an issue to its **chain top**; the chain counts as
   complete only when the **chain top** sits at or above the **anchor level**.
 - Only a **container** can be a **chain top**.
+- The **guard** acts only in a **configured repo**. Elsewhere it passes every
+  create call.
 - A **run** has exactly one **manifest**, and the **manifest** is the authority
   on the run — not the conversation that produced it.
 - A **run** has one **primary source** and zero or more **supporting sources**,
@@ -201,6 +216,9 @@ _Avoid_: secondary artifact, extra research
   `deep-artifact.sh`). Resolved: bare **artifact** stays `jira-workflow`'s;
   `deep`'s is always **research artifact**. Qualify outside a plugin-scoped
   discussion.
+- "guard" and "gate" both mean a check that can refuse. Resolved: a **gate
+  skill** permits or refuses the next step of a piece of work. The **guard** is a
+  mod hook that refuses one kind of Jira create call. They never share a name.
 - "handoff" was used both for the in-session gate→engine continuation and for
   standalone re-invocation of the engine. Resolved: **handoff** is any in-session
   continuation between the two, in either direction; standalone invocation is the

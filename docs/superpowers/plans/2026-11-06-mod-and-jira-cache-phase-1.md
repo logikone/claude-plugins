@@ -17,6 +17,7 @@
 - `$.fs.read` stops at 4 MiB. An MCP result over about 25,000 tokens arrives as text that starts `Error: result (N characters) exceeds maximum allowed tokens. Output has been saved to <path>.txt`, with `isError` false.
 - A tool hook's `result` must be a string or an array of content blocks. Return `[{ type: 'text', text }]`. Never return `{ content, isError }` as the result. `claude plugin test` does not catch this error. Only a live run does.
 - A hook has 10 s of its own time (`HookBudget.ms` in `claude-code.d.ts`). A `$` call such as `mcp.call`, `process.run`, or `fs.read` costs none of it. A `$.clock.sleep` costs all of it. Past 10 s the engine drops the hook and runs `next(e)` in its place. A tool that the mod serves then ends in an engine error with no status. Every retry pause therefore draws from a `Pace`: 6,000 ms for one tool call (`TOOL_PACE_MS`) and 500 ms for one guard dispatch (`GUARD_PACE_MS`).
+- The mod acts only in a repo whose root holds `.jira-workflow.json`. The root is what `jw-config.sh root` prints. Without a config, `jw-cache.sh path` falls back to `$PWD`, and a cache write would put a file in any directory. In an unconfigured repo the guard passes the call and the tools return an error.
 - `jw-cache.sh` is the only writer of `.jira-workflow.cache.json`. The mod writes through it.
 - ADR 0004 stays as written. The mod stores no judgment.
 - Shell and jq code must run under jq 1.6. macOS BSD `sed` has no `-i` without an argument, so edit files with the Edit tool.
@@ -40,7 +41,8 @@ These rulings adjust the spec. Each costs little if wrong.
 8. **The owner dropped the routine row.** `jira-routine` ran the review in a cloud agent, and a cloud agent cannot run the mod. Task 8 removes the row and the claims that name it.
 9. **The `report_issue` key stays.** Only the routine row read it. The key, its validation, and its docs stay in place, so an existing config keeps loading. `settings.example.md` says that no skill reads it now. Removing it later is a separate change.
 10. **Retry pauses draw from a shared pace.** The owner chose this over reading `next.budget.remainingMs`, because the budget read needs `next` inside `jira()` and the test kit may not fake it. One `Net` (a `Pace` plus retry settings) serves one dispatch. A spent pace turns into a normal `ConnectorError`, and a fetch resumes through `previous`.
-11. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
+11. **The mod acts only in a configured repo.** The owner chose this over a live check with no cache. The plugin installs at user scope, so the guard sees every create in every repo. A cache write in an unconfigured repo would leave an untracked file there. The cost: an unconfigured repo gets no guard until `jira-setup` runs there.
+12. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
 
 ## Review Focus
 
@@ -52,25 +54,26 @@ The spec implies these failure modes. Each has a test in the task that owns the 
 4. A resumed fetch must keep the counts of the failed run, or `check --expect` exits 2. A fetch that provably does not end must not resume. (Task 7)
 5. The engine rejects a tool result of the wrong shape, and no test catches it. Every tool test asserts an array of text blocks, and the live smoke run covers the engine. (Tasks 4, 7, 10)
 6. A flaky connector must not overrun the 10 s hook budget. A fetch that runs out of retry pace ends with a resumable `ok:false` status, and the guard sleeps 500 ms at most. (Tasks 3, 5, 6, 7)
+7. A repo with no `.jira-workflow.json` gets no guard action, no Jira call, no toast, and no cache file. (Tasks 4, 5)
 
 ## File map
 
-| Path (under `plugins/jira-workflow/` unless noted) | Responsibility                                                 |
-| -------------------------------------------------- | -------------------------------------------------------------- |
-| `hooks/hooks.json`                                 | Adds `"modules": ["./register.ts"]` beside the existing hooks. |
-| `hooks/register.ts`                                | Registers the tools and the guard.                             |
-| `hooks/lib/script.ts`                              | Runs a plugin script through `$.process.run`.                  |
-| `hooks/lib/jira.ts`                                | One Atlassian call: retries, file pointers, loud failure.      |
-| `hooks/lib/cache.ts`                               | Reads and writes the cache through `jw-cache.sh`. Cloud ID.    |
-| `hooks/lib/issue-types.ts`                         | Discovers, caches, and returns the issue types of a project.   |
-| `hooks/lib/tools.ts`                               | Registers a model-callable tool and shapes its result.         |
-| `hooks/lib/guard.ts`                               | The `createJiraIssue` guard.                                   |
-| `hooks/lib/review-fetch.ts`                        | The `review_fetch` loop.                                       |
-| `hooks/lib/*.test.ts`                              | One test file per module, beside it.                           |
-| `scripts/jw-cache.sh`                              | New `issue-types` subcommand.                                  |
-| `ci/gate.sh`, `ci/test/gate-test.sh` (repo root)   | New `mods` stage.                                              |
-| `dev/jira-workflow/smoke-mod.sh` (repo root)       | Live smoke run, by hand.                                       |
-| `docs/adr/0005-the-mod-is-the-only-fetch-path.md`  | The decision record.                                           |
+| Path (under `plugins/jira-workflow/` unless noted) | Responsibility                                                            |
+| -------------------------------------------------- | ------------------------------------------------------------------------- |
+| `hooks/hooks.json`                                 | Adds `"modules": ["./register.ts"]` beside the existing hooks.            |
+| `hooks/register.ts`                                | Registers the tools and the guard.                                        |
+| `hooks/lib/script.ts`                              | Runs a plugin script through `$.process.run`.                             |
+| `hooks/lib/jira.ts`                                | One Atlassian call: retries, file pointers, loud failure.                 |
+| `hooks/lib/cache.ts`                               | Reads and writes the cache through `jw-cache.sh`. Cloud ID. Config check. |
+| `hooks/lib/issue-types.ts`                         | Discovers, caches, and returns the issue types of a project.              |
+| `hooks/lib/tools.ts`                               | Registers a model-callable tool and shapes its result.                    |
+| `hooks/lib/guard.ts`                               | The `createJiraIssue` guard.                                              |
+| `hooks/lib/review-fetch.ts`                        | The `review_fetch` loop.                                                  |
+| `hooks/lib/*.test.ts`                              | One test file per module, beside it.                                      |
+| `scripts/jw-cache.sh`                              | New `issue-types` subcommand.                                             |
+| `ci/gate.sh`, `ci/test/gate-test.sh` (repo root)   | New `mods` stage.                                                         |
+| `dev/jira-workflow/smoke-mod.sh` (repo root)       | Live smoke run, by hand.                                                  |
+| `docs/adr/0005-the-mod-is-the-only-fetch-path.md`  | The decision record.                                                      |
 
 ---
 
@@ -208,6 +211,8 @@ Before each pause, `jira` takes `pauseMs` from `net.pace.leftMs`. When less than
 export type IssueType = { id: string; name: string; subtask: boolean; hierarchyLevel: number }
 export const issueTypesGet: ($: Ctx, project: string) => Promise<IssueType[] | undefined>  // exit 1 -> undefined, exit 2 -> throws
 export const issueTypesPut: ($: Ctx, project: string, types: readonly IssueType[]) => Promise<void>
+export const configured: ($: Ctx) => Promise<{ ok: true } | { ok: false; root: string }>
+  // `jw-config.sh root`, then `test -f <root>/.jira-workflow.json` through $.process
 export const resolveCloudId: ($: Ctx, given: string | undefined, net: Net) => Promise<string>
   // given wins; else `cloud-id get`; on exit 1 call getAccessibleAtlassianResources, put the first `id`
 
@@ -225,7 +230,7 @@ export const defineTool: (
 ) => void
 ```
 
-`defineTool` registers the spec in `session.start` with `isDeferred: false`. It serves `mcp__jira-workflow__<name>` with a `tool.call` hook that returns `{ result: text(...), isError }`. Each call gets a fresh `newNet(TOOL_PACE_MS)`, which `defineTool` passes to `run`. A thrown `ConnectorError` becomes an `isError` result that reads `<reason>: <message>`.
+`defineTool` registers the spec in `session.start` with `isDeferred: false`. It serves `mcp__jira-workflow__<name>` with a `tool.call` hook that returns `{ result: text(...), isError }`. Each call gets a fresh `newNet(TOOL_PACE_MS)`, which `defineTool` passes to `run`. Before `run`, it calls `configured($)`. Without a config it returns an `isError` result that reads `no .jira-workflow.json at <root>; run jira-setup`, and it makes no other call. A thrown `ConnectorError` becomes an `isError` result that reads `<reason>: <message>`.
 
 The live metadata reply looks like `{ "startAt": 0, "maxResults": 200, "total": 12, "issueTypes": [ { "id": "10075", "name": "Story", "subtask": false, "hierarchyLevel": 0, … } ] }`. Use a trimmed copy as the test fixture.
 
@@ -239,6 +244,8 @@ The live metadata reply looks like `{ "startAt": 0, "maxResults": 200, "total": 
   - `a connector failure becomes an isError result and puts nothing`.
   - `defineTool gives each call a fresh pace of TOOL_PACE_MS`: a second call to the same tool starts with the full pace, even after the first call spent it.
   - `the tool registers on session.start with isDeferred false`.
+  - `configured is true when the root holds .jira-workflow.json and false when it does not`, and the false result names the root.
+  - `a tool call in an unconfigured repo returns the jira-setup error`, makes no Jira call, and puts nothing.
 - [ ] **Step 2: Run** the test command. Expected: FAIL.
 - [ ] **Step 3: Implement** the three modules. Register the `issue_types` tool in `register.ts` with input `{ project: string, cloud_id?: string, refresh?: boolean }`.
 - [ ] **Step 4: Run** the test command. Expected: PASS.
@@ -265,6 +272,8 @@ Behavior:
 5. Discovery throws `ConnectorError`: call `$.ui.toast('jira-workflow: could not verify the issue type; the create goes on')` and `next(e)`.
 6. After a passed create, if `ran.isError` is true, refresh the list through `issueTypes({ refresh: true })` and return `ran` unchanged. A refresh failure is ignored.
 7. A call with no `projectKey` or no `issueTypeName`: call `next(e)` and touch nothing.
+
+8. No `.jira-workflow.json` at the root, found through `configured($)`: call `next(e)` before anything else. Make no Jira call, show no toast, and write no file.
 
 The guard builds one `newNet(GUARD_PACE_MS, { retries: 1, pauseMs: GUARD_PAUSE_MS })` per dispatch and passes it to every `issueTypes` call, including the refresh after a rejected create. So the guard sleeps 500 ms at most in the whole dispatch.
 
@@ -404,7 +413,10 @@ An audit grep showed that only `jira-create` calls `getJiraProjectIssueTypesMeta
   1. `issue_types` for the project returns a list that includes `Epic`.
   2. `review_fetch` returns `"ok":true` with four counts, and `jw-review.sh check --expect …` on its `input` exits 0.
   3. A `createJiraIssue` call for `NoSuchType` in the project is denied with the valid types in the message. The guard blocks it before Jira sees it, so nothing is written. Do not run any other write.
-- [ ] **Step 4: Run the smoke script** against `DEMO`: `bash dev/jira-workflow/smoke-mod.sh DEMO`. Expected: three `PASS` lines. A failure here means the engine rejected a tool shape or the live behavior differs from the tests. Fix the cause with a test first, then run the script again.
+  4. In a directory with no `.jira-workflow.json`, `issue_types` returns an error that names `jira-setup`, and no `.jira-workflow.cache.json` exists there afterward. Run no `createJiraIssue` call for this check, because an unconfigured repo has no guard and the call would write to Jira.
+
+  The script makes two directories with `mktemp -d` and removes both on exit. The first holds `{"jira_projects":["PROJECT"]}` in `.jira-workflow.json` and serves checks 1 to 3. The second stays empty and serves check 4. It resolves the plugin directory to an absolute path before it changes directory. The checks never run in a real repo, so no cache file lands in one.
+- [ ] **Step 4: Run the smoke script** against `DEMO`: `bash dev/jira-workflow/smoke-mod.sh DEMO`. Expected: four `PASS` lines. A failure here means the engine rejected a tool shape or the live behavior differs from the tests. Fix the cause with a test first, then run the script again.
 - [ ] **Step 5: Run the gate** (`bash ci/gate.sh`). Expected: every stage that ran passes, and the `mods` stage shows `PASS`. Run `ste-lint.pl --no-advisory` on each new or changed `.md` file.
 - [ ] **Step 6: Bump** the version to 0.22.0 in both manifests. Run `bash ci/check-version-bumps.sh` with `STRICT_MODE=true`. Expected: PASS.
 - [ ] **Step 7: Commit** `chore(jira-workflow): bump to 0.22.0` for the manifests, and `docs(jira-workflow): record that the mod is the only fetch path` for the ADR, docs, and smoke script. The version bump is the last commit.
