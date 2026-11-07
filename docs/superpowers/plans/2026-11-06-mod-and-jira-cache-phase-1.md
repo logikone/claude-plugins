@@ -43,7 +43,8 @@ These rulings adjust the spec. Each costs little if wrong.
 10. **Retry pauses draw from a shared pace.** The owner chose this over reading `next.budget.remainingMs`, because the budget read needs `next` inside `jira()` and the test kit may not fake it. One `Net` (a `Pace` plus retry settings) serves one dispatch. A spent pace turns into a normal `ConnectorError`, and a fetch resumes through `previous`.
 11. **The mod acts only in a configured repo.** The owner chose this over a live check with no cache. The plugin installs at user scope, so the guard sees every create in every repo. A cache write in an unconfigured repo would leave an untracked file there. The cost: an unconfigured repo gets no guard until `jira-setup` runs there.
 12. **The smoke script grows with the tools.** The owner moved it from Task 10 to Task 4. Tasks 4, 5, and 7 each add their checks and run them live. An engine surprise then shows up before the next task builds on it. Task 8 deletes the fetcher only after the `review_fetch` check passes.
-13. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
+13. **The mod tests use recorded script replies.** The owner chose recorded fixtures with a CI diff over hand-written fakes. A recorder runs the real `jw-review.sh` on canned inputs and writes `hooks/lib/fixtures.ts`. A shell test in the existing CI glob diffs the file against a fresh recording. A change to a script reply then fails CI until someone regenerates the file. If the mod no longer copes, the regenerated file fails the mod tests.
+14. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
 
 ## Review Focus
 
@@ -56,25 +57,28 @@ The spec implies these failure modes. Each has a test in the task that owns the 
 5. The engine rejects a tool result of the wrong shape, and no test catches it. Every tool test asserts an array of text blocks, and the live smoke run covers the engine. (Tasks 4, 7, 10)
 6. A flaky connector must not overrun the 10 s hook budget. A fetch that runs out of retry pace ends with a resumable `ok:false` status, and the guard sleeps 500 ms at most. (Tasks 3, 5, 6, 7)
 7. A repo with no `.jira-workflow.json` gets no guard action, no Jira call, no toast, and no cache file. (Tasks 4, 5)
+8. A change to a `jw-review.sh` reply must fail CI. It must not pass against a stale fake. (Tasks 6, 7)
 
 ## File map
 
-| Path (under `plugins/jira-workflow/` unless noted) | Responsibility                                                            |
-| -------------------------------------------------- | ------------------------------------------------------------------------- |
-| `hooks/hooks.json`                                 | Adds `"modules": ["./register.ts"]` beside the existing hooks.            |
-| `hooks/register.ts`                                | Registers the tools and the guard.                                        |
-| `hooks/lib/script.ts`                              | Runs a plugin script through `$.process.run`.                             |
-| `hooks/lib/jira.ts`                                | One Atlassian call: retries, file pointers, loud failure.                 |
-| `hooks/lib/cache.ts`                               | Reads and writes the cache through `jw-cache.sh`. Cloud ID. Config check. |
-| `hooks/lib/issue-types.ts`                         | Discovers, caches, and returns the issue types of a project.              |
-| `hooks/lib/tools.ts`                               | Registers a model-callable tool and shapes its result.                    |
-| `hooks/lib/guard.ts`                               | The `createJiraIssue` guard.                                              |
-| `hooks/lib/review-fetch.ts`                        | The `review_fetch` loop.                                                  |
-| `hooks/lib/*.test.ts`                              | One test file per module, beside it.                                      |
-| `scripts/jw-cache.sh`                              | New `issue-types` subcommand.                                             |
-| `ci/gate.sh`, `ci/test/gate-test.sh` (repo root)   | New `mods` stage.                                                         |
-| `dev/jira-workflow/smoke-mod.sh` (repo root)       | Live smoke run, by hand.                                                  |
-| `docs/adr/0005-the-mod-is-the-only-fetch-path.md`  | The decision record.                                                      |
+| Path (under `plugins/jira-workflow/` unless noted) | Responsibility                                                                                       |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `hooks/hooks.json`                                 | Adds `"modules": ["./register.ts"]` beside the existing hooks.                                       |
+| `hooks/register.ts`                                | Registers the tools and the guard.                                                                   |
+| `hooks/lib/script.ts`                              | Runs a plugin script through `$.process.run`.                                                        |
+| `hooks/lib/jira.ts`                                | One Atlassian call: retries, file pointers, loud failure.                                            |
+| `hooks/lib/cache.ts`                               | Reads and writes the cache through `jw-cache.sh`. Cloud ID. Config check.                            |
+| `hooks/lib/issue-types.ts`                         | Discovers, caches, and returns the issue types of a project.                                         |
+| `hooks/lib/tools.ts`                               | Registers a model-callable tool and shapes its result.                                               |
+| `hooks/lib/guard.ts`                               | The `createJiraIssue` guard.                                                                         |
+| `hooks/lib/review-fetch.ts`                        | The `review_fetch` loop.                                                                             |
+| `hooks/lib/fixtures.ts`                            | Recorded replies of the real `jw-review.sh`. Generated by `scripts/tests/record-review-fixtures.sh`. |
+| `scripts/tests/review-fetch-contract-test.sh`      | Fails when `fixtures.ts` differs from a fresh recording.                                             |
+| `hooks/lib/*.test.ts`                              | One test file per module, beside it.                                                                 |
+| `scripts/jw-cache.sh`                              | New `issue-types` subcommand.                                                                        |
+| `ci/gate.sh`, `ci/test/gate-test.sh` (repo root)   | New `mods` stage.                                                                                    |
+| `dev/jira-workflow/smoke-mod.sh` (repo root)       | Live smoke run, by hand.                                                                             |
+| `docs/adr/0005-the-mod-is-the-only-fetch-path.md`  | The decision record.                                                                                 |
 
 ---
 
@@ -296,7 +300,7 @@ The guard builds one `newNet(GUARD_PACE_MS, { retries: 1, pauseMs: GUARD_PAUSE_M
 ### Task 6: `review_fetch`, the fetch loop
 
 **Files:**
-- Create: `plugins/jira-workflow/hooks/lib/review-fetch.ts`, `plugins/jira-workflow/hooks/lib/review-fetch.test.ts`
+- Create: `plugins/jira-workflow/hooks/lib/review-fetch.ts`, `plugins/jira-workflow/hooks/lib/review-fetch.test.ts`, `plugins/jira-workflow/hooks/lib/fixtures.ts` (generated), `plugins/jira-workflow/scripts/tests/record-review-fixtures.sh`, `plugins/jira-workflow/scripts/tests/review-fetch-contract-test.sh`, and the canned inputs under `plugins/jira-workflow/scripts/tests/fixtures/review-fetch/`
 
 **Interfaces:**
 - Consumes: `runScript`, `jira`, `Net`, `ConnectorError`, `resolveCloudId`, and these script contracts from `references/helper-scripts.md`: `queries`, `pages`, `paginate`, `prepare`.
@@ -317,9 +321,19 @@ export const reviewFetch: ($: Ctx, input: { project: string; cloud_id?: string; 
 
 This task ports steps 1 to 6 of the old fetcher runbook (`agents/jira-review-fetcher.md`). The runbook is the contract. Task 7 adds the probe, the resume, and the tool registration. Task 6 returns `probe: 0`.
 
+`fixtures.ts` holds one `Run` per scenario, recorded from the real script (`Run` comes from `script.ts`). The `process.run` fake in the tests returns these values and never a reply that a person typed. The names are:
+
+```ts
+export const queriesApplies: Run, queriesNotApplicable: Run, pages120: Run,
+  paginateMore: Run, paginateDone: Run, paginateCursorRepeat: Run, paginateNoNewKeys: Run,
+  paginatePageBound: Run, prepareOk: Run, prepareMissingFile: Run
+```
+
 Reply shapes verified live: a count reply is `{"issues":{"totalCount":108,"nodes":[],…}}`, so N is `issues.totalCount`. A page reply is `{"issues":{"nodes":[…],"pageInfo":{"hasNextPage":…,"endCursor":…}}}`.
 
-- [ ] **Step 1: Write the failing tests** with `mcp.call`, `process.run`, and `fs` faked. The `process.run` fake answers by script and subcommand, so it plays `queries`, `pages`, `paginate`, and `prepare`:
+- [ ] **Step 1: Write the contract test and the recorder.** `record-review-fixtures.sh [--stdout]` runs the real `jw-review.sh` on the canned inputs. It works in a fresh temp directory with relative file names, so the stderr lines stay the same on every run. It prints `fixtures.ts`, and without `--stdout` it writes `hooks/lib/fixtures.ts`. `review-fetch-contract-test.sh` has two cases. The first is `fixtures.ts equals a fresh recording`, and its failure message says to run the recorder. The second is `a tampered fixtures file fails the comparison`, which points `FIXTURES_FILE` at a changed copy.
+- [ ] **Step 2: Run** the contract test. Expected: FAIL, because `fixtures.ts` does not exist. Run the recorder, then run the contract test again. Expected: PASS. Read each recorded `Run` once, and check that the exit codes agree with the "Exit codes" section of `helper-scripts.md`.
+- [ ] **Step 3: Write the failing mod tests** with `mcp.call` and `fs` faked, and with `process.run` answering from `fixtures.ts`. The fake picks the fixture by script and subcommand, so it plays `queries`, `pages`, `paginate`, and `prepare`. No test types a script reply by hand. A test that needs a cursor reads it from the fixture.
   - `applies false from queries returns { ok: true, applies: false } and fetches no page`.
   - `every count call comes before the first page call`.
   - `a count of 120 fetches pages with nextPageToken from the paginate cursor`, and the first page call carries no token.
@@ -331,23 +345,25 @@ Reply shapes verified live: a count reply is `{"issues":{"totalCount":108,"nodes
   - `a spent pace ends the fetch with ok false`: the pace is 3,000 ms, so the third retry of one page is refused. The status has reason "connector: unavailable", the pages saved so far, and the workdir.
   - `success returns the four counts and complete names, with recent-closed hyphenated in complete and recent_closed underscored in counts`.
   - `the run writes the types reply to types.json and runs queries with --project`.
-- [ ] **Step 2: Run** the test command. Expected: FAIL.
-- [ ] **Step 3: Implement** `reviewFetch`. Make the work directory with `$.process.run(['mktemp', '-d'])`. Pass `net` to every `jira` and `resolveCloudId` call. Catch `ConnectorError` inside `reviewFetch` and turn it into a failure status. Replace `{page}` in a plan line's `save` with the page number, and join it to the work directory.
-- [ ] **Step 4: Run** the test command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(jira-workflow): fetch the review data in the mod`.
+- [ ] **Step 4: Run** the test command. Expected: FAIL.
+- [ ] **Step 5: Implement** `reviewFetch`. Make the work directory with `$.process.run(['mktemp', '-d'])`. Pass `net` to every `jira` and `resolveCloudId` call. Catch `ConnectorError` inside `reviewFetch` and turn it into a failure status. Replace `{page}` in a plan line's `save` with the page number, and join it to the work directory.
+- [ ] **Step 6: Run** the test command and `bash plugins/jira-workflow/scripts/tests/review-fetch-contract-test.sh`. Expected: PASS.
+- [ ] **Step 7: Commit** `feat(jira-workflow): fetch the review data in the mod`. Include the recorder, the contract test, the canned inputs, and `fixtures.ts`.
 
 ---
 
 ### Task 7: `review_fetch`, probe, resume, and the tool
 
 **Files:**
-- Modify: `plugins/jira-workflow/hooks/lib/review-fetch.ts`, `plugins/jira-workflow/hooks/lib/review-fetch.test.ts`, `plugins/jira-workflow/hooks/register.ts`, `dev/jira-workflow/smoke-mod.sh`
+- Modify: `plugins/jira-workflow/hooks/lib/review-fetch.ts`, `plugins/jira-workflow/hooks/lib/review-fetch.test.ts`, `plugins/jira-workflow/hooks/register.ts`, `dev/jira-workflow/smoke-mod.sh`, `plugins/jira-workflow/hooks/lib/fixtures.ts`, `plugins/jira-workflow/scripts/tests/record-review-fixtures.sh`
 
 **Interfaces:**
 - Consumes: Task 6 and `defineTool`.
 - Produces: the `review_fetch` tool with input `{ project: string; cloud_id?: string; previous?: object }`. Its result is one text block that holds the `Status` JSON. `isError` is true when `ok` is false.
 
 Port steps 7 and 8 and the Resume section of the runbook.
+
+Before the tests, add two scenarios to `record-review-fixtures.sh`: `queriesProbe` and `queriesProbeNone`. They record `queries --probe-from` on a `prepare` output with several empty open containers and on one with none. Run the recorder, commit the new `fixtures.ts` with this task, and write the probe tests against those two values.
 
 - [ ] **Step 1: Write the failing tests:**
   - `no probe lines gives probe 0 and one prepare run`.
