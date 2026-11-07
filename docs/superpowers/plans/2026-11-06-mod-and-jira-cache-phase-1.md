@@ -42,7 +42,8 @@ These rulings adjust the spec. Each costs little if wrong.
 9. **The `report_issue` key stays.** Only the routine row read it. The key, its validation, and its docs stay in place, so an existing config keeps loading. `settings.example.md` says that no skill reads it now. Removing it later is a separate change.
 10. **Retry pauses draw from a shared pace.** The owner chose this over reading `next.budget.remainingMs`, because the budget read needs `next` inside `jira()` and the test kit may not fake it. One `Net` (a `Pace` plus retry settings) serves one dispatch. A spent pace turns into a normal `ConnectorError`, and a fetch resumes through `previous`.
 11. **The mod acts only in a configured repo.** The owner chose this over a live check with no cache. The plugin installs at user scope, so the guard sees every create in every repo. A cache write in an unconfigured repo would leave an untracked file there. The cost: an unconfigured repo gets no guard until `jira-setup` runs there.
-12. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
+12. **The smoke script grows with the tools.** The owner moved it from Task 10 to Task 4. Tasks 4, 5, and 7 each add their checks and run them live. An engine surprise then shows up before the next task builds on it. Task 8 deletes the fetcher only after the `review_fetch` check passes.
+13. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
 
 ## Review Focus
 
@@ -199,7 +200,7 @@ Before each pause, `jira` takes `pauseMs` from `net.pace.leftMs`. When less than
 ### Task 4: Cache access, issue-type discovery, and the `issue_types` tool
 
 **Files:**
-- Create: `hooks/lib/cache.ts`, `hooks/lib/issue-types.ts`, `hooks/lib/tools.ts`, and one `.test.ts` for each (all under `plugins/jira-workflow/`)
+- Create: `hooks/lib/cache.ts`, `hooks/lib/issue-types.ts`, `hooks/lib/tools.ts`, and one `.test.ts` for each (all under `plugins/jira-workflow/`), and `dev/jira-workflow/smoke-mod.sh` at the repo root
 - Modify: `plugins/jira-workflow/hooks/register.ts`
 
 **Interfaces:**
@@ -249,7 +250,13 @@ The live metadata reply looks like `{ "startAt": 0, "maxResults": 200, "total": 
 - [ ] **Step 2: Run** the test command. Expected: FAIL.
 - [ ] **Step 3: Implement** the three modules. Register the `issue_types` tool in `register.ts` with input `{ project: string, cloud_id?: string, refresh?: boolean }`.
 - [ ] **Step 4: Run** the test command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(jira-workflow): discover and cache issue types through the mod`.
+- [ ] **Step 5: Write `dev/jira-workflow/smoke-mod.sh PROJECT`** with checks 1 and 4. Tests cannot replace a live run, so this script runs each check headless with `env -u ANTHROPIC_API_KEY claude -p --plugin-dir <absolute plugin dir> --allowedTools <tool>` and prints `PASS` or `FAIL` for each. Later tasks add checks 2 and 3, so number the checks 1 to 4 now and leave room for them.
+  1. `issue_types` for the project returns a list that includes `Epic`.
+  4. In a directory with no `.jira-workflow.json`, `issue_types` returns an error that names `jira-setup`, and no `.jira-workflow.cache.json` exists there afterward. Run no `createJiraIssue` call for this check, because an unconfigured repo has no guard and the call would write to Jira.
+
+  The script makes two directories with `mktemp -d` and removes both on exit. The first holds `{"jira_projects":["PROJECT"]}` in `.jira-workflow.json` and serves checks 1 to 3. The second stays empty and serves check 4. It resolves the plugin directory to an absolute path before it changes directory. No check runs in a real repo, so no cache file lands in one.
+- [ ] **Step 6: Run it live** against `DEMO`: `bash dev/jira-workflow/smoke-mod.sh DEMO`. Expected: `PASS` for checks 1 and 4. A failure means the engine rejected a tool shape or the live behavior differs from the tests. Fix the cause with a test first, then run the script again.
+- [ ] **Step 7: Commit** `feat(jira-workflow): discover and cache issue types through the mod`.
 
 ---
 
@@ -257,7 +264,7 @@ The live metadata reply looks like `{ "startAt": 0, "maxResults": 200, "total": 
 
 **Files:**
 - Create: `plugins/jira-workflow/hooks/lib/guard.ts`, `plugins/jira-workflow/hooks/lib/guard.test.ts`
-- Modify: `plugins/jira-workflow/hooks/register.ts`
+- Modify: `plugins/jira-workflow/hooks/register.ts`, `dev/jira-workflow/smoke-mod.sh`
 
 **Interfaces:**
 - Consumes: `issueTypes`, `ConnectorError`.
@@ -281,7 +288,8 @@ The guard builds one `newNet(GUARD_PACE_MS, { retries: 1, pauseMs: GUARD_PAUSE_M
 - [ ] **Step 2: Run** the test command. Expected: FAIL.
 - [ ] **Step 3: Implement** the guard and call `installGuard(on)` from `register.ts`.
 - [ ] **Step 4: Run** the test command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(jira-workflow): block createJiraIssue calls with an unknown issue type`.
+- [ ] **Step 5: Add check 3 to `smoke-mod.sh` and run it live** against `DEMO`. Check 3: a `createJiraIssue` call for the type `NoSuchType` in the project is denied, and the deny message lists the valid types. The guard blocks the call before Jira sees it, so nothing is written. Run no other write. Expected: `PASS` for checks 1, 3, and 4.
+- [ ] **Step 6: Commit** `feat(jira-workflow): block createJiraIssue calls with an unknown issue type`.
 
 ---
 
@@ -333,7 +341,7 @@ Reply shapes verified live: a count reply is `{"issues":{"totalCount":108,"nodes
 ### Task 7: `review_fetch`, probe, resume, and the tool
 
 **Files:**
-- Modify: `plugins/jira-workflow/hooks/lib/review-fetch.ts`, `plugins/jira-workflow/hooks/lib/review-fetch.test.ts`, `plugins/jira-workflow/hooks/register.ts`
+- Modify: `plugins/jira-workflow/hooks/lib/review-fetch.ts`, `plugins/jira-workflow/hooks/lib/review-fetch.test.ts`, `plugins/jira-workflow/hooks/register.ts`, `dev/jira-workflow/smoke-mod.sh`
 
 **Interfaces:**
 - Consumes: Task 6 and `defineTool`.
@@ -355,7 +363,8 @@ Port steps 7 and 8 and the Resume section of the runbook.
 - [ ] **Step 2: Run** the test command. Expected: FAIL.
 - [ ] **Step 3: Implement** the probe, the resume, and the registration through `defineTool` in `register.ts`.
 - [ ] **Step 4: Run** the test command. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(jira-workflow): add the probe and resume to review_fetch`.
+- [ ] **Step 5: Add check 2 to `smoke-mod.sh` and run it live** against `DEMO`. Check 2: `review_fetch` returns `"ok":true` with four counts, and `jw-review.sh check --expect …` on its `input` exits 0. Expected: `PASS` for all four checks. Task 8 does not start until this passes, so the fetcher agent stays in place until its replacement works.
+- [ ] **Step 6: Commit** `feat(jira-workflow): add the probe and resume to review_fetch`.
 
 ---
 
@@ -395,7 +404,7 @@ An audit grep showed that only `jira-create` calls `getJiraProjectIssueTypesMeta
 ### Task 10: ADR, documentation, live smoke run, and release
 
 **Files:**
-- Create: `docs/adr/0005-the-mod-is-the-only-fetch-path.md`, `dev/jira-workflow/smoke-mod.sh`
+- Create: `docs/adr/0005-the-mod-is-the-only-fetch-path.md`
 - Modify: `plugins/jira-workflow/README.md`, repo `CLAUDE.md`, `plugins/jira-workflow/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`
 
 - [ ] **Step 1: Write the ADR.** Use the format of ADR 0004: front matter `status: accepted`, a title, a short decision paragraph, `## Considered Options`, `## Consequences`. Options:
@@ -409,14 +418,8 @@ An audit grep showed that only `jira-create` calls `getJiraProjectIssueTypesMeta
   - An API key in the environment disables the connectors.
   - A cloud routine cannot run the mod, so `jira-routine` no longer schedules the review.
 - [ ] **Step 2: Document** the mod in the README and `CLAUDE.md`. Cover the `review_fetch` and `issue_types` tools, the guard and its fail-open rule, the requirements above, and the `jw-cache.sh issue-types` commands. Keep each addition short.
-- [ ] **Step 3: Write `dev/jira-workflow/smoke-mod.sh PROJECT`.** It runs each check headless with `env -u ANTHROPIC_API_KEY claude -p --plugin-dir plugins/jira-workflow --allowedTools <tool>` and prints `PASS` or `FAIL` for each:
-  1. `issue_types` for the project returns a list that includes `Epic`.
-  2. `review_fetch` returns `"ok":true` with four counts, and `jw-review.sh check --expect …` on its `input` exits 0.
-  3. A `createJiraIssue` call for `NoSuchType` in the project is denied with the valid types in the message. The guard blocks it before Jira sees it, so nothing is written. Do not run any other write.
-  4. In a directory with no `.jira-workflow.json`, `issue_types` returns an error that names `jira-setup`, and no `.jira-workflow.cache.json` exists there afterward. Run no `createJiraIssue` call for this check, because an unconfigured repo has no guard and the call would write to Jira.
-
-  The script makes two directories with `mktemp -d` and removes both on exit. The first holds `{"jira_projects":["PROJECT"]}` in `.jira-workflow.json` and serves checks 1 to 3. The second stays empty and serves check 4. It resolves the plugin directory to an absolute path before it changes directory. The checks never run in a real repo, so no cache file lands in one.
-- [ ] **Step 4: Run the smoke script** against `DEMO`: `bash dev/jira-workflow/smoke-mod.sh DEMO`. Expected: four `PASS` lines. A failure here means the engine rejected a tool shape or the live behavior differs from the tests. Fix the cause with a test first, then run the script again.
+- [ ] **Step 3: Read `dev/jira-workflow/smoke-mod.sh` again.** Tasks 4, 5, and 7 wrote it. It must hold all four checks, and its header comment must name the command and say what each check proves. Name the command in the repo `CLAUDE.md`.
+- [ ] **Step 4: Run the full smoke script** against `DEMO`: `bash dev/jira-workflow/smoke-mod.sh DEMO`. Expected: four `PASS` lines. A failure here means the engine rejected a tool shape or the live behavior differs from the tests. Fix the cause with a test first, then run the script again.
 - [ ] **Step 5: Run the gate** (`bash ci/gate.sh`). Expected: every stage that ran passes, and the `mods` stage shows `PASS`. Run `ste-lint.pl --no-advisory` on each new or changed `.md` file.
 - [ ] **Step 6: Bump** the version to 0.22.0 in both manifests. Run `bash ci/check-version-bumps.sh` with `STRICT_MODE=true`. Expected: PASS.
-- [ ] **Step 7: Commit** `chore(jira-workflow): bump to 0.22.0` for the manifests, and `docs(jira-workflow): record that the mod is the only fetch path` for the ADR, docs, and smoke script. The version bump is the last commit.
+- [ ] **Step 7: Commit** `chore(jira-workflow): bump to 0.22.0` for the manifests, and `docs(jira-workflow): record that the mod is the only fetch path` for the ADR and docs. The version bump is the last commit.
