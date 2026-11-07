@@ -16,6 +16,7 @@
 - Server name `claude.ai Atlassian`, kept in one constant. Plugin tools are named `mcp__jira-workflow__<tool>`. The Atlassian tools are `mcp__claude_ai_Atlassian__<tool>`.
 - `$.fs.read` stops at 4 MiB. An MCP result over about 25,000 tokens arrives as text that starts `Error: result (N characters) exceeds maximum allowed tokens. Output has been saved to <path>.txt`, with `isError` false.
 - A tool hook's `result` must be a string or an array of content blocks. Return `[{ type: 'text', text }]`. Never return `{ content, isError }` as the result. `claude plugin test` does not catch this error. Only a live run does.
+- A hook has 10 s of its own time (`HookBudget.ms` in `claude-code.d.ts`). A `$` call such as `mcp.call`, `process.run`, or `fs.read` costs none of it. A `$.clock.sleep` costs all of it. Past 10 s the engine drops the hook and runs `next(e)` in its place. A tool that the mod serves then ends in an engine error with no status. Every retry pause therefore draws from a `Pace`: 6,000 ms for one tool call (`TOOL_PACE_MS`) and 500 ms for one guard dispatch (`GUARD_PACE_MS`).
 - `jw-cache.sh` is the only writer of `.jira-workflow.cache.json`. The mod writes through it.
 - ADR 0004 stays as written. The mod stores no judgment.
 - Shell and jq code must run under jq 1.6. macOS BSD `sed` has no `-i` without an argument, so edit files with the Edit tool.
@@ -38,7 +39,8 @@ These rulings adjust the spec. Each costs little if wrong.
 7. **The cache section is `project_types`.** The config key `issue_types` means per-type settings, so the cache must not reuse that name. Each entry keeps `id`, `name`, `subtask`, and `hierarchyLevel`.
 8. **The owner dropped the routine row.** `jira-routine` ran the review in a cloud agent, and a cloud agent cannot run the mod. Task 8 removes the row and the claims that name it.
 9. **The `report_issue` key stays.** Only the routine row read it. The key, its validation, and its docs stay in place, so an existing config keeps loading. `settings.example.md` says that no skill reads it now. Removing it later is a separate change.
-10. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
+10. **Retry pauses draw from a shared pace.** The owner chose this over reading `next.budget.remainingMs`, because the budget read needs `next` inside `jira()` and the test kit may not fake it. One `Net` (a `Pace` plus retry settings) serves one dispatch. A spent pace turns into a normal `ConnectorError`, and a fetch resumes through `previous`.
+11. **Out of scope:** the unquoted `$CLAUDE_PLUGIN_ROOT` warnings that `claude plugin validate` prints for the existing hooks.
 
 ## Review Focus
 
@@ -49,6 +51,7 @@ The spec implies these failure modes. Each has a test in the task that owns the 
 3. The guard must not deny a valid create. A type that differs only by case passes. A guard failure passes with a toast. (Task 5)
 4. A resumed fetch must keep the counts of the failed run, or `check --expect` exits 2. A fetch that provably does not end must not resume. (Task 7)
 5. The engine rejects a tool result of the wrong shape, and no test catches it. Every tool test asserts an array of text blocks, and the live smoke run covers the engine. (Tasks 4, 7, 10)
+6. A flaky connector must not overrun the 10 s hook budget. A fetch that runs out of retry pace ends with a resumable `ok:false` status, and the guard sleeps 500 ms at most. (Tasks 3, 5, 6, 7)
 
 ## File map
 
@@ -159,19 +162,26 @@ export class ConnectorError extends Error {
 }
 export type Reply = { text: string; json: unknown | undefined; viaFile: boolean }
 export const POINTER: RegExp   // /^Error: result \([\d,]+ characters\) exceeds maximum allowed tokens\. Output has been saved to (\S+\.txt)/
+export type Pace = { leftMs: number }   // mutable: each pause takes its time from it
+export type Net = { pace: Pace; retries?: number; pauseMs?: number }   // defaults 3 and 2000
+export const TOOL_PACE_MS = 6000, GUARD_PACE_MS = 500, GUARD_PAUSE_MS = 500
+export const newNet: (paceMs: number, retry?: { retries?: number; pauseMs?: number }) => Net
 export const jira: (
-  $: Ctx, tool: string, args: Record<string, unknown>,
-  opts?: { retries?: number; pauseMs?: number },   // defaults 3 and 2000
+  $: Ctx, tool: string, args: Record<string, unknown>, net: Net,
 ) => Promise<Reply>
 ```
 
 `jira` joins the text blocks of the reply. It follows a pointer with `$.fs.read` and parses JSON. It retries a rejection or an `isError` reply, pausing through `$.clock` so a test can advance the mocked clock.
 
+Before each pause, `jira` takes `pauseMs` from `net.pace.leftMs`. When less than `pauseMs` is left, it stops and throws the `ConnectorError` of the last failure. Its message says that the retry budget is spent. One `Net` serves one whole dispatch, so every call of that dispatch draws from the same pace.
+
 - [ ] **Step 1: Write the failing tests** with `mcp.call` and `fs.read` faked:
   - `an inline reply returns its text and parsed JSON, viaFile false`.
   - `a pointer reply reads the saved file and returns its JSON, viaFile true`. Use this live reply text as the fixture: `Error: result (86,827 characters) exceeds maximum allowed tokens. Output has been saved to /tmp/r/tool-results/a.txt. Format: JSON with schema: {issues: …}`.
   - `a page whose description says "saved to /tmp/a.txt" is not followed`. The reply text starts with `{"issues"`.
-  - `a rejecting call retries 3 times, then throws ConnectorError unavailable`. The call count is 4, and the message names `ANTHROPIC_API_KEY` as one cause.
+  - `a rejecting call retries 3 times, then throws ConnectorError unavailable`. The pace is 10,000 ms, the call count is 4, and the message names `ANTHROPIC_API_KEY` as one cause.
+  - `retries stop when the pace is spent`. The pace is 3,000 ms and the pause is 2,000 ms. A call that always rejects runs 2 times. The error is `unavailable`, with "retry budget" in its message.
+  - `two calls share one pace`. The first call's pauses lower `leftMs`, and the second call sees the lower value.
   - `an isError reply retries and then throws ConnectorError tool_error`, with the reply text in the message.
   - `a call that fails once and then succeeds returns the reply`.
   - `an unreadable pointer file throws ConnectorError file_unreadable`.
@@ -198,24 +208,24 @@ export const jira: (
 export type IssueType = { id: string; name: string; subtask: boolean; hierarchyLevel: number }
 export const issueTypesGet: ($: Ctx, project: string) => Promise<IssueType[] | undefined>  // exit 1 -> undefined, exit 2 -> throws
 export const issueTypesPut: ($: Ctx, project: string, types: readonly IssueType[]) => Promise<void>
-export const resolveCloudId: ($: Ctx, given?: string) => Promise<string>
+export const resolveCloudId: ($: Ctx, given: string | undefined, net: Net) => Promise<string>
   // given wins; else `cloud-id get`; on exit 1 call getAccessibleAtlassianResources, put the first `id`
 
 // issue-types.ts
-export const discoverIssueTypes: ($: Ctx, cloudId: string, project: string) => Promise<IssueType[]>
+export const discoverIssueTypes: ($: Ctx, cloudId: string, project: string, net: Net) => Promise<IssueType[]>
   // getJiraProjectIssueTypesMetadata { cloudId, projectIdOrKey, maxResults: 200 }; reads `issueTypes`
-export const issueTypes: ($: Ctx, input: { project: string; cloud_id?: string; refresh?: boolean })
+export const issueTypes: ($: Ctx, input: { project: string; cloud_id?: string; refresh?: boolean }, net: Net)
   => Promise<{ types: IssueType[]; source: 'cache' | 'jira' }>
 
 // tools.ts
 export const text: (value: string) => { type: 'text'; text: string }[]
 export const defineTool: (
   on: On, spec: ToolSpec,
-  run: ($: Ctx, input: Record<string, unknown>) => Promise<{ text: string; isError?: boolean }>,
+  run: ($: Ctx, input: Record<string, unknown>, net: Net) => Promise<{ text: string; isError?: boolean }>,
 ) => void
 ```
 
-`defineTool` registers the spec in `session.start` with `isDeferred: false`. It serves `mcp__jira-workflow__<name>` with a `tool.call` hook that returns `{ result: text(...), isError }`. A thrown `ConnectorError` becomes an `isError` result that reads `<reason>: <message>`.
+`defineTool` registers the spec in `session.start` with `isDeferred: false`. It serves `mcp__jira-workflow__<name>` with a `tool.call` hook that returns `{ result: text(...), isError }`. Each call gets a fresh `newNet(TOOL_PACE_MS)`, which `defineTool` passes to `run`. A thrown `ConnectorError` becomes an `isError` result that reads `<reason>: <message>`.
 
 The live metadata reply looks like `{ "startAt": 0, "maxResults": 200, "total": 12, "issueTypes": [ { "id": "10075", "name": "Story", "subtask": false, "hierarchyLevel": 0, … } ] }`. Use a trimmed copy as the test fixture.
 
@@ -227,6 +237,7 @@ The live metadata reply looks like `{ "startAt": 0, "maxResults": 200, "total": 
   - `resolveCloudId prefers the given id, then the cache, then discovery`, and discovery puts the id.
   - `the issue_types tool returns one text block that names every type`.
   - `a connector failure becomes an isError result and puts nothing`.
+  - `defineTool gives each call a fresh pace of TOOL_PACE_MS`: a second call to the same tool starts with the full pace, even after the first call spent it.
   - `the tool registers on session.start with isDeferred false`.
 - [ ] **Step 2: Run** the test command. Expected: FAIL.
 - [ ] **Step 3: Implement** the three modules. Register the `issue_types` tool in `register.ts` with input `{ project: string, cloud_id?: string, refresh?: boolean }`.
@@ -255,7 +266,9 @@ Behavior:
 6. After a passed create, if `ran.isError` is true, refresh the list through `issueTypes({ refresh: true })` and return `ran` unchanged. A refresh failure is ignored.
 7. A call with no `projectKey` or no `issueTypeName`: call `next(e)` and touch nothing.
 
-- [ ] **Step 1: Write the failing tests**, one per numbered behavior, with `next` counted. Add `a call to another tool is not guarded`. The deny test asserts the full message and that `next` ran zero times.
+The guard builds one `newNet(GUARD_PACE_MS, { retries: 1, pauseMs: GUARD_PAUSE_MS })` per dispatch and passes it to every `issueTypes` call, including the refresh after a rejected create. So the guard sleeps 500 ms at most in the whole dispatch.
+
+- [ ] **Step 1: Write the failing tests**, one per numbered behavior, with `next` counted. Add `a call to another tool is not guarded`. Add `a discovery that always rejects makes 2 Jira calls and sleeps 500 ms in all`, and the call then goes on with a toast. The deny test asserts the full message and that `next` ran zero times.
 - [ ] **Step 2: Run** the test command. Expected: FAIL.
 - [ ] **Step 3: Implement** the guard and call `installGuard(on)` from `register.ts`.
 - [ ] **Step 4: Run** the test command. Expected: PASS.
@@ -269,7 +282,7 @@ Behavior:
 - Create: `plugins/jira-workflow/hooks/lib/review-fetch.ts`, `plugins/jira-workflow/hooks/lib/review-fetch.test.ts`
 
 **Interfaces:**
-- Consumes: `runScript`, `jira`, `ConnectorError`, `resolveCloudId`, and these script contracts from `references/helper-scripts.md`: `queries`, `pages`, `paginate`, `prepare`.
+- Consumes: `runScript`, `jira`, `Net`, `ConnectorError`, `resolveCloudId`, and these script contracts from `references/helper-scripts.md`: `queries`, `pages`, `paginate`, `prepare`.
 - Produces:
 
 ```ts
@@ -281,7 +294,7 @@ export type Status =
   | { ok: true; input: string; counts: Counts; complete: string[] }
   | { ok: false; query: string; reason: string; complete: string[]; counts: Record<string, number>;
       saved: { query: string; page: number; path: string }[]; workdir: string }
-export const reviewFetch: ($: Ctx, input: { project: string; cloud_id?: string; previous?: Status })
+export const reviewFetch: ($: Ctx, input: { project: string; cloud_id?: string; previous?: Status }, net: Net)
   => Promise<Status>
 ```
 
@@ -298,10 +311,11 @@ Reply shapes verified live: a count reply is `{"issues":{"totalCount":108,"nodes
   - `paginate exit 3 cursor_repeat returns ok false with that reason, the query, the saved pages, the counts, and the workdir`.
   - `prepare exit 2 returns ok false with its message as the reason`.
   - `a connector failure mid-query returns ok false with a reason that starts "connector:"`, never a success.
+  - `a spent pace ends the fetch with ok false`: the pace is 3,000 ms, so the third retry of one page is refused. The status has reason "connector: unavailable", the pages saved so far, and the workdir.
   - `success returns the four counts and complete names, with recent-closed hyphenated in complete and recent_closed underscored in counts`.
   - `the run writes the types reply to types.json and runs queries with --project`.
 - [ ] **Step 2: Run** the test command. Expected: FAIL.
-- [ ] **Step 3: Implement** `reviewFetch`. Make the work directory with `$.process.run(['mktemp', '-d'])`. Catch `ConnectorError` inside `reviewFetch` and turn it into a failure status. Replace `{page}` in a plan line's `save` with the page number, and join it to the work directory.
+- [ ] **Step 3: Implement** `reviewFetch`. Make the work directory with `$.process.run(['mktemp', '-d'])`. Pass `net` to every `jira` and `resolveCloudId` call. Catch `ConnectorError` inside `reviewFetch` and turn it into a failure status. Replace `{page}` in a plan line's `save` with the page number, and join it to the work directory.
 - [ ] **Step 4: Run** the test command. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(jira-workflow): fetch the review data in the mod`.
 
@@ -326,6 +340,7 @@ Port steps 7 and 8 and the Resume section of the runbook.
   - `resume reuses previous.workdir and previous.counts, skips every query in complete, and makes no new count call for a query that has a count`.
   - `resume continues the failing query from the last cursor in its state file and numbers new pages after the saved ones`.
   - `resumed success reports the counts of the failed run`.
+  - `a fetch that ended on a spent pace resumes on a fresh pace and completes`: the first run fails with a pace of 3,000 ms, and the second run, with a new `Net`, finishes with the same counts.
   - `the review_fetch tool returns one text block with the status JSON, and isError true on ok false`.
   - `a connector failure during the probe returns ok false`.
 - [ ] **Step 2: Run** the test command. Expected: FAIL.
