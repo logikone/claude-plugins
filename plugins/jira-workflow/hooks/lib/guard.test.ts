@@ -149,6 +149,19 @@ test('a repo with no .jira-workflow.json passes the call, with no Jira call, no 
   expect(puts(seen)).toEqual([])
 })
 
+test('a repo with no .jira-workflow.json gets no refresh after a failed create', async ($, on) => {
+  const seen = await boot($, on, { configured: false, connector: 'ok', createFails: true })
+
+  const out = await create($, { issueTypeName: 'Task' })
+
+  expect(out.deny).toBeUndefined()
+  expect(out.isError).toBe(true)
+  expect(reachedCreate(seen.reached)).toBe(1)
+  expect(seen.mcp).toEqual([])
+  expect(seen.toasts).toEqual([])
+  expect(puts(seen)).toEqual([])
+})
+
 test('a call to another tool is not guarded', async ($, on) => {
   const seen = await boot($, on, { cached: STORED, connector: 'ok' })
 

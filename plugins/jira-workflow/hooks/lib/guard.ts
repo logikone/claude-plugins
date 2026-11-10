@@ -30,7 +30,6 @@ function has(types: readonly IssueType[], type: string): boolean {
  * the type since. A list that was just fetched is not fetched again.
  */
 async function check($: Ctx, target: Target, net: Net): Promise<string | undefined> {
-  if (!(await configured($)).ok) return undefined
   const asked = { project: target.project, cloud_id: target.cloudId }
   const first = await issueTypes($, asked, net)
   if (has(first.types, target.type)) return undefined
@@ -54,13 +53,19 @@ export function installGuard(on: On): void {
     const target = targetOf(e)
     if (target === undefined) return next(e)
 
-    const net = newNet(GUARD_PACE_MS, { retries: 1, pauseMs: GUARD_PAUSE_MS })
+    // A repo with no .jira-workflow.json gets no guard action at all: no check, no refresh after
+    // a failed create, no Jira call, no toast, and no cache file. The plugin is installed at user
+    // scope, so this hook sees the creates of every repo.
+    let inScope = false
     let denial: string | undefined
+    const net = newNet(GUARD_PACE_MS, { retries: 1, pauseMs: GUARD_PAUSE_MS })
     try {
-      denial = await check($, target, net)
+      inScope = (await configured($)).ok
+      if (inScope) denial = await check($, target, net)
     } catch {
       $.ui.toast(UNVERIFIED)
     }
+    if (!inScope) return next(e)
     if (denial !== undefined) return { deny: denial }
 
     const ran = await next(e)
