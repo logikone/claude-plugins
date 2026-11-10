@@ -46,6 +46,16 @@ test('a process that cannot start rejects', async () => {
   await expect(runScript(ctx, 'jw-cache.sh', ['path'])).rejects.toThrow(/ENOENT/)
 })
 
+test('a script output that the engine cut at 4 MiB rejects, so it never reads as a smaller result', async () => {
+  const ctx = fakeCtx({
+    process: {
+      run: async () => ({ exitCode: 0, stdout: '{"partial":', stderr: '', isStdoutTruncated: true, isStderrTruncated: false }),
+    },
+  })
+
+  await expect(runScript(ctx, 'jw-review.sh', ['prepare'])).rejects.toThrow(/4 MiB/)
+})
+
 test('init passes cwd, stdin and timeout to the process', async () => {
   const { ctx, calls } = processFake(() => ({ exitCode: 0, stdout: '', stderr: '' }))
 

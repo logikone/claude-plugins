@@ -20,5 +20,10 @@ export async function runScript(
   init?: { cwd?: string; stdin?: string; timeoutMs?: number },
 ): Promise<Run> {
   const ran = await $.process.run(['bash', `${$.plugin.root}/scripts/${name}`, ...args], init)
+  // The engine keeps the first 4 MiB of an output and drops the rest. Parsing the cut
+  // text would give a smaller result, so a cut output is an error.
+  if (ran.isStdoutTruncated) {
+    throw new Error(`${name} ${args[0] ?? ''} printed more than 4 MiB, and the engine cut the output`.replace('  ', ' '))
+  }
   return { exitCode: ran.exitCode, stdout: ran.stdout, stderr: ran.stderr }
 }
