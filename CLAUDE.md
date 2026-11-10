@@ -161,6 +161,16 @@ vocabulary. This release writes nothing to Jira. The marker label is `catch-all`
 one finding. `jira-groom` offers the review. A cloud routine cannot run the mod, so
 `jira-routine` does not schedule it.
 
+**The plugin is also a mod**: `hooks/hooks.json` lists `hooks/register.ts`, and the modules live in `hooks/lib/`.
+The mod has two tools and one guard, and it acts only in a configured repo, one whose root (from
+`jw-config.sh root`) holds `.jira-workflow.json`. `review_fetch` fetches the review data. `issue_types` lists
+the issue types of a project from the cache (`jw-cache.sh issue-types get|put`, `forget issue-types`), and from
+Jira on a miss. The guard on `createJiraIssue` denies an issue type that the project lacks. It fails open: a
+fault in the guard lets the call pass, so the hook has no `.catch`. The mod needs Claude Code 2.1.287 or later
+in a terminal, and an `ANTHROPIC_API_KEY` disables the connectors it calls. `claude plugin test` cannot catch an
+engine error, so run `bash dev/jira-workflow/smoke-mod.sh PROJECT` before each release. The reasons are in
+`docs/adr/0005-the-mod-is-the-only-fetch-path.md`.
+
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).
 

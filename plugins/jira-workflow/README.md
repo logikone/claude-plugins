@@ -235,6 +235,25 @@ Settings live in the `hierarchy` block of `.jira-workflow.json`: `anchor_type`,
 the shared file supplies them. `type_guide_dir` points at your own issue type
 guides. See `settings.example.md` and `references/hierarchy.md`.
 
+## The mod
+
+The plugin is also a Claude Code mod (`hooks/register.ts`). It adds two tools and one guard.
+It acts only in a repository whose root holds `.jira-workflow.json`.
+
+- `mcp__jira-workflow__review_fetch` fetches and saves the Jira data for the hierarchy review.
+  Only this tool fetches that data. See `docs/adr/0005-the-mod-is-the-only-fetch-path.md`.
+- `mcp__jira-workflow__issue_types` lists the issue types of one project. It reads the cache
+  first and calls Jira on a miss. `jw-cache.sh issue-types get|put` and `forget issue-types`
+  read, write, and clear the same cache entry.
+- A guard on `createJiraIssue` denies an issue type that the project lacks and names the valid
+  types. The guard fails open. When the cache or the connector is not available, or the guard
+  has a fault, the call passes.
+
+The mod needs Claude Code 2.1.287 or later, in a terminal. Its API is early access. An
+`ANTHROPIC_API_KEY` in the environment disables the claude.ai connectors, so the tools cannot
+reach Jira. `claude plugin test` cannot catch an engine error, so run the smoke script before a
+release: `bash dev/jira-workflow/smoke-mod.sh PROJECT`.
+
 ## Reference Files
 
 The `references/` directory holds the canonical knowledge the plugin uses:
