@@ -5,8 +5,8 @@ import type { Net } from './jira'
 import { runScript } from './script'
 import type { Ctx } from './script'
 
-// The fetch loop of the hierarchy review. It ports the runbook of the old
-// jira-review-fetcher agent: plan the queries, count each one, fetch every page, prepare
+// The fetch loop of the hierarchy review. It ports the runbook of the old fetcher
+// agent, which a small model ran: plan the queries, count each one, fetch every page, prepare
 // the input of `jw-review.sh check`, probe the empty containers, and prepare again. The
 // jq scripts keep every rule. This code only calls Jira, saves each page as a file, and
 // runs the scripts in order.

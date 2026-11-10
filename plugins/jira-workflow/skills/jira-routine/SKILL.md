@@ -152,18 +152,12 @@ relevant issues summarizing your findings.
 
 Skill-specific additions:
 
-| Skill            | Add to prompt                                                                                                                                                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| sprint-review    | "Review the current sprint: velocity, completed vs committed, carry-over issues, team blockers."                                                                                                                                                                                           |
-| standup          | "Summarize all in-progress and recently updated issues from the past 24 hours by assignee."                                                                                                                                                                                                |
-| groom            | "Audit backlog issues: flag those missing descriptions, acceptance criteria, or estimates."                                                                                                                                                                                                |
-| sprint-plan      | "Prepare sprint planning material: candidate issues ranked by priority and size."                                                                                                                                                                                                          |
-| hierarchy-review | "Run the hierarchy review for the project. Stop at the first failure and post the failure line as a comment on the issue that hierarchy.review.report_issue names. On success, post the counts and the rendered plan there. When hierarchy.review.report_issue is unset, only print them." |
-
-The hierarchy review needs the plugin scripts and `jq` in the routine environment, because a
-script finds the problems. A routine that cannot find `jw-review.sh` posts the failure line and
-stops. It never retries beyond the limits that the fetcher states. The review writes nothing to
-Jira beyond that one comment.
+| Skill         | Add to prompt                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| sprint-review | "Review the current sprint: velocity, completed vs committed, carry-over issues, team blockers." |
+| standup       | "Summarize all in-progress and recently updated issues from the past 24 hours by assignee."      |
+| groom         | "Audit backlog issues: flag those missing descriptions, acceptance criteria, or estimates."      |
+| sprint-plan   | "Prepare sprint planning material: candidate issues ranked by priority and size."                |
 
 **Step 4 — Confirm with user**
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Contract test: the hierarchy review is wired into the rest of the plugin. jira-groom
-# offers it and never runs it unasked. jira-routine can schedule it, and posts to the issue
-# that hierarchy.review.report_issue names. The docs describe every command of
-# jw-review.sh, and the two manifests agree on the version. A skill is prose, so this test
-# pins the sentences that carry these rules.
+# offers it and never runs it unasked. jira-routine does not schedule it, because a cloud
+# routine cannot run the mod that fetches the data. The fetcher agent is gone. The docs
+# describe every command of jw-review.sh, and the two manifests agree on the version. A
+# skill is prose, so this test pins the sentences that carry these rules.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,12 +38,13 @@ has_text "$GROOM" "groom offers the review when the pass finds orphans, and neve
 
 # --- jira-routine ------------------------------------------------------------------------------
 
-has_text "$ROUTINE" "the routine table has a hierarchy-review row that names report_issue" \
-  '| hierarchy-review' 'hierarchy.review.report_issue'
-has_text "$ROUTINE" "the routine stops at the first failure and posts the failure line" \
-  'Stop at the first failure' 'failure line'
-has_text "$ROUTINE" "the routine only prints when report_issue is unset" 'only print' 'report_issue'
-has_text "$ROUTINE" "the routine says what the review needs in the routine environment" 'plugin scripts' 'jq'
+# A cloud routine cannot run the mod, and the mod is the only fetch path. So no routine row
+# runs the review, and no doc says that a routine does.
+ROUTINE_ROW=$(grep -cF '| hierarchy-review' "$ROUTINE" || true)
+assert_eq "0" "$ROUTINE_ROW" "the routine table has no hierarchy-review row"
+assert_eq "0" "$(grep -cF 'jw-review.sh' "$ROUTINE" || true)" "the routine skill does not run jw-review.sh"
+assert_eq "" "$(grep -n 'jira-routine' "$README" | grep -i 'review' || true)" "the README does not say that jira-routine runs the review"
+assert_eq "" "$(grep -n 'jira-routine' "$CLAUDE" | grep -i 'review' || true)" "CLAUDE.md does not say that jira-routine runs the review"
 
 # --- jira-done ----------------------------------------------------------------------------------
 
@@ -73,8 +74,16 @@ assert_eq "" "$MISSING" "the section documents the exit codes and the report key
 # --- hierarchy.md, README, and CLAUDE.md -----------------------------------------------------------
 
 has_text "$HIERARCHY" "hierarchy.md says what the review reads" '## What the review reads' 'catch-all'
-has_text "$README" "the README names the skill, the script, and the agent" 'jira-hierarchy-review' 'jw-review.sh' 'jira-review-fetcher'
+has_text "$README" "the README names the skill, the script, and the mod tool" 'jira-hierarchy-review' 'jw-review.sh' 'review_fetch'
 has_text "$CLAUDE" "CLAUDE.md names the script" 'jw-review.sh'
+
+# --- The fetcher agent is gone -----------------------------------------------------------------------
+
+# The mod is the only fetch path. No file of the plugin names the old agent, apart from this
+# test, which names it to say so.
+STALE=$(grep -rlF 'jira-review-fetcher' "$PLUGIN_ROOT" 2>/dev/null | grep -v '/review-wiring-test.sh$' || true)
+assert_eq "" "$STALE" "no file of the plugin mentions jira-review-fetcher"
+assert_eq "no" "$([ -e "$PLUGIN_ROOT/agents/jira-review-fetcher.md" ] && echo yes || echo no)" "the fetcher agent file is deleted"
 
 # --- The version ----------------------------------------------------------------------------------------
 

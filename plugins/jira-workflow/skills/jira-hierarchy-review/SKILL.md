@@ -9,14 +9,14 @@ description: >
   large, and which open issues need a container.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Agent"]
+allowed-tools: ["Bash", "Read", "mcp__jira-workflow__review_fetch"]
 ---
 
 # Jira Hierarchy Review
 
-Review the containers of one project. A script finds the problems. A small agent fetches the
-data. This skill reads a compact digest, adds judgment, and writes proposals that a second script
-checks and turns into a plan. This release writes nothing to Jira.
+Review the containers of one project. A script finds the problems. A tool of the plugin's mod
+fetches the data. This skill reads a compact digest, adds judgment, and writes proposals that a
+second script checks and turns into a plan. This release writes nothing to Jira.
 
 ## Invocation
 
@@ -27,7 +27,7 @@ checks and turns into a plan. This release writes nothing to Jira.
 
 ## Rules that never bend
 
-1. Review whole data or none. When the fetcher reports a failure, stop. Never review partial data.
+1. Review whole data or none. When the fetch reports a failure, stop. Never review partial data.
 2. The digest lists every item that needs judgment. Never drop one, and never cut a summary.
 3. Never judge priority.
 4. Read a container's own text before you propose a close.
@@ -51,25 +51,25 @@ when the project is not in `jira_projects`.
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ]
 ```
 
-Read the site's cloud id with `jw-cache.sh cloud-id get`. On exit 1, call
-`getAccessibleAtlassianResources` and record the site's `id` with `jw-cache.sh cloud-id put <id>`.
-Run `date +%Y-%m-%d` once, and use that date in every later command. Run `mktemp -d` once. The
+Read the site's cloud id with `jw-cache.sh cloud-id get`. On exit 1, leave the cloud id out of
+Step 2: the tool finds the site and caches its id. Run `date +%Y-%m-%d` once, and use that date in every later command. Run `mktemp -d` once. The
 temporary directory holds the report and the plan, unless the user names another path.
 
 ### Step 2 — Fetch the data
 
-Invoke the `jira-review-fetcher` agent with these inputs:
+Call the `mcp__jira-workflow__review_fetch` tool with `project`, the project key from Step 1, and
+`cloud_id`, the cloud id from Step 1. The tool fetches every page, saves each one, and prepares the
+input of `check`. It returns one status as JSON.
 
-- `scripts`: the absolute path of `${CLAUDE_PLUGIN_ROOT}/scripts`.
-- `project`: the project key from Step 1.
-- `cloud_id`: the cloud id from Step 1.
-
-The agent returns one status line.
+When `mcp__jira-workflow__review_fetch` is not available, stop and say that the mod did not load.
+Name three causes: Claude Code older than 2.1.287, a session that is not a terminal, and a module
+that failed to load. Fetch no page with any other tool, because a hand fetch can drop pages without
+notice.
 
 - `{"ok":false,...}`: stop. Say which query failed and why. When the reason is `cursor_repeat`,
   `no_new_keys`, or `page_bound`, the fetch does not end. Say so, and offer no resume. For any other
-  reason, offer to run again with the status line as `previous`. The agent then skips the queries
-  that finished and reuses their counts.
+  reason, offer to call the tool again with the whole failure object as `previous`. The tool then
+  skips the queries that finished and reuses their counts.
 - `{"ok":true,"applies":false}`: say that the project defines no issue type above Epic, so
   nothing needs review. Stop.
 - `{"ok":true,"input":...}`: go on. Note `input` and the four counts.

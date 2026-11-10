@@ -223,17 +223,17 @@ each. Set `anchor_type` to one of them.
 "review": { "stale_days": 60, "max_children": { "Epic": 15 }, "report_issue": "PROJ-1" }
 ```
 
-| Key                      | Default                                                         | Meaning                                                                                      |
-| ------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `catch_all_label`        | `"catch-all"`                                                   | The label that marks a container as a catch-all.                                             |
-| `catch_all_sections`     | `["purpose", "admission_test"]`                                 | The section keys that a catch-all must hold. It replaces `required_sections` for that issue. |
-| `catch_all_hints`        | `["improvement", "misc", "general", "one-off", "toil", "debt"]` | Words in a title that suggest an unmarked catch-all.                                         |
-| `stale_days`             | `90`                                                            | Days without an update before an open container with open children is stale.                 |
-| `empty_grace_days`       | `14`                                                            | Days that a new container may stay empty before it is a finding.                             |
-| `max_children_catch_all` | `40`                                                            | The open-child count above which a catch-all is too large.                                   |
-| `report_issue`           | `null`                                                          | A key such as `PROJ-1`. The review writes its report there, when you ask for it.             |
-| `max_age_days`           | `{"Epic": 180, "Project": 365}`                                 | Days after creation before an open container of that type is long-running.                   |
-| `max_children`           | `{"Epic": 20, "Project": 30}`                                   | The open-child count above which a container of that type is too large.                      |
+| Key                      | Default                                                         | Meaning                                                                                                                             |
+| ------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `catch_all_label`        | `"catch-all"`                                                   | The label that marks a container as a catch-all.                                                                                    |
+| `catch_all_sections`     | `["purpose", "admission_test"]`                                 | The section keys that a catch-all must hold. It replaces `required_sections` for that issue.                                        |
+| `catch_all_hints`        | `["improvement", "misc", "general", "one-off", "toil", "debt"]` | Words in a title that suggest an unmarked catch-all.                                                                                |
+| `stale_days`             | `90`                                                            | Days without an update before an open container with open children is stale.                                                        |
+| `empty_grace_days`       | `14`                                                            | Days that a new container may stay empty before it is a finding.                                                                    |
+| `max_children_catch_all` | `40`                                                            | The open-child count above which a catch-all is too large.                                                                          |
+| `report_issue`           | `null`                                                          | A key such as `PROJ-1`. No skill reads this key now, because no routine runs the review. It stays so that an existing config loads. |
+| `max_age_days`           | `{"Epic": 180, "Project": 365}`                                 | Days after creation before an open container of that type is long-running.                                                          |
+| `max_children`           | `{"Epic": 20, "Project": 30}`                                   | The open-child count above which a container of that type is too large.                                                             |
 
 - The two maps merge with the defaults key by key. An entry for a new type, such as `"Program": 500`, adds to them.
 - A value of `0` in a map exempts that type from the rule.

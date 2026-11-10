@@ -151,14 +151,15 @@ accepted suggestion becomes a Jira parent link, or a `fit-ok-<parent key>` label
 `hierarchy.*` settings come from the shared file only, so a local file cannot split a team's results. Hooks do
 not read them.
 
-**The hierarchy review is a script, an agent, and a skill**: `scripts/jw-review.sh` has seven commands. `queries`,
+**The hierarchy review is a script, a mod tool, and a skill**: `scripts/jw-review.sh` has seven commands. `queries`,
 `pages`, and `paginate` plan and bound the fetch, and `paginate` stops a fetch that does not end with exit 3.
 `prepare`, `check`, `digest`, and `plan` are pure functions of the saved Jira data, the `hierarchy` settings, and
 `--today`. `check` takes the server count of each query with `--expect` and exits 2 on a difference, so a dropped
-page never becomes a smaller report. The `jira-review-fetcher` agent fetches and saves the pages on a small model.
+page never becomes a smaller report. The `review_fetch` tool of the mod fetches and saves the pages.
 The `jira-hierarchy-review` skill reads the digest and writes proposals that `plan` checks against a closed action
 vocabulary. This release writes nothing to Jira. The marker label is `catch-all`, and `review-ok-<code>` dismisses
-one finding. `jira-groom` offers the review, and `jira-routine` can schedule it.
+one finding. `jira-groom` offers the review. A cloud routine cannot run the mod, so
+`jira-routine` does not schedule it.
 
 **`agile_stance` values**: `textbook` (blocks on DoR/DoD gaps), `pragmatic` (warns only, default), `structural` (
 format-only enforcement).

@@ -222,11 +222,13 @@ too large, or stale. It lists the open issues that have no parent and groups the
 container can be proposed. A container with the label `catch-all` is an allowed exception with its
 own rule.
 
-The `jira-review-fetcher` agent fetches and saves the Jira data on a small model. A script,
+The `review_fetch` tool of the plugin's mod fetches and saves the Jira data. A script,
 `jw-review.sh`, finds the problems. It checks every count against the server. A dropped page
 therefore stops the review, and it never gives a smaller report. The skill reads a compact digest and writes
 proposals. A second script checks them and prints a plan. This release writes nothing to Jira.
-`jira-groom` offers the review when it finds orphans, and `jira-routine` can run it every week.
+`jira-groom` offers the review when it finds orphans. To run it on a schedule, use `jira-cron`,
+which works in a session where the mod loads. `jira-routine` runs in the cloud, and a cloud
+agent cannot run the mod, so no routine runs the hierarchy check.
 
 Settings live in the `hierarchy` block of `.jira-workflow.json`: `anchor_type`,
 `required_sections`, `hard_signals`, `priority_order`, and `intake_types`. Only
@@ -286,14 +288,11 @@ project-wide settings. Unit tests live in `scripts/tests/` and run as part of
 
 ## Agents
 
-The plugin ships two subagents under `agents/`:
+The plugin ships one subagent under `agents/`:
 
 - `jira-context-analyzer` — analyzes branch, commit, and diff context to
   surface the most likely Jira issue association. `jira-find` dispatches it
   and presents the result.
-- `jira-review-fetcher` — fetches the Jira data of one hierarchy review on a
-  small model, saves every page as a file, and returns one status line.
-  `jira-hierarchy-review` dispatches it.
 
 The Definition of Ready check is a script, `scripts/jw-dor.sh`, not an agent.
 

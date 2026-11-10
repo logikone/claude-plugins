@@ -847,7 +847,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" plan --report report.json --pr
 ```
 
 The review finds the containers that need a decision. Some can close, some are empty, some have no
-parent, and some grew too large. Its rules need no model call, so scripts run them. The `jira-review-fetcher` agent fetches and saves the Jira data. The `jira-hierarchy-review`
+parent, and some grew too large. Its rules need no model call, so scripts run them. The `review_fetch` tool of the mod fetches and saves the Jira data. The `jira-hierarchy-review`
 skill reads `digest` and adds judgment. No script makes a Jira call or writes the cache. Each report
 is a pure function of the saved data, the `hierarchy` settings from `jw-config.sh hierarchy`, and
 `--today`. Every teammate who runs it on the same Jira state gets the same bytes. All printed JSON is
@@ -954,8 +954,7 @@ with its title in the message.
 - The server count and the pages come from separate calls. An issue created or closed between them
   makes a count differ, and `check` exits 2. A count that is higher than the records held means the
   project changed during the fetch. Run the review again. A count that is lower means a page is missing.
-- A page that comes back inline cannot be saved without copying it. The fetcher asks again for the
-  same page with all fields, which the tool saves. It stops only when the page is still inline.
+- The mod writes an inline page to a file directly. It never fetches a page twice to get a file.
 
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence
 

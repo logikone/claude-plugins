@@ -65,7 +65,7 @@ problems=""
 printf '%s\n' "$fm" | grep -qE '^name: jira-hierarchy-review$' || problems="$problems [name]"
 printf '%s\n' "$fm" | grep -qE '^version: 0\.1\.0$' || problems="$problems [version]"
 printf '%s\n' "$fm" | grep -qE '^argument-hint: "\[PROJ-KEY\]"$' || problems="$problems [argument-hint]"
-printf '%s\n' "$fm" | grep -qE '^allowed-tools: \["Bash", "Read", "Agent"\]$' || problems="$problems [allowed-tools]"
+printf '%s\n' "$fm" | grep -qE '^allowed-tools: \["Bash", "Read", "mcp__jira-workflow__review_fetch"\]$' || problems="$problems [allowed-tools]"
 case "$desc" in "This skill should be used when the user asks to"*) ;; *) problems="$problems [description start]" ;; esac
 [ "${#desc}" -lt 1024 ] || problems="$problems [description length ${#desc}]"
 assert_eq "" "$problems" "the frontmatter is well formed"
@@ -73,6 +73,8 @@ for phrase in "review my epics" "which epics can close" "clean up the hierarchy"
   case "$desc" in *"\"$phrase\""*) ;; *) problems="$problems [$phrase]" ;; esac
 done
 assert_eq "" "$problems" "the description names the trigger phrases"
+# The mod tool is the only fetch path, so the skill holds no Jira search tool of its own.
+assert_eq "" "$(printf '%s\n' "$fm" | grep -F 'searchJiraIssuesUsingJql')" "allowed-tools holds no searchJiraIssuesUsingJql"
 
 # --- The headings and the order of the commands --------------------------------------------------
 
@@ -81,23 +83,25 @@ has_text "$SKILL" "every fixed heading is present" \
   "### Step 1" "### Step 2" "### Step 3" "### Step 4" "### Step 5" "### Step 6"
 
 L1=$(first_line 'jw-config.sh" resolve-project')
-L2=$(first_line 'jira-review-fetcher')
+L2=$(first_line 'Call the `mcp__jira-workflow__review_fetch` tool')
 L3=$(first_line 'jw-review.sh" check')
 L4=$(first_line 'jw-review.sh" digest')
 L5=$(first_line 'jw-review.sh" plan')
 ORDER=no
 { [ "$L1" -gt 0 ] && [ "$L2" -gt "$L1" ] && [ "$L3" -gt "$L2" ] && [ "$L4" -gt "$L3" ] && [ "$L5" -gt "$L4" ]; } && ORDER=yes
-assert_eq "yes" "$ORDER" "the skill resolves the project, dispatches the fetcher, then runs check, digest, and plan"
+assert_eq "yes" "$ORDER" "the skill resolves the project, calls the mod tool, then runs check, digest, and plan"
 
-has_text "$SKILL" "check takes every count that the fetcher returned" \
+has_text "$SKILL" "check takes every count that the tool returned" \
   '--expect containers=' '--expect children=' '--expect recent_closed=' '--expect probe='
-has_text "$SKILL" "the skill stops when the fetcher reports a failure" '"ok":false' 'Stop'
+has_text "$SKILL" "the skill stops when the tool reports a failure" '"ok":false' 'Stop'
 has_text "$SKILL" "the skill offers a resume only for a failed call, and never for a fetch that does not end" \
   'previous' 'cursor_repeat' 'no_new_keys' 'page_bound' 'does not end'
 has_text "$SKILL" "the skill tells a count that is too high from one that is too low" \
   'held more' 'held fewer' 'changed during the fetch'
 has_text "$SKILL" "the skill says that it writes nothing to Jira" 'This release writes nothing to Jira'
-has_text "$SKILL" "the skill passes the fetcher its inputs" '`scripts`' '`project`' '`cloud_id`'
+has_text "$SKILL" "the skill passes the tool its inputs" '`project`' '`cloud_id`'
+has_text "$SKILL" "the skill stops when the mod tool is missing, names three causes, and fetches no page by hand" \
+  'is not available' 'the mod did not load' '2.1.287' 'not a terminal' 'failed to load' 'with any other tool'
 has_text "$SKILL" "the skill points at the reference" 'references/hierarchy-review.md'
 has_text "$SKILL" "the skill names the plan file location rule" 'never a repository'
 
