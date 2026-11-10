@@ -57,7 +57,7 @@ const parse = (text: string): unknown | undefined => {
   }
 }
 
-const once = async ($: Ctx, tool: string, args: Record<string, unknown>): Promise<Reply> => {
+async function once($: Ctx, tool: string, args: Record<string, unknown>): Promise<Reply> {
   let result
   try {
     result = await $.mcp.call(SERVER, tool, args)
@@ -96,7 +96,7 @@ const once = async ($: Ctx, tool: string, args: Record<string, unknown>): Promis
  * draws from `net.pace`. A spent pace, or the last retry, throws the ConnectorError of
  * the last failure. A result that Claude Code saved to a file is read from that file.
  */
-export const jira = async ($: Ctx, tool: string, args: Record<string, unknown>, net: Net): Promise<Reply> => {
+export async function jira($: Ctx, tool: string, args: Record<string, unknown>, net: Net): Promise<Reply> {
   const retries = net.retries ?? 3
   const pauseMs = net.pauseMs ?? 2000
   let failure: ConnectorError | undefined
