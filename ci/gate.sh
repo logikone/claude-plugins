@@ -8,6 +8,9 @@
 #   compat     the same validator under jq 1.6, the oldest jq that the plugins support
 #   selftests  every ci/test/*-test.sh, as the CI workflow runs them. One failing file
 #              does not stop the others, and a new file runs without a change here.
+#   mods       claude plugin validate and claude plugin test for each plugin whose
+#              hooks/hooks.json names hook modules. Without the claude CLI, the stage
+#              prints "NOT RUN" and does not fail, because CI has no claude CLI.
 #   versions   ci/check-version-bumps.sh
 #
 # The compat stage doubles the run time, and it can only fail when a changed file
@@ -74,6 +77,31 @@ has_selftests() {
     [ -f "$f" ] && return 0
   done
   return 1
+}
+
+# mod_plugins: print the directory of every plugin whose hooks/hooks.json names hook
+# modules. A plugin without a modules key has no mod to check.
+mod_plugins() {
+  local f
+  for f in "$GATE_ROOT"/plugins/*/hooks/hooks.json; do
+    [ -f "$f" ] || continue
+    if jq -e 'has("modules")' "$f" >/dev/null 2>&1; then
+      dirname "$(dirname "$f")"
+    fi
+  done
+}
+
+# run_mods: validate and test each mod plugin with the claude CLI. The exit status is
+# 1 when any check failed, and every plugin gets both checks either way.
+run_mods() {
+  local dir rc=0
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    echo "-- ${dir#"$GATE_ROOT"/}"
+    claude plugin validate "$dir" || rc=1
+    claude plugin test "$dir" || rc=1
+  done < <(mod_plugins)
+  return "$rc"
 }
 
 usage() {
@@ -168,6 +196,13 @@ main() {
     run_stage selftests run_selftests
   else
     note_stage selftests skipped "(no ci/test/*-test.sh)"
+  fi
+  if [ -z "$(mod_plugins)" ]; then
+    note_stage mods skipped "(no plugin declares modules)"
+  elif ! command -v claude >/dev/null 2>&1; then
+    note_stage mods "NOT RUN" "claude is not on PATH, so the mod checks did not run. CI has no claude CLI."
+  else
+    run_stage mods run_mods
   fi
   run_stage versions bash "$GATE_CI_DIR/check-version-bumps.sh"
 

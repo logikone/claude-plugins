@@ -1,5 +1,6 @@
 {
   "description": "Jira workflow automation: commit trailer validation, branch detection, and ambient context monitoring",
+  "modules": ["./register.ts"],
   "hooks": {
     "SessionStart": [
       {

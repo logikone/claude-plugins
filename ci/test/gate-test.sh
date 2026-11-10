@@ -196,6 +196,51 @@ assert_eq "0" "$RC" "auto without JQ_COMPAT_DIR does not fail the gate"
 assert_match 'compat +NOT RUN +a changed file holds jq code' "$OUT" "auto says loudly that a needed compat pass did not run, and why"
 assert_match 'JQ_COMPAT_DIR' "$OUT" "the notice tells how to run it"
 
+# --- mods: validate and test every plugin that declares hook modules -----------
+
+assert_match 'mods +skipped +\(no plugin declares modules\)$' "$OUT_NEVER" \
+  "with no plugin that declares modules, the summary says that mods was skipped"
+
+# make_claude DIR LOG: a claude stub that logs its arguments. A failing "plugin test"
+# needs STUB_CLAUDE_TEST_FAILS to be set.
+make_claude() {
+  mkdir -p "$1"
+  cat > "$1/claude" <<STUB
+#!/usr/bin/env bash
+echo "\$*" >> "$2"
+if [ "\$1 \$2" = "plugin test" ] && [ -n "\${STUB_CLAUDE_TEST_FAILS:-}" ]; then exit 1; fi
+exit 0
+STUB
+  chmod +x "$1/claude"
+}
+
+make_fixture mods
+mkdir -p "$T/mods/plugins/withmods/hooks" "$T/mods/plugins/plain/hooks"
+echo '{"modules":["./register.ts"],"hooks":{}}' > "$T/mods/plugins/withmods/hooks/hooks.json"
+echo '{"hooks":{}}' > "$T/mods/plugins/plain/hooks/hooks.json"
+make_claude "$T/claudebin" "$T/claude.log"
+: > "$T/claude.log"
+OUT=$(PATH="$T/claudebin:$PATH" GATE_CI_DIR="$T/mods/ci" bash "$GATE" --compat=never 2>&1); RC=$?
+assert_eq "0" "$RC" "the gate exits 0 when the mod checks pass"
+assert_eq "plugin validate $T/mods/plugins/withmods
+plugin test $T/mods/plugins/withmods" "$(cat "$T/claude.log")" \
+  "mods stage runs validate and test for a plugin that declares modules"
+assert_eq "0" "$(grep -c 'plain' "$T/claude.log")" "mods stage skips a plugin without modules"
+assert_match 'mods +PASS +[0-9]+s' "$OUT" "the summary lists the mods stage with its seconds"
+
+# A bare PATH holds jq, because the stages need it, and no claude.
+mkdir -p "$T/nobin"
+ln -sf "$(command -v jq)" "$T/nobin/jq"
+OUT=$(PATH="$T/nobin:/usr/bin:/bin" GATE_CI_DIR="$T/mods/ci" bash "$GATE" --compat=never 2>&1); RC=$?
+assert_eq "0" "$RC" "mods stage does not fail the gate when claude is missing"
+assert_match 'mods +NOT RUN +claude is not on PATH' "$OUT" "mods stage says loudly that it did not run, and why"
+
+: > "$T/mods.log"
+OUT=$(STUB_CLAUDE_TEST_FAILS=1 PATH="$T/claudebin:$PATH" GATE_CI_DIR="$T/mods/ci" bash "$GATE" --compat=never 2>&1); RC=$?
+assert_eq "1" "$RC" "a failing claude plugin test fails the gate"
+assert_match 'mods +FAIL' "$OUT" "the summary marks the mods stage as failed"
+assert_match 'versions ran' "$(cat "$T/mods.log")" "the version check still runs after a mods failure"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]
