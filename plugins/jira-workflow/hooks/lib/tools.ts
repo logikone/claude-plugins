@@ -23,6 +23,9 @@ export async function registerTools($: Ctx, specs: readonly ToolSpec[]): Promise
   for (const spec of specs) await $.tool.register(spec)
 }
 
+/** What `work` returns: the text for the model, or the text with `isError` set for a failure it reports itself. */
+export type Answer = string | { text: string; isError?: true }
+
 /**
  * Serve one call of a tool. `work` gets a fresh pace for the call and returns the
  * text for the model. A repo without `.jira-workflow.json` gets an error and no work.
@@ -32,11 +35,13 @@ export async function registerTools($: Ctx, specs: readonly ToolSpec[]): Promise
  * `work` is a closure over the hook's own `$`. The engine refuses a `$` that is
  * passed to a callback, so this function never hands `$` to `work`.
  */
-export async function serve($: Ctx, work: (net: Net) => Promise<string>): Promise<ToolOutcome> {
+export async function serve($: Ctx, work: (net: Net) => Promise<Answer>): Promise<ToolOutcome> {
   try {
     const gate = await configured($)
     if (!gate.ok) return failure(`no .jira-workflow.json at ${gate.root}; run jira-setup`)
-    return { result: text(await work(newNet(TOOL_PACE_MS))) }
+    const answer = await work(newNet(TOOL_PACE_MS))
+    if (typeof answer === 'string') return { result: text(answer) }
+    return answer.isError === true ? failure(answer.text) : { result: text(answer.text) }
   } catch (error) {
     if (error instanceof ConnectorError) return failure(`${error.reason}: ${error.message}`)
     return failure(error instanceof Error ? error.message : String(error))

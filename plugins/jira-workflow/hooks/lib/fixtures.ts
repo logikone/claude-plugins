@@ -61,3 +61,15 @@ export const prepareMissingFile: Run = {
   "stderr": "jw-review.sh: cannot read missing.json\n",
   "stdout": ""
 }
+
+export const queriesProbe: Run = {
+  "exitCode": 0,
+  "stderr": "",
+  "stdout": "{\"fields\":[\"parent\",\"updated\",\"status\"],\"jql\":\"parent in (PROJ-21, PROJ-22, PROJ-23, PROJ-24, PROJ-25, PROJ-26, PROJ-27, PROJ-28, PROJ-29, PROJ-30, PROJ-31, PROJ-32, PROJ-33, PROJ-34, PROJ-35, PROJ-36, PROJ-37, PROJ-38, PROJ-39, PROJ-40, PROJ-41, PROJ-42, PROJ-43, PROJ-44, PROJ-45, PROJ-46, PROJ-47, PROJ-48, PROJ-49, PROJ-50, PROJ-51, PROJ-52, PROJ-53, PROJ-54, PROJ-55, PROJ-56, PROJ-57, PROJ-58, PROJ-59, PROJ-60, PROJ-61, PROJ-62, PROJ-63, PROJ-64, PROJ-65, PROJ-66, PROJ-67, PROJ-68, PROJ-69, PROJ-70, PROJ-71, PROJ-72, PROJ-73, PROJ-74, PROJ-75, PROJ-76, PROJ-77, PROJ-78, PROJ-79, PROJ-80, PROJ-81, PROJ-82, PROJ-83, PROJ-84, PROJ-85, PROJ-86, PROJ-87, PROJ-88, PROJ-89, PROJ-90, PROJ-91, PROJ-92, PROJ-93, PROJ-94, PROJ-95, PROJ-96, PROJ-97, PROJ-98, PROJ-99, PROJ-100, PROJ-101, PROJ-102, PROJ-103, PROJ-104, PROJ-105, PROJ-106, PROJ-107, PROJ-108, PROJ-109, PROJ-110, PROJ-111, PROJ-112, PROJ-113, PROJ-114, PROJ-115, PROJ-116, PROJ-117, PROJ-118, PROJ-119, PROJ-120) ORDER BY key ASC\",\"kind\":\"count\",\"maxResults\":50,\"name\":\"probe-1\",\"save\":\"probe-1-count.json\",\"searchResultMode\":\"count\",\"tool\":\"searchJiraIssuesUsingJql\"}\n{\"fields\":[\"parent\",\"updated\",\"status\"],\"jql\":\"parent in (PROJ-21, PROJ-22, PROJ-23, PROJ-24, PROJ-25, PROJ-26, PROJ-27, PROJ-28, PROJ-29, PROJ-30, PROJ-31, PROJ-32, PROJ-33, PROJ-34, PROJ-35, PROJ-36, PROJ-37, PROJ-38, PROJ-39, PROJ-40, PROJ-41, PROJ-42, PROJ-43, PROJ-44, PROJ-45, PROJ-46, PROJ-47, PROJ-48, PROJ-49, PROJ-50, PROJ-51, PROJ-52, PROJ-53, PROJ-54, PROJ-55, PROJ-56, PROJ-57, PROJ-58, PROJ-59, PROJ-60, PROJ-61, PROJ-62, PROJ-63, PROJ-64, PROJ-65, PROJ-66, PROJ-67, PROJ-68, PROJ-69, PROJ-70, PROJ-71, PROJ-72, PROJ-73, PROJ-74, PROJ-75, PROJ-76, PROJ-77, PROJ-78, PROJ-79, PROJ-80, PROJ-81, PROJ-82, PROJ-83, PROJ-84, PROJ-85, PROJ-86, PROJ-87, PROJ-88, PROJ-89, PROJ-90, PROJ-91, PROJ-92, PROJ-93, PROJ-94, PROJ-95, PROJ-96, PROJ-97, PROJ-98, PROJ-99, PROJ-100, PROJ-101, PROJ-102, PROJ-103, PROJ-104, PROJ-105, PROJ-106, PROJ-107, PROJ-108, PROJ-109, PROJ-110, PROJ-111, PROJ-112, PROJ-113, PROJ-114, PROJ-115, PROJ-116, PROJ-117, PROJ-118, PROJ-119, PROJ-120) ORDER BY key ASC\",\"kind\":\"pages\",\"maxResults\":50,\"name\":\"probe-1\",\"save\":\"probe-1-{page}.json\",\"tool\":\"searchJiraIssuesUsingJql\"}\n{\"fields\":[\"parent\",\"updated\",\"status\"],\"jql\":\"parent in (PROJ-121) ORDER BY key ASC\",\"kind\":\"count\",\"maxResults\":50,\"name\":\"probe-2\",\"save\":\"probe-2-count.json\",\"searchResultMode\":\"count\",\"tool\":\"searchJiraIssuesUsingJql\"}\n{\"fields\":[\"parent\",\"updated\",\"status\"],\"jql\":\"parent in (PROJ-121) ORDER BY key ASC\",\"kind\":\"pages\",\"maxResults\":50,\"name\":\"probe-2\",\"save\":\"probe-2-{page}.json\",\"tool\":\"searchJiraIssuesUsingJql\"}\n"
+}
+
+export const queriesProbeNone: Run = {
+  "exitCode": 0,
+  "stderr": "",
+  "stdout": ""
+}

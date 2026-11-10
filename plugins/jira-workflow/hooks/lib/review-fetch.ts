@@ -1,3 +1,4 @@
+import type { ToolSpec } from 'claude-code'
 import { resolveCloudId } from './cache'
 import { ConnectorError, jira } from './jira'
 import type { Net } from './jira'
@@ -5,9 +6,10 @@ import { runScript } from './script'
 import type { Ctx } from './script'
 
 // The fetch loop of the hierarchy review. It ports the runbook of the old
-// jira-review-fetcher agent: plan the queries, count each one, fetch every page, and
-// prepare the input of `jw-review.sh check`. The jq scripts keep every rule. This code
-// only calls Jira, saves each page as a file, and runs the scripts in order.
+// jira-review-fetcher agent: plan the queries, count each one, fetch every page, prepare
+// the input of `jw-review.sh check`, probe the empty containers, and prepare again. The
+// jq scripts keep every rule. This code only calls Jira, saves each page as a file, and
+// runs the scripts in order.
 
 export type Plan = {
   name: string
@@ -21,18 +23,25 @@ export type Plan = {
 }
 export type Counts = { containers: number; children: number; recent_closed: number; probe: number }
 export type Saved = { query: string; page: number; path: string }
+export type Failure = {
+  ok: false
+  query: string
+  reason: string
+  complete: string[]
+  counts: Record<string, number>
+  saved: Saved[]
+  workdir: string
+}
 export type Status =
   | { ok: true; applies: false }
   | { ok: true; input: string; counts: Counts; complete: string[] }
-  | {
-      ok: false
-      query: string
-      reason: string
-      complete: string[]
-      counts: Record<string, number>
-      saved: Saved[]
-      workdir: string
-    }
+  | Failure
+
+/**
+ * A failure with one of these reasons must not resume: the same fetch provably does not
+ * end. `paginate` names them when it stops a fetch with exit 3.
+ */
+const NON_RESUMABLE = new Set(['cursor_repeat', 'no_new_keys', 'page_bound'])
 
 /** What the run knows so far. A failure reports all of it, so a later call can resume. */
 type State = {
@@ -58,7 +67,7 @@ class Stop extends Error {
 /** The page of a query with no issues. A constant, so no model ever copies a page. */
 const EMPTY_PAGE = '{"issues":{"nodes":[],"pageInfo":{"hasNextPage":false}}}'
 
-function failure(st: State, query: string, reason: string): Status {
+function failure(st: State, query: string, reason: string): Failure {
   return {
     ok: false,
     query,
@@ -76,6 +85,14 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined
   }
+}
+
+/** The plan lines that `queries` printed, one JSON object a line. */
+function planLines(stdout: string): (Plan & { applies?: boolean })[] {
+  return stdout
+    .split('\n')
+    .filter(l => l.trim() !== '')
+    .map(l => parseJson(l) as Plan & { applies?: boolean })
 }
 
 /** The number of issues that a count query matches. A reply with no count never reads as 0. */
@@ -121,7 +138,26 @@ async function paginateStep(
   throw new Stop(name, `jw-review.sh paginate printed no done flag and no cursor: ${run.stdout.trim()}`)
 }
 
-/** Fetch every page of one query, save each as a file, and check its paging with `paginate`. */
+/** The cursors that `paginate` kept in a state file: one for each page that did not end the query. */
+async function cursorsOf($: Ctx, name: string, state: string): Promise<string[]> {
+  let text: unknown
+  try {
+    text = await $.fs.read(state)
+  } catch (error) {
+    throw new Stop(name, `the paging state ${state} cannot be read: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const cursors = typeof text === 'string' ? (parseJson(text) as { cursors?: unknown } | undefined)?.cursors : undefined
+  if (!Array.isArray(cursors) || !cursors.every(c => typeof c === 'string')) {
+    throw new Stop(name, `the paging state ${state} holds no list of cursors`)
+  }
+  return cursors as string[]
+}
+
+/**
+ * Fetch every page of one query, save each as a file, and check its paging with
+ * `paginate`. A query that saved pages in an earlier run goes on from the last cursor in
+ * its state file, and its new pages are numbered after the pages that `paginate` counted.
+ */
 async function fetchQuery($: Ctx, cloudId: string, line: Plan, net: Net, st: State): Promise<void> {
   st.current = line.name
   const total = st.counts[line.name]!
@@ -129,12 +165,23 @@ async function fetchQuery($: Ctx, cloudId: string, line: Plan, net: Net, st: Sta
   const pathOf = (page: number) => `${st.workdir}/${line.save.replace('{page}', String(page))}`
 
   if (total === 0) {
+    st.saved = st.saved.filter(s => s.query !== line.name)
     const path = pathOf(1)
     await $.fs.write(path, EMPTY_PAGE)
     st.saved.push({ query: line.name, page: 1, path })
     await paginateStep($, line.name, state, total, path)
     st.complete.push(line.name)
     return
+  }
+
+  let page = 1
+  let token: string | undefined
+  if (st.saved.some(s => s.query === line.name)) {
+    const cursors = await cursorsOf($, line.name, state)
+    // Keep only the pages that `paginate` counted. A page that was saved and then failed is fetched again.
+    st.saved = st.saved.filter(s => s.query !== line.name || s.page <= cursors.length)
+    page = cursors.length + 1
+    token = cursors[cursors.length - 1]
   }
 
   // `paginate` stops a fetch that does not end, and it does so first. This bound is a
@@ -145,8 +192,7 @@ async function fetchQuery($: Ctx, cloudId: string, line: Plan, net: Net, st: Sta
     throw new Stop(line.name, `jw-review.sh pages failed (exit ${bounded.exitCode}): ${bounded.stderr.trim()}`)
   }
 
-  let token: string | undefined
-  for (let page = 1; page <= bound + 2; page++) {
+  for (; page <= bound + 2; page++) {
     const reply = await jira(
       $,
       line.tool,
@@ -172,10 +218,28 @@ async function fetchQuery($: Ctx, cloudId: string, line: Plan, net: Net, st: Sta
   throw new Stop(line.name, 'page_bound')
 }
 
+/**
+ * Count every query of a plan, then fetch every page. Every count comes before the first
+ * page, so the counts and the pages see the same data. A query that has a count keeps it,
+ * and a query that is complete is not fetched again, so a resumed run never counts or
+ * fetches work that an earlier run finished.
+ */
+async function runPlan($: Ctx, cloudId: string, plan: Plan[], net: Net, st: State): Promise<void> {
+  for (const line of plan) {
+    if (line.kind !== 'count' || st.counts[line.name] !== undefined) continue
+    st.current = line.name
+    st.counts[line.name] = await countOf($, cloudId, line, net)
+  }
+  for (const line of plan) {
+    if (line.kind === 'pages' && !st.complete.includes(line.name)) await fetchQuery($, cloudId, line, net, st)
+  }
+}
+
 /** Join the saved pages into the input of `check`, and save it as prepared.json. */
-async function prepareInput($: Ctx, st: State, typesFile: string): Promise<string> {
+async function prepareInput($: Ctx, st: State, typesFile: string, withProbe: boolean): Promise<string> {
   st.current = 'prepare'
   const flags = (flag: string, query: string) => st.saved.filter(s => s.query === query).flatMap(s => [flag, s.path])
+  const probes = withProbe ? st.saved.filter(s => s.query.startsWith('probe-')).flatMap(s => ['--probe', s.path]) : []
   const run = await runScript($, 'jw-review.sh', [
     'prepare',
     '--types',
@@ -183,6 +247,7 @@ async function prepareInput($: Ctx, st: State, typesFile: string): Promise<strin
     ...flags('--containers', 'containers'),
     ...flags('--children', 'children'),
     ...flags('--recent-closed', 'recent-closed'),
+    ...probes,
   ])
   if (run.exitCode !== 0) {
     throw new Stop('prepare', run.stderr.trim() || `jw-review.sh prepare failed (exit ${run.exitCode})`)
@@ -194,10 +259,12 @@ async function prepareInput($: Ctx, st: State, typesFile: string): Promise<strin
 
 async function fetchAll($: Ctx, project: string, cloudGiven: string | undefined, net: Net, st: State): Promise<Status> {
   st.current = 'setup'
-  const made = await $.process.run(['mktemp', '-d'])
-  const workdir = made.stdout.trim()
-  if (made.exitCode !== 0 || workdir === '') throw new Stop('setup', `mktemp -d failed: ${made.stderr.trim()}`)
-  st.workdir = workdir
+  if (st.workdir === '') {
+    const made = await $.process.run(['mktemp', '-d'])
+    const workdir = made.stdout.trim()
+    if (made.exitCode !== 0 || workdir === '') throw new Stop('setup', `mktemp -d failed: ${made.stderr.trim()}`)
+    st.workdir = workdir
+  }
   const cloudId = await resolveCloudId($, cloudGiven, net)
 
   st.current = 'types'
@@ -207,7 +274,7 @@ async function fetchAll($: Ctx, project: string, cloudGiven: string | undefined,
     { cloudId, projectIdOrKey: project, maxResults: 200 },
     net,
   )
-  const typesFile = `${workdir}/types.json`
+  const typesFile = `${st.workdir}/types.json`
   await $.fs.write(typesFile, types.text)
 
   st.current = 'plan'
@@ -215,23 +282,28 @@ async function fetchAll($: Ctx, project: string, cloudGiven: string | undefined,
   if (planned.exitCode !== 0) {
     throw new Stop('plan', `jw-review.sh queries failed (exit ${planned.exitCode}): ${planned.stderr.trim()}`)
   }
-  const lines = planned.stdout
-    .split('\n')
-    .filter(l => l.trim() !== '')
-    .map(l => parseJson(l) as Plan & { applies?: boolean })
-  if (lines.length === 1 && lines[0]!.applies === false) return { ok: true, applies: false }
+  const plan = planLines(planned.stdout)
+  if (plan.length === 1 && plan[0]!.applies === false) return { ok: true, applies: false }
 
-  // Every count comes before the first page, so the counts and the pages see the same data.
-  for (const line of lines) {
-    if (line.kind !== 'count') continue
-    st.current = line.name
-    st.counts[line.name] = await countOf($, cloudId, line, net)
+  await runPlan($, cloudId, plan, net, st)
+  // The first prepare never holds a probe page. The probe plan reads its output, and a
+  // probe page would change which containers count as empty.
+  let input = await prepareInput($, st, typesFile, false)
+
+  st.current = 'probe'
+  const probed = await runScript($, 'jw-review.sh', ['queries', '--probe-from', input])
+  if (probed.exitCode !== 0) {
+    throw new Stop('probe', `jw-review.sh queries --probe-from failed (exit ${probed.exitCode}): ${probed.stderr.trim()}`)
   }
-  for (const line of lines) {
-    if (line.kind === 'pages') await fetchQuery($, cloudId, line, net, st)
+  const probePlan = planLines(probed.stdout)
+  if (probePlan.length > 0) {
+    await runPlan($, cloudId, probePlan, net, st)
+    input = await prepareInput($, st, typesFile, true)
   }
 
-  const input = await prepareInput($, st, typesFile)
+  const probe = Object.entries(st.counts)
+    .filter(([name]) => name.startsWith('probe-'))
+    .reduce((sum, [, n]) => sum + n, 0)
   return {
     ok: true,
     input,
@@ -239,7 +311,7 @@ async function fetchAll($: Ctx, project: string, cloudGiven: string | undefined,
       containers: st.counts['containers'] ?? 0,
       children: st.counts['children'] ?? 0,
       recent_closed: st.counts['recent-closed'] ?? 0,
-      probe: 0,
+      probe,
     },
     complete: [...st.complete],
   }
@@ -249,13 +321,30 @@ async function fetchAll($: Ctx, project: string, cloudGiven: string | undefined,
  * Fetch and prepare the Jira data of one hierarchy review. Every failure comes back as
  * an `ok: false` status that names the query, the reason, and what was saved. A
  * connector failure never produces an empty page, an empty type list, or a smaller report.
+ *
+ * `previous` is the failure of an earlier run. The run then uses that workdir and those
+ * counts, skips the queries that finished, and goes on from the last cursor. A count taken
+ * later could differ from the count that the saved pages were fetched under, and `check`
+ * would then exit 2, so a count that exists is never taken again.
  */
 export async function reviewFetch(
   $: Ctx,
   input: { project: string; cloud_id?: string; previous?: Status },
   net: Net,
 ): Promise<Status> {
-  const st: State = { workdir: '', counts: {}, saved: [], complete: [], current: 'setup' }
+  const previous = input.previous
+  const resuming = previous !== undefined && previous.ok === false
+  if (resuming && NON_RESUMABLE.has(previous.reason)) return previous
+
+  const st: State = resuming
+    ? {
+        workdir: previous.workdir,
+        counts: { ...previous.counts },
+        saved: [...previous.saved],
+        complete: [...previous.complete],
+        current: 'setup',
+      }
+    : { workdir: '', counts: {}, saved: [], complete: [], current: 'setup' }
   try {
     return await fetchAll($, input.project, input.cloud_id, net, st)
   } catch (error) {
@@ -265,4 +354,65 @@ export async function reviewFetch(
     }
     throw error
   }
+}
+
+export const REVIEW_FETCH_SPEC: ToolSpec = {
+  name: 'review_fetch',
+  description:
+    'Fetch and prepare the Jira data of one hierarchy review, for one project, in one call. ' +
+    'It returns one JSON status. On success the status holds `input`, the path of the prepared file, and `counts`, ' +
+    'the four server counts: pass both to `jw-review.sh check`. On failure `ok` is false, and the status names the query, ' +
+    'the reason, and the pages that were saved. Pass the whole failure object as `previous` to resume that run. ' +
+    'Do not resume when the reason is cursor_repeat, no_new_keys, or page_bound, because the same fetch does not end.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      project: { type: 'string', description: 'The project key, such as DEMO.' },
+      cloud_id: { type: 'string', description: 'The Atlassian cloud ID or site URL. Omit it to use the cached one.' },
+      previous: { type: 'object', description: 'The failure object of an earlier run. Pass it to resume that run.' },
+    },
+    required: ['project'],
+  },
+  isDeferred: false,
+}
+
+/** A failure status that came back through a tool call. Anything else is not a failure to resume. */
+function asFailure(value: unknown): Failure | undefined {
+  const v = (typeof value === 'string' ? parseJson(value) : value) as Partial<Failure> | undefined
+  if (typeof v !== 'object' || v === null || v.ok !== false) return undefined
+  const ok =
+    typeof v.query === 'string' &&
+    typeof v.reason === 'string' &&
+    typeof v.workdir === 'string' &&
+    Array.isArray(v.complete) &&
+    v.complete.every(c => typeof c === 'string') &&
+    typeof v.counts === 'object' &&
+    v.counts !== null &&
+    Object.values(v.counts).every(n => typeof n === 'number') &&
+    Array.isArray(v.saved) &&
+    v.saved.every(s => typeof s?.query === 'string' && typeof s.page === 'number' && typeof s.path === 'string')
+  return ok ? (v as Failure) : undefined
+}
+
+/** The text that the `review_fetch` tool returns to the model: the status as one line of JSON. */
+export async function reviewFetchTool(
+  $: Ctx,
+  input: Record<string, unknown>,
+  net: Net,
+): Promise<{ text: string; isError?: true }> {
+  const project = input.project
+  if (typeof project !== 'string' || project === '') {
+    throw new Error('review_fetch needs a project key, such as "DEMO"')
+  }
+  let previous: Failure | undefined
+  if (input.previous !== undefined) {
+    previous = asFailure(input.previous)
+    if (previous === undefined) throw new Error('previous must be the failure object that an earlier review_fetch returned')
+  }
+  const status = await reviewFetch(
+    $,
+    { project, cloud_id: typeof input.cloud_id === 'string' ? input.cloud_id : undefined, previous },
+    net,
+  )
+  return status.ok ? { text: JSON.stringify(status) } : { text: JSON.stringify(status), isError: true }
 }

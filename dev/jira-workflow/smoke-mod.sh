@@ -20,7 +20,8 @@
 #      Epic under project_types.<PROJECT> and a cloud ID. This proves the tool shape,
 #      the connector call, and the write through jw-cache.sh.
 #   2  review_fetch returns "ok":true with four counts, and `jw-review.sh check
-#      --expect` accepts its input. (Added with the tool, in Task 7.)
+#      --expect` accepts its input. The check runs the real script on the file that the
+#      tool wrote, so a page that the fetch dropped fails here as a count mismatch.
 #   3  a createJiraIssue call for a type that the project lacks is denied by the guard,
 #      and the deny names the valid types. The session gets two model turns: one for
 #      ToolSearch to load the deferred connector tool, and one for the create. The model
@@ -146,8 +147,32 @@ check_3() {
   report 3 "the guard denies an issue type that the project lacks, and names the valid types" "$why"
 }
 
-# The order is 1 2 3 4. Task 7 adds check 2.
-CHECKS=(1 3 4)
+check_2() {
+  local out="$WORK/check2.jsonl" why="" results input counts workdir
+  claude_run "$CONFIGURED" "$out" mcp__jira-workflow__review_fetch 2 \
+    "Call the review_fetch tool of the jira-workflow plugin for the Jira project $PROJECT, with no other arguments, then reply with the single word done." || true
+  tool_used "$out" mcp__jira-workflow__review_fetch || why=$(add_why "$why" "the model never called review_fetch")
+  results=$(tool_results "$out")
+  if ! printf '%s' "$results" | jq -e '
+    .ok == true and (.counts | [.containers, .children, .recent_closed, .probe] | all(type == "number"))
+  ' > /dev/null 2>&1; then
+    why=$(add_why "$why" "the tool result is not an ok status with four counts")
+    report 2 "review_fetch returns a status that check accepts" "$why"
+    return
+  fi
+  input=$(printf '%s' "$results" | jq -r '.input')
+  counts=$(printf '%s' "$results" | jq -r '.counts | "--expect containers=\(.containers) --expect children=\(.children) --expect recent_closed=\(.recent_closed) --expect probe=\(.probe)"')
+  # shellcheck disable=SC2086 # the four --expect flags are separate words on purpose
+  if ! (cd "$CONFIGURED" && env -u CLAUDE_PROJECT_DIR bash "$PLUGIN_DIR/scripts/jw-review.sh" check $counts "$input" > /dev/null 2> "$WORK/check2.err"); then
+    why=$(add_why "$why" "jw-review.sh check rejected the prepared input: $(head -c 300 "$WORK/check2.err")")
+  fi
+  workdir=$(dirname "$input")
+  case "$workdir" in /*) rm -rf "$workdir" ;; esac
+  report 2 "review_fetch returns a status that check accepts" "$why"
+}
+
+# The order is 1 2 3 4.
+CHECKS=(1 2 3 4)
 for n in "${CHECKS[@]}"; do
   "check_$n"
 done

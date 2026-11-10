@@ -1,17 +1,22 @@
 import type { Register } from 'claude-code'
 import { installGuard } from './lib/guard'
 import { ISSUE_TYPES_SPEC, issueTypesTool } from './lib/issue-types'
+import { REVIEW_FETCH_SPEC, reviewFetchTool } from './lib/review-fetch'
 import { registerTools, serve } from './lib/tools'
 
 export const register: Register = on => {
   installGuard(on)
 
   on('session.start', async ($, e, next) => {
-    await registerTools($, [ISSUE_TYPES_SPEC])
+    await registerTools($, [ISSUE_TYPES_SPEC, REVIEW_FETCH_SPEC])
     return next(e)
   })
 
   on('tool.call', { tool: 'mcp__jira-workflow__issue_types' }, ($, e) =>
     serve($, net => issueTypesTool($, e as unknown as Record<string, unknown>, net)),
+  )
+
+  on('tool.call', { tool: 'mcp__jira-workflow__review_fetch' }, ($, e) =>
+    serve($, net => reviewFetchTool($, e as unknown as Record<string, unknown>, net)),
   )
 }

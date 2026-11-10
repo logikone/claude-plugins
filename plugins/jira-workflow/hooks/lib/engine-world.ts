@@ -31,6 +31,8 @@ export type World = {
   metadata?: unknown
   /** Make the create call itself end in an error. */
   createFails?: boolean
+  /** Answers any other process call. Return `undefined` to refuse it. */
+  process?: (argv: readonly string[]) => { exitCode: number; stdout: string; stderr?: string } | undefined
 }
 
 export type Seen = {
@@ -38,6 +40,8 @@ export type Seen = {
   mcp: { tool: string; args: unknown }[]
   sleeps: number[]
   toasts: string[]
+  /** What the mod wrote with `$.fs.write`, by path. */
+  written: Record<string, string>
   /** The tools whose calls reached the bottom of the chain, so no hook above answered them. */
   reached: string[]
   registered: { name: string; isDeferred?: boolean; inputSchema?: Record<string, unknown> }[]
@@ -46,7 +50,7 @@ export type Seen = {
 export const puts = (seen: Seen) => seen.process.filter(argv => argv.includes('put'))
 
 export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> {
-  const seen: Seen = { process: [], mcp: [], sleeps: [], toasts: [], reached: [], registered: [] }
+  const seen: Seen = { process: [], mcp: [], sleeps: [], toasts: [], written: {}, reached: [], registered: [] }
   let cached = world.cached
   const done = (stdout = '', exitCode = 0) => ({
     value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
@@ -66,6 +70,8 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
       return done()
     }
     if (a?.endsWith('jw-cache.sh') && b === 'cloud-id' && c === 'get') return done('c1\n')
+    const other = world.process?.(e.argv)
+    if (other !== undefined) return { value: { stderr: '', isStdoutTruncated: false, isStderrTruncated: false, ...other } }
     return { deny: `unexpected process call: ${e.argv.join(' ')}` }
   })
   on('mcp.call', (_, e) => {
@@ -77,6 +83,10 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
   })
   on('clock.sleep', (_, e) => {
     seen.sleeps.push(e.ms)
+    return { value: undefined }
+  })
+  on('fs.write', (_, e) => {
+    seen.written[e.path] = e.text
     return { value: undefined }
   })
   on('ui.toast', (_, e) => {

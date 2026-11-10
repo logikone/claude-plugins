@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { boot, puts } from './engine-world'
+import { queriesNotApplicable } from './fixtures'
 
 const TOOL = 'mcp__jira-workflow__issue_types'
 
@@ -71,4 +72,89 @@ test('a tool call without a project returns an isError result', async ($, on) =>
 
   expect(out.isError).toBe(true)
   expect(out.result[0]?.text).toContain('project')
+})
+
+// --- review_fetch ----------------------------------------------------------------------
+
+const REVIEW = 'mcp__jira-workflow__review_fetch'
+
+const callReview = async ($: Engine, input: Record<string, unknown> = { project: 'DEMO', cloud_id: 'c1' }) =>
+  (await $.tool.call({ tool: REVIEW, ...input } as never)) as unknown as Outcome
+
+// The scripts answer from the recorded fixtures. `queries` says that no hierarchy applies, so
+// the run ends before any page. The status is still one real result of the tool.
+const scripts = (argv: readonly string[]) => {
+  if (argv[0] === 'mktemp') return { exitCode: 0, stdout: '/work\n' }
+  if (argv[1]?.endsWith('jw-review.sh') && argv[2] === 'queries') return queriesNotApplicable
+  return undefined
+}
+
+test('the review_fetch tool registers on session.start with isDeferred false', async ($, on) => {
+  const seen = await boot($, on)
+
+  const spec = seen.registered.find(s => s.name === 'review_fetch')
+  expect(spec?.isDeferred).toBe(false)
+  expect(spec?.inputSchema).toMatchObject({ type: 'object', required: ['project'] })
+})
+
+test('the review_fetch tool returns one text block with the status JSON', async ($, on) => {
+  const seen = await boot($, on, { connector: 'ok', process: scripts })
+
+  const out = await callReview($)
+
+  expect(out.isError).toBeUndefined()
+  expect(out.result.length).toBe(1)
+  expect(out.result[0]?.type).toBe('text')
+  expect(JSON.parse(out.result[0]!.text)).toEqual({ ok: true, applies: false })
+  expect(seen.written['/work/types.json']).toBeDefined()
+})
+
+test('the review_fetch tool sets isError true on ok false, and the text holds the failure object', async ($, on) => {
+  await boot($, on, { connector: 'reject', process: scripts })
+
+  const out = await callReview($)
+
+  expect(out.isError).toBe(true)
+  const status = JSON.parse(out.result[0]!.text)
+  expect(status).toMatchObject({ ok: false, query: 'types', workdir: '/work' })
+  expect(status.reason).toMatch(/^connector: /)
+})
+
+test('the review_fetch tool resumes from a failure object, and returns a non-resumable one unchanged', async ($, on) => {
+  const seen = await boot($, on, { connector: 'ok', process: scripts })
+  const previous = {
+    ok: false,
+    query: 'containers',
+    reason: 'cursor_repeat',
+    complete: [],
+    counts: { containers: 120 },
+    saved: [{ query: 'containers', page: 1, path: '/old/containers-1.json' }],
+    workdir: '/old',
+  }
+
+  const out = await callReview($, { project: 'DEMO', cloud_id: 'c1', previous })
+
+  expect(out.isError).toBe(true)
+  expect(JSON.parse(out.result[0]!.text)).toEqual(previous)
+  expect(seen.mcp).toEqual([])
+})
+
+test('the review_fetch tool refuses a previous that is not a failure object', async ($, on) => {
+  const seen = await boot($, on, { connector: 'ok', process: scripts })
+
+  const out = await callReview($, { project: 'DEMO', cloud_id: 'c1', previous: { ok: false, workdir: 7 } })
+
+  expect(out.isError).toBe(true)
+  expect(out.result[0]?.text).toContain('previous')
+  expect(seen.mcp).toEqual([])
+})
+
+test('the review_fetch tool in an unconfigured repo returns the jira-setup error and makes no Jira call', async ($, on) => {
+  const seen = await boot($, on, { configured: false, connector: 'ok', process: scripts })
+
+  const out = await callReview($)
+
+  expect(out.isError).toBe(true)
+  expect(out.result[0]?.text).toBe('no .jira-workflow.json at /work; run jira-setup')
+  expect(seen.mcp).toEqual([])
 })

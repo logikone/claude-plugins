@@ -108,6 +108,24 @@ record prepareOk
 review prepare --types types.json --containers missing.json --children children.json
 record prepareMissingFile
 
+# --- probe ---------------------------------------------------------------------------
+
+# 101 open containers with no child give two probe queries: 100 keys, then 1. The
+# containers copy the one Epic of containers-empty.json under new keys.
+jq -c '.issues.nodes[0] as $t
+  | {issues: {nodes: [range(21; 122) as $n | $t | .key = "PROJ-\($n)"], pageInfo: {hasNextPage: false}}}' \
+  containers-empty.json > containers-empties.json
+review prepare --types types.json --containers containers-empties.json --children empty-page.json
+cp "$W/.stdout" prepared-empties.json
+review queries --probe-from prepared-empties.json
+record queriesProbe
+
+# The input of prepareOk has an open child under each container, so no probe is needed.
+review prepare --types types.json --containers containers.json --children children.json --recent-closed recent.json
+cp "$W/.stdout" prepared-ok.json
+review queries --probe-from prepared-ok.json
+record queriesProbeNone
+
 if [ "$TO_STDOUT" = yes ]; then
   cat "$OUT_TS"
 else

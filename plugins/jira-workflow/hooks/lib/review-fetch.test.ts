@@ -9,18 +9,27 @@ import {
   prepareOk,
   queriesApplies,
   queriesNotApplicable,
+  queriesProbe,
+  queriesProbeNone,
 } from './fixtures'
 import { newNet } from './jira'
 import { reviewFetch } from './review-fetch'
+import type { Status } from './review-fetch'
 import type { Run } from './script'
 
 // Every reply of jw-review.sh comes from fixtures.ts, which the recorder wrote from the
 // real script. The Jira side is faked here: the counts, the pages, and the failures.
 
 type PlanLine = { name: string; kind: string; jql: string; fields: string[]; maxResults: number; save: string }
-const PLAN: PlanLine[] = queriesApplies.stdout.split('\n').filter(l => l !== '').map(l => JSON.parse(l))
+const lines = (run: Run): PlanLine[] =>
+  run.stdout
+    .split('\n')
+    .filter(l => l !== '')
+    .map(l => JSON.parse(l))
+const PLAN = lines(queriesApplies)
+const PROBE_PLAN = lines(queriesProbe)
 const planLine = (name: string, kind: 'count' | 'pages') => PLAN.find(l => l.name === name && l.kind === kind)!
-const nameOfJql = (jql: unknown) => PLAN.find(l => l.jql === jql)!.name
+const nameOfJql = (jql: unknown) => [...PLAN, ...PROBE_PLAN].find(l => l.jql === jql)!.name
 
 const CURSOR = (JSON.parse(paginateMore.stdout) as { cursor: string }).cursor
 const EMPTY_PAGE = '{"issues":{"nodes":[],"pageInfo":{"hasNextPage":false}}}'
@@ -30,6 +39,8 @@ const POINTER = (path: string) =>
 
 type Opts = {
   queries?: Run
+  // The reply of `queries --probe-from`. Default: no probe is needed.
+  probe?: Run
   counts?: Record<string, number | string>
   paginate?: Record<string, Run[]>
   prepare?: Run
@@ -43,8 +54,12 @@ const world = (o: Opts = {}) => {
   const seen = {
     mcp: [] as { tool: string; args: Record<string, unknown> }[],
     written: {} as Record<string, string>,
+    writes: [] as string[],
     sleeps: [] as number[],
   }
+  // The files that exist. paginate keeps its cursors in a state file, so the fake adds
+  // each cursor that it prints, as the script does.
+  const files: Record<string, string> = { ...o.files }
   const queue = <T>(table: Record<string, T[]> | undefined, name: string, fallback: T): T => {
     const list = table?.[name]
     if (list === undefined || list.length === 0) return fallback
@@ -54,13 +69,19 @@ const world = (o: Opts = {}) => {
     if (argv[0] === 'mktemp') return ran('/work\n')
     const [, script, sub] = argv
     if (script?.endsWith('jw-review.sh') !== true) return undefined
-    if (sub === 'queries') return o.queries ?? queriesApplies
+    if (sub === 'queries') return argv[3] === '--probe-from' ? (o.probe ?? queriesProbeNone) : (o.queries ?? queriesApplies)
     if (sub === 'pages') return pages120
     if (sub === 'prepare') return o.prepare ?? prepareOk
     if (sub === 'paginate') {
       const state = argv[argv.indexOf('--state') + 1]!
       const name = state.replace(/^.*\//, '').replace(/\.state$/, '')
-      return queue(o.paginate, name, paginateDone)
+      const reply = queue(o.paginate, name, paginateDone)
+      const cursor = (JSON.parse(reply.stdout) as { cursor?: unknown }).cursor
+      if (reply.exitCode === 0 && typeof cursor === 'string') {
+        const before = JSON.parse(files[state] ?? '{"cursors":[]}') as { cursors: string[] }
+        files[state] = JSON.stringify({ cursors: [...before.cursors, cursor] })
+      }
+      return reply
     }
     return undefined
   })
@@ -82,12 +103,14 @@ const world = (o: Opts = {}) => {
     },
     fs: {
       read: async (path: string) => {
-        const file = o.files?.[path]
+        const file = files[path]
         if (file === undefined) throw new Error(`ENOENT ${path}`)
         return file
       },
       write: async (path: string, content: string) => {
         seen.written[path] = content
+        seen.writes.push(path)
+        files[path] = content
       },
     },
     clock: {
@@ -320,4 +343,177 @@ test('prepare gets every saved page of each query as its own flag', async () => 
     '--children', '/work/children-1.json',
     '--recent-closed', '/work/recent-closed-1.json',
   ])
+})
+
+// --- the probe -----------------------------------------------------------------------
+
+const FAILURE = (over: Partial<Extract<Status, { ok: false }>> = {}): Extract<Status, { ok: false }> => ({
+  ok: false,
+  query: 'containers',
+  reason: 'connector: unavailable: gone',
+  complete: [],
+  counts: { containers: 3, children: 3, 'recent-closed': 3 },
+  saved: [],
+  workdir: '/old',
+  ...over,
+})
+
+test('no probe lines gives probe 0 and one prepare run', async () => {
+  const { ctx, calls } = world({ probe: queriesProbeNone })
+
+  const status = await reviewFetch(ctx, input, newNet(10_000))
+
+  expect(status).toMatchObject({ ok: true, counts: { probe: 0 } })
+  expect(argvOf(calls, 'prepare').length).toBe(1)
+  expect(argvOf(calls, 'queries')[1]!.slice(2)).toEqual(['queries', '--probe-from', '/work/prepared.json'])
+})
+
+test('probe lines run count and pages like any query, and probe is the sum of their counts', async () => {
+  const { ctx, seen } = world({ probe: queriesProbe, counts: { 'probe-1': 15, 'probe-2': 4 } })
+
+  const status = await reviewFetch(ctx, input, newNet(10_000))
+
+  expect(status).toMatchObject({ ok: true, counts: { containers: 3, children: 3, recent_closed: 3, probe: 19 } })
+  expect((status as { complete: string[] }).complete).toEqual([
+    'containers',
+    'children',
+    'recent-closed',
+    'probe-1',
+    'probe-2',
+  ])
+  const probeCount = seen.mcp.find(c => isCount(c) && nameOfJql(c.args.jql) === 'probe-1')!
+  expect(probeCount.args).toMatchObject({ fields: ['parent', 'updated', 'status'], searchResultMode: 'count' })
+  const probePages = seen.mcp.filter(c => isPage(c) && String(nameOfJql(c.args.jql)).startsWith('probe-'))
+  expect(probePages.length).toBe(2)
+})
+
+test('the second prepare run gets one --probe flag per saved probe page, and prepared.json is written again', async () => {
+  const { ctx, seen, calls } = world({
+    probe: queriesProbe,
+    counts: { 'probe-1': 120, 'probe-2': 3 },
+    paginate: { 'probe-1': [paginateMore, paginateMore, paginateDone] },
+  })
+
+  await reviewFetch(ctx, input, newNet(10_000))
+
+  const prepares = argvOf(calls, 'prepare')
+  expect(prepares.length).toBe(2)
+  expect(prepares[0]!).not.toContain('--probe')
+  const probeFlags = prepares[1]!.flatMap((a, i, all) => (a === '--probe' ? [all[i + 1]] : []))
+  expect(probeFlags).toEqual([
+    '/work/probe-1-1.json',
+    '/work/probe-1-2.json',
+    '/work/probe-1-3.json',
+    '/work/probe-2-1.json',
+  ])
+  expect(seen.writes.filter(p => p === '/work/prepared.json').length).toBe(2)
+})
+
+test('a connector failure during the probe returns ok false', async () => {
+  const { ctx } = world({
+    probe: queriesProbe,
+    fail: (tool, args) => tool === 'searchJiraIssuesUsingJql' && String(args.jql).startsWith('parent in'),
+  })
+
+  const status = await reviewFetch(ctx, input, newNet(10_000))
+
+  expect(status).toMatchObject({ ok: false, query: 'probe-1', complete: ['containers', 'children', 'recent-closed'] })
+  expect((status as { reason: string }).reason).toMatch(/^connector: /)
+})
+
+// --- resume --------------------------------------------------------------------------
+
+test('a previous failure with reason cursor_repeat, no_new_keys, or page_bound is returned unchanged and makes no call', async () => {
+  for (const reason of ['cursor_repeat', 'no_new_keys', 'page_bound']) {
+    const { ctx, seen, calls } = world()
+    const previous = FAILURE({ reason, saved: [{ query: 'containers', page: 1, path: '/old/containers-1.json' }] })
+
+    const status = await reviewFetch(ctx, { ...input, previous }, newNet(10_000))
+
+    expect(status).toEqual(previous)
+    expect(seen.mcp).toEqual([])
+    expect(calls).toEqual([])
+  }
+})
+
+test('resume reuses previous.workdir and previous.counts, skips every query in complete, and makes no new count call for a query that has a count', async () => {
+  const { ctx, seen, calls } = world()
+  const previous = FAILURE({
+    query: 'children',
+    counts: { containers: 3, children: 3 },
+    complete: ['containers'],
+    saved: [{ query: 'containers', page: 1, path: '/old/containers-1.json' }],
+  })
+
+  const status = await reviewFetch(ctx, { ...input, previous }, newNet(10_000))
+
+  expect(status.ok).toBe(true)
+  expect(calls.some(a => a[0] === 'mktemp')).toBe(false)
+  expect(seen.written['/old/types.json']).toBeDefined()
+  expect(seen.mcp.filter(isCount).map(c => nameOfJql(c.args.jql))).toEqual(['recent-closed'])
+  expect(seen.mcp.filter(isPage).map(c => nameOfJql(c.args.jql))).toEqual(['children', 'recent-closed'])
+  // The saved pages of the finished query still reach prepare.
+  expect(argvOf(calls, 'prepare')[0]).toContain('/old/containers-1.json')
+})
+
+test('resume continues the failing query from the last cursor in its state file and numbers new pages after the saved ones', async () => {
+  const { ctx, seen, calls } = world({
+    files: { '/old/containers.state': '{"cursors":["cursor-from-state"],"pages":1}' },
+    paginate: { containers: [paginateDone] },
+  })
+  const previous = FAILURE({
+    counts: { containers: 120, children: 3, 'recent-closed': 3 },
+    saved: [{ query: 'containers', page: 1, path: '/old/containers-1.json' }],
+  })
+
+  const status = await reviewFetch(ctx, { ...input, previous }, newNet(10_000))
+
+  expect(status.ok).toBe(true)
+  const first = seen.mcp.filter(isPage)[0]!
+  expect(nameOfJql(first.args.jql)).toBe('containers')
+  expect(first.args.nextPageToken).toBe('cursor-from-state')
+  expect(seen.written['/old/containers-2.json']).toBeDefined()
+  expect(seen.written['/old/containers-1.json']).toBeUndefined()
+  const prepare = argvOf(calls, 'prepare')[0]!
+  expect(prepare).toContain('/old/containers-1.json')
+  expect(prepare).toContain('/old/containers-2.json')
+})
+
+test('resumed success reports the counts of the failed run', async () => {
+  const { ctx, seen } = world()
+  const previous = FAILURE({ counts: { containers: 4, children: 6, 'recent-closed': 8 } })
+
+  const status = await reviewFetch(ctx, { ...input, previous }, newNet(10_000))
+
+  expect(status).toMatchObject({ ok: true, counts: { containers: 4, children: 6, recent_closed: 8, probe: 0 } })
+  expect(seen.mcp.filter(isCount)).toEqual([])
+})
+
+test('a fetch that ended on a spent pace resumes on a fresh pace and completes', async () => {
+  let failing = true
+  const { ctx, seen } = world({
+    counts: { containers: 120, children: 3, 'recent-closed': 3 },
+    paginate: { containers: [paginateMore, paginateDone] },
+    fail: (tool, args) => failing && tool === 'searchJiraIssuesUsingJql' && args.nextPageToken === CURSOR,
+  })
+
+  const first = await reviewFetch(ctx, input, newNet(3000))
+  expect(first).toMatchObject({ ok: false, query: 'containers', counts: { containers: 120, children: 3, 'recent-closed': 3 } })
+
+  failing = false
+  const second = await reviewFetch(ctx, { ...input, previous: first }, newNet(10_000))
+
+  expect(second).toMatchObject({ ok: true, counts: { containers: 120, children: 3, recent_closed: 3, probe: 0 } })
+  const tokens = seen.mcp.filter(isPage).map(c => c.args.nextPageToken)
+  expect(tokens).toContain(CURSOR)
+  expect(seen.written['/work/containers-2.json']).toBeDefined()
+})
+
+test('a previous status that is a success is ignored, and the run starts fresh', async () => {
+  const { ctx, calls } = world({ queries: queriesNotApplicable })
+
+  const status = await reviewFetch(ctx, { ...input, previous: { ok: true, applies: false } }, newNet(10_000))
+
+  expect(status).toEqual({ ok: true, applies: false })
+  expect(calls.some(a => a[0] === 'mktemp')).toBe(true)
 })
