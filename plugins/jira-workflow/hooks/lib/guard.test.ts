@@ -1,0 +1,159 @@
+import { expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import { boot, CREATE, METADATA, puts } from './engine-world'
+
+const STORED = METADATA.issueTypes
+const FULL_MESSAGE = (type: string) =>
+  `jira-workflow: "${type}" is not an issue type of DEMO. Valid types: Story, Epic, Sub-task.`
+
+type Out = { deny?: string; isError?: true; result?: unknown }
+
+const create = async ($: Engine, extra: Record<string, unknown> = {}) =>
+  (await $.tool.call({
+    tool: CREATE,
+    cloudId: 'c1',
+    projectKey: 'DEMO',
+    issueTypeName: 'Story',
+    summary: 'x',
+    ...extra,
+  } as never)) as unknown as Out
+
+const reachedCreate = (reached: string[]) => reached.filter(t => t === CREATE).length
+
+test('a type that differs only by case passes, with no Jira call', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED })
+
+  const out = await create($, { issueTypeName: 'sTORY' })
+
+  expect(out.deny).toBeUndefined()
+  expect(reachedCreate(seen.reached)).toBe(1)
+  expect(seen.mcp).toEqual([])
+})
+
+test('a type that the cache lacks refreshes once, and passes when it is there now', async ($, on) => {
+  const stale = STORED.filter(t => t.name !== 'Epic')
+  const seen = await boot($, on, { cached: stale, connector: 'ok' })
+
+  const out = await create($, { issueTypeName: 'Epic' })
+
+  expect(out.deny).toBeUndefined()
+  expect(reachedCreate(seen.reached)).toBe(1)
+  expect(seen.mcp.map(c => c.tool)).toEqual(['getJiraProjectIssueTypesMetadata'])
+  expect(puts(seen).length).toBe(1)
+})
+
+test('a type that is still absent after the refresh is denied with the valid types, and next does not run', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED, connector: 'ok' })
+
+  const out = await create($, { issueTypeName: 'Task' })
+
+  expect(out.deny).toBe(FULL_MESSAGE('Task'))
+  expect(reachedCreate(seen.reached)).toBe(0)
+  expect(seen.mcp.length).toBe(1)
+})
+
+test('with no cache entry the guard discovers first, and a type that is there passes', async ($, on) => {
+  const seen = await boot($, on, { connector: 'ok' })
+
+  const out = await create($, { issueTypeName: 'Epic' })
+
+  expect(out.deny).toBeUndefined()
+  expect(reachedCreate(seen.reached)).toBe(1)
+  expect(seen.mcp.length).toBe(1)
+  expect(puts(seen).length).toBe(1)
+})
+
+test('with no cache entry a type that is absent is denied after one fetch, not two', async ($, on) => {
+  const seen = await boot($, on, { connector: 'ok' })
+
+  const out = await create($, { issueTypeName: 'Task' })
+
+  expect(out.deny).toBe(FULL_MESSAGE('Task'))
+  expect(reachedCreate(seen.reached)).toBe(0)
+  expect(seen.mcp.length).toBe(1)
+})
+
+test('a discovery that fails lets the create go on, with a toast', async ($, on) => {
+  const seen = await boot($, on, { connector: 'reject' })
+
+  const out = await create($, { issueTypeName: 'Task' })
+
+  expect(out.deny).toBeUndefined()
+  expect(reachedCreate(seen.reached)).toBe(1)
+  expect(seen.toasts).toEqual(['jira-workflow: could not verify the issue type; the create goes on'])
+})
+
+test('a discovery that always rejects makes 2 Jira calls and sleeps 500 ms in all', async ($, on) => {
+  const seen = await boot($, on, { connector: 'reject' })
+
+  const out = await create($, { issueTypeName: 'Task' })
+
+  expect(out.deny).toBeUndefined()
+  expect(seen.mcp.length).toBe(2)
+  expect(seen.sleeps).toEqual([500])
+  expect(reachedCreate(seen.reached)).toBe(1)
+})
+
+test('a failure of the guard itself never denies the create', async ($, on) => {
+  const seen = await boot($, on, { cacheGetExit: 2 })
+
+  const out = await create($)
+
+  expect(out.deny).toBeUndefined()
+  expect(reachedCreate(seen.reached)).toBe(1)
+  expect(seen.toasts.length).toBe(1)
+})
+
+test('a create that ends in an error refreshes the list and returns the result unchanged', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED, connector: 'ok', createFails: true })
+
+  const out = await create($, { issueTypeName: 'Story' })
+
+  expect(out.isError).toBe(true)
+  expect(out.deny).toBeUndefined()
+  expect(reachedCreate(seen.reached)).toBe(1)
+  expect(seen.mcp.map(c => c.tool)).toEqual(['getJiraProjectIssueTypesMetadata'])
+})
+
+test('a refresh that fails after a failed create is ignored', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED, connector: 'reject', createFails: true })
+
+  const out = await create($, { issueTypeName: 'Story' })
+
+  expect(out.isError).toBe(true)
+  expect(out.deny).toBeUndefined()
+  expect(seen.toasts).toEqual([])
+})
+
+test('a call with no projectKey or no issueTypeName passes and touches nothing', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED, connector: 'ok' })
+
+  await create($, { projectKey: undefined })
+  await create($, { issueTypeName: undefined })
+
+  expect(reachedCreate(seen.reached)).toBe(2)
+  expect(seen.process).toEqual([])
+  expect(seen.mcp).toEqual([])
+  expect(seen.toasts).toEqual([])
+})
+
+test('a repo with no .jira-workflow.json passes the call, with no Jira call, no toast, and no write', async ($, on) => {
+  const seen = await boot($, on, { configured: false, connector: 'ok' })
+
+  const out = await create($, { issueTypeName: 'Task' })
+
+  expect(out.deny).toBeUndefined()
+  expect(reachedCreate(seen.reached)).toBe(1)
+  expect(seen.mcp).toEqual([])
+  expect(seen.toasts).toEqual([])
+  expect(puts(seen)).toEqual([])
+})
+
+test('a call to another tool is not guarded', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED, connector: 'ok' })
+
+  await $.tool.call({ tool: 'mcp__claude_ai_Atlassian__getJiraIssue', cloudId: 'c1', issueIdOrKey: 'DEMO-1' } as never)
+
+  expect(seen.reached).toEqual(['mcp__claude_ai_Atlassian__getJiraIssue'])
+  expect(seen.process).toEqual([])
+})

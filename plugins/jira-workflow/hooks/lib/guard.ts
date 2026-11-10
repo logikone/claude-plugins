@@ -1,0 +1,76 @@
+import type { On } from 'claude-code'
+import { configured } from './cache'
+import type { IssueType } from './cache'
+import { issueTypes } from './issue-types'
+import { GUARD_PACE_MS, GUARD_PAUSE_MS, newNet } from './jira'
+import type { Net } from './jira'
+import type { Ctx } from './script'
+
+const CREATE = 'mcp__claude_ai_Atlassian__createJiraIssue'
+const UNVERIFIED = 'jira-workflow: could not verify the issue type; the create goes on'
+
+type Target = { project: string; type: string; cloudId: string | undefined }
+
+/** The create call's project, type, and site, or `undefined` when the call names no project or no type. */
+function targetOf(e: object): Target | undefined {
+  const { projectKey, issueTypeName, cloudId } = e as { projectKey?: unknown; issueTypeName?: unknown; cloudId?: unknown }
+  if (typeof projectKey !== 'string' || projectKey === '') return undefined
+  if (typeof issueTypeName !== 'string' || issueTypeName === '') return undefined
+  return { project: projectKey, type: issueTypeName, cloudId: typeof cloudId === 'string' ? cloudId : undefined }
+}
+
+function has(types: readonly IssueType[], type: string): boolean {
+  const want = type.trim().toLowerCase()
+  return types.some(t => t.name.trim().toLowerCase() === want)
+}
+
+/**
+ * The deny message for a create call, or `undefined` when the call may go on. A type
+ * that the cache lacks refreshes the list once, because the project may have gained
+ * the type since. A list that was just fetched is not fetched again.
+ */
+async function check($: Ctx, target: Target, net: Net): Promise<string | undefined> {
+  if (!(await configured($)).ok) return undefined
+  const asked = { project: target.project, cloud_id: target.cloudId }
+  const first = await issueTypes($, asked, net)
+  if (has(first.types, target.type)) return undefined
+  const fresh = first.source === 'jira' ? first : await issueTypes($, { ...asked, refresh: true }, net)
+  if (has(fresh.types, target.type)) return undefined
+  const valid = fresh.types.map(t => t.name).join(', ')
+  return `jira-workflow: "${target.type}" is not an issue type of ${target.project}. Valid types: ${valid}.`
+}
+
+/**
+ * Refuse a `createJiraIssue` call whose issue type the project does not have. The guard
+ * denies for that reason only. A failure of the guard itself lets the call go on, with
+ * a toast, and so does a budget overrun, because this hook has no `.catch` handler: the
+ * engine then runs the call in the hook's place. The plugin-authoring guide suggests a
+ * `.catch` that denies, and that would make the guard fail closed.
+ *
+ * `next` runs outside every `try`, so a failed create is never run twice.
+ */
+export function installGuard(on: On): void {
+  on('tool.call', { tool: CREATE }, async ($, e, next) => {
+    const target = targetOf(e)
+    if (target === undefined) return next(e)
+
+    const net = newNet(GUARD_PACE_MS, { retries: 1, pauseMs: GUARD_PAUSE_MS })
+    let denial: string | undefined
+    try {
+      denial = await check($, target, net)
+    } catch {
+      $.ui.toast(UNVERIFIED)
+    }
+    if (denial !== undefined) return { deny: denial }
+
+    const ran = await next(e)
+    if (ran.isError === true) {
+      try {
+        await issueTypes($, { project: target.project, cloud_id: target.cloudId, refresh: true }, net)
+      } catch {
+        // The list is a cache. The next create refreshes it again.
+      }
+    }
+    return ran
+  })
+}

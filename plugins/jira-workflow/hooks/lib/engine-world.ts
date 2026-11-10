@@ -1,0 +1,102 @@
+import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
+
+// A fixture for tests that boot the plugin through the engine. The fakes sit beneath
+// the plugin, so the real hooks, the engine's static scan of the module, and the real
+// result shapes all run. No module of the plugin imports this file.
+
+export const CREATE = 'mcp__claude_ai_Atlassian__createJiraIssue'
+
+export const METADATA = {
+  startAt: 0,
+  maxResults: 200,
+  total: 3,
+  issueTypes: [
+    { id: '10075', name: 'Story', subtask: false, hierarchyLevel: 0 },
+    { id: '10000', name: 'Epic', subtask: false, hierarchyLevel: 1 },
+    { id: '10076', name: 'Sub-task', subtask: true, hierarchyLevel: -1 },
+  ],
+}
+
+export type World = {
+  /** Whether the repo root holds .jira-workflow.json. Default true. */
+  configured?: boolean
+  /** The issue types that the cache holds for every project. `undefined` is a miss. */
+  cached?: unknown
+  /** Make `jw-cache.sh issue-types get` exit with this code. */
+  cacheGetExit?: number
+  /** 'ok' answers `metadata`. 'reject' makes every connector call reject. */
+  connector?: 'ok' | 'reject'
+  /** What the connector answers for the issue-type metadata. Default METADATA. */
+  metadata?: unknown
+  /** Make the create call itself end in an error. */
+  createFails?: boolean
+}
+
+export type Seen = {
+  process: (readonly string[])[]
+  mcp: { tool: string; args: unknown }[]
+  sleeps: number[]
+  toasts: string[]
+  /** The tools whose calls reached the bottom of the chain, so no hook above answered them. */
+  reached: string[]
+  registered: { name: string; isDeferred?: boolean; inputSchema?: Record<string, unknown> }[]
+}
+
+export const puts = (seen: Seen) => seen.process.filter(argv => argv.includes('put'))
+
+export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> {
+  const seen: Seen = { process: [], mcp: [], sleeps: [], toasts: [], reached: [], registered: [] }
+  let cached = world.cached
+  const done = (stdout = '', exitCode = 0) => ({
+    value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  })
+
+  on('process.run', (_, e) => {
+    seen.process.push(e.argv)
+    const [cmd, a, b, c, , f] = e.argv
+    if (cmd === 'test') return done('', world.configured === false ? 1 : 0)
+    if (a?.endsWith('jw-config.sh') && b === 'root') return done('/work\n')
+    if (a?.endsWith('jw-cache.sh') && b === 'issue-types' && c === 'get') {
+      if (world.cacheGetExit !== undefined) return done('', world.cacheGetExit)
+      return cached === undefined ? done('', 1) : done(JSON.stringify(cached))
+    }
+    if (a?.endsWith('jw-cache.sh') && b === 'issue-types' && c === 'put') {
+      cached = JSON.parse(f ?? 'null')
+      return done()
+    }
+    if (a?.endsWith('jw-cache.sh') && b === 'cloud-id' && c === 'get') return done('c1\n')
+    return { deny: `unexpected process call: ${e.argv.join(' ')}` }
+  })
+  on('mcp.call', (_, e) => {
+    seen.mcp.push({ tool: e.tool, args: e.args })
+    if (world.connector === 'reject') return { deny: 'connector gone' }
+    return {
+      value: { content: [{ type: 'text', text: JSON.stringify(world.metadata ?? METADATA) }], isError: false },
+    }
+  })
+  on('clock.sleep', (_, e) => {
+    seen.sleeps.push(e.ms)
+    return { value: undefined }
+  })
+  on('ui.toast', (_, e) => {
+    seen.toasts.push(e.text)
+    return { value: undefined }
+  })
+  on('tool.register', (_, e) => {
+    seen.registered.push(e)
+    return { value: { tool: `mcp__jira-workflow__${e.name}` } }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  // The bottom of the chain: it stands for the engine, which runs the tool itself.
+  on('tool.call', (_, e) => {
+    seen.reached.push(e.tool)
+    if (e.tool === CREATE && world.createFails === true) {
+      return { isError: true as const, result: 'Jira rejected the create', text: 'Jira rejected the create' }
+    }
+    return { result: [{ type: 'text' as const, text: 'ok' }] }
+  })
+
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  return seen
+}

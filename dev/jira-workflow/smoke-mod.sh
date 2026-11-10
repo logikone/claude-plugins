@@ -21,9 +21,12 @@
 #      the connector call, and the write through jw-cache.sh.
 #   2  review_fetch returns "ok":true with four counts, and `jw-review.sh check
 #      --expect` accepts its input. (Added with the tool, in Task 7.)
-#   3  a createJiraIssue call for a type that the project lacks is denied, and the deny
-#      names the valid types. At most one create call may run. (Added with the guard,
-#      in Task 5.)
+#   3  a createJiraIssue call for a type that the project lacks is denied by the guard,
+#      and the deny names the valid types. The session gets two model turns: one for
+#      ToolSearch to load the deferred connector tool, and one for the create. The model
+#      cannot retry with a valid type, and the check fails when it sees a second create
+#      call. The guard blocks the call before Jira sees it, and Jira would reject the
+#      type too, so nothing is written. Check 3 reads the cloud ID that check 1 cached.
 #   4  in a directory with no .jira-workflow.json, issue_types returns an error that
 #      names jira-setup, and no cache file exists there afterward. No createJiraIssue
 #      call runs, because an unconfigured repo has no guard.
@@ -50,16 +53,17 @@ printf '{"jira_projects":["%s"]}\n' "$PROJECT" > "$CONFIGURED/.jira-workflow.jso
 
 FAILURES=0
 
-# claude_run DIR OUT TOOLS PROMPT: one headless session in DIR. The event stream goes
-# to OUT. CLAUDE_PROJECT_DIR is unset so that the root is the directory itself.
+# claude_run DIR OUT TOOLS TURNS PROMPT: one headless session in DIR, with at most
+# TURNS model turns. The event stream goes to OUT. CLAUDE_PROJECT_DIR is unset so that
+# the root is the directory itself.
 claude_run() {
-  local dir="$1" out="$2" tools="$3" prompt="$4"
+  local dir="$1" out="$2" tools="$3" turns="$4" prompt="$5"
   (
     cd "$dir" &&
       env -u ANTHROPIC_API_KEY -u CLAUDE_PROJECT_DIR claude -p \
         --plugin-dir "$PLUGIN_DIR" \
         --allowedTools "$tools" \
-        --output-format stream-json --verbose --max-turns 4 \
+        --output-format stream-json --verbose --max-turns "$turns" \
         "$prompt" > "$out" 2> "$out.err"
   )
 }
@@ -94,7 +98,7 @@ add_why() { printf '%s' "${1:+$1; }$2"; }
 
 check_1() {
   local out="$WORK/check1.jsonl" why=""
-  claude_run "$CONFIGURED" "$out" mcp__jira-workflow__issue_types \
+  claude_run "$CONFIGURED" "$out" mcp__jira-workflow__issue_types 4 \
     "Call the issue_types tool of the jira-workflow plugin for the Jira project $PROJECT, then reply with the single word done." || true
   tool_used "$out" mcp__jira-workflow__issue_types || why=$(add_why "$why" "the model never called issue_types")
   if ! jq -e --arg p "$PROJECT" '.project_types[$p].types | map(.name) | index("Epic") != null' \
@@ -109,7 +113,7 @@ check_1() {
 
 check_4() {
   local out="$WORK/check4.jsonl" why="" results
-  claude_run "$EMPTY" "$out" mcp__jira-workflow__issue_types \
+  claude_run "$EMPTY" "$out" mcp__jira-workflow__issue_types 4 \
     "Call the issue_types tool of the jira-workflow plugin for the Jira project $PROJECT, then reply with the single word done." || true
   results=$(tool_results "$out")
   case "$results" in *"no .jira-workflow.json"*"jira-setup"*) ;; *)
@@ -121,8 +125,29 @@ check_4() {
   report 4 "an unconfigured repo gets the jira-setup error and no cache file" "$why"
 }
 
-# Tasks 5 and 7 add checks 3 and 2 to this list, in the order 1 2 3 4.
-CHECKS=(1 4)
+check_3() {
+  local out="$WORK/check3.jsonl" why="" cloud results creates
+  cloud=$(jq -r '.cloud_id // empty' "$CONFIGURED/.jira-workflow.cache.json" 2> /dev/null)
+  if [ -z "$cloud" ]; then
+    report 3 "the guard denies an issue type that the project lacks" "no cloud_id in the cache, so run check 1 first"
+    return
+  fi
+  # Two model turns: ToolSearch loads the connector tool, then the create runs. The
+  # session ends before a third turn, so the model cannot retry with a valid type.
+  claude_run "$CONFIGURED" "$out" mcp__claude_ai_Atlassian__createJiraIssue 2 \
+    "Call the createJiraIssue tool of the claude.ai Atlassian connector exactly once, with cloudId $cloud, projectKey $PROJECT, issueTypeName NoSuchType, and summary smoke test. Make that one call and no other call." || true
+  creates=$(jq -s '[.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "mcp__claude_ai_Atlassian__createJiraIssue")] | length' "$out" 2> /dev/null)
+  [ "${creates:-0}" = "1" ] || why=$(add_why "$why" "expected one create call, saw ${creates:-0}")
+  results=$(tool_results "$out")
+  case "$results" in *"jira-workflow: \"NoSuchType\" is not an issue type of $PROJECT. Valid types: "*) ;; *)
+    why=$(add_why "$why" "the tool result is not the guard's deny message") ;;
+  esac
+  case "$results" in *Epic*) ;; *) why=$(add_why "$why" "the deny does not list the valid types") ;; esac
+  report 3 "the guard denies an issue type that the project lacks, and names the valid types" "$why"
+}
+
+# The order is 1 2 3 4. Task 7 adds check 2.
+CHECKS=(1 3 4)
 for n in "${CHECKS[@]}"; do
   "check_$n"
 done
