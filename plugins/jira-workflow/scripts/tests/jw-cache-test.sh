@@ -474,6 +474,64 @@ out=$(cache cloud-id get)
 assert_eq "0/reclaimed" "$RC/$out" "a put reclaims an old lock that has no pid"
 rm -rf "$WORK"
 
+# --- issue-types ------------------------------------------------------------
+
+TYPES='[{"id":"10075","name":"Story","subtask":false,"hierarchyLevel":0},{"id":"10000","name":"Epic","subtask":false,"hierarchyLevel":1},{"id":"10076","name":"Sub-task","subtask":true,"hierarchyLevel":-1}]'
+
+new_root
+out=$(cache issue-types get DEMO); RC=$?
+assert_eq "1/" "$RC/$out" "issue-types get exits 1 with empty stdout when the cache file does not exist"
+cache issue-types put DEMO "$TYPES" >/dev/null; RC=$?
+assert_eq "0" "$RC" "issue-types put accepts an array of type objects"
+out=$(cache issue-types get DEMO); RC=$?
+assert_eq "0/Story,Epic,Sub-task" "$RC/$(printf '%s' "$out" | paste -sd, -)" \
+  "issue-types get prints one name per line, in the order given"
+out=$(cache issue-types get DEMO --json | jq -c 'map([.id, .hierarchyLevel])')
+assert_eq '[["10075",0],["10000",1],["10076",-1]]' "$out" "issue-types get --json keeps id and hierarchyLevel"
+out=$(jq -r '.project_types.DEMO | [(.types | length), (.fetched_at | type)] | join(",")' "$WORK/.jira-workflow.cache.json")
+assert_eq "3,string" "$out" "the cache holds types and fetched_at under project_types"
+rm -rf "$WORK"
+
+new_root
+cache issue-types put DEMO "$TYPES" >/dev/null
+cache issue-types put DEMO '[{"id":"1","name":"Bug","subtask":false,"hierarchyLevel":0}]' >/dev/null
+out=$(cache issue-types get DEMO)
+assert_eq "Bug" "$out" "a second issue-types put replaces the list and does not merge"
+rm -rf "$WORK"
+
+new_root
+cache issue-types put DEMO "$TYPES" >/dev/null
+cache issue-types put API '[{"id":"2","name":"Discovery","subtask":false,"hierarchyLevel":0}]' >/dev/null
+assert_eq "Discovery" "$(cache issue-types get API)" "two projects keep separate type lists"
+assert_eq "Story,Epic,Sub-task" "$(cache issue-types get DEMO | paste -sd, -)" "a put for one project leaves another untouched"
+out=$(cache issue-types get WEB); RC=$?
+assert_eq "1/" "$RC/$out" "issue-types get exits 1 for a project that was never written"
+rm -rf "$WORK"
+
+new_root
+for bad in '{"name":"Story"}' '"Story"' '[]' '[{"id":"1"}]' '[{"name":""}]' '[{"name":7}]' '["Story"]' 'not json'; do
+  cache issue-types put DEMO "$bad" >/dev/null; RC=$?
+  assert_eq "2" "$RC" "issue-types put rejects $bad"
+done
+cache issue-types put DEMO >/dev/null; RC=$?
+assert_eq "2" "$RC" "issue-types put with no list exits 2"
+if [[ -f "$WORK/.jira-workflow.cache.json" ]]; then
+  echo "FAIL: a rejected put created the cache file"; ((FAIL++)) || true
+else
+  echo "PASS: a rejected put writes nothing"; ((PASS++)) || true
+fi
+rm -rf "$WORK"
+
+new_root
+cache issue-types put DEMO "$TYPES" >/dev/null
+cache issue-types put API '[{"id":"2","name":"Discovery","subtask":false,"hierarchyLevel":0}]' >/dev/null
+cache forget issue-types DEMO >/dev/null; RC=$?
+assert_eq "0" "$RC" "forget issue-types exits 0"
+out=$(cache issue-types get DEMO); RC=$?
+assert_eq "1/" "$RC/$out" "forget issue-types makes get exit 1 for that project"
+assert_eq "Discovery" "$(cache issue-types get API)" "forget issue-types leaves other projects alone"
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

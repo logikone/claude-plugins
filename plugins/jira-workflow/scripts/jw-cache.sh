@@ -7,7 +7,10 @@
 #
 # The cache holds Jira metadata that otherwise costs a live API call on every
 # skill run: workflow transition IDs, custom field ids, the sprints of a
-# project, and the Atlassian cloud ID.
+# project, the issue types of a project, and the Atlassian cloud ID.
+#
+# `issue-types` lives under `project_types`, not `issue_types`. The config key
+# `issue_types` holds per-type settings, and the cache must not reuse the name.
 #
 # Keys for `transitions` start with the project, then the issue type. Jira
 # scopes workflows per project, not only per issue type.
@@ -49,6 +52,9 @@
 #   jw-cache.sh forget      transition <project> [<type>]
 #   jw-cache.sh forget      sprints <project>
 #   jw-cache.sh forget      issue <key>
+#   jw-cache.sh forget      issue-types <project>
+#   jw-cache.sh issue-types get <project> [--json]         One type name per line
+#   jw-cache.sh issue-types put <project> <json array>     Each entry has a name
 #   jw-cache.sh cloud-id    get
 #   jw-cache.sh cloud-id    put <id>
 #   jw-cache.sh path                       Print the cache file path
@@ -459,6 +465,42 @@ case "${1:-}" in
       issue)
         [ $# -eq 3 ] || _usage
         _write_cache 'delpaths([["issues",$p]])' --arg p "$3"
+        ;;
+      issue-types)
+        [ $# -eq 3 ] || _usage
+        _write_cache 'delpaths([["project_types",$p]])' --arg p "$3"
+        ;;
+      *) _usage ;;
+    esac
+    ;;
+
+  issue-types)
+    case "${2:-}" in
+      get)
+        # One name per line, or the stored array with --json. A miss exits 1.
+        if [ $# -eq 3 ]; then
+          _get_path --arg p "$3" '(.project_types[$p].types // empty)[].name'
+        elif [ $# -eq 4 ] && [ "$4" = "--json" ]; then
+          _get_path -c --arg p "$3" '.project_types[$p].types // empty'
+        else
+          _usage
+        fi
+        ;;
+      put)
+        [ $# -eq 4 ] || _usage
+        _check_json "issue-types put" array "$4"
+        # Replaces the project's list, as `sprints put` does: one Jira response
+        # is one consistent list, and a merge could keep a type that the project
+        # dropped. Every entry needs a name, because the guard compares names.
+        printf '%s' "$4" | jq -e '
+          length > 0
+          and all(.[]; type == "object" and (.name | type == "string" and length > 0))
+        ' >/dev/null 2>&1 || {
+          echo "jw-cache: issue-types put expects a non-empty JSON array of objects that each have a name, got: $4" >&2
+          exit 2
+        }
+        _write_cache 'setpath(["project_types",$p]; {types: $v, fetched_at: $now})' \
+          --arg p "$3" --argjson v "$4"
         ;;
       *) _usage ;;
     esac

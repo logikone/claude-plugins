@@ -179,6 +179,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB Story
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget sprints PROJ
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue-types PROJ
 ```
 
 Invalidation is explicit. No TTL applies, because a field id almost never
@@ -189,6 +190,33 @@ id, or a transition id is no longer valid. Rediscover, then `put`. That is the
 only case the cache cannot detect on its own.
 
 `forget transition` with no issue type drops the whole project.
+
+### `issue-types` — the issue types of a project
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue-types get PROJ
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue-types get PROJ --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue-types put PROJ '[{"id":"10075","name":"Story","subtask":false,"hierarchyLevel":0}]'
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue-types PROJ
+```
+
+Every Jira site names its own issue types, so a project can lack `Story`,
+`Task`, or `Bug`. This section holds the types that one project has. The mod
+fills it from `getJiraProjectIssueTypesMetadata`, and the `createJiraIssue`
+guard reads it.
+
+`get` prints one type name per line. `get --json` prints the stored array as
+compact JSON. Each entry keeps `id`, `name`, `subtask`, and `hierarchyLevel`.
+The array is stored under `project_types.<project>.types`, beside a
+`fetched_at` time.
+
+`put` replaces the whole list. It never merges, because one Jira reply is one
+consistent list, and a merge could keep a type that the project dropped. `put`
+exits 2, and writes nothing, for a value that is not an array, for an empty
+array, and for an entry without a `name`.
+
+The cache section is `project_types` on purpose. The config key `issue_types`
+holds per-type settings, and the cache must not reuse that name.
 
 ### `issue` — the parent-chain cache
 
