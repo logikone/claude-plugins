@@ -7,7 +7,7 @@ description: >
   "write up a ticket".
 version: 0.1.0
 argument-hint: "[project-key] [description] [--type <issue type>] [--epic PROJ-KEY] [--parent PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Edit"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__issue_types"]
 ---
 
 # Jira Create Issue
@@ -48,11 +48,20 @@ of issue types, so resolve the project before you choose a type.
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 
-Then call `mcp__claude_ai_Atlassian__getJiraProjectIssueTypesMetadata` for
-that project and keep the names it returns. Narrow the list before you use it:
+Then call `mcp__jira-workflow__issue_types` with that project and keep the
+names it returns. The tool marks each type as a `sub-task` or gives its
+`hierarchy level`. It reads the cache of the repo first and calls Jira only on
+a miss. Pass `refresh: true` after Jira rejected a create for its issue type.
 
-- Drop entries with `subtask: true` unless the user explicitly asked for a
-  subtask.
+**If the tool is missing** — the mod is not loaded — call
+`mcp__claude_ai_Atlassian__getJiraProjectIssueTypesMetadata` for the project
+yourself. That call is read-only and its reply is small, so write no cache
+from it. Keep the names it returns.
+
+Narrow the list before you use it:
+
+- Drop entries that are a `sub-task` (`subtask: true` in the connector reply)
+  unless the user explicitly asked for a subtask.
 - Drop entries above the Epic level from the inferred list. Portfolio levels,
   such as Program, Project, and Strategic Initiative, are not what a plain
   `jira-create` invocation means. Keep a type above the Epic level
@@ -235,9 +244,14 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <iss
 ### Step 6 — Write to Jira
 
 Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
-- `project.key`: the project resolved in Step 1
-- `issuetype.name`: the type resolved in Step 1 — a name from that project's
-  own list, exactly as Jira reported it
+- `cloudId`: the site ID. Read it with
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get`. When the
+  cache holds none, use `getAccessibleAtlassianResources`
+- `projectKey`: the project resolved in Step 1
+- `issueTypeName`: the type resolved in Step 1 — a name from that project's
+  own list, exactly as Jira reported it. When the mod is loaded, a guard
+  denies a name that the project lacks and lists the valid names. Choose from
+  that list and call again. Never retry with a name from memory
 - `summary`: from draft
 - `description`: markdown-style prose body (per the formatting rules above)
 - The story-points field resolved in Step 5: the size as a number, or the

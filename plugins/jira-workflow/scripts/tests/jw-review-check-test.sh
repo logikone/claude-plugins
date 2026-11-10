@@ -609,7 +609,7 @@ assert_jq "the report holds an index of every open child, in key order" "$OUT" \
   '.children == [{key: "PROJ-809", type: "Story", parent: "PROJ-800", updated: "2026-11-06T00:00:00.000+0000"},
                  {key: "PROJ-810", type: "Story", parent: "PROJ-800", updated: "2026-11-06T00:00:00.000+0000"}]'
 assert_jq "the report holds the level of every type" "$OUT" \
-  '.meta.levels == {"Strategic Initiative": 4, "Program": 3, "Project": 2, "Epic": 1, "Story": 0, "Bug": 0, "Task": 0, "Support": 0, "Incident": 0, "Sub-task": -1}'
+  '.meta.levels == {"Strategic Initiative": 4, "Program": 3, "Project": 2, "Epic": 1, "Story": 0, "Bug": 0, "Discovery": 0, "Support": 0, "Incident": 0, "Sub-task": -1}'
 chk "$(chk_input "$(arr "$IX_EPIC")" '[]' | jq -c '.types = {issueTypes: .types}')"
 assert_eq "0" "$RC" "types in an issueTypes object work for check"
 assert_jq "and give the same levels" "$OUT" '.meta.levels.Project == 2'

@@ -237,7 +237,7 @@ assert_eq "tshirt" "$out" "a type named nowhere falls through every level to the
 out=$(run_cfg '{"jira_projects":["WEB","API"],"default_project":"WEB","points_scale":"tshirt","issue_types":{"Story":{"points_scale":"fibonacci"}},"projects":{"API":{"agile_stance":"textbook"}}}' '-' points-scale Story API); RC=$?
 assert_eq "fibonacci" "$out" "a flat per-type scale applies to a project with no scale of its own"
 
-out=$(run_cfg "$TWO_PROJ" '-' points-scale Task API); RC=$?
+out=$(run_cfg "$TWO_PROJ" '-' points-scale Discovery API); RC=$?
 assert_eq "none" "$out" "a per-project scale covers every type that project holds"
 
 out=$(run_cfg "$TWO_PROJ" '-' points-scale Story); RC=$?

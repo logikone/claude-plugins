@@ -275,27 +275,28 @@ The project key in the branch name is the primary signal for issue association.
 
 ## Issue Hierarchy
 
-**The project's own issue-type set is authoritative, not this sketch.** These
-are the type names the plugin's examples use. Resolve the real set with
-`getJiraProjectIssueTypesMetadata`. `createJiraIssue` rejects a type that the
-project has not defined, so do not send a name that appears only here.
+**The project's own issue-type set is authoritative, not this sketch.** The
+sketch names only the levels. It names no work item type, because a site
+defines its own. Resolve the real set with the `mcp__jira-workflow__issue_types`
+tool. `createJiraIssue` rejects a type that the project has not defined, so do
+not send a name that appears only here.
 
 ```
 [Strategic Initiative]     optional, where the site defines it
 └── [Program]              optional
     └── [Project]          optional
         └── Epic
-            └── Story / Bug / Task
+            └── work item  the types the site defines at this level
                 └── Sub-task (use sparingly)
 ```
 
 - Epics hold one capability that takes several sprints
-- Stories/Bugs/Tasks are sprint-plannable units
-- Subtasks are only for parallelizable work within a single story
+- Work items are sprint-plannable units
+- Subtasks are only for parallelizable work within a single work item
 - The bracketed types above Epic are containers, not sprint-plannable units
 
-Real projects vary. An investigation type may be `Task`, `Discovery`, `Spike`,
-or absent. `Incident`, `Support`, `Operations`, and `Vulnerability` are common
+Real projects vary. An investigation type may be `Discovery`, `Spike`, or
+absent. `Incident`, `Support`, `Operations`, and `Vulnerability` are common
 additions. The plugin reads levels from `hierarchyLevel` in the type metadata,
 never from a type name. `references/hierarchy.md` defines the types above Epic
 and says which type fits which work.

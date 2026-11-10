@@ -87,7 +87,7 @@ assert_eq "customfield_10016" "$out" "points-field get returns the stored field 
 out=$(cache cloud-id get); RC=$?
 assert_eq "abc123" "$out" "cloud-id round-trips"
 
-out=$(cache points-field get API Task); RC=$?
+out=$(cache points-field get API Discovery); RC=$?
 assert_eq "1" "$RC" "points-field get exits 1 for an uncached issue type"
 
 out=$(jq -r '.fields.WEB.Story.points.field_id' "$WORK/.jira-workflow.cache.json")
@@ -140,7 +140,7 @@ assert_eq "0" "$leftovers" "the atomic write leaves no temp files behind"
 
 # --- usage errors -----------------------------------------------------------
 
-cache points-field put WEB Task 'notjson' >/dev/null; RC=$?
+cache points-field put WEB Discovery 'notjson' >/dev/null; RC=$?
 assert_eq "2" "$RC" "points-field put rejects a non-JSON value"
 
 cache transition get WEB Story >/dev/null; RC=$?
@@ -171,8 +171,8 @@ assert_eq "customfield_10014" "$out" "an exact type entry beats the * entry"
 # The negative cache. Without this a project with no epic-link field pays the
 # *all discovery fetch on every run, because a miss is indistinguishable from
 # never having looked.
-cache field put WEB Task epic_link '{"field_id":null}' >/dev/null
-out=$(cache field get WEB Task epic_link); RC=$?
+cache field put WEB Discovery epic_link '{"field_id":null}' >/dev/null
+out=$(cache field get WEB Discovery epic_link); RC=$?
 assert_eq "0" "$RC" "a recorded absence is a hit, not a miss"
 assert_eq '{"field_id":null}' "$out" "the absence marker survives the round trip"
 
@@ -386,7 +386,7 @@ cache field put WEB Story points '{"field_id":"customfield_10016","type":"number
 cache field put WEB Bug points '{"field_id":"customfield_10016","type":"number"}' >/dev/null
 cache field put WEB Story epic_link '{"field_id":"parent"}' >/dev/null
 cache field put WEB '*' sprint '{"field_id":"customfield_10020"}' >/dev/null
-cache field put WEB Task epic_link '{"field_id":null}' >/dev/null
+cache field put WEB Discovery epic_link '{"field_id":null}' >/dev/null
 cache field put API Story points '{"field_id":"customfield_20001","type":"number"}' >/dev/null
 out=$(cache field ids WEB | tr '\n' ' '); RC=$?
 assert_eq "customfield_10016 customfield_10020 parent" "$out" "field ids lists each id once, sorted, across types and roles, and skips a role recorded as absent"

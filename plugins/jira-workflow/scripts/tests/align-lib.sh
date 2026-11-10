@@ -61,7 +61,7 @@ hier() {
 # lists them.
 types_json() {
   jq -nc '[["Strategic Initiative", 4], ["Program", 3], ["Project", 2], ["Epic", 1],
-           ["Story", 0], ["Bug", 0], ["Task", 0], ["Support", 0], ["Incident", 0],
+           ["Story", 0], ["Bug", 0], ["Discovery", 0], ["Support", 0], ["Incident", 0],
            ["Sub-task", -1]]
           | map({name: .[0], hierarchyLevel: .[1], subtask: (.[1] < 0)})'
 }
