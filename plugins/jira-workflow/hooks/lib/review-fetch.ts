@@ -1,5 +1,6 @@
 import type { ToolSpec } from 'claude-code'
 import { resolveCloudId } from './cache'
+import { typeEntries } from './issue-types'
 import { ConnectorError, jira } from './jira'
 import type { Net } from './jira'
 import { runScript } from './script'
@@ -274,6 +275,7 @@ async function fetchAll($: Ctx, project: string, cloudGiven: string | undefined,
     { cloudId, projectIdOrKey: project, maxResults: 200 },
     net,
   )
+  typeEntries(types.json, project)
   const typesFile = `${st.workdir}/types.json`
   await $.fs.write(typesFile, types.text)
 

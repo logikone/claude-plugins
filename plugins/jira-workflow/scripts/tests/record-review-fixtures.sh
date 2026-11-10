@@ -55,6 +55,16 @@ record() {
   } >> "$OUT_TS"
 }
 
+# record_state NAME FILE: write the content of the state file FILE as the string constant NAME.
+# The mod resumes a fetch from this file, so its layout must come from the real script.
+record_state() {
+  {
+    echo
+    printf 'export const %s: string = ' "$1"
+    jq -nS --rawfile s "$2" '$s'
+  } >> "$OUT_TS"
+}
+
 # page FIRST COUNT HAS_NEXT CURSOR: a search response of COUNT issues from PROJ-FIRST, in page.json.
 page() {
   jq -nc --argjson f "$1" --argjson n "$2" --argjson h "$3" --arg c "$4" '
@@ -83,6 +93,7 @@ record pages120
 
 pg s1 1 50 true cursor-1 120
 record paginateMore
+record_state paginateMoreState s1
 
 pg s2 1 3 false "" 3
 record paginateDone

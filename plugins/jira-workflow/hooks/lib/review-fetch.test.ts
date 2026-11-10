@@ -5,6 +5,7 @@ import {
   paginateCursorRepeat,
   paginateDone,
   paginateMore,
+  paginateMoreState,
   prepareMissingFile,
   prepareOk,
   queriesApplies,
@@ -46,6 +47,8 @@ type Opts = {
   prepare?: Run
   pages?: Record<string, string[]>
   files?: Record<string, string>
+  // The reply of getJiraProjectIssueTypesMetadata. Default: one Epic.
+  types?: string
   // Make the connector reject this call. `n` counts the calls so far, from 1.
   fail?: (tool: string, args: Record<string, unknown>, n: number) => boolean
 }
@@ -58,7 +61,9 @@ const world = (o: Opts = {}) => {
     sleeps: [] as number[],
   }
   // The files that exist. paginate keeps its cursors in a state file, so the fake adds
-  // each cursor that it prints, as the script does.
+  // each cursor that it prints, as the script does. The layout of the file comes from the
+  // recording of the real script, so a change of that layout reaches these tests.
+  const layout = JSON.parse(paginateMoreState) as { cursors: string[] }
   const files: Record<string, string> = { ...o.files }
   const queue = <T>(table: Record<string, T[]> | undefined, name: string, fallback: T): T => {
     const list = table?.[name]
@@ -78,8 +83,8 @@ const world = (o: Opts = {}) => {
       const reply = queue(o.paginate, name, paginateDone)
       const cursor = (JSON.parse(reply.stdout) as { cursor?: unknown }).cursor
       if (reply.exitCode === 0 && typeof cursor === 'string') {
-        const before = JSON.parse(files[state] ?? '{"cursors":[]}') as { cursors: string[] }
-        files[state] = JSON.stringify({ cursors: [...before.cursors, cursor] })
+        const before = JSON.parse(files[state] ?? JSON.stringify({ ...layout, cursors: [] })) as { cursors: string[] }
+        files[state] = JSON.stringify({ ...layout, cursors: [...before.cursors, cursor] })
       }
       return reply
     }
@@ -92,7 +97,7 @@ const world = (o: Opts = {}) => {
       call: async (_server: string, tool: string, args: Record<string, unknown>) => {
         seen.mcp.push({ tool, args })
         if (o.fail?.(tool, args, seen.mcp.length) === true) throw new Error('connector gone')
-        if (tool === 'getJiraProjectIssueTypesMetadata') return text(TYPES_REPLY)
+        if (tool === 'getJiraProjectIssueTypesMetadata') return text(o.types ?? TYPES_REPLY)
         const name = nameOfJql(args.jql)
         if (args.searchResultMode === 'count') {
           const n = o.counts?.[name] ?? 3
@@ -297,6 +302,28 @@ test('a failing queries script returns ok false with its message', async () => {
   expect((status as { reason: string }).reason).toContain('cannot read types.json')
 })
 
+test('an empty types reply returns ok false, and the review never reads it as nothing to review', async () => {
+  const { ctx, calls } = world({ types: '{"issueTypes":[],"total":0}' })
+
+  const status = await reviewFetch(ctx, input, newNet(10_000))
+
+  expect(status).toMatchObject({ ok: false, query: 'types' })
+  expect((status as { reason: string }).reason).toContain('no issueTypes')
+  expect(argvOf(calls, 'queries')).toEqual([])
+})
+
+test('a types reply that holds fewer types than its total returns ok false', async () => {
+  const { ctx, calls } = world({
+    types: '{"issueTypes":[{"id":"1","name":"Epic","subtask":false,"hierarchyLevel":1}],"total":12}',
+  })
+
+  const status = await reviewFetch(ctx, input, newNet(10_000))
+
+  expect(status).toMatchObject({ ok: false, query: 'types' })
+  expect((status as { reason: string }).reason).toContain('1 of 12')
+  expect(argvOf(calls, 'queries')).toEqual([])
+})
+
 test('success returns the four counts and complete names, with recent-closed hyphenated in complete and recent_closed underscored in counts', async () => {
   const { ctx, seen } = world({ counts: { containers: 3, children: 5, 'recent-closed': 2 } })
 
@@ -458,7 +485,7 @@ test('resume reuses previous.workdir and previous.counts, skips every query in c
 
 test('resume continues the failing query from the last cursor in its state file and numbers new pages after the saved ones', async () => {
   const { ctx, seen, calls } = world({
-    files: { '/old/containers.state': '{"cursors":["cursor-from-state"],"pages":1}' },
+    files: { '/old/containers.state': paginateMoreState },
     paginate: { containers: [paginateDone] },
   })
   const previous = FAILURE({
@@ -471,7 +498,7 @@ test('resume continues the failing query from the last cursor in its state file 
   expect(status.ok).toBe(true)
   const first = seen.mcp.filter(isPage)[0]!
   expect(nameOfJql(first.args.jql)).toBe('containers')
-  expect(first.args.nextPageToken).toBe('cursor-from-state')
+  expect(first.args.nextPageToken).toBe(CURSOR)
   expect(seen.written['/old/containers-2.json']).toBeDefined()
   expect(seen.written['/old/containers-1.json']).toBeUndefined()
   const prepare = argvOf(calls, 'prepare')[0]!

@@ -26,6 +26,8 @@ export const paginateMore: Run = {
   "stdout": "{\"bound\":5,\"cursor\":\"cursor-1\",\"done\":false,\"pages\":1}\n"
 }
 
+export const paginateMoreState: string = "{\"cursors\":[\"cursor-1\"],\"pages\":1,\"seen\":[\"PROJ-1\",\"PROJ-10\",\"PROJ-11\",\"PROJ-12\",\"PROJ-13\",\"PROJ-14\",\"PROJ-15\",\"PROJ-16\",\"PROJ-17\",\"PROJ-18\",\"PROJ-19\",\"PROJ-2\",\"PROJ-20\",\"PROJ-21\",\"PROJ-22\",\"PROJ-23\",\"PROJ-24\",\"PROJ-25\",\"PROJ-26\",\"PROJ-27\",\"PROJ-28\",\"PROJ-29\",\"PROJ-3\",\"PROJ-30\",\"PROJ-31\",\"PROJ-32\",\"PROJ-33\",\"PROJ-34\",\"PROJ-35\",\"PROJ-36\",\"PROJ-37\",\"PROJ-38\",\"PROJ-39\",\"PROJ-4\",\"PROJ-40\",\"PROJ-41\",\"PROJ-42\",\"PROJ-43\",\"PROJ-44\",\"PROJ-45\",\"PROJ-46\",\"PROJ-47\",\"PROJ-48\",\"PROJ-49\",\"PROJ-5\",\"PROJ-50\",\"PROJ-6\",\"PROJ-7\",\"PROJ-8\",\"PROJ-9\"]}\n"
+
 export const paginateDone: Run = {
   "exitCode": 0,
   "stderr": "",

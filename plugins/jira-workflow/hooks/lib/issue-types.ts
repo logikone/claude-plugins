@@ -24,19 +24,17 @@ export const ISSUE_TYPES_SPEC: ToolSpec = {
   isDeferred: false,
 }
 
-/** Fetch the issue types of a project from Jira. A short or empty reply is an error, never a smaller list. */
-export async function discoverIssueTypes($: Ctx, cloudId: string, project: string, net: Net): Promise<IssueType[]> {
-  const reply = await jira(
-    $,
-    'getJiraProjectIssueTypesMetadata',
-    { cloudId, projectIdOrKey: project, maxResults: 200 },
-    net,
-  )
-  const body = (typeof reply.json === 'object' && reply.json !== null ? reply.json : {}) as {
-    issueTypes?: unknown
-    total?: unknown
-  }
-  const raw = body.issueTypes
+type RawType = { id?: unknown; name?: unknown; subtask?: unknown; hierarchyLevel?: unknown }
+
+/**
+ * The entries of an issue-type reply: an array, or the `issueTypes` object of the metadata
+ * call, as `jw-review.sh` reads it. An empty list, or a list shorter than the reply's own
+ * `total`, throws. It never becomes a smaller list, so a review never reads it as "nothing
+ * to review".
+ */
+export function typeEntries(json: unknown, project: string): RawType[] {
+  const body = (typeof json === 'object' && json !== null ? json : {}) as { issueTypes?: unknown; total?: unknown }
+  const raw = Array.isArray(json) ? json : body.issueTypes
   if (!Array.isArray(raw) || raw.length === 0) {
     throw new ConnectorError('tool_error', `getJiraProjectIssueTypesMetadata returned no issueTypes for ${project}`)
   }
@@ -46,7 +44,19 @@ export async function discoverIssueTypes($: Ctx, cloudId: string, project: strin
       `getJiraProjectIssueTypesMetadata returned ${raw.length} of ${body.total} issue types for ${project}`,
     )
   }
-  return raw.map((entry: { id?: unknown; name?: unknown; subtask?: unknown; hierarchyLevel?: unknown }) => {
+  return raw as RawType[]
+}
+
+/** Fetch the issue types of a project from Jira. A short or empty reply is an error, never a smaller list. */
+export async function discoverIssueTypes($: Ctx, cloudId: string, project: string, net: Net): Promise<IssueType[]> {
+  const reply = await jira(
+    $,
+    'getJiraProjectIssueTypesMetadata',
+    { cloudId, projectIdOrKey: project, maxResults: 200 },
+    net,
+  )
+  const raw = typeEntries(reply.json, project)
+  return raw.map(entry => {
     if (typeof entry.name !== 'string' || entry.name === '') {
       throw new ConnectorError('tool_error', `an issue type of ${project} has no name`)
     }
