@@ -31,6 +31,14 @@ export type World = {
   metadata?: unknown
   /** Make the create call itself end in an error. */
   createFails?: boolean
+  /** The files that exist, by absolute path. A write adds to them. */
+  files?: Record<string, string>
+  /** The environment variables. HOME is /h unless set here. */
+  env?: Record<string, string>
+  /** What `$.clock.now()` answers. Default 1,700,000,000,000. */
+  now?: number
+  /** The `jira_projects` of the repo. Default DEMO. */
+  projects?: string[]
   /** Answers any other process call. Return `undefined` to refuse it. */
   process?: (argv: readonly string[]) => { exitCode: number; stdout: string; stderr?: string } | undefined
 }
@@ -52,6 +60,7 @@ export const puts = (seen: Seen) => seen.process.filter(argv => argv.includes('p
 export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> {
   const seen: Seen = { process: [], mcp: [], sleeps: [], toasts: [], written: {}, reached: [], registered: [] }
   let cached = world.cached
+  const files: Record<string, string> = { ...world.files }
   const done = (stdout = '', exitCode = 0) => ({
     value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
   })
@@ -70,6 +79,10 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
       return done()
     }
     if (a?.endsWith('jw-cache.sh') && b === 'cloud-id' && c === 'get') return done('c1\n')
+    if (a?.endsWith('jw-config.sh') && b === 'get' && c === 'jira_projects') return done(`${(world.projects ?? ['DEMO']).join('\n')}\n`)
+    if (a?.endsWith('jw-config.sh') && b === 'mirror') {
+      return done('{"max_age_hours":12,"similar_threshold":0.5,"superseded_after_days":180,"superseded_threshold":0.6}\n')
+    }
     const other = world.process?.(e.argv)
     if (other !== undefined) return { value: { stderr: '', isStdoutTruncated: false, isStderrTruncated: false, ...other } }
     return { deny: `unexpected process call: ${e.argv.join(' ')}` }
@@ -87,8 +100,21 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
   })
   on('fs.write', (_, e) => {
     seen.written[e.path] = e.text
+    files[e.path] = e.text
     return { value: undefined }
   })
+  on('fs.read', (_, e) => {
+    const text = files[e.path]
+    return text === undefined ? { deny: `ENOENT ${e.path}` } : { value: text }
+  })
+  on('fs.exists', (_, e) => ({ value: files[e.path] !== undefined }))
+  on('fs.list', (_, e) => ({
+    value: Object.keys(files)
+      .filter(p => p.startsWith(`${e.path}/`) && !p.slice(e.path.length + 1).includes('/'))
+      .map(p => ({ name: p.slice(e.path.length + 1), kind: 'file' as const, size: files[p]!.length, mtimeMs: 0, isLink: false })),
+  }))
+  on('env.get', (_, e) => ({ value: world.env?.[e.name] ?? (e.name === 'HOME' ? '/h' : undefined) }))
+  on('clock.now', () => ({ value: world.now ?? 1_700_000_000_000 }))
   on('ui.toast', (_, e) => {
     seen.toasts.push(e.text)
     return { value: undefined }

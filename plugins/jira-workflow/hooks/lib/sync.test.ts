@@ -1,8 +1,7 @@
 import { expect, test } from 'claude-code/testing'
-import { fakeCtx, fakeProcess, ran } from './fake-ctx'
-import { paginateCursorRepeat, paginateDone, paginateMore } from './fixtures'
 import { ConnectorError, newNet } from './jira'
-import { envOf, memoryFs, rmAnswer } from './memory-world'
+import { DIR, issue, OLD, world } from './jira-world'
+import type { Node } from './jira-world'
 import { readMirror, toRecord, writeMirror } from './mirror'
 import { syncProject, SyncError } from './sync'
 
@@ -18,112 +17,6 @@ const FIELDS = [
   'resolution',
   'resolutiondate',
 ]
-const NOW = Date.parse('2026-11-12T12:00:00.000Z')
-const DIR = '/h/.claude/jira-workflow/mirror/c1/DEMO'
-const OLD = '2026-10-01T00:00:00.000+0000'
-const TYPES = {
-  issueTypes: [
-    { id: '1', name: 'Story', subtask: false, hierarchyLevel: 0 },
-    { id: '2', name: 'Epic', subtask: false, hierarchyLevel: 1 },
-  ],
-  total: 2,
-}
-
-type Node = { key: string; fields: Record<string, unknown> }
-const issue = (n: number, updated = OLD, fields: Record<string, unknown> = {}): Node => ({
-  key: `DEMO-${n}`,
-  fields: {
-    summary: `Summary ${n}`,
-    status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } },
-    issuetype: { name: 'Story', hierarchyLevel: 0 },
-    labels: [],
-    description: null,
-    created: OLD,
-    updated,
-    ...fields,
-  },
-})
-const numberOf = (n: Node) => Number(n.key.slice(4))
-
-type Opts = {
-  server?: Node[]
-  /** What every count of exactly `project = "DEMO"` says. */
-  total?: number
-  paginate?: 'cursor_repeat'
-  reject?: boolean
-  mktemp?: string
-  files?: Record<string, string>
-}
-
-const world = (o: Opts = {}) => {
-  const server = [...(o.server ?? [])].sort((a, b) => numberOf(a) - numberOf(b))
-  const files: Record<string, string> = { ...o.files }
-  const seen = { mcp: [] as { tool: string; args: Record<string, unknown> }[] }
-
-  const select = (jql: string): Node[] => {
-    const keys = /key in \(([^)]*)\)/.exec(jql)
-    if (keys !== null) {
-      const wanted = keys[1]!.split(',').map(k => k.trim())
-      return server.filter(n => wanted.includes(n.key))
-    }
-    const since = /updated >= "(\d{4}-\d{2}-\d{2})"/.exec(jql)
-    if (since !== null) return server.filter(n => String(n.fields.updated).slice(0, 10) >= since[1]!)
-    return server
-  }
-  const text = (value: unknown) => ({
-    content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }],
-    isError: false,
-  })
-
-  const { process, calls } = fakeProcess(argv => {
-    const [cmd, script, sub] = argv
-    if (cmd === 'mktemp') return ran(`${o.mktemp ?? '/var/folders/x/tmp.Ab12Cd'}\n`)
-    const rm = rmAnswer(files)(argv)
-    if (rm !== undefined) return rm
-    if (script?.endsWith('jw-cache.sh') === true && sub === 'issue-types') return argv[3] === 'get' ? ran('', 1) : ran()
-    if (script?.endsWith('jw-review.sh') !== true) return undefined
-    if (sub === 'pages') return ran(`${Math.ceil(Number(argv[3]) / 50) + 2}\n`)
-    if (sub === 'paginate') {
-      if (o.paginate === 'cursor_repeat') return paginateCursorRepeat
-      const page = JSON.parse(files[argv[argv.length - 1]!]!) as { issues: { pageInfo: { hasNextPage: boolean; endCursor?: string } } }
-      const info = page.issues.pageInfo
-      if (!info.hasNextPage) return paginateDone
-      return { ...paginateMore, stdout: `${JSON.stringify({ ...JSON.parse(paginateMore.stdout), cursor: info.endCursor })}\n` }
-    }
-    return undefined
-  })
-
-  const ctx = fakeCtx({
-    process,
-    env: envOf({ HOME: '/h' }),
-    fs: memoryFs(files),
-    clock: { now: async () => NOW, sleep: async () => {} },
-    mcp: {
-      call: async (_server: string, tool: string, args: Record<string, unknown>) => {
-        seen.mcp.push({ tool, args })
-        if (o.reject === true) throw new Error('connector gone')
-        if (tool === 'getJiraProjectIssueTypesMetadata') return text(TYPES)
-        if (tool !== 'searchJiraIssuesUsingJql') throw new Error(`unexpected tool ${tool}`)
-        const jql = String(args.jql)
-        const matches = select(jql)
-        if (args.searchResultMode === 'count') {
-          const total = jql === 'project = "DEMO"' && o.total !== undefined ? o.total : matches.length
-          return text({ issues: { totalCount: total, nodes: [] } })
-        }
-        const offset = typeof args.nextPageToken === 'string' ? Number(args.nextPageToken) : 0
-        const next = offset + 50
-        return text({
-          issues: {
-            nodes: matches.slice(offset, next),
-            pageInfo: next < matches.length ? { hasNextPage: true, endCursor: String(next) } : { hasNextPage: false },
-          },
-        })
-      },
-    },
-  })
-  return { ctx, files, seen, calls }
-}
-
 const net = () => newNet(10_000, { retries: 0 })
 const isCount = (c: { args: Record<string, unknown> }) => c.args.searchResultMode === 'count'
 const searches = (seen: { mcp: { tool: string; args: Record<string, unknown> }[] }) =>

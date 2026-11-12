@@ -22,7 +22,8 @@ export class SyncError extends Error {
 
 export type SyncResult = { meta: MirrorMeta; added: number; dropped: number }
 
-const FIELDS = [
+/** The fields of every search of the mirror, and of the live read of one issue. */
+export const FIELDS = [
   'summary',
   'status',
   'issuetype',

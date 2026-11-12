@@ -1,0 +1,140 @@
+import { fakeCtx, fakeProcess, ran } from './fake-ctx'
+import { paginateCursorRepeat, paginateDone, paginateMore } from './fixtures'
+import { envOf, memoryFs, rmAnswer } from './memory-world'
+
+// A fake of Jira and the scripts beneath the mirror modules, for tests of the sync and of the
+// tools that load the mirror. The server holds issues of any project, and a search reads its
+// project from the JQL. No module of the plugin imports this file.
+
+export const DIR = '/h/.claude/jira-workflow/mirror/c1/DEMO'
+export const SETTINGS = { max_age_hours: 12, similar_threshold: 0.5, superseded_after_days: 180, superseded_threshold: 0.6 }
+
+export const NOW = Date.parse('2026-11-12T12:00:00.000Z')
+export const OLD = '2026-10-01T00:00:00.000+0000'
+export const TYPES = {
+  issueTypes: [
+    { id: '1', name: 'Story', subtask: false, hierarchyLevel: 0 },
+    { id: '2', name: 'Epic', subtask: false, hierarchyLevel: 1 },
+  ],
+  total: 2,
+}
+
+export type Node = { key: string; fields: Record<string, unknown> }
+export const issue = (n: number, updated = OLD, fields: Record<string, unknown> = {}, project = 'DEMO'): Node => ({
+  key: `${project}-${n}`,
+  fields: {
+    summary: `Summary ${n}`,
+    status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } },
+    issuetype: { name: 'Story', hierarchyLevel: 0 },
+    labels: [],
+    description: null,
+    created: OLD,
+    updated,
+    ...fields,
+  },
+})
+const numberOf = (n: Node) => Number(n.key.slice(n.key.lastIndexOf('-') + 1))
+
+export type Opts = {
+  server?: Node[]
+  /** What every count of exactly `project = "X"` says. */
+  total?: number
+  /** The projects of the repo. Default DEMO. */
+  projects?: string[]
+  /** Settings that replace the defaults of `jw-config.sh mirror`. */
+  settings?: Partial<typeof SETTINGS>
+  paginate?: 'cursor_repeat'
+  reject?: boolean
+  mktemp?: string
+  files?: Record<string, string>
+  /** Make the connector reject this call. */
+  fail?: (tool: string, args: Record<string, unknown>) => boolean
+  /** What `getJiraIssue` answers, in place of the server's own node. */
+  live?: unknown
+}
+
+export const world = (o: Opts = {}) => {
+  const server = [...(o.server ?? [])].sort((a, b) => numberOf(a) - numberOf(b))
+  const files: Record<string, string> = { ...o.files }
+  const seen = { mcp: [] as { tool: string; args: Record<string, unknown> }[], toasts: [] as string[] }
+
+  const select = (jql: string): Node[] => {
+    const keys = /key in \(([^)]*)\)/.exec(jql)
+    if (keys !== null) {
+      const wanted = keys[1]!.split(',').map(k => k.trim())
+      return server.filter(n => wanted.includes(n.key))
+    }
+    const project = /project = "([A-Z0-9]+)"/.exec(jql)?.[1]
+    const inProject = server.filter(n => project === undefined || n.key.startsWith(`${project}-`))
+    const since = /updated >= "(\d{4}-\d{2}-\d{2})"/.exec(jql)
+    if (since !== null) return inProject.filter(n => String(n.fields.updated).slice(0, 10) >= since[1]!)
+    return inProject
+  }
+  const text = (value: unknown) => ({
+    content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }],
+    isError: false,
+  })
+
+  const { process, calls } = fakeProcess(argv => {
+    const [cmd, script, sub] = argv
+    if (script?.endsWith('jw-config.sh') === true && sub === 'get' && argv[3] === 'jira_projects') {
+      return ran(`${(o.projects ?? ['DEMO']).join('\n')}\n`)
+    }
+    if (script?.endsWith('jw-config.sh') === true && sub === 'mirror') {
+      return ran(`${JSON.stringify({ ...SETTINGS, ...o.settings })}\n`)
+    }
+    if (script?.endsWith('jw-cache.sh') === true && sub === 'cloud-id') return ran('c1\n')
+    if (cmd === 'mktemp') return ran(`${o.mktemp ?? '/var/folders/x/tmp.Ab12Cd'}\n`)
+    const rm = rmAnswer(files)(argv)
+    if (rm !== undefined) return rm
+    if (script?.endsWith('jw-cache.sh') === true && sub === 'issue-types') return argv[3] === 'get' ? ran('', 1) : ran()
+    if (script?.endsWith('jw-review.sh') !== true) return undefined
+    if (sub === 'pages') return ran(`${Math.ceil(Number(argv[3]) / 50) + 2}\n`)
+    if (sub === 'paginate') {
+      if (o.paginate === 'cursor_repeat') return paginateCursorRepeat
+      const page = JSON.parse(files[argv[argv.length - 1]!]!) as { issues: { pageInfo: { hasNextPage: boolean; endCursor?: string } } }
+      const info = page.issues.pageInfo
+      if (!info.hasNextPage) return paginateDone
+      return { ...paginateMore, stdout: `${JSON.stringify({ ...JSON.parse(paginateMore.stdout), cursor: info.endCursor })}\n` }
+    }
+    return undefined
+  })
+
+  const ctx = fakeCtx({
+    process,
+    env: envOf({ HOME: '/h' }),
+    fs: memoryFs(files),
+    ui: { toast: (text: string) => void seen.toasts.push(text) },
+    clock: { now: async () => NOW, sleep: async () => {} },
+    mcp: {
+      call: async (_server: string, tool: string, args: Record<string, unknown>) => {
+        seen.mcp.push({ tool, args })
+        if (o.reject === true) throw new Error('connector gone')
+        if (o.fail?.(tool, args) === true) throw new Error('connector gone')
+        if (tool === 'getJiraProjectIssueTypesMetadata') return text(TYPES)
+        if (tool === 'getJiraIssue') {
+          if (o.live !== undefined) return text(o.live)
+          const found = server.find(n => n.key === args.issueIdOrKey)
+          // The live reply of getJiraIssue holds the issue under issues.nodes, as a search does.
+          return found === undefined ? { content: [{ type: 'text', text: 'not found' }], isError: true } : text({ issues: { nodes: [found] } })
+        }
+        if (tool !== 'searchJiraIssuesUsingJql') throw new Error(`unexpected tool ${tool}`)
+        const jql = String(args.jql)
+        const matches = select(jql)
+        if (args.searchResultMode === 'count') {
+          const total = /^project = "[A-Z0-9]+"$/.test(jql) && o.total !== undefined ? o.total : matches.length
+          return text({ issues: { totalCount: total, nodes: [] } })
+        }
+        const offset = typeof args.nextPageToken === 'string' ? Number(args.nextPageToken) : 0
+        const next = offset + 50
+        return text({
+          issues: {
+            nodes: matches.slice(offset, next),
+            pageInfo: next < matches.length ? { hasNextPage: true, endCursor: String(next) } : { hasNextPage: false },
+          },
+        })
+      },
+    },
+  })
+  return { ctx, files, seen, calls }
+}

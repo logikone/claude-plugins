@@ -2,6 +2,8 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { boot, puts } from './engine-world'
 import { queriesNotApplicable } from './fixtures'
+import { packShards, SCHEMA } from './mirror'
+import type { MirrorRecord } from './mirror'
 
 const TOOL = 'mcp__jira-workflow__issue_types'
 
@@ -156,5 +158,86 @@ test('the review_fetch tool in an unconfigured repo returns the jira-setup error
 
   expect(out.isError).toBe(true)
   expect(out.result[0]?.text).toBe('no .jira-workflow.json at /work; run jira-setup')
+  expect(seen.mcp).toEqual([])
+})
+
+// --- similar_issues --------------------------------------------------------------------
+
+const SIMILAR = 'mcp__jira-workflow__similar_issues'
+const NOW = 1_700_000_000_000
+const DIR = '/h/.claude/jira-workflow/mirror/c1/DEMO'
+const record = (n: number, summary: string): MirrorRecord => ({
+  key: `DEMO-${n}`,
+  project: 'DEMO',
+  type: 'Story',
+  level: 0,
+  status: 'To Do',
+  category: 'new',
+  resolution: null,
+  resolved: null,
+  summary,
+  description: '',
+  truncated: false,
+  labels: [],
+  parent: null,
+  created: null,
+  updated: null,
+})
+/** The files of a mirror that synced an hour before NOW. */
+const mirrorFiles = (records: MirrorRecord[]) => ({
+  [`${DIR}/meta.json`]: JSON.stringify({
+    schema: SCHEMA,
+    project: 'DEMO',
+    generation: '1',
+    syncedAt: new Date(NOW - 3_600_000).toISOString(),
+    watermark: null,
+    count: records.length,
+    shards: ['g1-0.jsonl'],
+    mode: 'full',
+    fetched: records.length,
+  }),
+  [`${DIR}/g1-0.jsonl`]: packShards(records).join(''),
+})
+const similar = async ($: Engine, input: Record<string, unknown>) =>
+  (await $.tool.call({ tool: SIMILAR, ...input } as never)) as unknown as Outcome
+
+test('the similar_issues tool registers on session.start with isDeferred false', async ($, on) => {
+  const seen = await boot($, on)
+
+  const spec = seen.registered.find(s => s.name === 'similar_issues')
+  expect(spec).toBeDefined()
+  expect(spec?.isDeferred).toBe(false)
+  expect(spec?.inputSchema).toMatchObject({ type: 'object' })
+})
+
+test('the similar_issues tool returns one text block with the header and the hits', async ($, on) => {
+  await boot($, on, { files: mirrorFiles([record(1, 'payment routing fails'), record(2, 'refactor logging')]), now: NOW })
+
+  const out = await similar($, { text: 'payment routing' })
+
+  expect(out.isError).toBeUndefined()
+  expect(out.result.length).toBe(1)
+  expect(out.result[0]?.type).toBe('text')
+  expect(out.result[0]?.text).toContain('Mirror DEMO: 2 issues, synced 2023-11-14T21:13:20.000Z, 1 h ago.')
+  expect(out.result[0]?.text).toContain('Ranking is text similarity, not judgment.')
+  expect(out.result[0]?.text).toContain('1. DEMO-1 [Story · To Do')
+})
+
+test('a similar_issues call with neither text nor key returns an isError result', async ($, on) => {
+  await boot($, on, { files: mirrorFiles([record(1, 'payment')]), now: NOW })
+
+  const out = await similar($, {})
+
+  expect(out.isError).toBe(true)
+  expect(out.result[0]?.text).toContain('text or key')
+})
+
+test('a similar_issues call in an unconfigured repo returns the jira-setup error and makes no Jira call', async ($, on) => {
+  const seen = await boot($, on, { configured: false, connector: 'ok' })
+
+  const out = await similar($, { text: 'payment' })
+
+  expect(out.isError).toBe(true)
+  expect(out.result[0]?.text).toContain('jira-setup')
   expect(seen.mcp).toEqual([])
 })
