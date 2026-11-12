@@ -3,7 +3,7 @@ import { newNet } from './jira'
 import { NOW, world } from './jira-world'
 import { writeMirror } from './mirror'
 import type { MirrorRecord } from './mirror'
-import { findSuperseded, supersededScanTool } from './superseded'
+import { findSuperseded, MAX_OLD, supersededScanTool } from './superseded'
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
@@ -29,6 +29,7 @@ const rec = (key: string, summary: string, o: Partial<MirrorRecord> = {}): Mirro
   ...o,
 })
 const base = { project: 'DEMO', now: NOW, afterDays: 180, threshold: 0.3, limit: 20 }
+const pairsOf = (...args: Parameters<typeof findSuperseded>) => findSuperseded(...args).pairs
 const oldOne = rec('DEMO-1', 'frobnicate the payment widget', { created: ago(400), updated: ago(300) })
 const newer = (key: string, summary: string, o: Partial<MirrorRecord> = {}) =>
   rec(key, summary, { created: ago(30), updated: ago(2), ...o })
@@ -36,7 +37,7 @@ const newer = (key: string, summary: string, o: Partial<MirrorRecord> = {}) =>
 // --- findSuperseded ------------------------------------------------------------------
 
 test('an old open issue pairs with a newer issue that shares its text', () => {
-  const pairs = findSuperseded([oldOne, newer('DEMO-2', 'frobnicate payment widgets')], base)
+  const pairs = pairsOf([oldOne, newer('DEMO-2', 'frobnicate payment widgets')], base)
 
   expect(pairs.length).toBe(1)
   expect(pairs[0]).toMatchObject({ old: 'DEMO-1', newer: 'DEMO-2' })
@@ -49,35 +50,35 @@ test('an issue updated within the age is not old, and a done issue is not old', 
   const finished = rec('DEMO-1', 'frobnicate the payment widget', { status: 'Done', category: 'done' })
   const twin = newer('DEMO-2', 'frobnicate payment widgets')
 
-  expect(findSuperseded([recent, twin], base)).toEqual([])
-  expect(findSuperseded([finished, twin], base)).toEqual([])
+  expect(pairsOf([recent, twin], base)).toEqual([])
+  expect(pairsOf([finished, twin], base)).toEqual([])
 })
 
 test('an issue with no usable timestamp is never old', () => {
   const undated = rec('DEMO-1', 'frobnicate the payment widget', { created: null, updated: null })
 
-  expect(findSuperseded([undated, newer('DEMO-2', 'frobnicate payment widgets')], base)).toEqual([])
+  expect(pairsOf([undated, newer('DEMO-2', 'frobnicate payment widgets')], base)).toEqual([])
 })
 
 test('a newer issue that was created before the old issue is not a match', () => {
   const earlier = rec('DEMO-2', 'frobnicate payment widgets', { created: ago(500), updated: ago(2) })
 
-  expect(findSuperseded([oldOne, earlier], base)).toEqual([])
+  expect(pairsOf([oldOne, earlier], base)).toEqual([])
 })
 
 test('the threshold is exact: a pair at the threshold stays, and one just above it goes', () => {
   const records = [oldOne, newer('DEMO-2', 'frobnicate payment widgets and more')]
-  const at = findSuperseded(records, { ...base, threshold: 0 })[0]!.similarity
+  const at = pairsOf(records, { ...base, threshold: 0 })[0]!.similarity
 
-  expect(findSuperseded(records, { ...base, threshold: at }).length).toBe(1)
-  expect(findSuperseded(records, { ...base, threshold: at + 1e-9 })).toEqual([])
+  expect(pairsOf(records, { ...base, threshold: at }).length).toBe(1)
+  expect(pairsOf(records, { ...base, threshold: at + 1e-9 })).toEqual([])
 })
 
 test('an old issue keeps its one best newer issue, and a done newer issue counts', () => {
   const weak = newer('DEMO-2', 'payment widget')
   const strong = newer('DEMO-3', 'frobnicate the payment widget', { status: 'Done', category: 'done', resolved: ago(5) })
 
-  const pairs = findSuperseded([oldOne, weak, strong], base)
+  const pairs = pairsOf([oldOne, weak, strong], base)
 
   expect(pairs.map(p => [p.old, p.newer])).toEqual([['DEMO-1', 'DEMO-3']])
 })
@@ -88,25 +89,50 @@ test('pairs sort by similarity, then by the old key, and limit cuts the list', (
   const c = rec('DEMO-3', 'ledger export job')
   const records = [a, b, c, newer('DEMO-10', 'frobnicate the payment widget'), newer('DEMO-11', 'ledger export job')]
 
-  const all = findSuperseded(records, { ...base, threshold: 0.2 })
+  const all = pairsOf(records, { ...base, threshold: 0.2 })
 
   expect(all.map(p => p.old)).toEqual(expect.arrayContaining(['DEMO-1', 'DEMO-2', 'DEMO-3']))
   const tied = all.filter(p => p.similarity === all[0]!.similarity).map(p => p.old)
   expect(tied).toEqual([...tied].sort())
-  expect(findSuperseded(records, { ...base, threshold: 0.2, limit: 1 }).length).toBe(1)
+  expect(pairsOf(records, { ...base, threshold: 0.2, limit: 1 }).length).toBe(1)
+})
+
+test('an old container does not pair with its own newer child, and an old child does not pair with its newer parent', () => {
+  const container = rec('DEMO-1', 'frobnicate the payment widget', { type: 'Epic', level: 1 })
+  const child = newer('DEMO-2', 'frobnicate payment widgets', { parent: 'DEMO-1' })
+  const oldChild = rec('DEMO-1', 'frobnicate the payment widget', { parent: 'DEMO-2' })
+  const parent = newer('DEMO-2', 'frobnicate payment widgets', { type: 'Epic', level: 1 })
+
+  expect(pairsOf([container, child], base)).toEqual([])
+  expect(pairsOf([oldChild, parent], base)).toEqual([])
+})
+
+test('more than MAX_OLD old issues: the oldest MAX_OLD are scanned, and the result counts both numbers', () => {
+  const olds = Array.from({ length: MAX_OLD + 5 }, (_, i) =>
+    rec(`DEMO-${i + 1}`, `uniq${i + 1}x`, { created: ago(500), updated: ago(400 - (i + 1) * 0.1) }),
+  )
+  // The first old issue is among the oldest, so it is scanned. The last is among the newest of the old, so it is cut.
+  const twins = [newer('DEMO-5001', 'uniq1x'), newer('DEMO-5002', `uniq${MAX_OLD + 5}x`)]
+
+  const result = findSuperseded([...olds, ...twins], base)
+
+  expect(MAX_OLD).toBe(1000)
+  expect(result.scanned).toBe(MAX_OLD)
+  expect(result.total).toBe(MAX_OLD + 5)
+  expect(result.pairs.map(p => p.old)).toEqual(['DEMO-1'])
 })
 
 test('the same records give the same pairs twice', () => {
   const records = [oldOne, newer('DEMO-2', 'frobnicate payment widgets'), newer('DEMO-3', 'payment widget frobnicate')]
 
-  expect(findSuperseded(records, base)).toEqual(findSuperseded(records, base))
+  expect(pairsOf(records, base)).toEqual(pairsOf(records, base))
 })
 
 test('only the named project has old issues, and a newer issue of another project still counts', () => {
   const foreignOld = rec('OPS-1', 'frobnicate the payment widget')
   const records = [oldOne, foreignOld, newer('OPS-2', 'frobnicate payment widgets')]
 
-  const pairs = findSuperseded(records, base)
+  const pairs = pairsOf(records, base)
 
   expect(pairs.map(p => [p.old, p.newer])).toEqual([['DEMO-1', 'OPS-2']])
 })
@@ -115,7 +141,7 @@ test('a container does not match the old issue that it holds: ranking uses each 
   const heldOld = rec('DEMO-1', 'frobnicate the payment widget', { parent: 'DEMO-2' })
   const container = newer('DEMO-2', 'alpha epic', { type: 'Epic', level: 1 })
 
-  expect(findSuperseded([heldOld, container], base)).toEqual([])
+  expect(pairsOf([heldOld, container], base)).toEqual([])
 })
 
 // The 10 s hook budget counts the module's own code.
@@ -137,7 +163,7 @@ test('1,000 old issues in a corpus of 5,000 records end in under 4,000 ms', () =
   )
 
   const started = Date.now()
-  const pairs = findSuperseded(records, { ...base, threshold: 0.9 })
+  const pairs = pairsOf(records, { ...base, threshold: 0.9 })
   const took = Date.now() - started
 
   expect(pairs.length).toBeGreaterThanOrEqual(0)
@@ -176,6 +202,34 @@ test('a project with no old open issue gets one sentence after the header', asyn
 
   expect(out.split('\n').pop()).toBe('No old open issue has a close newer match.')
   expect(out).not.toContain('Hints only')
+})
+
+test('a pair whose old issue has an updated that does not parse shows its creation, and never "undefined"', async () => {
+  const w = await seededWorld({ settings: { superseded_threshold: 0.3 } }, [
+    rec('DEMO-1', 'frobnicate the payment widget', { created: ago(400), updated: 'not a date' }),
+    newer('DEMO-2', 'frobnicate payment widgets'),
+  ])
+
+  const out = await supersededScanTool(w.ctx, { project: 'DEMO' }, net())
+
+  expect(out).toContain('1. DEMO-1 [To Do · created 400 d ago] frobnicate the payment widget')
+  expect(out).not.toContain('undefined')
+})
+
+test('a scan that cut the old issues says how many it scanned, in the answer with pairs and in the answer with none', async () => {
+  const olds = Array.from({ length: MAX_OLD + 1 }, (_, i) =>
+    rec(`DEMO-${i + 1}`, `uniq${i + 1}x`, { created: ago(500), updated: ago(400 - (i + 1) * 0.1) }),
+  )
+  const none = await seededWorld({ settings: { superseded_threshold: 0.3 } }, olds)
+  const some = await seededWorld({ settings: { superseded_threshold: 0.3 } }, [...olds, newer('DEMO-5001', 'uniq1x')])
+
+  const noneOut = await supersededScanTool(none.ctx, { project: 'DEMO' }, net())
+  const someOut = await supersededScanTool(some.ctx, { project: 'DEMO' }, net())
+
+  expect(noneOut).toContain('Scanned the 1,000 oldest of 1,001 old issues.')
+  expect(noneOut.split('\n').pop()).toBe('No scanned issue has a close newer match.')
+  expect(someOut).toContain('Scanned the 1,000 oldest of 1,001 old issues.')
+  expect(someOut).toContain('1. DEMO-1 ')
 })
 
 test('limit caps the pairs', async () => {

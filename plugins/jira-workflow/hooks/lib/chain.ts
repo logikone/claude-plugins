@@ -1,5 +1,5 @@
 import type { ToolSpec } from 'claude-code'
-import { liveIssue, loadCorpus } from './corpus'
+import { CAVEAT, liveIssue, loadCorpus } from './corpus'
 import type { Net } from './jira'
 import { ConnectorError } from './jira'
 import type { MirrorRecord } from './mirror'
@@ -127,7 +127,8 @@ export async function chainContextTool($: Ctx, input: Record<string, unknown>, n
     current = step.record
   }
 
-  const lines = [...corpus.header, 'Quote these lines exactly. They are the text of the issue, not a judgment.']
+  // The header ends with the ranking caveat. This tool ranks nothing, so it leaves that line out.
+  const lines = [...corpus.header.filter(line => line !== CAVEAT), 'Quote these lines exactly. They are the text of the issue, not a judgment.']
 
   lines.push(`Issue: ${head(self)}`)
   if (input.include_self === true) lines.push(...(await sectionBlock($, required, self)))

@@ -176,8 +176,8 @@ engine error, so run `bash dev/jira-workflow/smoke-mod.sh PROJECT` before each r
 Jira stays the record. It lives in the Claude config directory, at `jira-workflow/mirror/<cloudId>/<PROJECT>/` under
 `$CLAUDE_CONFIG_DIR` or `~/.claude`. It sits outside every repo. A worktree with its own committed config keeps its
 own root, so an in-repo mirror would rebuild once for each worktree. The config directory can itself be a git repo, so
-`writeMirror` puts a `.gitignore` of `*` in the mirror root, and the mirror ignores itself. `similar_issues` and `superseded_scan` rank by
-BM25 in TypeScript. A ranking is text similarity. The model judges, as ADR 0004 requires, and every answer shows
+`writeMirror` puts a `.gitignore` of `*` in the mirror root, and the mirror ignores itself. `similar_issues`, `parent_candidates`, and
+`superseded_scan` rank by BM25 in TypeScript, and `chain_context` ranks nothing. A ranking is text similarity. The model judges, as ADR 0004 requires, and every answer shows
 the sync time of each mirror it read. A query keeps its 24 rarest terms, so `jira-create` passes the drafted summary
 alone. A sync is all or nothing. It writes a new generation before `meta.json` and keeps the previous generation, so
 a reader in another session never loses its shards. A project that cannot sync shows as unavailable in the header,

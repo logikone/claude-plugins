@@ -52,6 +52,9 @@ async function projectsOf($: Ctx): Promise<string[]> {
   if (run.exitCode !== 0 || projects.length === 0) {
     throw new Error(`jw-config.sh get jira_projects failed (exit ${run.exitCode}): ${run.stderr.trim()}`)
   }
+  // The value goes into JQL and into a directory name, so it must have the shape of a project key.
+  const bad = projects.find(p => !/^[A-Za-z][A-Za-z0-9_]*$/.test(p))
+  if (bad !== undefined) throw new Error(`jira_projects holds "${bad}" which is not a project key`)
   return projects
 }
 

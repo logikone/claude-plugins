@@ -101,8 +101,8 @@ Transitions: Done, Declined, Backlog.
 
 After the report, the skill calls `superseded_scan` for the project. The tool lists pairs of an
 old open issue and a newer issue that shares its text. It ranks the local mirror by
-text similarity, and it is not a judgment. Read each pair, and say in the report whether the newer
-issue seems to cover the old one.
+text similarity, and it is not a judgment. Print each pair as the tool prints it, and add no verdict.
+A person decides whether the newer issue covers the old one.
 
 A pair is a hint and not a finding. It has no code, it needs no proposal, and `plan` never reads
 it. The hints never enter `plan.json` or `plan.md`. A finding promises the same bytes for every

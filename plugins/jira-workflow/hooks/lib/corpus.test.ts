@@ -134,6 +134,12 @@ test('when every project is unavailable the load throws and names every reason',
   expect(error?.message).toContain('unavailable')
 })
 
+test('a jira_projects value that is not a project key throws and names the value', async () => {
+  const w = world({ projects: ['DEMO', '..'] })
+
+  await expect(loadCorpus(w.ctx, {}, net())).rejects.toThrow('jira_projects holds ".." which is not a project key')
+})
+
 // --- docsOf --------------------------------------------------------------------------
 
 const rec = (key: string, summary: string, o: Partial<MirrorRecord> = {}): MirrorRecord => ({

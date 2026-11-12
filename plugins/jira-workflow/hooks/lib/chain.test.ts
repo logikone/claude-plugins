@@ -54,9 +54,10 @@ test('ancestors come from the mirror with no Jira call, nearest first, with thei
 
   const lines = out.split('\n')
   expect(lines[0]).toBe('Mirror DEMO: 3 issues, synced 2026-11-12T11:00:00.000Z, 1 h ago.')
-  expect(lines[1]).toBe(CAVEAT)
-  expect(lines[2]).toBe(QUOTE)
-  expect(lines[3]).toBe('Issue: DEMO-10 Story "Fix routing" [To Do] (source: mirror)')
+  expect(lines[1]).toBe(QUOTE)
+  expect(lines[2]).toBe('Issue: DEMO-10 Story "Fix routing" [To Do] (source: mirror)')
+  // chain_context ranks nothing, so it carries no ranking caveat.
+  expect(out).not.toContain(CAVEAT)
   expect(out).toContain('DEMO-3 Epic "Routing epic" [In Progress] (source: mirror)\n  purpose: Ship it.')
   expect(out.indexOf('DEMO-3 Epic')).toBeLessThan(out.indexOf('DEMO-1 Project'))
   expect(w.seen.mcp).toEqual([])

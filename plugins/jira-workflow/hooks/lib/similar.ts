@@ -89,12 +89,15 @@ export async function similarIssuesTool($: Ctx, input: Record<string, unknown>, 
   const corpus = await loadCorpus($, { refresh: input.refresh === true }, net)
   if (project !== undefined) requireProject(corpus, project)
   let query = text ?? ''
+  // The exclusion uses the key of the issue that was read, which can differ from the input in case.
+  let exclude: string | undefined
   if (key !== undefined) {
     const issue = corpus.records.find(r => r.key === key) ?? (await liveIssue($, key, net))
     query = `${issue.summary}\n${issue.description}`
+    exclude = issue.key
   }
 
-  const hits = rankSimilar(corpus.records, query, { scope, now: corpus.now, project, exclude: key, limit })
+  const hits = rankSimilar(corpus.records, query, { scope, now: corpus.now, project, exclude, limit })
   const byKey = new Map(corpus.records.map(r => [r.key, r]))
   const lines = [...corpus.header, `Query: ${key ?? label(text!)}`]
   if (hits.length === 0) {

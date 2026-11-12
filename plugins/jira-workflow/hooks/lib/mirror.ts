@@ -168,22 +168,24 @@ export function packShards(records: readonly MirrorRecord[]): string[] {
   return shards
 }
 
-const SHARD_NAME = /^g\d+-\d+\.jsonl$/
+const SHARD_NAME = /^g(\d+)-\d+\.jsonl$/
 
-/** The shard names that a meta file lists, or none when it does not parse. A write never fails for an old meta. */
-async function listedShards($: Ctx, path: string): Promise<string[]> {
+/** The generation of the meta file at `path`, or `undefined` when there is none or it does not parse. A write never fails for an old meta. */
+async function previousGeneration($: Ctx, path: string): Promise<number | undefined> {
   try {
-    if (!(await $.fs.exists(path))) return []
-    const parsed = object(JSON.parse(String(await $.fs.read(path))))
-    return Array.isArray(parsed.shards) ? parsed.shards.filter((s): s is string => typeof s === 'string') : []
+    if (!(await $.fs.exists(path))) return undefined
+    const generation = Number(object(JSON.parse(String(await $.fs.read(path)))).generation)
+    return Number.isFinite(generation) ? generation : undefined
   } catch {
-    return []
+    return undefined
   }
 }
 
 /**
  * Write a new generation. The shards go first, then `meta.json`, so a crash before `meta.json`
- * leaves the old mirror whole. The previous generation stays, and every older one goes.
+ * leaves the old mirror whole. The previous generation stays, and every older one goes. A shard
+ * of a newer generation stays too: another session may have written it and not yet published it.
+ * With no readable previous meta, nothing goes.
  */
 export async function writeMirror(
   $: Ctx,
@@ -194,7 +196,7 @@ export async function writeMirror(
 ): Promise<MirrorMeta> {
   const dir = await mirrorDir($, cloudId, project)
   await ignoreMirror($)
-  const previous = await listedShards($, `${dir}/meta.json`)
+  const previous = await previousGeneration($, `${dir}/meta.json`)
   const generation = String(meta.now)
   const shards = packShards(records)
   const names = shards.map((_, i) => `g${generation}-${i}.jsonl`)
@@ -213,11 +215,12 @@ export async function writeMirror(
   }
   await $.fs.write(`${dir}/meta.json`, JSON.stringify(written))
 
-  const keep = new Set([...names, ...previous])
-  const stale = (await $.fs.list(dir))
-    .filter(entry => SHARD_NAME.test(entry.name) && !keep.has(entry.name))
-    .map(entry => `${dir}/${entry.name}`)
-  if (stale.length > 0) await $.process.run(['rm', '-f', ...stale])
+  if (previous !== undefined) {
+    const stale = (await $.fs.list(dir))
+      .filter(entry => Number(SHARD_NAME.exec(entry.name)?.[1] ?? Infinity) < previous)
+      .map(entry => `${dir}/${entry.name}`)
+    if (stale.length > 0) await $.process.run(['rm', '-f', ...stale])
+  }
   return written
 }
 

@@ -260,6 +260,17 @@ test('a sync keeps the previous generation and removes the ones before it', asyn
   expect(rm).toEqual([['rm', '-f', `${DIR}/g100-0.jsonl`]])
 })
 
+test('a sync keeps a shard of a newer generation that no meta names yet, and removes an orphan older than the previous generation', async () => {
+  const { ctx, files } = world()
+  await writeMirror(ctx, 'c1', 'DEMO', [record(1)], meta(100))
+  files[`${DIR}/g500-0.jsonl`] = 'another session wrote this and has not published it\n'
+  files[`${DIR}/g50-0.jsonl`] = 'an orphan of a crashed sync\n'
+
+  await writeMirror(ctx, 'c1', 'DEMO', [record(1)], meta(300))
+
+  expect(shardFiles(files)).toEqual([`${DIR}/g100-0.jsonl`, `${DIR}/g300-0.jsonl`, `${DIR}/g500-0.jsonl`])
+})
+
 test('a meta.json write that fails leaves the old mirror readable', async () => {
   const state = world()
   await writeMirror(state.ctx, 'c1', 'DEMO', [record(1)], meta(100))

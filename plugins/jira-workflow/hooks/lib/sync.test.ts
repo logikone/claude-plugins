@@ -189,6 +189,14 @@ test('the work directory goes with rm -rf, after a failure too, and a path that 
   expect(odd.calls.filter(a => a[0] === 'rm' && a[1] === '-rf')).toEqual([])
 })
 
+test('a directory whose name only ends in tmp.XXXX is not removed: the last segment must be tmp.XXXX', async () => {
+  const lookalike = world({ server: [issue(1)], mktemp: '/x/my-tmp.abc' })
+
+  await syncProject(lookalike.ctx, 'c1', 'DEMO', net())
+
+  expect(lookalike.calls.filter(a => a[0] === 'rm' && a[1] === '-rf')).toEqual([])
+})
+
 test('a corrupt old mirror syncs in full', async () => {
   const state = world({ server: [issue(1), issue(2)] })
   await seed(state.ctx, [issue(1)])

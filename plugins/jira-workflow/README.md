@@ -255,11 +255,12 @@ It acts only in a repository whose root holds `.jira-workflow.json`.
 - `mcp__jira-workflow__chain_context` prints the chain of containers above an issue, with the sections
   of each that the hierarchy settings require. `jira-align` quotes these lines.
 - `mcp__jira-workflow__superseded_scan` lists pairs of an old open issue and a newer issue that
-  shares its text. `jira-hierarchy-review` prints them as hints, outside its plan.
+  shares its text. It ranks the 1,000 least recently changed old issues and says when it cut the rest.
+  `jira-hierarchy-review` prints the pairs as hints, outside its plan.
 
 ### The mirror
 
-The four ranking tools read a mirror of every project in `jira_projects`. The mirror is a local copy of
+The four mirror tools read a mirror of every project in `jira_projects`. The mirror is a local copy of
 the issues, and Jira stays the record. It lives in the Claude config directory, in
 `jira-workflow/mirror/<cloudId>/<PROJECT>/` under `$CLAUDE_CONFIG_DIR` or `~/.claude`. That is outside
 every repository, so every repo and worktree of one person shares it. A sync also writes a `.gitignore` that

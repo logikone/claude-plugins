@@ -185,6 +185,16 @@ test('a key outside the mirror reads the issue with getJiraIssue', async () => {
   expect(out).toContain('DEMO-1')
 })
 
+test('a key that differs in case is left out of its own results: the exclusion uses the key of the issue that was read', async () => {
+  const w = await seeded({ live: { issues: { nodes: [issue(1, OLD, { summary: 'payment routing fails' })] } } })
+
+  const out = await similarIssuesTool(w.ctx, { key: 'demo-1' }, net())
+
+  expect(out).toContain('Query: demo-1')
+  expect(out).toContain('DEMO-2')
+  expect(out).not.toMatch(/^\d+\. DEMO-1 /m)
+})
+
 test('a read of a key that fails is an error and never an empty list', async () => {
   const w = await seeded({ server: [] })
 

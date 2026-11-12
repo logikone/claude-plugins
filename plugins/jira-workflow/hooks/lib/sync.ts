@@ -82,7 +82,7 @@ const keyOf = (node: unknown): string | undefined => {
 
 /** Remove the work directory, and only a directory that `mktemp -d` made. A failure here changes no result. */
 async function removeWorkdir($: Ctx, workdir: string): Promise<void> {
-  if (!/^\/.*\btmp\.[A-Za-z0-9]+$/.test(workdir) || workdir.includes('..')) return
+  if (!/^\/(?:.*\/)?tmp\.[A-Za-z0-9]+$/.test(workdir) || workdir.includes('..')) return
   try {
     await $.process.run(['rm', '-rf', workdir])
   } catch {
