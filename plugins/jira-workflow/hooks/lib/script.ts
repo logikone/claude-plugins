@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
  * The part of the engine object `$` that the lib modules use. A real `$` fits,
  * and so does a plain object in a unit test.
  */
-export type Ctx = Pick<EngineInterface, 'plugin' | 'process' | 'mcp' | 'fs' | 'clock' | 'ui' | 'tool'>
+export type Ctx = Pick<EngineInterface, 'plugin' | 'process' | 'mcp' | 'fs' | 'clock' | 'ui' | 'tool' | 'env'>
 
 export type Run = { exitCode: number; stdout: string; stderr: string }
 
