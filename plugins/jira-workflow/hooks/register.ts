@@ -1,6 +1,7 @@
 import type { Register } from 'claude-code'
 import { installGuard } from './lib/guard'
 import { ISSUE_TYPES_SPEC, issueTypesTool } from './lib/issue-types'
+import { PARENT_CANDIDATES_SPEC, parentCandidatesTool } from './lib/parents'
 import { REVIEW_FETCH_SPEC, reviewFetchTool } from './lib/review-fetch'
 import { SIMILAR_SPEC, similarIssuesTool } from './lib/similar'
 import { registerTools, serve } from './lib/tools'
@@ -9,7 +10,7 @@ export const register: Register = on => {
   installGuard(on)
 
   on('session.start', async ($, e, next) => {
-    await registerTools($, [ISSUE_TYPES_SPEC, REVIEW_FETCH_SPEC, SIMILAR_SPEC])
+    await registerTools($, [ISSUE_TYPES_SPEC, REVIEW_FETCH_SPEC, SIMILAR_SPEC, PARENT_CANDIDATES_SPEC])
     return next(e)
   })
 
@@ -23,5 +24,9 @@ export const register: Register = on => {
 
   on('tool.call', { tool: 'mcp__jira-workflow__similar_issues' }, ($, e) =>
     serve($, net => similarIssuesTool($, e as unknown as Record<string, unknown>, net)),
+  )
+
+  on('tool.call', { tool: 'mcp__jira-workflow__parent_candidates' }, ($, e) =>
+    serve($, net => parentCandidatesTool($, e as unknown as Record<string, unknown>, net)),
   )
 }

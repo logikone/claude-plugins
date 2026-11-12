@@ -40,6 +40,10 @@
 #      is the owner's real one, so the check never deletes it. When the directory is absent
 #      before the run, the first run must leave mode "full". Otherwise the check says that
 #      the full sync was not exercised. It prints the time of the first run.
+#   6  parent_candidates for a story of PROJECT that has a parent prints the header, a
+#      line "Open issues at level 1: N", and a "Current parent:" line. The check takes
+#      the story from the shards of the real mirror, so check 5 must have run once. It
+#      proves the tool shape and the ranking of a real mirror inside the engine.
 #
 # The script makes one configured directory and one empty directory with mktemp -d,
 # and removes both on exit. No check runs in a real repo, so no cache file lands in
@@ -194,6 +198,33 @@ check_5() {
   report 5 "similar_issues syncs the mirror of $PROJECT and ranks it" "$why"
 }
 
+check_6() {
+  local out="$WORK/check6.jsonl" why="" cloud dir key results shard
+  cloud=$(jq -r '.cloud_id // empty' "$CONFIGURED/.jira-workflow.cache.json" 2> /dev/null)
+  dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/jira-workflow/mirror/$cloud/$PROJECT"
+  if [ -z "$cloud" ] || [ ! -f "$dir/meta.json" ]; then
+    report 6 "parent_candidates ranks the containers of a real story" "no mirror yet, so run checks 1 and 5 first"
+    return
+  fi
+  key=""
+  for shard in $(jq -r '.shards[]' "$dir/meta.json"); do
+    key=$(jq -r 'select(.parent != null and .level == 0) | .key' "$dir/$shard" 2> /dev/null | head -n 1)
+    [ -n "$key" ] && break
+  done
+  if [ -z "$key" ]; then
+    report 6 "parent_candidates ranks the containers of a real story" "the mirror holds no story with a parent"
+    return
+  fi
+  claude_run "$CONFIGURED" "$out" mcp__jira-workflow__parent_candidates 3 \
+    "Call the parent_candidates tool of the jira-workflow plugin with key $key, then reply with the single word done." || true
+  tool_used "$out" mcp__jira-workflow__parent_candidates || why=$(add_why "$why" "the model never called parent_candidates")
+  results=$(tool_results "$out")
+  case "$results" in *"text similarity, not judgment"*) ;; *) why=$(add_why "$why" "the answer lacks the similarity caveat") ;; esac
+  case "$results" in *"Open issues at level 1: "*) ;; *) why=$(add_why "$why" "the answer lacks the candidate count") ;; esac
+  case "$results" in *"Current parent: "*) ;; *) why=$(add_why "$why" "the answer lacks the current parent line") ;; esac
+  report 6 "parent_candidates ranks the containers of $key" "$why"
+}
+
 check_2() {
   local out="$WORK/check2.jsonl" why="" results input counts workdir
   claude_run "$CONFIGURED" "$out" mcp__jira-workflow__review_fetch 2 \
@@ -218,8 +249,10 @@ check_2() {
   report 2 "review_fetch returns a status that check accepts" "$why"
 }
 
-# The order is 1 2 3 4 5. Check 5 reads the cloud ID that check 1 cached.
-CHECKS=(1 2 3 4 5)
+# The order is 1 2 3 4 5 6. Checks 3, 5, and 6 read the cloud ID that check 1 cached, so a
+# partial run starts with check 1. SMOKE_CHECKS="1 6" runs only those checks.
+# shellcheck disable=SC2206 # SMOKE_CHECKS is a list of words on purpose
+CHECKS=(${SMOKE_CHECKS:-1 2 3 4 5 6})
 for n in "${CHECKS[@]}"; do
   "check_$n"
 done

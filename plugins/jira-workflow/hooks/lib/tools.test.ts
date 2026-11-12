@@ -241,3 +241,40 @@ test('a similar_issues call in an unconfigured repo returns the jira-setup error
   expect(out.result[0]?.text).toContain('jira-setup')
   expect(seen.mcp).toEqual([])
 })
+
+// --- parent_candidates -----------------------------------------------------------------
+
+const PARENTS = 'mcp__jira-workflow__parent_candidates'
+const parents = async ($: Engine, input: Record<string, unknown>) =>
+  (await $.tool.call({ tool: PARENTS, ...input } as never)) as unknown as Outcome
+
+test('the parent_candidates tool registers on session.start with isDeferred false and requires key', async ($, on) => {
+  const seen = await boot($, on)
+
+  const spec = seen.registered.find(s => s.name === 'parent_candidates')
+  expect(spec?.isDeferred).toBe(false)
+  expect(spec?.inputSchema).toMatchObject({ type: 'object', required: ['key'] })
+})
+
+test('the parent_candidates tool returns one text block with the candidates', async ($, on) => {
+  const epic = { ...record(1, 'payment routing epic'), type: 'Epic', level: 1 }
+  await boot($, on, { files: mirrorFiles([record(10, 'payment routing'), epic]), now: NOW })
+
+  const out = await parents($, { key: 'DEMO-10' })
+
+  expect(out.isError).toBeUndefined()
+  expect(out.result.length).toBe(1)
+  expect(out.result[0]?.type).toBe('text')
+  expect(out.result[0]?.text).toContain('Ranking is text similarity, not judgment.')
+  expect(out.result[0]?.text).toContain('1. DEMO-1 [Epic')
+})
+
+test('a parent_candidates call for a sub-task returns an isError result', async ($, on) => {
+  const sub = { ...record(10, 'a sub-task'), type: 'Sub-task', level: -1 }
+  await boot($, on, { files: mirrorFiles([sub]), now: NOW })
+
+  const out = await parents($, { key: 'DEMO-10' })
+
+  expect(out.isError).toBe(true)
+  expect(out.result[0]?.text).toContain('sub-task')
+})
