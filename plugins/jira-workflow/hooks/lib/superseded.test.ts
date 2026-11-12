@@ -1,0 +1,203 @@
+import { expect, test } from 'claude-code/testing'
+import { newNet } from './jira'
+import { NOW, world } from './jira-world'
+import { writeMirror } from './mirror'
+import type { MirrorRecord } from './mirror'
+import { findSuperseded, supersededScanTool } from './superseded'
+
+const DAY = 86_400_000
+const HOUR = 3_600_000
+const net = () => newNet(10_000, { retries: 0 })
+const ago = (days: number) => new Date(NOW - days * DAY).toISOString()
+
+const rec = (key: string, summary: string, o: Partial<MirrorRecord> = {}): MirrorRecord => ({
+  key,
+  project: key.slice(0, key.lastIndexOf('-')),
+  type: 'Story',
+  level: 0,
+  status: 'To Do',
+  category: 'new',
+  resolution: null,
+  resolved: null,
+  summary,
+  description: '',
+  truncated: false,
+  labels: [],
+  parent: null,
+  created: ago(400),
+  updated: ago(300),
+  ...o,
+})
+const base = { project: 'DEMO', now: NOW, afterDays: 180, threshold: 0.3, limit: 20 }
+const oldOne = rec('DEMO-1', 'frobnicate the payment widget', { created: ago(400), updated: ago(300) })
+const newer = (key: string, summary: string, o: Partial<MirrorRecord> = {}) =>
+  rec(key, summary, { created: ago(30), updated: ago(2), ...o })
+
+// --- findSuperseded ------------------------------------------------------------------
+
+test('an old open issue pairs with a newer issue that shares its text', () => {
+  const pairs = findSuperseded([oldOne, newer('DEMO-2', 'frobnicate payment widgets')], base)
+
+  expect(pairs.length).toBe(1)
+  expect(pairs[0]).toMatchObject({ old: 'DEMO-1', newer: 'DEMO-2' })
+  expect(pairs[0]!.similarity).toBeGreaterThan(0.3)
+  expect(pairs[0]!.matched).toContain('frobnicate')
+})
+
+test('an issue updated within the age is not old, and a done issue is not old', () => {
+  const recent = rec('DEMO-1', 'frobnicate the payment widget', { created: ago(400), updated: ago(10) })
+  const finished = rec('DEMO-1', 'frobnicate the payment widget', { status: 'Done', category: 'done' })
+  const twin = newer('DEMO-2', 'frobnicate payment widgets')
+
+  expect(findSuperseded([recent, twin], base)).toEqual([])
+  expect(findSuperseded([finished, twin], base)).toEqual([])
+})
+
+test('an issue with no usable timestamp is never old', () => {
+  const undated = rec('DEMO-1', 'frobnicate the payment widget', { created: null, updated: null })
+
+  expect(findSuperseded([undated, newer('DEMO-2', 'frobnicate payment widgets')], base)).toEqual([])
+})
+
+test('a newer issue that was created before the old issue is not a match', () => {
+  const earlier = rec('DEMO-2', 'frobnicate payment widgets', { created: ago(500), updated: ago(2) })
+
+  expect(findSuperseded([oldOne, earlier], base)).toEqual([])
+})
+
+test('the threshold is exact: a pair at the threshold stays, and one just above it goes', () => {
+  const records = [oldOne, newer('DEMO-2', 'frobnicate payment widgets and more')]
+  const at = findSuperseded(records, { ...base, threshold: 0 })[0]!.similarity
+
+  expect(findSuperseded(records, { ...base, threshold: at }).length).toBe(1)
+  expect(findSuperseded(records, { ...base, threshold: at + 1e-9 })).toEqual([])
+})
+
+test('an old issue keeps its one best newer issue, and a done newer issue counts', () => {
+  const weak = newer('DEMO-2', 'payment widget')
+  const strong = newer('DEMO-3', 'frobnicate the payment widget', { status: 'Done', category: 'done', resolved: ago(5) })
+
+  const pairs = findSuperseded([oldOne, weak, strong], base)
+
+  expect(pairs.map(p => [p.old, p.newer])).toEqual([['DEMO-1', 'DEMO-3']])
+})
+
+test('pairs sort by similarity, then by the old key, and limit cuts the list', () => {
+  const a = rec('DEMO-1', 'frobnicate the payment widget')
+  const b = rec('DEMO-2', 'frobnicate the payment widget')
+  const c = rec('DEMO-3', 'ledger export job')
+  const records = [a, b, c, newer('DEMO-10', 'frobnicate the payment widget'), newer('DEMO-11', 'ledger export job')]
+
+  const all = findSuperseded(records, { ...base, threshold: 0.2 })
+
+  expect(all.map(p => p.old)).toEqual(expect.arrayContaining(['DEMO-1', 'DEMO-2', 'DEMO-3']))
+  const tied = all.filter(p => p.similarity === all[0]!.similarity).map(p => p.old)
+  expect(tied).toEqual([...tied].sort())
+  expect(findSuperseded(records, { ...base, threshold: 0.2, limit: 1 }).length).toBe(1)
+})
+
+test('the same records give the same pairs twice', () => {
+  const records = [oldOne, newer('DEMO-2', 'frobnicate payment widgets'), newer('DEMO-3', 'payment widget frobnicate')]
+
+  expect(findSuperseded(records, base)).toEqual(findSuperseded(records, base))
+})
+
+test('only the named project has old issues, and a newer issue of another project still counts', () => {
+  const foreignOld = rec('OPS-1', 'frobnicate the payment widget')
+  const records = [oldOne, foreignOld, newer('OPS-2', 'frobnicate payment widgets')]
+
+  const pairs = findSuperseded(records, base)
+
+  expect(pairs.map(p => [p.old, p.newer])).toEqual([['DEMO-1', 'OPS-2']])
+})
+
+test('a container does not match the old issue that it holds: ranking uses each record on its own text', () => {
+  const heldOld = rec('DEMO-1', 'frobnicate the payment widget', { parent: 'DEMO-2' })
+  const container = newer('DEMO-2', 'alpha epic', { type: 'Epic', level: 1 })
+
+  expect(findSuperseded([heldOld, container], base)).toEqual([])
+})
+
+// The 10 s hook budget counts the module's own code.
+function seeded(seed: number) {
+  let s = seed
+  return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296
+}
+
+test('1,000 old issues in a corpus of 5,000 records end in under 4,000 ms', () => {
+  const next = seeded(5)
+  const words = Array.from({ length: 2000 }, (_, i) => `w${i.toString(36)}x`)
+  const text = (n: number) => Array.from({ length: n }, () => words[Math.floor(next() ** 2 * words.length)]!).join(' ')
+  const records = Array.from({ length: 5000 }, (_, i) =>
+    rec(`DEMO-${i + 1}`, text(8), {
+      description: text(112),
+      created: ago(i < 1000 ? 400 : 30),
+      updated: ago(i < 1000 ? 300 : 2),
+    }),
+  )
+
+  const started = Date.now()
+  const pairs = findSuperseded(records, { ...base, threshold: 0.9 })
+  const took = Date.now() - started
+
+  expect(pairs.length).toBeGreaterThanOrEqual(0)
+  expect(took).toBeLessThan(4000)
+})
+
+// --- the tool ------------------------------------------------------------------------
+
+const seededWorld = async (opts: Parameters<typeof world>[0], mirror: MirrorRecord[]) => {
+  const w = world(opts)
+  await writeMirror(w.ctx, 'c1', 'DEMO', mirror, { now: NOW - HOUR, watermark: null, mode: 'full', fetched: mirror.length })
+  return w
+}
+
+test('the answer holds the header, the hints line, and each pair with both summaries', async () => {
+  const w = await seededWorld({ settings: { superseded_threshold: 0.3 } }, [
+    oldOne,
+    newer('DEMO-2', 'frobnicate payment widgets', { status: 'Done', category: 'done', resolved: ago(5) }),
+  ])
+
+  const out = await supersededScanTool(w.ctx, { project: 'DEMO' }, net())
+
+  const lines = out.split('\n')
+  expect(lines[0]).toBe('Mirror DEMO: 2 issues, synced 2026-11-12T11:00:00.000Z, 1 h ago.')
+  expect(lines[1]).toBe('Ranking is text similarity, not judgment.')
+  expect(lines[2]).toBe('Hints only. Each pair shares text. A person decides whether one supersedes the other.')
+  expect(lines[3]).toBe('1. DEMO-1 [To Do · updated 300 d ago] frobnicate the payment widget')
+  expect(lines[4]).toMatch(/^ {3}-> DEMO-2 \[Done · created 30 d ago\] similarity \d\.\d\d \(matched: .+\)$/)
+  expect(lines[5]).toBe('      frobnicate payment widgets')
+})
+
+test('a project with no old open issue gets one sentence after the header', async () => {
+  const w = await seededWorld({}, [rec('DEMO-1', 'fresh work', { created: ago(5), updated: ago(1) })])
+
+  const out = await supersededScanTool(w.ctx, { project: 'DEMO' }, net())
+
+  expect(out.split('\n').pop()).toBe('No old open issue has a close newer match.')
+  expect(out).not.toContain('Hints only')
+})
+
+test('limit caps the pairs', async () => {
+  const records = [
+    rec('DEMO-1', 'frobnicate the payment widget'),
+    rec('DEMO-2', 'ledger export job nightly'),
+    newer('DEMO-10', 'frobnicate the payment widget'),
+    newer('DEMO-11', 'ledger export job nightly'),
+  ]
+  const w = await seededWorld({ settings: { superseded_threshold: 0.3 } }, records)
+
+  const out = await supersededScanTool(w.ctx, { project: 'DEMO', limit: 1 }, net())
+
+  expect(out.match(/^\d+\. /gm)?.length).toBe(1)
+})
+
+test('a project that is unavailable, a project that is not in the repo, and a call with no project each throw', async () => {
+  const down = world({ projects: ['DEMO', 'OPS'], fail: (_t, args) => JSON.stringify(args).includes('OPS') })
+  await writeMirror(down.ctx, 'c1', 'DEMO', [rec('DEMO-1', 'a')], { now: NOW - HOUR, watermark: null, mode: 'full', fetched: 1 })
+  const w = await seededWorld({}, [rec('DEMO-1', 'a')])
+
+  await expect(supersededScanTool(down.ctx, { project: 'OPS' }, net())).rejects.toThrow('OPS')
+  await expect(supersededScanTool(w.ctx, { project: 'ZZZ' }, net())).rejects.toThrow('jira_projects')
+  await expect(supersededScanTool(w.ctx, {}, net())).rejects.toThrow('project')
+})

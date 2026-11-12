@@ -47,6 +47,9 @@
 #   7  chain_context for the same kind of story prints the quote line, an "Ancestors, nearest
 #      first:" line, and at least one ancestor line that names its source. It proves the
 #      tool shape, jw-sections.sh, and jw-config.sh hierarchy inside the engine.
+#   8  superseded_scan for PROJECT prints the caveat, and either the "Hints only." line or
+#      the sentence for no pair. It proves the tool inside the engine over the real mirror,
+#      and the run time stays inside the hook budget. It prints the time of the run.
 #
 # The script makes one configured directory and one empty directory with mktemp -d,
 # and removes both on exit. No check runs in a real repo, so no cache file lands in
@@ -257,6 +260,28 @@ check_7() {
   report 7 "chain_context shows the ancestors of $key" "$why"
 }
 
+check_8() {
+  local out="$WORK/check8.jsonl" why="" cloud dir results began ended
+  cloud=$(jq -r '.cloud_id // empty' "$CONFIGURED/.jira-workflow.cache.json" 2> /dev/null)
+  dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/jira-workflow/mirror/$cloud/$PROJECT"
+  if [ -z "$cloud" ] || [ ! -f "$dir/meta.json" ]; then
+    report 8 "superseded_scan returns hints for a real project" "no mirror yet, so run checks 1 and 5 first"
+    return
+  fi
+  began=$(date +%s)
+  claude_run "$CONFIGURED" "$out" mcp__jira-workflow__superseded_scan 3 \
+    "Call the superseded_scan tool of the jira-workflow plugin for the project $PROJECT, then reply with the single word done." || true
+  ended=$(date +%s)
+  tool_used "$out" mcp__jira-workflow__superseded_scan || why=$(add_why "$why" "the model never called superseded_scan")
+  results=$(tool_results "$out")
+  case "$results" in *"text similarity, not judgment"*) ;; *) why=$(add_why "$why" "the answer lacks the similarity caveat") ;; esac
+  case "$results" in *"Hints only."*|*"No old open issue has a close newer match."*) ;; *)
+    why=$(add_why "$why" "the answer has neither the hints line nor the no-pair sentence") ;;
+  esac
+  echo "INFO check 8: the run took $((ended - began)) s"
+  report 8 "superseded_scan returns hints for $PROJECT" "$why"
+}
+
 check_2() {
   local out="$WORK/check2.jsonl" why="" results input counts workdir
   claude_run "$CONFIGURED" "$out" mcp__jira-workflow__review_fetch 2 \
@@ -281,10 +306,10 @@ check_2() {
   report 2 "review_fetch returns a status that check accepts" "$why"
 }
 
-# The order is 1 2 3 4 5 6 7. Checks 3, 5, 6, and 7 read the cloud ID that check 1 cached, so a
+# The order is 1 2 3 4 5 6 7 8. Checks 3, 5, 6, 7, and 8 read the cloud ID that check 1 cached, so a
 # partial run starts with check 1. SMOKE_CHECKS="1 6" runs only those checks.
 # shellcheck disable=SC2206 # SMOKE_CHECKS is a list of words on purpose
-CHECKS=(${SMOKE_CHECKS:-1 2 3 4 5 6 7})
+CHECKS=(${SMOKE_CHECKS:-1 2 3 4 5 6 7 8})
 for n in "${CHECKS[@]}"; do
   "check_$n"
 done

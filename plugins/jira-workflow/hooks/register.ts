@@ -5,13 +5,14 @@ import { ISSUE_TYPES_SPEC, issueTypesTool } from './lib/issue-types'
 import { PARENT_CANDIDATES_SPEC, parentCandidatesTool } from './lib/parents'
 import { REVIEW_FETCH_SPEC, reviewFetchTool } from './lib/review-fetch'
 import { SIMILAR_SPEC, similarIssuesTool } from './lib/similar'
+import { SUPERSEDED_SPEC, supersededScanTool } from './lib/superseded'
 import { registerTools, serve } from './lib/tools'
 
 export const register: Register = on => {
   installGuard(on)
 
   on('session.start', async ($, e, next) => {
-    await registerTools($, [ISSUE_TYPES_SPEC, REVIEW_FETCH_SPEC, SIMILAR_SPEC, PARENT_CANDIDATES_SPEC, CHAIN_CONTEXT_SPEC])
+    await registerTools($, [ISSUE_TYPES_SPEC, REVIEW_FETCH_SPEC, SIMILAR_SPEC, PARENT_CANDIDATES_SPEC, CHAIN_CONTEXT_SPEC, SUPERSEDED_SPEC])
     return next(e)
   })
 
@@ -33,5 +34,9 @@ export const register: Register = on => {
 
   on('tool.call', { tool: 'mcp__jira-workflow__chain_context' }, ($, e) =>
     serve($, net => chainContextTool($, e as unknown as Record<string, unknown>, net)),
+  )
+
+  on('tool.call', { tool: 'mcp__jira-workflow__superseded_scan' }, ($, e) =>
+    serve($, net => supersededScanTool($, e as unknown as Record<string, unknown>, net)),
   )
 }

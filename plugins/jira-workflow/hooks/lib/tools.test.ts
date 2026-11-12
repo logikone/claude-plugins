@@ -316,3 +316,41 @@ test('a chain_context call for a key that cannot be read returns an isError resu
   expect(out.isError).toBe(true)
   expect(out.result[0]?.text).toContain('DEMO-99')
 })
+
+// --- superseded_scan -------------------------------------------------------------------
+
+const SUPERSEDED = 'mcp__jira-workflow__superseded_scan'
+const scan = async ($: Engine, input: Record<string, unknown>) =>
+  (await $.tool.call({ tool: SUPERSEDED, ...input } as never)) as unknown as Outcome
+
+test('the superseded_scan tool registers on session.start with isDeferred false and requires project', async ($, on) => {
+  const seen = await boot($, on)
+
+  const spec = seen.registered.find(s => s.name === 'superseded_scan')
+  expect(spec?.isDeferred).toBe(false)
+  expect(spec?.inputSchema).toMatchObject({ type: 'object', required: ['project'] })
+})
+
+test('the superseded_scan tool returns one text block, with a pair or the sentence for none', async ($, on) => {
+  // The clock stands at 2023-11-14. The first issue last changed in early 2022, so it is old.
+  const old = { ...record(1, 'frobnicate the payment widget'), created: '2022-01-01T00:00:00.000+0000', updated: '2022-02-01T00:00:00.000+0000' }
+  const newer = { ...record(2, 'frobnicate payment widgets'), created: '2023-11-01T00:00:00.000+0000', updated: '2023-11-10T00:00:00.000+0000' }
+  await boot($, on, { files: mirrorFiles([old, newer]), now: NOW })
+
+  const out = await scan($, { project: 'DEMO' })
+
+  expect(out.isError).toBeUndefined()
+  expect(out.result.length).toBe(1)
+  expect(out.result[0]?.type).toBe('text')
+  expect(out.result[0]?.text).toContain('Ranking is text similarity, not judgment.')
+  expect(out.result[0]?.text).toMatch(/Hints only\.|No old open issue has a close newer match\./)
+})
+
+test('a superseded_scan call with no project returns an isError result', async ($, on) => {
+  await boot($, on, { files: mirrorFiles([record(1, 'payment')]), now: NOW })
+
+  const out = await scan($, {})
+
+  expect(out.isError).toBe(true)
+  expect(out.result[0]?.text).toContain('project')
+})

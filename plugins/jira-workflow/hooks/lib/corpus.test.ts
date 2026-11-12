@@ -44,6 +44,7 @@ test('a fresh mirror makes no Jira call and no toast, and the cloud ID names its
   expect(corpus.now).toBe(NOW)
   expect(corpus.settings.max_age_hours).toBe(12)
   expect(corpus.unavailable).toEqual([])
+  expect(corpus.projects).toEqual(['DEMO'])
 })
 
 test('an old mirror syncs, and the sync shows a toast first', async () => {

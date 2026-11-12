@@ -22,6 +22,8 @@ export type MirrorSettings = {
 }
 
 export type Corpus = {
+  /** The projects of the repo, in the order of `jira_projects`. */
+  projects: string[]
   records: MirrorRecord[]
   header: string[]
   settings: MirrorSettings
@@ -136,7 +138,7 @@ export async function loadCorpus($: Ctx, input: { refresh?: boolean }, net: Net)
   }
   if (unavailable.length > 0) header.push(`This answer leaves out ${unavailable.map(u => u.project).join(', ')}.`)
   header.push(CAVEAT)
-  return { records, header, settings, now, unavailable }
+  return { projects, records, header, settings, now, unavailable }
 }
 
 /** One issue read live by key, as a record. A reply that is not an issue is an error. */
