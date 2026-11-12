@@ -9,7 +9,7 @@ description: >
   ties to the Epics, Projects, Programs, and Strategic Initiatives above it.
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [--epic PROJ-KEY] [--mine] [--candidates]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "mcp__jira-workflow__parent_candidates", "mcp__jira-workflow__chain_context"]
 ---
 
 # Jira Align
@@ -122,6 +122,16 @@ meeting, or a chat is not a card line. Say so, and quote nothing.
 **Orphans.** For an issue with the verdict `orphan`, suggest a parent
 one level above the issue's type. Take the level from `types`. Never write the
 level as a number.
+
+Call `mcp__jira-workflow__parent_candidates` with the key of the orphan. It ranks the open
+containers one level above the issue, in every mirrored project, by text similarity. The
+ranking is not a judgment. Then call `mcp__jira-workflow__chain_context` for each of
+the top three candidates, with `key` set to the candidate and `include_self: true`.
+Each call prints the sections of the candidate and of its ancestors. Judge against
+those lines. Quote them exactly. Suggest one candidate, and quote its purpose line.
+When none fits, say so.
+
+When a tool is missing or returns an error, follow the manual steps instead:
 
 1. Call `searchJiraIssuesUsingJql` for the open containers of that level in the
    project, newest-updated first, with `maxResults: 50`. Ask for the summaries.

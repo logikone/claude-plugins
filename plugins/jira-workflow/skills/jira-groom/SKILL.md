@@ -7,7 +7,7 @@ description: >
   points", "prepare the backlog for sprint planning", or "audit issues".
 version: 0.1.0
 argument-hint: "[project-key] [--epic PROJ-KEY] [--missing points|description|ac|assignee|epic|parent] [--all]"
-allowed-tools: ["Bash", "Read", "Write", "Edit"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__parent_candidates"]
 ---
 
 # Jira Backlog Grooming
@@ -194,6 +194,14 @@ two numbers can differ. An orphan is not a `Missing epic` row, and the DoR
 counts stay as they are. Omit the line in three cases: the project
 defines no issue type above Epic, `require_epic_link` is `false`, or the
 run skips the alignment check.
+
+When alignment ran and found orphans, add the best parent candidates under the
+`Orphans (no parent)` line. For the first five orphans, call
+`mcp__jira-workflow__parent_candidates` with the key of the orphan. Print the
+top three candidates on indented lines, each with its key, summary, and similarity.
+The similarity is text similarity, not judgment. When the tool is missing or returns an
+error, print one line, `Orphan candidates skipped: <reason>`, and go on. The groom
+never stops for it.
 
 Count only the criteria that the check evaluated for each issue. Epic-tier issues
 are exempt from the points and epic criteria, so an epic missing points is

@@ -65,7 +65,7 @@ problems=""
 printf '%s\n' "$fm" | grep -qE '^name: jira-hierarchy-review$' || problems="$problems [name]"
 printf '%s\n' "$fm" | grep -qE '^version: 0\.1\.0$' || problems="$problems [version]"
 printf '%s\n' "$fm" | grep -qE '^argument-hint: "\[PROJ-KEY\]"$' || problems="$problems [argument-hint]"
-printf '%s\n' "$fm" | grep -qE '^allowed-tools: \["Bash", "Read", "mcp__jira-workflow__review_fetch"\]$' || problems="$problems [allowed-tools]"
+printf '%s\n' "$fm" | grep -qE '^allowed-tools: \["Bash", "Read", "mcp__jira-workflow__review_fetch", "mcp__jira-workflow__superseded_scan"\]$' || problems="$problems [allowed-tools]"
 case "$desc" in "This skill should be used when the user asks to"*) ;; *) problems="$problems [description start]" ;; esac
 [ "${#desc}" -lt 1024 ] || problems="$problems [description length ${#desc}]"
 assert_eq "" "$problems" "the frontmatter is well formed"

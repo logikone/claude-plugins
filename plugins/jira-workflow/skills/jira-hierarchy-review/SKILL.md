@@ -9,7 +9,7 @@ description: >
   large, and which open issues need a container.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "mcp__jira-workflow__review_fetch"]
+allowed-tools: ["Bash", "Read", "mcp__jira-workflow__review_fetch", "mcp__jira-workflow__superseded_scan"]
 ---
 
 # Jira Hierarchy Review
@@ -119,6 +119,12 @@ Print a short summary. Name the project and the date. Give the number of finding
 and the number of proposals. List each `uncovered_act` finding with the reason for it. Print the
 path of `plan.md` and `plan.json`. The plan goes where the user says. Without a path it goes in the temporary
 directory, never a repository.
+
+Then call `mcp__jira-workflow__superseded_scan` with the project. Print its pairs under the
+heading `Possible overlaps (hints only)`, as the tool prints them. Each pair names an old open
+issue and a newer issue that shares its text. A pair is a hint, and it adds no finding code. The
+hints never enter `plan.json` or `plan.md`. When the tool is missing or returns an error, print
+`Overlap hints skipped: <reason>`, and end the review as before.
 
 Say that nothing changed in Jira. The owner decides which proposals to apply.
 

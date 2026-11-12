@@ -7,7 +7,7 @@ description: >
   "write up a ticket".
 version: 0.1.0
 argument-hint: "[project-key] [description] [--type <issue type>] [--epic PROJ-KEY] [--parent PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__issue_types"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__issue_types", "mcp__jira-workflow__similar_issues"]
 ---
 
 # Jira Create Issue
@@ -196,6 +196,28 @@ things:
 
 Show the parent in the draft, as `Parent: PROJ-XXXX (Program)`.
 
+**Look for a similar issue.** Before you show the draft, call
+`mcp__jira-workflow__similar_issues` with the drafted summary alone as `text`. Never
+pass the description. The tool keeps the 24 rarest terms of its query, so a long text
+lowers every score. The mirror covers every project of the repo, so one call
+searches them all. The default scope holds open issues and issues done in the last
+90 days.
+
+- When the tool prints issues at or above its threshold, show at most three of them.
+  Print the key, the status, and the summary of each. For a done issue, say when it
+  closed, as `closed N days ago`. Then ask one question with three answers:
+  use one of them, link the new issue to one, or create anyway.
+  The check never stops the create.
+  - "Use one of them" ends this skill with that key.
+  - "Link the new issue to one" goes on. After Step 6 creates the issue, link the two
+    with `mcp__claude_ai_Atlassian__createIssueLink`. Offer the link types from
+    `mcp__claude_ai_Atlassian__getIssueLinkTypes`, and let the user pick one.
+  - "Create anyway" goes on to the draft.
+- Below the threshold, print the first `Mirror` line of the tool, and go on.
+- When the tool is missing or returns an error, print
+  `Similar-issue check skipped: <reason>`. The skill goes on, because the check is a
+  help and never a gate.
+
 Display the full draft and ask:
 ```
 "Ready to create this issue in Jira?"
@@ -279,7 +301,8 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
 
 ### Step 7 — Post-Creation
 
-After you create the issue:
+After you create the issue, and when the user chose to link a similar issue in
+Step 4, link the two now.
 
 1. Read the issue back with `mcp__claude_ai_Atlassian__getJiraIssue` on the
    new key, passing `fields: ["status", "<sprint field id>"]`, and report its
