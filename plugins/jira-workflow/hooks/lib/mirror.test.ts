@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { fakeCtx } from './fake-ctx'
+import { fakeCtx, fakeProcess } from './fake-ctx'
 import { ConnectorError } from './jira'
 import {
   DESCRIPTION_CAP,
@@ -12,6 +12,7 @@ import {
   writeMirror,
 } from './mirror'
 import type { MirrorRecord } from './mirror'
+import { envOf, memoryFs, rmAnswer } from './memory-world'
 
 const node = (key: string, fields: Record<string, unknown> = {}) => ({
   key,
@@ -145,8 +146,6 @@ test('packShards of no record is no shard', () => {
 
 // --- mirrorDir -----------------------------------------------------------------------
 
-const envOf = (vars: Record<string, string>) => ({ get: async (name: string) => vars[name] })
-
 test('mirrorDir uses CLAUDE_CONFIG_DIR when it is set, and HOME plus /.claude when it is not', async () => {
   const set = fakeCtx({ env: envOf({ CLAUDE_CONFIG_DIR: '/cfg', HOME: '/home/a' }) })
   const unset = fakeCtx({ env: envOf({ HOME: '/home/a' }) })
@@ -176,35 +175,9 @@ test('mirrorDir turns a cloud ID that is a site URL into one safe path segment',
 const world = (opts: { failWrite?: (path: string) => boolean } = {}) => {
   const files: Record<string, string> = {}
   const log: string[] = []
-  const rm: string[][] = []
-  const ctx = fakeCtx({
-    env: envOf({ HOME: '/h' }),
-    fs: {
-      read: async (path: string) => {
-        const text = files[path]
-        if (text === undefined) throw new Error(`ENOENT ${path}`)
-        return text
-      },
-      write: async (path: string, text: string) => {
-        if (opts.failWrite?.(path) === true) throw new Error(`EIO ${path}`)
-        log.push(path)
-        files[path] = text
-      },
-      exists: async (path: string) => files[path] !== undefined,
-      list: async (dir: string) =>
-        Object.keys(files)
-          .filter(p => p.startsWith(`${dir}/`) && !p.slice(dir.length + 1).includes('/'))
-          .map(p => ({ name: p.slice(dir.length + 1), kind: 'file', size: files[p]!.length, mtimeMs: 0, isLink: false })),
-    },
-    process: {
-      run: async (argv: readonly string[]) => {
-        rm.push([...argv])
-        for (const path of argv.slice(2)) delete files[path]
-        return { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
-      },
-    },
-  })
-  return { ctx, files, log, rm }
+  const { process, calls } = fakeProcess(rmAnswer(files))
+  const ctx = fakeCtx({ env: envOf({ HOME: '/h' }), fs: memoryFs(files, { ...opts, log }), process })
+  return { ctx, files, log, rm: calls }
 }
 const DIR = '/h/.claude/jira-workflow/mirror/c1/DEMO'
 const meta = (now: number) => ({ now, watermark: '2026-02-03T04:05:06.000+0000', mode: 'full' as const, fetched: 3 })
