@@ -120,6 +120,12 @@ have. It never refuses for any other reason, and it passes the call when it
 cannot check.
 _Avoid_: validator, blocker, type check
 
+**Mirror**:
+A person's copy of the issues of one Jira project, kept on that person's machine
+outside any repo. It is derived data, and Jira stays the record. The mod ranks the
+mirror by text similarity, and a ranking never decides.
+_Avoid_: index, local copy, backup, cache
+
 ## Language — deep
 
 **Run**:
@@ -180,6 +186,8 @@ _Avoid_: secondary artifact, extra research
 - Only a **container** can be a **chain top**.
 - The **guard** acts only in a **configured repo**. Elsewhere it passes every
   create call.
+- A **mirror** belongs to a person and a Jira project, never to a repo. A
+  **configured repo** reads the mirrors of its `jira_projects`.
 - A **run** has exactly one **manifest**, and the **manifest** is the authority
   on the run — not the conversation that produced it.
 - A **run** has one **primary source** and zero or more **supporting sources**,

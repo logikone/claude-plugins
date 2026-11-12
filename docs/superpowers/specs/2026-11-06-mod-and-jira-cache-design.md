@@ -60,7 +60,7 @@ These outcomes count as failure even if the code works:
 - A stale mirror that looks fresh. Every ranked answer shows when the mirror last synced.
 - A guard that blocks a valid create because the guard itself failed.
 - An empty result when the connector is missing. A missing connector must fail with its reason.
-- A mirror file that reaches git.
+- A mirror file inside a git tree, or one mirror build for each worktree.
 
 ## Decisions
 
@@ -81,6 +81,7 @@ I made these calls. Each is open to change:
 - **Sweep results are hints, not findings.** The review gets no new finding code. A finding code promises the same bytes for every teammate, and a mirror depends on its sync time.
 - **The guard fails open on its own failure and closed on a confirmed mismatch.**
 - **The mirror covers `jira_projects`.** An ancestor outside those projects is fetched live by key, never mirrored.
+- **The mirror is user-level.** A linked worktree that carries its own committed config keeps its own root, so an in-repo mirror would rebuild once per worktree. The owner chose a directory in the Claude config dir, keyed by site and project.
 - **Scripts read issue types through `jw-cache.sh`.** `jw-config.sh` stays free of cache access. A skill uses the `issue_types` mod tool.
 - **A close match in `jira-create` asks and never blocks.**
 
@@ -88,7 +89,7 @@ I made these calls. Each is open to change:
 
 ```
 Jira --(mod, $.mcp.call)--> metadata cache   .jira-workflow.cache.json   (written through jw-cache.sh)
-                        --> ticket mirror    .jira-workflow.mirror/      (written by the mod)
+                        --> ticket mirror    <config dir>/jira-workflow/mirror/<cloudId>/<PROJECT>/   (written by the mod)
 saved pages + cache --(jq scripts, unchanged)--> findings, digest, plan
 mirror --(mod, BM25)--> ranked candidates
 skills read the digest or the candidates and add judgment (ADR 0004)
@@ -109,7 +110,7 @@ The mod lives in `plugins/jira-workflow/hooks/`. `hooks.json` gains a `modules` 
 
 ## Phase 2: mirror and ranking (release 0.23.0)
 
-1. **Mirror.** The mod mirrors every project in `jira_projects`. It keeps `.jira-workflow.mirror/<PROJECT>/` with JSONL shards of at most 1 MiB and a `meta.json`. Each record holds key, type, status, resolution, summary, a capped description, labels, parent, created, and updated. `meta.json` holds the project, the sync time, the watermark, and the count.
+1. **Mirror.** The mod mirrors every project in `jira_projects`. It keeps `<config dir>/jira-workflow/mirror/<cloudId>/<PROJECT>/` with JSONL shards of at most 1 MiB and a `meta.json`. The config dir is `CLAUDE_CONFIG_DIR`, else `~/.claude`. The mirror sits outside every repo, so every repo and worktree of one person shares it. Each record holds key, type, status, resolution, summary, a capped description, labels, parent, created, and updated. `meta.json` holds the project, the sync time, the watermark, and the count.
 2. **Sync.** The first sync lists the whole project. Later syncs ask for `updated` at or after the watermark, with a one-day overlap. After each sync the mod compares the server count of `project = X` with the mirror count. A difference triggers a key-only listing that adds missing keys and drops deleted ones.
 3. **Lazy refresh.** A ranking tool refreshes the mirror first when it is older than a configured age. No background process runs.
 4. **Ranking.** BM25 runs in memory over the shards. It weights the summary above the description. It keeps issue keys as tokens. A container's text includes the summaries of its children. Ties break by key, so the same mirror gives the same order.
