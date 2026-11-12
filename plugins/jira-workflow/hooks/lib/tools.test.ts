@@ -278,3 +278,41 @@ test('a parent_candidates call for a sub-task returns an isError result', async 
   expect(out.isError).toBe(true)
   expect(out.result[0]?.text).toContain('sub-task')
 })
+
+// --- chain_context ---------------------------------------------------------------------
+
+const CHAIN = 'mcp__jira-workflow__chain_context'
+const chain = async ($: Engine, input: Record<string, unknown>) =>
+  (await $.tool.call({ tool: CHAIN, ...input } as never)) as unknown as Outcome
+
+test('the chain_context tool registers on session.start with isDeferred false and requires key', async ($, on) => {
+  const seen = await boot($, on)
+
+  const spec = seen.registered.find(s => s.name === 'chain_context')
+  expect(spec?.isDeferred).toBe(false)
+  expect(spec?.inputSchema).toMatchObject({ type: 'object', required: ['key'] })
+})
+
+test('the chain_context tool returns one text block with the ancestors and the sections', async ($, on) => {
+  const story = { ...record(10, 'Fix routing'), parent: 'DEMO-3' }
+  const epic = { ...record(3, 'Routing epic'), type: 'Epic', level: 1 }
+  await boot($, on, { files: mirrorFiles([story, epic]), now: NOW })
+
+  const out = await chain($, { key: 'DEMO-10' })
+
+  expect(out.isError).toBeUndefined()
+  expect(out.result.length).toBe(1)
+  expect(out.result[0]?.type).toBe('text')
+  expect(out.result[0]?.text).toContain('Quote these lines exactly.')
+  expect(out.result[0]?.text).toContain('DEMO-3 Epic "Routing epic" [To Do] (source: mirror)')
+  expect(out.result[0]?.text).toContain('  purpose: Ship it.')
+})
+
+test('a chain_context call for a key that cannot be read returns an isError result', async ($, on) => {
+  await boot($, on, { files: mirrorFiles([record(10, 'Fix routing')]), now: NOW, connector: 'ok' })
+
+  const out = await chain($, { key: 'DEMO-99' })
+
+  expect(out.isError).toBe(true)
+  expect(out.result[0]?.text).toContain('DEMO-99')
+})

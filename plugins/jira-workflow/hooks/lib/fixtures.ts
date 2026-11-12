@@ -81,3 +81,15 @@ export const configMirror: Run = {
   "stderr": "",
   "stdout": "{\"max_age_hours\":12,\"similar_threshold\":1,\"superseded_after_days\":180,\"superseded_threshold\":1}\n"
 }
+
+export const configHierarchy: Run = {
+  "exitCode": 0,
+  "stderr": "",
+  "stdout": "{\"anchor_type\":null,\"hard_signals\":{\"blocks_phrases\":[\"blocks\"],\"due_soon_days\":7,\"priorities\":[\"Highest\",\"High\"],\"types\":[\"Incident\"]},\"intake_types\":[\"Support\",\"Incident\"],\"priority_order\":[\"Highest\",\"High\",\"Medium\",\"Low\",\"Lowest\"],\"required_sections\":{\"*\":[\"purpose\"],\"Epic\":[\"purpose\"],\"Program\":[\"purpose\",\"kpis\",\"in_scope\",\"out_of_scope\",\"decisions\"],\"Project\":[\"purpose\",\"in_scope\",\"out_of_scope\",\"ends_when\"],\"Strategic Initiative\":[\"purpose\",\"kpis\",\"out_of_scope\",\"decisions\"]},\"review\":{\"catch_all_hints\":[\"improvement\",\"misc\",\"general\",\"one-off\",\"toil\",\"debt\"],\"catch_all_label\":\"catch-all\",\"catch_all_sections\":[\"purpose\",\"admission_test\"],\"empty_grace_days\":14,\"max_age_days\":{\"Epic\":180,\"Project\":365},\"max_children\":{\"Epic\":20,\"Project\":30},\"max_children_catch_all\":40,\"report_issue\":null,\"stale_days\":90}}\n"
+}
+
+export const sectionsOk: Run = {
+  "exitCode": 0,
+  "stderr": "",
+  "stdout": "{\"kpis\":\"- one\",\"purpose\":\"Ship it.\"}\n"
+}

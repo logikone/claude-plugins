@@ -1,5 +1,6 @@
 import type { On } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
+import { configHierarchy, sectionsOk } from './fixtures'
 
 // A fixture for tests that boot the plugin through the engine. The fakes sit beneath
 // the plugin, so the real hooks, the engine's static scan of the module, and the real
@@ -80,6 +81,8 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
     }
     if (a?.endsWith('jw-cache.sh') && b === 'cloud-id' && c === 'get') return done('c1\n')
     if (a?.endsWith('jw-config.sh') && b === 'get' && c === 'jira_projects') return done(`${(world.projects ?? ['DEMO']).join('\n')}\n`)
+    if (a?.endsWith('jw-config.sh') && b === 'hierarchy') return done(configHierarchy.stdout)
+    if (a?.endsWith('jw-sections.sh')) return done(sectionsOk.stdout)
     if (a?.endsWith('jw-config.sh') && b === 'mirror') {
       return done('{"max_age_hours":12,"similar_threshold":0.5,"superseded_after_days":180,"superseded_threshold":0.6}\n')
     }

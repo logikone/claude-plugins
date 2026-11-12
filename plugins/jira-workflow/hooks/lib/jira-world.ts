@@ -1,5 +1,6 @@
 import { fakeCtx, fakeProcess, ran } from './fake-ctx'
-import { paginateCursorRepeat, paginateDone, paginateMore } from './fixtures'
+import { configHierarchy, paginateCursorRepeat, paginateDone, paginateMore, sectionsOk } from './fixtures'
+import type { Run } from './script'
 import { envOf, memoryFs, rmAnswer } from './memory-world'
 
 // A fake of Jira and the scripts beneath the mirror modules, for tests of the sync and of the
@@ -51,12 +52,16 @@ export type Opts = {
   fail?: (tool: string, args: Record<string, unknown>) => boolean
   /** What `getJiraIssue` answers, in place of the server's own node. */
   live?: unknown
+  /** The reply of `jw-config.sh hierarchy`. Default: the recorded defaults. */
+  hierarchy?: Run
+  /** The sections that `jw-sections.sh` prints for a description. Default: the recorded reply for any text. */
+  sections?: (stdin: string) => Record<string, string>
 }
 
 export const world = (o: Opts = {}) => {
   const server = [...(o.server ?? [])].sort((a, b) => numberOf(a) - numberOf(b))
   const files: Record<string, string> = { ...o.files }
-  const seen = { mcp: [] as { tool: string; args: Record<string, unknown> }[], toasts: [] as string[] }
+  const seen = { mcp: [] as { tool: string; args: Record<string, unknown> }[], toasts: [] as string[], sectionsStdin: [] as string[] }
 
   const select = (jql: string): Node[] => {
     const keys = /key in \(([^)]*)\)/.exec(jql)
@@ -75,7 +80,7 @@ export const world = (o: Opts = {}) => {
     isError: false,
   })
 
-  const { process, calls } = fakeProcess(argv => {
+  const { process, calls } = fakeProcess((argv, init) => {
     const [cmd, script, sub] = argv
     if (script?.endsWith('jw-config.sh') === true && sub === 'get' && argv[3] === 'jira_projects') {
       return ran(`${(o.projects ?? ['DEMO']).join('\n')}\n`)
@@ -84,6 +89,13 @@ export const world = (o: Opts = {}) => {
       return ran(`${JSON.stringify({ ...SETTINGS, ...o.settings })}\n`)
     }
     if (script?.endsWith('jw-cache.sh') === true && sub === 'cloud-id') return ran('c1\n')
+    if (script?.endsWith('jw-config.sh') === true && sub === 'hierarchy') return o.hierarchy ?? configHierarchy
+    if (script?.endsWith('jw-sections.sh') === true) {
+      const stdin = init?.stdin ?? ''
+      seen.sectionsStdin.push(stdin)
+      const out = o.sections !== undefined ? o.sections(stdin) : stdin.trim() === '' ? {} : JSON.parse(sectionsOk.stdout)
+      return ran(`${JSON.stringify(out)}\n`)
+    }
     if (cmd === 'mktemp') return ran(`${o.mktemp ?? '/var/folders/x/tmp.Ab12Cd'}\n`)
     const rm = rmAnswer(files)(argv)
     if (rm !== undefined) return rm

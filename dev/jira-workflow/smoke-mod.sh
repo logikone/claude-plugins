@@ -44,6 +44,9 @@
 #      line "Open issues at level 1: N", and a "Current parent:" line. The check takes
 #      the story from the shards of the real mirror, so check 5 must have run once. It
 #      proves the tool shape and the ranking of a real mirror inside the engine.
+#   7  chain_context for the same kind of story prints the quote line, an "Ancestors, nearest
+#      first:" line, and at least one ancestor line that names its source. It proves the
+#      tool shape, jw-sections.sh, and jw-config.sh hierarchy inside the engine.
 #
 # The script makes one configured directory and one empty directory with mktemp -d,
 # and removes both on exit. No check runs in a real repo, so no cache file lands in
@@ -198,19 +201,25 @@ check_5() {
   report 5 "similar_issues syncs the mirror of $PROJECT and ranks it" "$why"
 }
 
+# story_with_parent DIR: the key of the first story with a parent in the mirror at DIR, or nothing.
+story_with_parent() {
+  local dir="$1" shard key=""
+  for shard in $(jq -r '.shards[]' "$dir/meta.json"); do
+    key=$(jq -r 'select(.parent != null and .level == 0) | .key' "$dir/$shard" 2> /dev/null | head -n 1)
+    [ -n "$key" ] && break
+  done
+  printf '%s' "$key"
+}
+
 check_6() {
-  local out="$WORK/check6.jsonl" why="" cloud dir key results shard
+  local out="$WORK/check6.jsonl" why="" cloud dir key results
   cloud=$(jq -r '.cloud_id // empty' "$CONFIGURED/.jira-workflow.cache.json" 2> /dev/null)
   dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/jira-workflow/mirror/$cloud/$PROJECT"
   if [ -z "$cloud" ] || [ ! -f "$dir/meta.json" ]; then
     report 6 "parent_candidates ranks the containers of a real story" "no mirror yet, so run checks 1 and 5 first"
     return
   fi
-  key=""
-  for shard in $(jq -r '.shards[]' "$dir/meta.json"); do
-    key=$(jq -r 'select(.parent != null and .level == 0) | .key' "$dir/$shard" 2> /dev/null | head -n 1)
-    [ -n "$key" ] && break
-  done
+  key=$(story_with_parent "$dir")
   if [ -z "$key" ]; then
     report 6 "parent_candidates ranks the containers of a real story" "the mirror holds no story with a parent"
     return
@@ -223,6 +232,29 @@ check_6() {
   case "$results" in *"Open issues at level 1: "*) ;; *) why=$(add_why "$why" "the answer lacks the candidate count") ;; esac
   case "$results" in *"Current parent: "*) ;; *) why=$(add_why "$why" "the answer lacks the current parent line") ;; esac
   report 6 "parent_candidates ranks the containers of $key" "$why"
+}
+
+check_7() {
+  local out="$WORK/check7.jsonl" why="" cloud dir key results
+  cloud=$(jq -r '.cloud_id // empty' "$CONFIGURED/.jira-workflow.cache.json" 2> /dev/null)
+  dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/jira-workflow/mirror/$cloud/$PROJECT"
+  if [ -z "$cloud" ] || [ ! -f "$dir/meta.json" ]; then
+    report 7 "chain_context shows the ancestors of a real story" "no mirror yet, so run checks 1 and 5 first"
+    return
+  fi
+  key=$(story_with_parent "$dir")
+  if [ -z "$key" ]; then
+    report 7 "chain_context shows the ancestors of a real story" "the mirror holds no story with a parent"
+    return
+  fi
+  claude_run "$CONFIGURED" "$out" mcp__jira-workflow__chain_context 3 \
+    "Call the chain_context tool of the jira-workflow plugin with key $key, then reply with the single word done." || true
+  tool_used "$out" mcp__jira-workflow__chain_context || why=$(add_why "$why" "the model never called chain_context")
+  results=$(tool_results "$out")
+  case "$results" in *"Quote these lines exactly."*) ;; *) why=$(add_why "$why" "the answer lacks the quote line") ;; esac
+  case "$results" in *"Ancestors, nearest first:"*) ;; *) why=$(add_why "$why" "the answer lists no ancestors") ;; esac
+  case "$results" in *"(source: "*) ;; *) why=$(add_why "$why" "no ancestor line names its source") ;; esac
+  report 7 "chain_context shows the ancestors of $key" "$why"
 }
 
 check_2() {
@@ -249,10 +281,10 @@ check_2() {
   report 2 "review_fetch returns a status that check accepts" "$why"
 }
 
-# The order is 1 2 3 4 5 6. Checks 3, 5, and 6 read the cloud ID that check 1 cached, so a
+# The order is 1 2 3 4 5 6 7. Checks 3, 5, 6, and 7 read the cloud ID that check 1 cached, so a
 # partial run starts with check 1. SMOKE_CHECKS="1 6" runs only those checks.
 # shellcheck disable=SC2206 # SMOKE_CHECKS is a list of words on purpose
-CHECKS=(${SMOKE_CHECKS:-1 2 3 4 5 6})
+CHECKS=(${SMOKE_CHECKS:-1 2 3 4 5 6 7})
 for n in "${CHECKS[@]}"; do
   "check_$n"
 done

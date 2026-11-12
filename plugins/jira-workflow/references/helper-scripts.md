@@ -11,7 +11,7 @@ fallback chain that a skill repeats inline is a second place to get the
 exit-code contract wrong. `jw-dor.sh` runs the Definition of Ready check on top
 of them. `jw-align.sh` runs the hierarchy alignment check the same way.
 
-All seven need `Bash` in the skill's `allowed-tools`.
+All of them need `Bash` in the skill's `allowed-tools`.
 
 ## `jw-config.sh` — resolved settings
 
@@ -958,6 +958,16 @@ with its title in the message.
   makes a count differ, and `check` exits 2. A count that is higher than the records held means the
   project changed during the fetch. Run the review again. A count that is lower means a page is missing.
 - The mod writes an inline page to a file directly. It never fetches a page twice to get a file.
+
+## `jw-sections.sh` — the sections of a description
+
+```bash
+printf '%s' "$description" | bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-sections.sh"
+```
+
+The script reads a plain description on stdin and prints one compact JSON object with sorted keys. Each key is a section that the description holds: `purpose`, `kpis`, `in_scope`, `out_of_scope`, `decisions`, `ends_when`, or `admission_test`. The value is the text of that section. The parser is `sections` in `jw-sections.jq`, the one that `jw-align.sh` and `jw-review.sh` share, so the accepted headings are the ones in `references/hierarchy.md`. Empty input, or text with no label, prints `{}`. An argument exits 2. The script makes no Jira call and reads no settings.
+
+The `chain_context` tool of the mod runs it on the description of each ancestor. The mod turns an ADF description into plain text first, because the parser reads lines.
 
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence
 

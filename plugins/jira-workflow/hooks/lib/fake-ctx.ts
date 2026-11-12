@@ -25,12 +25,14 @@ export const scriptArgv = (name: string, ...args: string[]): string[] => ['bash'
  * A `process` noun for `fakeCtx`. `answer` gets each argv. A call that it does not
  * answer throws, which fails the test at the call that nobody planned.
  */
-export const fakeProcess = (answer: (argv: readonly string[]) => Run | undefined) => {
+export const fakeProcess = (
+  answer: (argv: readonly string[], init?: { cwd?: string; stdin?: string; timeoutMs?: number }) => Run | undefined,
+) => {
   const calls: (readonly string[])[] = []
   const process = {
-    run: async (argv: readonly string[]) => {
+    run: async (argv: readonly string[], init?: { cwd?: string; stdin?: string; timeoutMs?: number }) => {
       calls.push(argv)
-      const reply = answer(argv)
+      const reply = answer(argv, init)
       if (reply === undefined) throw new Error(`unexpected process call: ${argv.join(' ')}`)
       return reply
     },

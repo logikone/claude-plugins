@@ -155,6 +155,21 @@ printf '%s' '{"mirror":{"max_age_hours":12,"similar_threshold":1,"superseded_aft
 script_run jw-config.sh mirror
 record configMirror
 
+# A directory with no hierarchy block prints the default settings, with required_sections.
+script_run jw-config.sh hierarchy
+record configHierarchy
+
+# script_in FILE SCRIPT ARGS...: like script_run, with FILE on stdin.
+script_in() {
+  local file="$1" script="$2"; shift 2
+  CLAUDE_PROJECT_DIR="$W/cfg" bash "$PLUGIN_DIR/scripts/$script" "$@" > "$W/.stdout" 2> "$W/.stderr" < "$file"
+  RC=$?
+}
+
+printf '%s' $'## Purpose\n\nShip it.\n\n## KPIs\n\n- one\n' > cfg/description.txt
+script_in cfg/description.txt jw-sections.sh
+record sectionsOk
+
 if [ "$TO_STDOUT" = yes ]; then
   cat "$OUT_TS"
 else
