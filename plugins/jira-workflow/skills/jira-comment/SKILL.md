@@ -73,7 +73,7 @@ Show the formatted comment and ask:
 
 ### Step 3 — Write
 
-Call `mcp__claude_ai_Atlassian__addCommentToJiraIssue` with the confirmed
+Call `addOrEditJiraIssueComment` (V1: `addCommentToJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) with the confirmed
 comment body.
 
 Print: "✓ Comment posted to PROJ-1234."

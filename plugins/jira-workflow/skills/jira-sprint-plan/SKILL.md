@@ -7,7 +7,7 @@ description: >
   or "what issues should we pull in next sprint".
 version: 0.1.0
 argument-hint: "[project-key] [--capacity N] [--sprint-name name]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "mcp__jira-workflow__issue_types"]
 ---
 
 # Jira Sprint Planning
@@ -293,16 +293,17 @@ Step 1 does. Run `sprint-field get <project>`, then `sprints active
 <project>`. Query Jira only on a miss, and bound that query — see "Resolving
 the active sprint" in `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
 
-Then call `mcp__claude_ai_Atlassian__editJiraIssue` once per issue. Write
+Then call `editJiraIssue` once per issue. Write
 the sprint id to the resolved field:
 
 ```json
 { "fields": { "<sprint field id>": 18155 } }
 ```
 
-**This tool surface has no bulk sprint move.** The Agile API's batch
-endpoint is unreachable, because `mcp__claude_ai_Atlassian__fetch` takes an
-ARI, not a REST path. N issues means N calls. Report progress as each call
+**This skill moves one issue for each call.** The V1 connector has no bulk
+sprint move, and no connector operation takes a REST path. The V2 connector's
+`manageJiraSprint` operation can move many issues, and this skill does not use
+it yet. N issues means N calls. Report progress as each call
 lands, not after all of them. A failure halfway through then shows the user
 which issues moved.
 

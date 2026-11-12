@@ -274,6 +274,36 @@ assert_jq "cache hit: an absent field is not evaluable, not a gap" "$out" \
   '([.gaps[].criterion] | index("story_points")) == null and ([.skipped_criteria[] | select(.criterion == "story_points") | .reason] | .[0] | test("absent"))'
 rm -rf "$WORK"
 
+# The V2 connector returns a custom field under fields.customFields, by label, with its id
+# inside, and it omits a field that has no value. The script lifts each field to its id.
+new_root
+cfg '{"jira_projects":["PROJ"],"default_project":"PROJ","points_scale":"fibonacci"}'
+cache points-field put PROJ Story '{"field_id":"customfield_10099","field_name":"Points","type":"number"}'
+cache field put PROJ Story epic_link '{"field_id":"customfield_10014"}'
+out=$(issue '{}' '.fields |= (del(.customfield_10016, .customfield_10014) | .customFields = {"Points": {"id": "customfield_10099", "value": 5}, "Epic Link": {"id": "customfield_10014", "value": "PROJ-100"}})' | check)
+assert_jq "V2: a custom field under customFields is read by its id" "$out" \
+  '([.gaps[].criterion] | index("story_points")) == null and ([.gaps[].criterion] | index("epic_link")) == null and ([.skipped_criteria[].criterion] | index("story_points")) == null'
+out=$(issue '{}' '.fields |= (del(.customfield_10016, .customfield_10014) | .customFields = {"Points": {"id": "customfield_10099", "value": null}})' | check --omitted-is-unset)
+assert_jq "V2: a null value under customFields is a gap" "$out" \
+  '[.gaps[] | select(.criterion == "story_points") | .severity] == ["FAIL"]'
+out=$(issue '{}' '.fields |= del(.customfield_10016, .customfield_10014)' | check --omitted-is-unset)
+assert_jq "V2: with --omitted-is-unset a points field that the issue lacks is a gap, not a skip" "$out" \
+  '[.gaps[] | select(.criterion == "story_points") | .message] == ["Story points are not set"] and ([.skipped_criteria[].criterion] | index("story_points")) == null'
+assert_jq "V2: with --omitted-is-unset an epic link field that the issue lacks is a gap" "$out" \
+  '[.gaps[] | select(.criterion == "epic_link") | .message] == ["No epic link is set"]'
+out=$(issue '{}' '.fields |= del(.customfield_10016, .customfield_10014)' | check)
+assert_jq "V2: without the flag a field that the issue lacks stays not evaluable" "$out" \
+  '([.gaps[].criterion] | index("story_points")) == null and ([.skipped_criteria[] | select(.criterion == "story_points") | .reason] | .[0] | test("absent"))'
+rm -rf "$WORK"
+
+# A recorded absence stays a skip with the flag: the project has no such field.
+new_root
+cache points-field put PROJ Story '{"field_id":null}'
+out=$(issue '{}' '.fields |= del(.customfield_10016)' | check --omitted-is-unset)
+assert_jq "--omitted-is-unset does not make a gap of a recorded absence" "$out" \
+  '([.gaps[].criterion] | index("story_points")) == null and ([.skipped_criteria[].criterion] | index("story_points") != null)'
+rm -rf "$WORK"
+
 # A recorded absence is an answer.
 new_root
 cache points-field put PROJ Story '{"field_id":null}'

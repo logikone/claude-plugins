@@ -1,0 +1,103 @@
+# The Atlassian connector
+
+The skills and the mod reach Jira through a claude.ai connector. Two connectors exist, and a
+person has one of them. Atlassian replaced the first with the second, and the first stops
+working on 2027-03-01.
+
+| | V2 | V1 |
+| --- | --- | --- |
+| Server name | `claude.ai Atlassian MCP` | `claude.ai Atlassian` |
+| Tool prefix | `mcp__claude_ai_Atlassian_MCP__` | `mcp__claude_ai_Atlassian__` |
+
+A skill names an operation by its bare name, such as `getJiraIssue`. The tool to call is that
+name with the prefix of the connected connector. The mod tries the V2 server first, and then
+the V1 server. It needs no setting.
+
+## Operations that differ
+
+Most operations keep their name and their arguments. These do not.
+
+| The skills say | V2 | V1 |
+| --- | --- | --- |
+| `listJiraIssueTransitions` | `executeRead` operation | `getTransitionsForJiraIssue` |
+| `listJiraIssueLinkTypes` | `executeRead` operation | `getIssueLinkTypes` |
+| `createJiraIssueLink` | `executeWrite` operation | `createIssueLink` |
+| `addOrEditJiraIssueComment` | tool, with `commentBody` | `addCommentToJiraIssue` |
+| `listJiraProjectIssueTypesMetadata` | `executeRead` operation | `getJiraProjectIssueTypesMetadata` |
+| `lookupJiraAccountId` | `executeRead` operation | tool |
+| `getJiraIssueTypeMetaWithFields` | `executeRead` operation | tool |
+
+## Run an operation that is not a tool
+
+The V2 connector offers a few operations as tools. It offers the rest through three runners.
+`executeRead` runs reads. `executeWrite` runs writes that are not destructive.
+`executeDestructive` runs deletes and changes that cannot be undone.
+
+```json
+{ "name": "listJiraIssueTransitions", "cloudId": "<cloud id>", "inputs": { "issueIdOrKey": "DEMO-12" } }
+```
+
+`cloudId` sits beside `name`, and never inside `inputs`. When you do not know the input
+names of an operation, call `discover` with the goal. It returns the exact `name` and
+`inputs`. Never guess an operation name.
+
+## Arguments that differ
+
+- **`createJiraIssue`:** V2 names the type `issueType`. V1 names it `issueTypeName`.
+- **`getJiraIssue`:** V2 reads `fields` as field IDs. Pass `fieldsByKeys: true` when `fields`
+  names system fields such as `summary`. The reply holds the issue under `issues.nodes[0]`
+  on both connectors.
+- **A custom field:** V2 returns it only when `fields` names it, or when `view` is `evidence`
+  or `full`, and it does not appear as `fields.customfield_<id>`. See "Custom fields".
+- **A search:** both connectors take `nextPageToken` and return `pageInfo.endCursor`.
+  `maxResults` is at most 100 on V2. A count needs `searchResultMode: "count"`.
+- **Rich text:** V2 returns and takes markdown unless `contentFormat` or
+  `responseContentFormat` says `html`.
+
+## Custom fields
+
+The V1 connector put a custom field at `fields.customfield_10048`. The V2 connector files it
+under `fields.customFields`, keyed by the label of the field, and the ID moves inside:
+
+```json
+"customFields": {
+  "Story Points": { "id": "customfield_10048", "value": 1 },
+  "Sprint": { "id": "customfield_10020", "value": [{ "id": 18534, "name": "Week 46", "state": "active", "boardId": 1811 }] }
+}
+```
+
+A request that names a field by its ID gets the same shape, with or without `fieldsByKeys`.
+The V2 connector also omits a requested field that has no value, so an issue with no points
+has no points entry at all. An unset field and a field that nobody requested look alike.
+
+- **Read a field by its ID:** find the entry of `customFields` whose `id` is the cached field
+  ID, and read its `value`.
+- **Find a field ID:** match the shape of the value, as the sprint recipe does, and take the ID
+  from the `id` of the entry. The label is the key, and it is not the ID.
+- **`jw-dor.sh`:** the script lifts each entry to `fields.<id>`. Pass `--omitted-is-unset` on
+  V2, so that a points or epic field that the issue lacks is a gap and not "not evaluable".
+- **Write a field:** `editJiraIssue` takes the ID as the key of `fields` on both connectors,
+  for example `{ "customfield_10048": 3 }`.
+
+## Hierarchy levels
+
+The V2 type listing, `listJiraProjectIssueTypesMetadata`, has no `hierarchyLevel`. An issue
+carries the level of its type in `issuetype.hierarchyLevel`, on both connectors. To get the
+level of every type of a project, use the `issue_types` tool of the jira-workflow mod. It
+reads one issue of each type, and it says `hierarchy level unknown` for a type with no issue.
+A sub-task is always level -1.
+
+Without the mod, search one issue of each type and read its level:
+
+```text
+project = "DEMO" AND issuetype = "Epic" ORDER BY key ASC
+```
+
+with `maxResults: 1` and `fields: ["issuetype"]`.
+
+## Sprints and boards
+
+The skills read the sprint off an issue, and they write it with `editJiraIssue`. V1 had no
+board or sprint operation, and no operation took a REST path. V2 has board and sprint
+operations, such as `listJiraBoardSprints` and `manageJiraSprint`, and the skills do not use
+them yet. They move one issue for each call.

@@ -4,7 +4,7 @@ A Jira site can define issue types above Epic. This reference says how the plugi
 
 ## Where levels come from
 
-The plugin reads each type's hierarchy level from `hierarchyLevel` in the issue type metadata that `getJiraProjectIssueTypesMetadata` returns. A container is any issue whose type sits above the level that holds stories and bugs.
+The plugin reads each type's hierarchy level from `hierarchyLevel` in the issue type metadata that `getJiraProjectIssueTypesMetadata` returns on the V1 connector. The V2 connector lists no level in `listJiraProjectIssueTypesMetadata`, so the `issue_types` tool reads the level from an issue of the type. See `references/atlassian-connector.md`. A container is any issue whose type sits above the level that holds stories and bugs.
 
 Never hard-code a level number, because sites differ. Hierarchy alignment applies only where the site defines a type above Epic. Where the site defines none, the plugin says so and stops.
 

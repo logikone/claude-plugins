@@ -7,7 +7,7 @@ description: >
   points", "prepare the backlog for sprint planning", or "audit issues".
 version: 0.1.0
 argument-hint: "[project-key] [--epic PROJ-KEY] [--missing points|description|ac|assignee|epic|parent] [--all]"
-allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__parent_candidates"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__issue_types", "mcp__jira-workflow__parent_candidates"]
 ---
 
 # Jira Backlog Grooming

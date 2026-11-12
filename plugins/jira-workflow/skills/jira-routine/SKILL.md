@@ -143,7 +143,9 @@ Project key: {project}
 {skill-specific instructions below}
 
 Use the Atlassian MCP tools available to you (searchJiraIssuesUsingJql,
-getJiraIssue, addCommentToJiraIssue, editJiraIssue, transitionJiraIssue, etc.).
+getJiraIssue, addOrEditJiraIssueComment (V1: addCommentToJiraIssue), editJiraIssue,
+transitionJiraIssue, etc.). Names differ between connectors: see
+`$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`.
 
 After completing the workflow, if any issues require human attention
 (blockers, stale tickets, quality gaps, etc.), add a Jira comment to the

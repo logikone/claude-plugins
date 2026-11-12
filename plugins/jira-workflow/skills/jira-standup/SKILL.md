@@ -50,7 +50,7 @@ AND sprint in openSprints()
 ORDER BY updated DESC
 ```
 
-Call `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql`.
+Call `searchJiraIssuesUsingJql`.
 
 If `--all` is set, remove the `assignee` filter.
 If `--sprint N` is set, resolve that sprint the way `jira-sprint-review`

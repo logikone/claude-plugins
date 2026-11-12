@@ -7,6 +7,8 @@
 #            $fetched        "all" when the caller fetched with fields ["*all"]
 #            $accept         "acceptance_criteria" when the caller read the
 #                            description and accepts it as criteria on review
+#            $omitted        "yes" when the connector omits a requested field that has no
+#                            value, so a cached field that the issue lacks is unset
 #
 # Uses only jq 1.6 builtins: no trim, abs, or pick.
 
@@ -110,7 +112,9 @@ def need($c): {criterion: $c, status: "need"};
          elif ($scale != "tshirt" and $ptype == "option") then
            skip("story_points"; "Not evaluated: points_scale is \($scale) but the resolved field is an option list; no mapping is configured")
          elif ($f | has($fid) | not) then
-           skip("story_points"; "Not evaluated: field absent from the issue object — the caller did not request it")
+           (if $omitted == "yes"
+            then gap("story_points"; "FAIL"; "Story points are not set"; "Pick an estimate on the \($scale) scale")
+            else skip("story_points"; "Not evaluated: field absent from the issue object — the caller did not request it") end)
          elif ($f[$fid] | has_value) then pass("story_points")
          else gap("story_points"; "FAIL"; "Story points are not set"; "Pick an estimate on the \($scale) scale") end
      else
@@ -152,7 +156,9 @@ def need($c): {criterion: $c, status: "need"};
        | if $fid == null then
            skip("epic_link"; "Not evaluated: no field on this issue type carries an epic link")
          elif ($f | has($fid) | not) then
-           skip("epic_link"; "Not evaluated: field absent from the issue object — the caller did not request it")
+           (if $omitted == "yes"
+            then gap("epic_link"; "FAIL"; "No epic link is set"; "Link the issue to an epic")
+            else skip("epic_link"; "Not evaluated: field absent from the issue object — the caller did not request it") end)
          elif ($f[$fid] | has_value) then pass("epic_link")
          else gap("epic_link"; "FAIL"; "No epic link is set"; "Link the issue to an epic") end
      else

@@ -1,7 +1,7 @@
 #!/bin/bash
 # jw-dor.sh — Definition of Ready check for one Jira issue. No model call.
 #
-#   jw-dor.sh check [--fetched all] [--accept acceptance_criteria] [FILE]
+#   jw-dor.sh check [--fetched all] [--omitted-is-unset] [--accept acceptance_criteria] [FILE]
 #                                            Read an issue, print the gap report
 #   jw-dor.sh fields <project>               Print the fields array for the fetch
 #
@@ -11,6 +11,14 @@
 # status, issuetype (name and hierarchyLevel), assignee, and each custom field
 # the criteria read. `fields <project>` prints exactly that list for the
 # getJiraIssue call.
+#
+# The V2 connector returns a custom field under fields.customFields, by label, as
+# {id, value}, and the script lifts each one to fields.<id>. The V2 connector also
+# omits a requested field that has no value, so an absent field and an unset field
+# look alike. With --omitted-is-unset the script reads a field that the cache names
+# and the issue lacks as unset, and reports a gap. Without it, such a field is not
+# evaluable, because the caller may not have requested it. A caller on the V2
+# connector passes the flag, since it always requests the fields of `fields`.
 #
 # The script resolves the scale, the stance, require_epic_link, and the cached
 # field ids itself, from the project in the issue key and the issue type, with
@@ -44,7 +52,7 @@ RESOLVE="$SCRIPT_DIR/jw-resolve.sh"
 PROGRAM="$SCRIPT_DIR/jw-dor.jq"
 
 usage() {
-  echo "usage: jw-dor.sh check [--fetched all] [--accept acceptance_criteria] [FILE]" >&2
+  echo "usage: jw-dor.sh check [--fetched all] [--omitted-is-unset] [--accept acceptance_criteria] [FILE]" >&2
   echo "       jw-dor.sh fields <project>" >&2
   exit 2
 }
@@ -87,7 +95,7 @@ cmd_fields() {
 }
 
 cmd_check() {
-  local fetched="" accept="" file="" issue key type project res stance epic report rc re
+  local fetched="" accept="" omitted=no file="" issue key type project res stance epic report rc re
 
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -99,6 +107,7 @@ cmd_check() {
         fetched=all
         shift 2
         ;;
+      --omitted-is-unset) omitted=yes; shift ;;
       --accept)
         if [ $# -lt 2 ] || [ "$2" != acceptance_criteria ]; then
           echo "jw-dor.sh: --accept takes only: acceptance_criteria" >&2
@@ -125,6 +134,13 @@ cmd_check() {
   issue=$(printf '%s' "$issue" \
     | jq -c 'if (.issues.nodes? | type) == "array" then .issues.nodes[0] else . end' 2>/dev/null) \
     || { echo "jw-dor.sh: input is not JSON" >&2; exit 2; }
+  # The V2 connector files a custom field under fields.customFields, by label, as {id, value}.
+  # Lift each one to fields.<id>, where the criteria look for it.
+  issue=$(printf '%s' "$issue" | jq -c '
+    if (.fields | type) == "object" and (.fields.customFields | type) == "object"
+    then .fields += ([.fields.customFields[] | select(type == "object" and (.id | type) == "string") | {key: .id, value: .value}] | from_entries)
+    else . end' 2>/dev/null) \
+    || { echo "jw-dor.sh: input is not JSON" >&2; exit 2; }
   printf '%s' "$issue" \
     | jq -e 'type == "object" and (.fields | type == "object")' >/dev/null 2>&1 \
     || { echo "jw-dor.sh: input must be one issue object with a fields object" >&2; exit 2; }
@@ -148,7 +164,7 @@ cmd_check() {
 
   report=$(printf '%s' "$issue" | jq -c \
     --argjson res "$res" --arg stance "$stance" \
-    --arg epic_required "$epic" --arg fetched "$fetched" --arg accept "$accept" \
+    --arg epic_required "$epic" --arg fetched "$fetched" --arg accept "$accept" --arg omitted "$omitted" \
     -f "$PROGRAM")
   printf '%s\n' "$report"
 

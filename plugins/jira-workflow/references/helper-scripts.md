@@ -205,7 +205,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue-types PROJ
 
 Every Jira site names its own issue types, so a project can lack `Story`,
 `Task`, or `Bug`. This section holds the types that one project has. The mod
-fills it from `getJiraProjectIssueTypesMetadata`, and the `createJiraIssue`
+fills it from `listJiraProjectIssueTypesMetadata` (V1: `getJiraProjectIssueTypesMetadata`), and the `createJiraIssue`
 guard reads it.
 
 `get` prints one type name per line. `get --json` prints the stored array as
@@ -291,9 +291,8 @@ work.
 
 ### Discovering the sprint field
 
-This tool surface has no board or sprint endpoint.
-`mcp__claude_ai_Atlassian__fetch` takes an ARI, not a REST path. Read the
-sprint field id off an issue instead. On a `sprint-field get` miss:
+No connector operation takes a REST path, and the V1 connector has no board
+or sprint operation. Read the sprint field id off an issue instead. On a `sprint-field get` miss:
 
 1. Call `searchJiraIssuesUsingJql` with `maxResults: 1` and
    `project = {project} AND (sprint in openSprints() OR sprint in closedSprints())`.
@@ -306,7 +305,9 @@ sprint field id off an issue instead. On a `sprint-field get` miss:
    objects. Each object carries both `boardId`
    and `state` (`active`, `closed`, or `future`). No other field on a Jira
    issue has this shape. Match the shape, not a field id.
-   `customfield_10020` is common, but not universal.
+   `customfield_10020` is common, but not universal. On the V2 connector the
+   field sits under `fields.customFields`, keyed by its label, and its id is the
+   `id` of that entry (see `references/atlassian-connector.md`).
 3. Record the field. The two calls above then cost nothing per run:
 
    ```bash
@@ -455,6 +456,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check <<'JSON'
  "customfield_10016":3,"parent":null}}
 JSON
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --fetched all issue.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --omitted-is-unset issue.json
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --accept acceptance_criteria issue.json
 ```
 
@@ -478,7 +480,14 @@ avatar URLs and status links. Write only what the check reads: the fields
 listed above, with `assignee` set to `null` when the issue has none. The
 `accountId` alone is enough for a set assignee.
 
-A missing `fields` key is not the same as a key that is `null`. Jira returns a
+**`--omitted-is-unset`** is for the V2 connector, which omits a requested field that has no value
+and files a custom field under `fields.customFields`, by label, as `{id, value}`. The script lifts
+each `customFields` entry to `fields.<id>`. With the flag, a points or epic field that the cache
+names and the issue lacks counts as unset, and the report holds a gap. Without it, such a field
+stays not evaluable. A caller on the V2 connector always passes the flag, because it always
+requests the fields that `fields <project>` printed.
+
+A missing `fields` key is not the same as a key that is `null`. The V1 connector returns a
 requested field that is empty as an explicit `null`, so a missing key means the
 caller did not ask for it. The script reads a missing `description` or
 `assignee` as empty, and a missing points or epic field as not evaluable. It
@@ -637,7 +646,7 @@ The object holds three keys:
 - `issues`: the pile, as an array of `{key, fields}`.
 - `ancestors`: every container above the pile, with `description`, `updated`,
   and `duedate` added.
-- `types`: the project's issue types from `getJiraProjectIssueTypesMetadata`,
+- `types`: the project's issue types from `listJiraProjectIssueTypesMetadata` (V1: `getJiraProjectIssueTypesMetadata`),
   each with `name` and `hierarchyLevel`.
 
 Each key takes an array, a `{"nodes": [...]}` object, or a whole search

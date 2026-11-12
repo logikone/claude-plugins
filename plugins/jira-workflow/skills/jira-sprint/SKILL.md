@@ -48,9 +48,9 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 - **Exit 1:** discover it and record it. See "Discovering the sprint field"
   in `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
 
-Do not call a board or sprint REST endpoint. This tool surface has none.
-`mcp__claude_ai_Atlassian__fetch` takes an ARI, not a path. Read the sprint
-from the issue instead.
+Do not call a board or sprint REST endpoint: no connector operation takes a
+REST path. Read the sprint from the issue instead. The V2 connector has board
+and sprint operations that this skill does not use. See `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`.
 
 Resolve the active sprint:
 
@@ -68,7 +68,7 @@ If the project has no open sprint, say so and stop. Do not create one.
 
 ### Step 2 — Check Current Membership
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue` with `fields` that name the
+Call `getJiraIssue` with `fields` that name the
 sprint field id from Step 1. A default call omits every custom field, so the
 sprint array is absent and the issue reads as being in no sprint. Read the
 sprint field and filter its entries for `state == "active"`. Show the current
@@ -80,7 +80,7 @@ If `--remove` is not set and the issue is not in the active sprint:
 
 Draft: "Will add PROJ-1234 to Sprint 12 (ends 2026-05-07)."
 Confirm, then write the sprint id to the resolved field with
-`mcp__claude_ai_Atlassian__editJiraIssue`:
+`editJiraIssue`:
 
 ```json
 { "fields": { "<sprint field id>": 18155 } }

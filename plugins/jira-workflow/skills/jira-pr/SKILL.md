@@ -53,9 +53,9 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
-  `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
+  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) entirely.
 - **Exit 1:** cache miss. A miss does not show whether the state exists.
-  Call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to list the
+  Call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`) to list the
   valid transitions. Pick the transition whose target status means "under
   review": an In Progress–category status that names review, or the workflow's
   documented post-development state. Record it under the name Jira reports:
@@ -75,7 +75,7 @@ If the issue is in the review state or in a Done-category status, show the
 current status and ask whether to proceed.
 
 Show the draft: "Will transition PROJ-1234: In Progress → In Review."
-Confirm before you call `mcp__claude_ai_Atlassian__transitionJiraIssue` with
+Confirm before you call `transitionJiraIssue` with
 the resolved transition ID.
 
 If the transition reports `hasScreen: true`, or the write fails with
@@ -96,7 +96,7 @@ PR opened for review:
 Branch: {user_prefix}/{PROJ-KEY}-<branch-name>
 ```
 
-Confirm before you call `mcp__claude_ai_Atlassian__addCommentToJiraIssue`.
+Confirm before you call `addOrEditJiraIssueComment` (V1: `addCommentToJiraIssue`).
 
 Use plain prose with markdown-style structure (`-` bullets, `**bold**`,
 `[text](url)` links, fenced code blocks). The Atlassian MCP renders this

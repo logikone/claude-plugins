@@ -35,8 +35,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
-  `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
+  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) entirely.
+- **Exit 1:** call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`).
   Find the matching transition (case-insensitive). If no transition matches,
   show the picker. Record what you learned:
 
@@ -45,7 +45,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
   ```
 
 If the user gave no target state, a cache lookup cannot help. Call
-`mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` directly. Show the
+`listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`) directly. Show the
 current status and the available next states as the picker. Loop
 `transition put` over every transition the call returned. A later targeted
 call for this combination then hits the cache.
@@ -57,7 +57,7 @@ Confirm before writing.
 
 ### Step 3 — Transition
 
-Call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the resolved
+Call `transitionJiraIssue` with the resolved
 transition ID (from cache or freshly fetched).
 
 If the transition reports `hasScreen: true`, or the write fails with
@@ -74,7 +74,7 @@ Print: "✓ PROJ-1234: [old status] → [new status]"
 ## Valid States
 
 The examples use these states. The project's workflow decides the real set.
-Read it from the transition cache or `getTransitionsForJiraIssue`. Treat any
+Read it from the transition cache or `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`). Treat any
 state absent from that list as nonexistent, not skipped:
 
 | State                  | Typical entry point                    |

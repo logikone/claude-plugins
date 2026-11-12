@@ -26,7 +26,7 @@ If the user gives no issue key, extract it from the current branch name.
 
 ### Step 1 — Load Issue
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue`. Make two checks only:
+Call `getJiraIssue`. Make two checks only:
 
 - The issue exists and is the one the user means.
 - If its status is already in the **Done** status category, stop. Report the
@@ -83,8 +83,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
-  `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
-- **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`.
+  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`).
+- **Exit 1:** call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`).
   Select the transition whose target status is in the **Done** category
   (usually named "Done"; a project may name it differently). Then record it:
 
@@ -105,7 +105,7 @@ Blocked". Then let the user pick the real path. Do not invent an
 intermediate hop.
 
 Present this draft: "Will transition PROJ-1234 → Done."
-Confirm, then call `mcp__claude_ai_Atlassian__transitionJiraIssue` with the
+Confirm, then call `transitionJiraIssue` with the
 resolved transition ID.
 
 If the transition reports `hasScreen: true`, or the write fails with

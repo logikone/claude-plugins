@@ -58,13 +58,13 @@ has_text "$WORK/step1.md" "jira-create fetches the type list with the issue_type
 has_text "$WORK/allowed.txt" "jira-create lists the issue_types tool in allowed-tools" "$TOOL"
 
 has_text "$CREATE" "jira-create reads a new issue back with getJiraIssue and says never JQL" \
-  'Read the issue back with `mcp__claude_ai_Atlassian__getJiraIssue`' 'never JQL'
+  'Read the issue back with `getJiraIssue`' 'never JQL'
 
 has_text "$WORK/step1.md" "jira-create falls back to getJiraProjectIssueTypesMetadata when the issue_types tool is missing" \
-  'tool is missing' 'mcp__claude_ai_Atlassian__getJiraProjectIssueTypesMetadata' 'write no cache'
+  'tool is missing' '`listJiraProjectIssueTypesMetadata`' '`getJiraProjectIssueTypesMetadata`' 'write no cache'
 
-has_text "$WORK/step6.md" "jira-create Step 6 names the createJiraIssue arguments projectKey, issueTypeName, and cloudId" \
-  '`projectKey`' '`issueTypeName`' '`cloudId`'
+has_text "$WORK/step6.md" "jira-create Step 6 names the createJiraIssue arguments projectKey, issueType (V1: issueTypeName), and cloudId" \
+  '`projectKey`' '`issueType` (V1 connector: `issueTypeName`)' '`cloudId`'
 lacks_text "$WORK/step6.md" "jira-create Step 6 does not name project.key or issuetype.name" \
   'project.key' 'issuetype.name'
 

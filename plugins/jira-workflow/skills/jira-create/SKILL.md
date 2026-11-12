@@ -54,7 +54,7 @@ names it returns. The tool marks each type as a `sub-task` or gives its
 a miss. Pass `refresh: true` after Jira rejected a create for its issue type.
 
 **If the tool is missing** — the mod is not loaded — call
-`mcp__claude_ai_Atlassian__getJiraProjectIssueTypesMetadata` for the project
+`listJiraProjectIssueTypesMetadata` (V1: `getJiraProjectIssueTypesMetadata`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) for the project
 yourself. That call is read-only and its reply is small, so write no cache
 from it. Keep the names it returns.
 
@@ -183,7 +183,7 @@ When the user passes `--epic` for a container, say that
 a container takes `--parent`, and ask for the parent.
 Never read the `--epic` value as the parent.
 
-Read the parent with `mcp__claude_ai_Atlassian__getJiraIssue`, then check two
+Read the parent with `getJiraIssue`, then check two
 things:
 
 - Its type sits one level above the new type's level. Compare the `hierarchyLevel`
@@ -210,8 +210,8 @@ searches them all. The default scope holds open issues and issues done in the la
   The check never stops the create.
   - "Use one of them" ends this skill with that key.
   - "Link the new issue to one" goes on. After Step 6 creates the issue, link the two
-    with `mcp__claude_ai_Atlassian__createIssueLink`. Offer the link types from
-    `mcp__claude_ai_Atlassian__getIssueLinkTypes`, and let the user pick one.
+    with `createJiraIssueLink` (V1: `createIssueLink`). Offer the link types from
+    `listJiraIssueLinkTypes` (V1: `getIssueLinkTypes`), and let the user pick one.
   - "Create anyway" goes on to the draft.
 - Below the threshold, print the first `Mirror` line of the tool, and go on.
 - When the tool is missing or returns an error, print
@@ -265,12 +265,12 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <iss
 
 ### Step 6 — Write to Jira
 
-Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
+Call `createJiraIssue` with:
 - `cloudId`: the site ID. Read it with
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get`. When the
   cache holds none, use `getAccessibleAtlassianResources`
 - `projectKey`: the project resolved in Step 1
-- `issueTypeName`: the type resolved in Step 1 — a name from that project's
+- `issueType` (V1 connector: `issueTypeName`): the type resolved in Step 1 — a name from that project's
   own list, exactly as Jira reported it. When the mod is loaded, a guard
   denies a name that the project lacks and lists the valid names. Choose from
   that list and call again. Never retry with a name from memory
@@ -283,7 +283,7 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
   the `parent` argument of the call, as the key from the draft. When Jira rejects
   the parent, show the error and offer a fallback: create the issue without the
   parent, then link it with
-  `mcp__claude_ai_Atlassian__editJiraIssue`, `fields: {"parent": {"key": "<KEY>"}}`.
+  `editJiraIssue`, `fields: {"parent": {"key": "<KEY>"}}`.
   Never retry the create with a different parent on your own.
 - The epic link, when the user gives one. Resolve the field first:
 
@@ -304,7 +304,7 @@ Call `mcp__claude_ai_Atlassian__createJiraIssue` with:
 After you create the issue, and when the user chose to link a similar issue in
 Step 4, link the two now.
 
-1. Read the issue back with `mcp__claude_ai_Atlassian__getJiraIssue` on the
+1. Read the issue back with `getJiraIssue` on the
    new key, passing `fields: ["status", "<sprint field id>"]`, and report its
    actual `status` and sprint field. The `fields` argument makes the
    read-back work. A default call returns no custom field, so the sprint

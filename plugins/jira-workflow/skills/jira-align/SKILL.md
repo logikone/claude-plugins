@@ -9,7 +9,7 @@ description: >
   ties to the Epics, Projects, Programs, and Strategic Initiatives above it.
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [--epic PROJ-KEY] [--mine] [--candidates]"
-allowed-tools: ["Bash", "Read", "mcp__jira-workflow__parent_candidates", "mcp__jira-workflow__chain_context"]
+allowed-tools: ["Bash", "Read", "mcp__jira-workflow__issue_types", "mcp__jira-workflow__parent_candidates", "mcp__jira-workflow__chain_context"]
 ---
 
 # Jira Align

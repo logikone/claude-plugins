@@ -7,7 +7,7 @@ description: >
   continues into planning and implementation unless you elect to stop.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Skill"]
+allowed-tools: ["Bash", "Read", "Write", "Skill", "mcp__jira-workflow__issue_types"]
 ---
 
 # Jira Start Work
@@ -45,7 +45,7 @@ cached field id, the sprint field included:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" fields <project>
 ```
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key, that array as
+Call `getJiraIssue` with the issue key, that array as
 `fields`, and `responseContentFormat: "markdown"`. The response holds
 `summary`, `description`, `assignee`, `status`, `issuetype`, `parent`, and each
 cached custom field. See "Running the DoR Check" in
@@ -66,6 +66,9 @@ cat > "$f" <<'JSON'
 JSON
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 ```
+
+On the V2 connector, run `check --omitted-is-unset "$f"`: that connector omits a field that has no value, and
+files a custom field under `customFields`. See "Custom fields" in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`.
 
 Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
 
@@ -169,7 +172,7 @@ it is not:
 2. If `false` (default): ask the user whether to add the issue to the
    active sprint now.
 3. If `true`: add it silently with
-   `mcp__claude_ai_Atlassian__editJiraIssue`, writing the sprint id to the
+   `editJiraIssue`, writing the sprint id to the
    resolved field — `{ "fields": { "<sprint field id>": 18155 } }`. See
    `jira-sprint` Steps 3 and 4 for the retry form and for what to do when
    the field is not writable.
@@ -183,8 +186,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
-  `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` entirely.
-- **Exit 1:** call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue` to
+  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) entirely.
+- **Exit 1:** call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`) to
   get valid transitions. Select the transition whose target status is in the
   **In Progress** status category. Jira usually names it "In Progress", but read
   the category from the response and do not match on the name. Record it
@@ -195,7 +198,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
   ```
 
 Show a one-line draft: "Will transition PROJ-1234 → In Progress."
-Confirm before calling `mcp__claude_ai_Atlassian__transitionJiraIssue` with
+Confirm before calling `transitionJiraIssue` with
 the resolved transition ID.
 
 ### Step 5 — Name the Branch

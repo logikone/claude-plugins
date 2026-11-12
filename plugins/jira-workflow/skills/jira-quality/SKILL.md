@@ -39,7 +39,7 @@ The `fields` array comes from the script, so it names every cached field id:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" fields <project>
 ```
 
-Call `mcp__claude_ai_Atlassian__getJiraIssue` with the issue key, that array as
+Call `getJiraIssue` with the issue key, that array as
 `fields`, and `responseContentFormat: "markdown"`. See "Running the DoR Check"
 in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
 
@@ -56,6 +56,9 @@ cat > "$f" <<'JSON'
 JSON
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 ```
+
+On the V2 connector, run `check --omitted-is-unset "$f"`: that connector omits a field that has no value, and
+files a custom field under `customFields`. See "Custom fields" in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`.
 
 Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
 
@@ -104,7 +107,7 @@ For each gap, offer a fix.
 
 **Missing AC:**
 Ask the user to describe the acceptance criteria. Draft it, confirm it, then
-call `mcp__claude_ai_Atlassian__editJiraIssue` to add the AC section to the
+call `editJiraIssue` to add the AC section to the
 description.
 
 **Missing story points:** (only when `resolved.points_scale` in the report is
@@ -135,7 +138,7 @@ mismatch and point to the per-type scale in
 
 **Missing assignee:**
 Ask who to assign. Look up the account ID with
-`mcp__claude_ai_Atlassian__lookupJiraAccountId`, then call `editJiraIssue`.
+`lookupJiraAccountId` (V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`), then call `editJiraIssue`.
 
 **Missing epic:** (only when `require_epic_link` is true). The criterion is
 absent from the report otherwise, so nothing needs a fix.

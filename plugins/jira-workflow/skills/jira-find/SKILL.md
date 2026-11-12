@@ -78,11 +78,11 @@ issue key or a description. Do not gather the signals inline.
 
 - **`primary_key` is set.** The branch name or a commit trailer named an
   issue. Fetch each key in `extracted_keys` with
-  `mcp__claude_ai_Atlassian__getJiraIssue`. Skip the search. One key means a
+  `getJiraIssue`. Skip the search. One key means a
   confirmation. More than one means a picker, and `reason` names the
   ambiguity.
 - **`should_suggest` is true.** Call
-  `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with `jql_query`, limit
+  `searchJiraIssuesUsingJql` with `jql_query`, limit
   10 results. Show the matches in a picker.
 - **Neither.** `confidence` is `low` or `none`, so the agent found no usable
   signal. Tell the user what `reason` says. Ask for a description, or offer to

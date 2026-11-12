@@ -7,8 +7,10 @@ draft-first: confirm before writing.
 
 ## Prerequisites
 
-- Claude Code with the **Atlassian MCP** integration configured. It provides
-  the `mcp__claude_ai_Atlassian__*` tools that the plugin uses.
+- Claude Code with the Atlassian connector of claude.ai. It provides the Jira tools that the
+  plugin uses: `claude.ai Atlassian MCP` (`mcp__claude_ai_Atlassian_MCP__*`), or its
+  predecessor `claude.ai Atlassian` (`mcp__claude_ai_Atlassian__*`). The predecessor stops
+  working on 2027-03-01. See `references/atlassian-connector.md`.
 - `git`, `gh` (GitHub CLI), and `jq` on `$PATH`. `gh` is a hard requirement,
   not a convenience: `jira-done` uses it to find a merged PR, which proves the
   Definition of Done. Without `gh` the lookup fails with exit 2, and
@@ -275,9 +277,11 @@ holds `*` into `jira-workflow/mirror/`. A config directory that is a git reposit
 - To rebuild a mirror, delete its directory. The `mirror` keys in `settings.example.md` set the
   age and the two similarity thresholds.
 
-The mod needs Claude Code 2.1.287 or later, in a terminal. Its API is early access. An
-`ANTHROPIC_API_KEY` in the environment disables the claude.ai connectors, so the tools cannot
-reach Jira. `claude plugin test` cannot catch an engine error, so run the smoke script before a
+The mod needs Claude Code 2.1.287 or later, in a terminal. Its API is early access. It reaches
+Jira through the `claude.ai Atlassian MCP` connector. When you still have its predecessor,
+`claude.ai Atlassian`, it uses that one. An `ANTHROPIC_API_KEY` in the environment
+disables the claude.ai connectors, so the tools cannot reach Jira. The two connectors differ in
+a few operations and in how they return custom fields. See `references/atlassian-connector.md`. `claude plugin test` cannot catch an engine error, so run the smoke script before a
 release: `bash dev/jira-workflow/smoke-mod.sh PROJECT`.
 
 ## Reference Files

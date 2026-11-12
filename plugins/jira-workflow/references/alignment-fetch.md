@@ -46,14 +46,23 @@ the Epic type. Then the skill says nothing about alignment.
 
 ## Check the types
 
-Call `getJiraProjectIssueTypesMetadata` with `cloudId`, `projectIdOrKey`, and
-`maxResults: 200`. Compare the `hierarchyLevel` of each type with the Epic type's.
+Get each issue type of the project with its `hierarchyLevel`:
+
+- **V1 connector:** call `getJiraProjectIssueTypesMetadata` with `cloudId`,
+  `projectIdOrKey`, and `maxResults: 200`. Each entry carries its level.
+- **V2 connector:** its type listing carries no level. Call the `issue_types` tool of
+  the jira-workflow mod with the project. It prints one line for each type, such as
+  `- Epic (hierarchy level 1)`. Without the mod, search one issue of each type, with
+  `maxResults: 1` and `fields: ["issuetype"]`, and read `issuetype.hierarchyLevel`.
+  See `references/atlassian-connector.md`.
+
+Compare the `hierarchyLevel` of each type with the Epic type's.
 When no type sits above the Epic type, nothing is above Epic, and the recipe ends.
 State no number.
 
 Write the types into `types.json` in the temporary directory, in this shape.
-Copy `name` and `hierarchyLevel` for each type from the response, and never compute
-a level. The script reads the file as `types`:
+Copy `name` and `hierarchyLevel` for each type from what you got, and never compute
+a level. Leave out a type that shows no level, such as a sub-task or a type that has no issue. The script reads the file as `types`:
 
 ```json
 {"issueTypes": [{"name": "Epic", "hierarchyLevel": 1}, {"name": "Story", "hierarchyLevel": 0}]}

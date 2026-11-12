@@ -394,7 +394,7 @@ Check the cache first:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get
 ```
 
-On exit 1, call `mcp__claude_ai_Atlassian__getAccessibleAtlassianResources` and
+On exit 1, call `getAccessibleAtlassianResources` and
 cache the returned site's `id`:
 
 ```bash
@@ -415,21 +415,21 @@ other skills, not here. Repeat this whole subsection for every project in
 For each `{project}` in `jira_projects`:
 
 1. Find the distinct issue types in `{project}`. Call
-   `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
+   `searchJiraIssuesUsingJql` with
    `project = {project} ORDER BY issuetype` and read the `issuetype` field of each
    returned issue.
 2. For each issue type, sample issues across distinct statuses. Call
-   `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with
+   `searchJiraIssuesUsingJql` with
    `project = {project} AND issuetype = "{type}" ORDER BY status`. One issue per
    distinct status is enough. Skip statuses that already have a sample.
-3. For each sampled issue, call `mcp__claude_ai_Atlassian__getTransitionsForJiraIssue`
+3. For each sampled issue, call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`)
    and record every transition that it returns, one `put` per target status:
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put {project} {issueType} {fromStatus} {toStatus} <id>
    ```
 4. For each issue type found in step 1, discover the story-points field:
-   1. Call `mcp__claude_ai_Atlassian__getJiraIssueTypeMetaWithFields`.
+   1. Call `getJiraIssueTypeMetaWithFields`.
    2. Scan the field list for name matches (case-insensitive): "Story Points", "Story
       point estimate", "T-Shirt Size", "Size", "Estimate".
    3. If exactly one field matches, cache it:

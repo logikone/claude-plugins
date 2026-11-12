@@ -2,7 +2,7 @@
 
 These templates match an issue's shape, not a literal type name.
 The type names below are the common ones. A project defines its own set, which
-`jira-create` resolves from `getJiraProjectIssueTypesMetadata`. Match the
+`jira-create` resolves from `listJiraProjectIssueTypesMetadata` (V1: `getJiraProjectIssueTypesMetadata`; see `references/atlassian-connector.md`). Match the
 template to what the issue *is*. A `Discovery` or `Spike` type takes the Task
 template, and an `Incident` takes the Bug template. Never pick a type because
 a template here carries that type's name.

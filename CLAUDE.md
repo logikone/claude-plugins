@@ -167,7 +167,16 @@ The mod has six tools and one guard, and it acts only in a configured repo, one 
 the issue types of a project from the cache (`jw-cache.sh issue-types get|put`, `forget issue-types`), and from
 Jira on a miss. The guard on `createJiraIssue` denies an issue type that the project lacks. It fails open: a
 fault in the guard lets the call pass, so the hook has no `.catch`. The mod needs Claude Code 2.1.287 or later
-in a terminal, and an `ANTHROPIC_API_KEY` disables the connectors it calls. `claude plugin test` cannot catch an
+in a terminal, and an `ANTHROPIC_API_KEY` disables the connectors it calls.
+
+**Two Atlassian connectors, one set of skills**: the V2 connector (`claude.ai Atlassian MCP`) replaced the V1
+connector (`claude.ai Atlassian`), which stops working on 2027-03-01. A call of the mod tries the V2 server and falls
+through to the V1 server, and it keeps no state (`hooks/lib/jira.ts`). The guard matches both create tools and reads
+`issueType` as well as `issueTypeName`. A skill names an operation by its bare name, never by a prefixed tool name,
+and `references/atlassian-connector.md` maps the operations that differ. Two differences bite quietly. The V2 type
+listing has no `hierarchyLevel`, so the `issue_types` tool probes one issue of each type. And the V2 connector files a
+custom field under `fields.customFields`, by label, and omits a field that has no value: `jw-dor.sh` lifts the fields
+and takes `--omitted-is-unset`. `claude plugin test` cannot catch an
 engine error, so run `bash dev/jira-workflow/smoke-mod.sh PROJECT` before each release. The reasons are in
 `docs/adr/0005-the-mod-is-the-only-fetch-path.md`.
 

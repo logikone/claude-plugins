@@ -24,7 +24,7 @@ needs an uncached entry, it fetches the entry live and writes the result back.
 the state names the plugin's examples use. A real project may name them
 differently, omit some, or add others. Resolve the actual states from the
 transition cache (`jw-cache.sh transition get`) or, on a miss, from
-`getTransitionsForJiraIssue`. Never gate behavior on a status name that
+`listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`). Never gate behavior on a status name that
 appears only here.
 
 | State                  | Meaning                                    |
@@ -58,7 +58,7 @@ silently corrupts a planning session instead of failing.
 ## Transitions That Require Fields
 
 Some transitions open a screen and demand fields before Jira accepts them.
-`getTransitionsForJiraIssue` reports this as `hasScreen: true` on the
+`listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`) reports this as `hasScreen: true` on the
 transition. A bare `transitionJiraIssue` call to such a transition fails:
 
 ```
@@ -73,14 +73,14 @@ project-specific id, so read the ids and never hardcode them.
 **Procedure — for every skill that transitions an issue:**
 
 1. Fetch the transition's required fields and their allowed values in one
-   call: `getTransitionsForJiraIssue` with `expand: "transitions.fields"` and
+   call: `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`) with `expand: "transitions.fields"` and
    the `transitionId`.
 2. Prompt the user to pick from `allowedValues` for each required field.
 3. Call `transitionJiraIssue` with `fields: {"resolution": {"id": "..."}}`
    (plus any other required field).
 
 **The transition cache does not record `hasScreen`.** On a cache hit, a skill
-skips `getTransitionsForJiraIssue` entirely and learns about the screen only
+skips `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`) entirely and learns about the screen only
 when the write fails. That is the expected path, not a bug. Treat
 `Field ... is required` as a recoverable error, run the procedure above, and
 retry the same transition id. Do not clear or distrust the cached id. The id was
@@ -92,6 +92,10 @@ with `fields: {"resolution": null}` in the same call. If you omit the key, the
 old resolution stays.
 
 ## Fetching Custom Fields
+
+On the V2 connector, a custom field does not appear as `fields.customfield_<id>`. It appears under
+`fields.customFields`, by label, as `{id, value}`, and a field with no value is omitted. Read a
+field by the `id` inside the entry. See "Custom fields" in `references/atlassian-connector.md`.
 
 `getJiraIssue` and `searchJiraIssuesUsingJql` return a **fixed default field
 set** when `fields` is absent. The set holds these fields: summary, description,
@@ -192,6 +196,12 @@ cat > "$f" <<'JSON'
 JSON
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
 ```
+
+On the V2 connector, add `--omitted-is-unset`: `check --omitted-is-unset "$f"`. That connector omits a
+requested field that has no value, so an unset field and an unrequested field look alike, and the flag
+tells the script to read a field that the cache names and the issue lacks as unset. It also files a
+custom field under `customFields`, by label, as `{id, value}`. Keep `customFields` as received. The
+script lifts each field to its id. See "Custom fields" in `references/atlassian-connector.md`.
 
 ### 3. Handle the exit code
 
