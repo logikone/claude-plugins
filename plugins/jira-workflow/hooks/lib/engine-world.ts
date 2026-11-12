@@ -84,7 +84,7 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
     if (a?.endsWith('jw-config.sh') && b === 'hierarchy') return done(configHierarchy.stdout)
     if (a?.endsWith('jw-sections.sh')) return done(sectionsOk.stdout)
     if (a?.endsWith('jw-config.sh') && b === 'mirror') {
-      return done('{"max_age_hours":12,"similar_threshold":0.5,"superseded_after_days":180,"superseded_threshold":0.6}\n')
+      return done('{"max_age_hours":12,"similar_threshold":0.6,"superseded_after_days":180,"superseded_threshold":0.45}\n')
     }
     const other = world.process?.(e.argv)
     if (other !== undefined) return { value: { stderr: '', isStdoutTruncated: false, isStderrTruncated: false, ...other } }

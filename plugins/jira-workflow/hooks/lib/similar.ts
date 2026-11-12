@@ -48,6 +48,8 @@ export const SIMILAR_SPEC: ToolSpec = {
     'Rank the issues of the local Jira mirror by text similarity to a text or to one issue. ' +
     'Call it before you create an issue, to find one that already covers the work. ' +
     'It costs no Jira call when the mirror is fresh, and it shows when each mirror last synced. ' +
+    'Give a short text, such as a drafted summary: a query keeps its 24 rarest terms, so a long text lowers every similarity. ' +
+    'A query by key uses the whole summary and description, so its similarities run lower: compare its hits by rank. ' +
     'The ranking is text similarity, not judgment: read the hits and decide whether one covers the work.',
   inputSchema: {
     type: 'object',

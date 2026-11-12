@@ -510,7 +510,7 @@ assert_eq "2/named" "$RC/$([[ "$err" == *".jira-workflow.json is not a JSON obje
 # The mirror settings come from the merged config, so a local value wins by key. Each
 # person owns a mirror, which is why this differs from hierarchy.
 
-DEFAULT_M='{"max_age_hours":12,"similar_threshold":0.5,"superseded_after_days":180,"superseded_threshold":0.6}'
+DEFAULT_M='{"max_age_hours":12,"similar_threshold":0.6,"superseded_after_days":180,"superseded_threshold":0.45}'
 # mirror_with FILTER: the default object with a jq filter applied.
 mirror_with() { printf '%s' "$DEFAULT_M" | jq -S -c "$1"; }
 

@@ -8,7 +8,7 @@ import { envOf, memoryFs, rmAnswer } from './memory-world'
 // project from the JQL. No module of the plugin imports this file.
 
 export const DIR = '/h/.claude/jira-workflow/mirror/c1/DEMO'
-export const SETTINGS = { max_age_hours: 12, similar_threshold: 0.5, superseded_after_days: 180, superseded_threshold: 0.6 }
+export const SETTINGS = { max_age_hours: 12, similar_threshold: 0.6, superseded_after_days: 180, superseded_threshold: 0.45 }
 
 export const NOW = Date.parse('2026-11-12T12:00:00.000Z')
 export const OLD = '2026-10-01T00:00:00.000+0000'

@@ -276,7 +276,7 @@ _JQ_HIERARCHY='
 # similarity thresholds. Each person owns a mirror, so the merged config supplies
 # them and a local value wins by key. A null value counts as unset. An unknown key
 # is ignored. problems lists each fault, and the caller prints the first.
-_MIRROR_DEFAULTS='{"max_age_hours":12,"similar_threshold":0.5,"superseded_after_days":180,"superseded_threshold":0.6}'
+_MIRROR_DEFAULTS='{"max_age_hours":12,"similar_threshold":0.6,"superseded_after_days":180,"superseded_threshold":0.45}'
 
 _JQ_MIRROR='
   def pos: type == "number" and . > 0;
