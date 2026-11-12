@@ -75,3 +75,9 @@ export const queriesProbeNone: Run = {
   "stderr": "",
   "stdout": ""
 }
+
+export const configMirror: Run = {
+  "exitCode": 0,
+  "stderr": "",
+  "stdout": "{\"max_age_hours\":12,\"similar_threshold\":1,\"superseded_after_days\":180,\"superseded_threshold\":1}\n"
+}

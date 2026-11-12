@@ -240,6 +240,20 @@ each. Set `anchor_type` to one of them.
 - An array replaces its default whole. A `null` value counts as unset.
 - Every number is a non-negative integer. An invalid value is a config error that names the key.
 
+### `mirror`
+
+The mod keeps a local mirror of every project in `jira_projects` and ranks it by text similarity. These keys tune it. Set them in the shared file or in the local file. A local value wins by key, because each person owns a mirror.
+
+| Key                     | Default | Meaning                                                                                   |
+| ----------------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `max_age_hours`         | `12`    | A ranking tool syncs a mirror that is older than this many hours.                         |
+| `similar_threshold`     | `0.5`   | A `similar_issues` hit at or above this similarity counts as a close match.               |
+| `superseded_after_days` | `180`   | An open issue that has not changed for this many days can be superseded.                  |
+| `superseded_threshold`  | `0.6`   | A newer issue at or above this similarity to an old issue makes a `superseded_scan` pair. |
+
+- `max_age_hours` and `superseded_after_days` are numbers above 0. The two thresholds are numbers above 0 and at most 1.
+- A `null` value counts as unset, and an unknown key is ignored. An invalid value is a config error that names the file and the key.
+
 ### `type_guide_dir`
 
 The value is a directory, relative to the repository root. A file there with the same name as a shipped guide in `references/issue-types/` replaces that guide whole. See `references/hierarchy.md`.

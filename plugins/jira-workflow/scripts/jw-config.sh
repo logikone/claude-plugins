@@ -23,6 +23,9 @@
 #   jw-config.sh root                   Print the directory that holds the config
 #   jw-config.sh hierarchy              Print the resolved hierarchy settings
 #                                       (shared file only; defaults fill the gaps)
+#   jw-config.sh mirror                 Print the resolved mirror settings
+#                                       (merged config, local wins by key; defaults
+#                                       fill the gaps)
 #
 # The project argument is optional and trailing. It defaults to
 # default_project. Note that jw-cache.sh takes the project first; these two
@@ -269,6 +272,29 @@ _JQ_HIERARCHY='
     end;
 '
 
+# The mirror settings: how old a mirror may get before a tool syncs it, and the
+# similarity thresholds. Each person owns a mirror, so the merged config supplies
+# them and a local value wins by key. A null value counts as unset. An unknown key
+# is ignored. problems lists each fault, and the caller prints the first.
+_MIRROR_DEFAULTS='{"max_age_hours":12,"similar_threshold":0.5,"superseded_after_days":180,"superseded_threshold":0.6}'
+
+_JQ_MIRROR='
+  def pos: type == "number" and . > 0;
+  def unit: type == "number" and . > 0 and . <= 1;
+  def user: if .mirror == null then {} else .mirror end;
+  def unset_nulls: if type == "object" then with_entries(select(.value != null)) else . end;
+  def problems:
+    if type != "object" then ["mirror must be an object"]
+    else
+      [ (("max_age_hours", "superseded_after_days") as $f
+         | if has($f) and (.[$f] | pos | not)
+           then "mirror.\($f) must be a number above 0" else empty end),
+        (("similar_threshold", "superseded_threshold") as $f
+         | if has($f) and (.[$f] | unit | not)
+           then "mirror.\($f) must be a number above 0 and at most 1" else empty end) ]
+    end;
+'
+
 _usage() {
   sed -n '/^# Usage:/,/^# Exit codes/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
@@ -409,6 +435,23 @@ case "${1:-}" in
                     | .max_children_catch_all |= floor
                     | .max_age_days |= map_values(floor)
                     | .max_children |= map_values(floor))'
+    ;;
+
+  mirror)
+    [ $# -eq 1 ] || _usage
+    # Check each file on its own, so that an error names the file that holds the fault.
+    # jw_merged_config has already stopped the run for a file that is not an object.
+    for file in "$_shared" "$_local"; do
+      problem=$(_read_config_file "$file" | jq -r "$_JQ_MIRROR"'
+        user | unset_nulls | problems | first // empty')
+      if [ -n "$problem" ]; then
+        echo "jw-config: ${file}: $problem" >&2
+        exit 2
+      fi
+    done
+    jw_merged_config | jq -S -c --argjson defaults "$_MIRROR_DEFAULTS" "$_JQ_MIRROR"'
+      $defaults * (user | unset_nulls)
+      | {max_age_hours, similar_threshold, superseded_after_days, superseded_threshold}'
     ;;
 
   *)

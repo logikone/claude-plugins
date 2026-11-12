@@ -506,6 +506,51 @@ err=$(run_cfg_err '[]' '-' hierarchy); RC=$?
 assert_eq "2/named" "$RC/$([[ "$err" == *".jira-workflow.json is not a JSON object"* ]] && echo named || echo "$err")" \
   "a shared file that is not a JSON object still exits 2"
 
+# --- mirror subcommand ----------------------------------------------------
+# The mirror settings come from the merged config, so a local value wins by key. Each
+# person owns a mirror, which is why this differs from hierarchy.
+
+DEFAULT_M='{"max_age_hours":12,"similar_threshold":0.5,"superseded_after_days":180,"superseded_threshold":0.6}'
+# mirror_with FILTER: the default object with a jq filter applied.
+mirror_with() { printf '%s' "$DEFAULT_M" | jq -S -c "$1"; }
+
+out=$(run_cfg '-' '-' mirror); RC=$?
+jcmp "mirror with no config file prints the defaults" "$DEFAULT_M" "$out"
+assert_eq "0" "$RC" "mirror with no config file exits 0"
+
+out=$(run_cfg '{"mirror":{"max_age_hours":4}}' '-' mirror)
+jcmp "a shared mirror key replaces its default" "$(mirror_with '.max_age_hours = 4')" "$out"
+
+out=$(run_cfg '{"mirror":{"max_age_hours":4,"similar_threshold":0.7}}' '{"mirror":{"max_age_hours":1}}' mirror)
+jcmp "a local mirror key wins, and a shared key it leaves alone stays" \
+  "$(mirror_with '.max_age_hours = 1 | .similar_threshold = 0.7')" "$out"
+
+out=$(run_cfg '{"mirror":{"max_age_hours":null,"superseded_threshold":null}}' '-' mirror)
+jcmp "a null mirror key counts as unset" "$DEFAULT_M" "$out"
+
+out=$(run_cfg '{"mirror":{"extra_key":1}}' '-' mirror); RC=$?
+jcmp "an unknown key inside mirror does not change the output" "$DEFAULT_M" "$out"
+assert_eq "0" "$RC" "an unknown key inside mirror is not rejected"
+
+out=$(run_cfg '{"mirror":{"similar_threshold":1}}' '-' mirror)
+jcmp "a threshold of exactly 1 is accepted" "$(mirror_with '.similar_threshold = 1')" "$out"
+
+# expect_m_error SHARED LOCAL FILE PATH: RC is 2, and stderr names FILE and PATH.
+expect_m_error() {
+  local shared="$1" local_cfg="$2" file="$3" path="$4" err
+  err=$(run_cfg_err "$shared" "$local_cfg" mirror); RC=$?
+  assert_eq "2/named" "$RC/$([[ "$err" == "jw-config: "*"$file"*"$path"* ]] && echo named || echo "$err")" \
+    "mirror $shared $local_cfg exits 2 and names $file and $path"
+}
+expect_m_error '{"mirror":"x"}' '-' '.jira-workflow.json' 'mirror'
+expect_m_error '{"mirror":[]}' '-' '.jira-workflow.json' 'mirror'
+expect_m_error '{"mirror":{"similar_threshold":0}}' '-' '.jira-workflow.json' 'mirror.similar_threshold'
+expect_m_error '{"mirror":{"superseded_threshold":1.5}}' '-' '.jira-workflow.json' 'mirror.superseded_threshold'
+expect_m_error '{"mirror":{"similar_threshold":"0.5"}}' '-' '.jira-workflow.json' 'mirror.similar_threshold'
+expect_m_error '{"mirror":{"max_age_hours":0}}' '-' '.jira-workflow.json' 'mirror.max_age_hours'
+expect_m_error '{"mirror":{"superseded_after_days":-3}}' '-' '.jira-workflow.json' 'mirror.superseded_after_days'
+expect_m_error '-' '{"mirror":{"max_age_hours":"soon"}}' '.jira-workflow.local.json' 'mirror.max_age_hours'
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

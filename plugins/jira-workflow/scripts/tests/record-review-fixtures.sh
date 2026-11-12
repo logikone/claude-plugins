@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Records the replies of the real jw-review.sh as hooks/lib/fixtures.ts, the file that
-# the mod tests replay. Run it when a reply of jw-review.sh changes, then commit the file:
+# Records the replies of the real jw-review.sh, and of the other scripts that the mod runs, as
+# hooks/lib/fixtures.ts, the file that the mod tests replay. Run it when a reply of one of
+# those scripts changes, then commit the file:
 #
 #   bash scripts/tests/record-review-fixtures.sh            write hooks/lib/fixtures.ts
 #   bash scripts/tests/record-review-fixtures.sh --stdout   print the file, write nothing
@@ -136,6 +137,23 @@ review prepare --types types.json --containers containers.json --children childr
 cp "$W/.stdout" prepared-ok.json
 review queries --probe-from prepared-ok.json
 record queriesProbeNone
+
+# --- other scripts that the mod runs --------------------------------------------------
+
+# script_run SCRIPT ARGS...: run another script of the plugin in the config directory
+# of the scenario, with RC and the output files set as review sets them. The scenario
+# uses whole numbers only, so that jq 1.6 and a newer jq print the same bytes.
+mkdir cfg
+script_run() {
+  local script="$1"; shift
+  CLAUDE_PROJECT_DIR="$W/cfg" bash "$PLUGIN_DIR/scripts/$script" "$@" > "$W/.stdout" 2> "$W/.stderr" < /dev/null
+  RC=$?
+}
+
+printf '%s' '{"mirror":{"max_age_hours":12,"similar_threshold":1,"superseded_after_days":180,"superseded_threshold":1}}' \
+  > cfg/.jira-workflow.json
+script_run jw-config.sh mirror
+record configMirror
 
 if [ "$TO_STDOUT" = yes ]; then
   cat "$OUT_TS"

@@ -22,6 +22,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project WEB # validate
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern        # (WEB|API)-[0-9]+
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root                # dir that holds the config
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" hierarchy           # alignment settings as JSON
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" mirror              # mirror settings as JSON
 ```
 
 The command merges the shared and local files in full, and local wins. It
@@ -77,6 +78,8 @@ other effect. The merged config carries the shared `hierarchy` block and drops
 the local one. An unreadable local file does not stop `hierarchy`, which never
 needs it. The plain read still exits 2 for that file, so `jw-align.sh check` can
 succeed where another skill fails.
+
+`mirror` prints the resolved mirror settings as one JSON object with four keys: `max_age_hours`, `similar_threshold`, `superseded_after_days`, and `superseded_threshold`. The merged config supplies them, and a value in the local file wins by key, because each person owns a mirror. A default fills each gap, and a `null` value counts as unset. An unknown key is ignored. A value of the wrong type exits 2 and names the file and the key. The mod runs this command. A skill never needs it.
 
 This is not `hooks/scripts/load-config.sh`. That one reads project-wide
 settings from the shared file only, so a developer's local file cannot weaken
