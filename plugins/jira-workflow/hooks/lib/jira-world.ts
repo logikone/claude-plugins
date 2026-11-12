@@ -1,3 +1,5 @@
+import { only } from './connector-world'
+import type { Dialect } from './connector-world'
 import { fakeCtx, fakeProcess, ran } from './fake-ctx'
 import { configHierarchy, paginateCursorRepeat, paginateDone, paginateMore, sectionsOk } from './fixtures'
 import type { Run } from './script'
@@ -52,6 +54,10 @@ export type Opts = {
   fail?: (tool: string, args: Record<string, unknown>) => boolean
   /** What `getJiraIssue` answers, in place of the server's own node. */
   live?: unknown
+  /** The connected Atlassian connector. Default v1. The v2 server lists issue types as an executeRead operation, with no hierarchy level. */
+  connector?: Dialect
+  /** The issue types that the v2 server lists, in place of the defaults. */
+  types?: { id: string; name: string; subtask: boolean }[]
   /** The reply of `jw-config.sh hierarchy`. Default: the recorded defaults. */
   hierarchy?: Run
   /** The sections that `jw-sections.sh` prints for a description. Default: the recorded reply for any text. */
@@ -119,11 +125,15 @@ export const world = (o: Opts = {}) => {
     ui: { toast: (text: string) => void seen.toasts.push(text) },
     clock: { now: async () => NOW, sleep: async () => {} },
     mcp: {
-      call: async (_server: string, tool: string, args: Record<string, unknown>) => {
+      call: only(o.connector ?? 'v1', async (_server: string, tool: string, args: Record<string, unknown>) => {
         seen.mcp.push({ tool, args })
         if (o.reject === true) throw new Error('connector gone')
         if (o.fail?.(tool, args) === true) throw new Error('connector gone')
         if (tool === 'getJiraProjectIssueTypesMetadata') return text(TYPES)
+        if (tool === 'executeRead' && args.name === 'listJiraProjectIssueTypesMetadata') {
+          const types = o.types ?? TYPES.issueTypes.map(({ hierarchyLevel: _level, ...rest }) => rest)
+          return text({ data: { issueTypes: types, total: types.length, startAt: 0, maxResults: 50 } })
+        }
         if (tool === 'getJiraIssue') {
           if (o.live !== undefined) return text(o.live)
           const found = server.find(n => n.key === args.issueIdOrKey)
@@ -145,7 +155,7 @@ export const world = (o: Opts = {}) => {
             pageInfo: next < matches.length ? { hasNextPage: true, endCursor: String(next) } : { hasNextPage: false },
           },
         })
-      },
+      }),
     },
   })
   return { ctx, files, seen, calls }

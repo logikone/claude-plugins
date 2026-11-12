@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import { boot, CREATE, METADATA, puts } from './engine-world'
+import { boot, CREATE, CREATE_V2, METADATA, puts } from './engine-world'
 
 const STORED = METADATA.issueTypes
 const FULL_MESSAGE = (type: string) =>
@@ -168,5 +168,45 @@ test('a call to another tool is not guarded', async ($, on) => {
   await $.tool.call({ tool: 'mcp__claude_ai_Atlassian__getJiraIssue', cloudId: 'c1', issueIdOrKey: 'DEMO-1' } as never)
 
   expect(seen.reached).toEqual(['mcp__claude_ai_Atlassian__getJiraIssue'])
+  expect(seen.process).toEqual([])
+})
+
+// --- the V2 connector: another tool name, and issueType for issueTypeName ------------------
+
+const createV2 = async ($: Engine, issueType: string) =>
+  (await $.tool.call({
+    tool: CREATE_V2,
+    cloudId: 'c1',
+    projectKey: 'DEMO',
+    issueType,
+    summary: 'x',
+  } as never)) as unknown as Out
+
+test('on the V2 connector a create whose issueType the project lacks is denied, and next does not run', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED, connector: 'ok', dialect: 'v2' })
+
+  const out = await createV2($, 'Task')
+
+  expect(out.deny).toBe(FULL_MESSAGE('Task'))
+  expect(seen.reached.filter(t => t === CREATE_V2)).toEqual([])
+  expect(seen.mcp.map(c => c.tool)).toEqual(['executeRead'])
+})
+
+test('on the V2 connector a create whose issueType the project has passes, with no Jira call', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED, dialect: 'v2' })
+
+  const out = await createV2($, 'sTORY')
+
+  expect(out.deny).toBeUndefined()
+  expect(seen.reached.filter(t => t === CREATE_V2)).toEqual([CREATE_V2])
+  expect(seen.mcp).toEqual([])
+})
+
+test('a call to another tool of the V2 connector is not guarded', async ($, on) => {
+  const seen = await boot($, on, { cached: STORED, connector: 'ok', dialect: 'v2' })
+
+  await $.tool.call({ tool: 'mcp__claude_ai_Atlassian_MCP__editJiraIssue', cloudId: 'c1', issueIdOrKey: 'DEMO-1', projectKey: 'DEMO', issueType: 'Task' } as never)
+
+  expect(seen.reached).toEqual(['mcp__claude_ai_Atlassian_MCP__editJiraIssue'])
   expect(seen.process).toEqual([])
 })

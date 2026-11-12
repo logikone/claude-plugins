@@ -1,8 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 import { fakeCtx } from './fake-ctx'
-import { ConnectorError, jira, newNet, SERVER } from './jira'
+import { CONNECTORS, ConnectorError, jira, newNet } from './jira'
 
 type Step = { text: string; isError?: boolean } | Error
+
+const V2 = 'claude.ai Atlassian MCP'
+const V1 = 'claude.ai Atlassian'
+const absent = (server: string) => new Error(`$.mcp.call: no connected MCP tool "getJiraIssue" on a server named "${server}"`)
 
 const POINTER_TEXT =
   'Error: result (86,827 characters) exceeds maximum allowed tokens. Output has been saved to /tmp/r/tool-results/a.txt. Format: JSON with schema: {issues: …}'
@@ -54,7 +58,7 @@ test('an inline reply returns its text and parsed JSON, viaFile false', async ()
   const reply = await jira(ctx, 'searchJiraIssuesUsingJql', { cloudId: 'c' }, newNet(10_000))
 
   expect(reply).toEqual({ text: '{"issues":{"totalCount":108}}', json: { issues: { totalCount: 108 } }, viaFile: false })
-  expect(calls).toEqual([{ server: SERVER, tool: 'searchJiraIssuesUsingJql', args: { cloudId: 'c' } }])
+  expect(calls).toEqual([{ server: V2, tool: 'searchJiraIssuesUsingJql', args: { cloudId: 'c' } }])
 })
 
 test('a pointer reply reads the saved file and returns its JSON, viaFile true', async () => {
@@ -175,4 +179,81 @@ test('the text blocks of a reply are joined and other blocks are ignored', async
   const reply = await jira(ctx, 'getJiraIssue', {}, newNet(10_000))
 
   expect(reply.json).toEqual({ a: 1 })
+})
+
+// --- the two connectors -------------------------------------------------------------
+
+test('the connectors are tried in this order: the V2 server, then the V1 server', () => {
+  expect(CONNECTORS.map(c => c.server)).toEqual([V2, V1])
+})
+
+test('a V2 server that is not connected falls through to the V1 server, at once and with the arguments as given', async () => {
+  const { ctx, calls, slept } = world([absent(V2), { text: '{"issues":{"nodes":[]}}' }])
+  const args = { cloudId: 'c', projectIdOrKey: 'DEMO', maxResults: 200 }
+
+  const reply = await jira(ctx, 'getJiraProjectIssueTypesMetadata', args, newNet(10_000))
+
+  expect(calls.map(c => c.server)).toEqual([V2, V1])
+  expect(calls[1]).toEqual({ server: V1, tool: 'getJiraProjectIssueTypesMetadata', args })
+  expect(slept).toEqual([])
+  expect(reply.json).toEqual({ issues: { nodes: [] } })
+})
+
+test('on the V2 server the type listing is an executeRead operation, and its data wrapper is removed from the reply', async () => {
+  const { ctx, calls } = world([{ text: '{"data":{"issueTypes":[{"id":"1","name":"Epic"}],"total":1}}' }])
+
+  const reply = await jira(ctx, 'getJiraProjectIssueTypesMetadata', { cloudId: 'c', projectIdOrKey: 'DEMO', maxResults: 200 }, newNet(10_000))
+
+  expect(calls).toEqual([
+    {
+      server: V2,
+      tool: 'executeRead',
+      args: { name: 'listJiraProjectIssueTypesMetadata', cloudId: 'c', inputs: { projectIdOrKey: 'DEMO', maxResults: 200 } },
+    },
+  ])
+  expect(reply.json).toEqual({ issueTypes: [{ id: '1', name: 'Epic' }], total: 1 })
+  expect(JSON.parse(reply.text)).toEqual(reply.json)
+})
+
+test('on the V2 server the site list is unwrapped too, and a search reply is left as it is', async () => {
+  const sites = world([{ text: '{"data":{"resources":[{"cloudId":"c1"}]}}' }])
+  const search = world([{ text: '{"issues":{"nodes":[],"totalCount":3},"context":{"data":"x"}}' }])
+
+  const a = await jira(sites.ctx, 'getAccessibleAtlassianResources', {}, newNet(10_000))
+  const b = await jira(search.ctx, 'searchJiraIssuesUsingJql', { cloudId: 'c' }, newNet(10_000))
+
+  expect(a.json).toEqual({ resources: [{ cloudId: 'c1' }] })
+  expect(b.json).toEqual({ issues: { nodes: [], totalCount: 3 }, context: { data: 'x' } })
+})
+
+test('on the V2 server getJiraIssue names its fields as keys, and a read with no fields is left as it is', async () => {
+  const withFields = world([{ text: '{}' }])
+  const without = world([{ text: '{}' }])
+
+  await jira(withFields.ctx, 'getJiraIssue', { cloudId: 'c', issueIdOrKey: 'DEMO-1', fields: ['summary'] }, newNet(10_000))
+  await jira(without.ctx, 'getJiraIssue', { cloudId: 'c', issueIdOrKey: 'DEMO-1' }, newNet(10_000))
+
+  expect(withFields.calls[0]!.args).toEqual({ cloudId: 'c', issueIdOrKey: 'DEMO-1', fields: ['summary'], fieldsByKeys: true })
+  expect(without.calls[0]!.args).toEqual({ cloudId: 'c', issueIdOrKey: 'DEMO-1' })
+})
+
+test('with no connector connected the error names both servers and says what to check', async () => {
+  const { ctx } = world([absent(V2), absent(V1)])
+
+  const error = await caught(jira(ctx, 'getJiraIssue', {}, newNet(10_000, { retries: 0 })))
+
+  expect(error.reason).toBe('unavailable')
+  expect(error.message).toContain(`"${V2}"`)
+  expect(error.message).toContain(`"${V1}"`)
+  expect(error.message).toContain('ANTHROPIC_API_KEY')
+})
+
+test('a failure of a connected server is not a missing server: it does not fall through to the next one', async () => {
+  const { ctx, calls } = world([new Error('rate limited')])
+
+  const error = await caught(jira(ctx, 'getJiraIssue', {}, newNet(10_000, { retries: 0 })))
+
+  expect(calls.map(c => c.server)).toEqual([V2])
+  expect(error.message).toContain('rate limited')
+  expect(error.message).toContain(V2)
 })

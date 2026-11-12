@@ -1,4 +1,4 @@
-import { issueTypes } from './issue-types'
+import { issueTypes, levelsOf } from './issue-types'
 import type { Net } from './jira'
 import { readMirror, toRecord, writeMirror } from './mirror'
 import type { MirrorMeta, MirrorRecord } from './mirror'
@@ -100,7 +100,7 @@ async function pull(
   since: string | undefined,
 ): Promise<SyncResult> {
   const types = await issueTypes($, { project, cloud_id: cloudId }, net)
-  const levels = new Map(types.types.map(t => [t.name, t.hierarchyLevel]))
+  const levels = levelsOf(types.types)
 
   const jql =
     since === undefined

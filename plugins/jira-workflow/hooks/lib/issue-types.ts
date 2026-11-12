@@ -47,8 +47,34 @@ export function typeEntries(json: unknown, project: string): RawType[] {
   return raw as RawType[]
 }
 
-/** Fetch the issue types of a project from Jira. A short or empty reply is an error, never a smaller list. */
-export async function discoverIssueTypes($: Ctx, cloudId: string, project: string, net: Net): Promise<IssueType[]> {
+/** The level of an issue type: that of its first issue, or `null` when the project holds no issue of the type. */
+async function probeLevel($: Ctx, cloudId: string, project: string, type: string, net: Net): Promise<number | null> {
+  const quoted = type.replace(/["\\]/g, '\\$&')
+  const reply = await jira(
+    $,
+    'searchJiraIssuesUsingJql',
+    { cloudId, jql: `project = "${project}" AND issuetype = "${quoted}" ORDER BY key ASC`, fields: ['issuetype'], maxResults: 1 },
+    net,
+  )
+  const nodes = (reply.json as { issues?: { nodes?: unknown } } | undefined)?.issues?.nodes
+  const first = Array.isArray(nodes) ? (nodes[0] as { fields?: { issuetype?: { hierarchyLevel?: unknown } } } | undefined) : undefined
+  const level = first?.fields?.issuetype?.hierarchyLevel
+  return typeof level === 'number' ? level : null
+}
+
+/**
+ * Fetch the issue types of a project from Jira. A short or empty reply is an error, never a smaller
+ * list. The V1 connector lists a level for each type. The V2 connector lists none, and a sub-task
+ * is always -1. With `levels`, each other type without a level is probed for one. A probe that
+ * fails throws, so a list never carries a guess.
+ */
+export async function discoverIssueTypes(
+  $: Ctx,
+  cloudId: string,
+  project: string,
+  net: Net,
+  opts: { levels?: boolean } = {},
+): Promise<IssueType[]> {
   const reply = await jira(
     $,
     'getJiraProjectIssueTypesMetadata',
@@ -56,31 +82,41 @@ export async function discoverIssueTypes($: Ctx, cloudId: string, project: strin
     net,
   )
   const raw = typeEntries(reply.json, project)
-  return raw.map(entry => {
+  const types: IssueType[] = []
+  for (const entry of raw) {
     if (typeof entry.name !== 'string' || entry.name === '') {
       throw new ConnectorError('tool_error', `an issue type of ${project} has no name`)
     }
-    return {
-      id: String(entry.id ?? ''),
-      name: entry.name,
-      subtask: entry.subtask === true,
-      hierarchyLevel: typeof entry.hierarchyLevel === 'number' ? entry.hierarchyLevel : 0,
-    }
-  })
+    const subtask = entry.subtask === true
+    let level: number | null | undefined = typeof entry.hierarchyLevel === 'number' ? entry.hierarchyLevel : subtask ? -1 : undefined
+    if (level === undefined && opts.levels === true) level = await probeLevel($, cloudId, project, entry.name, net)
+    types.push({ id: String(entry.id ?? ''), name: entry.name, subtask, ...(level === undefined ? {} : { hierarchyLevel: level }) })
+  }
+  return types
 }
 
-/** The issue types of a project: the cache first, then Jira. A fetch is cached. */
+/** The level of each type whose level is known, by name. A type with a null level, or none, is left out. */
+export const levelsOf = (types: readonly IssueType[]): Map<string, number> =>
+  new Map(types.flatMap(t => (typeof t.hierarchyLevel === 'number' ? [[t.name, t.hierarchyLevel] as [string, number]] : [])))
+
+/** Whether a list says what each of its types sits at. A type whose level is `null` has been probed. */
+const hasLevels = (types: readonly IssueType[]): boolean => types.every(t => t.hierarchyLevel !== undefined)
+
+/**
+ * The issue types of a project: the cache first, then Jira. A fetch is cached. With `levels`, a
+ * cached list that lacks a level counts as a miss, because only a fetch with `levels` reads one.
+ */
 export async function issueTypes(
   $: Ctx,
-  input: { project: string; cloud_id?: string; refresh?: boolean },
+  input: { project: string; cloud_id?: string; refresh?: boolean; levels?: boolean },
   net: Net,
 ): Promise<{ types: IssueType[]; source: 'cache' | 'jira' }> {
   if (input.refresh !== true) {
     const cached = await issueTypesGet($, input.project)
-    if (cached !== undefined) return { types: cached, source: 'cache' }
+    if (cached !== undefined && (input.levels !== true || hasLevels(cached))) return { types: cached, source: 'cache' }
   }
   const cloudId = await resolveCloudId($, input.cloud_id, net)
-  const types = await discoverIssueTypes($, cloudId, input.project, net)
+  const types = await discoverIssueTypes($, cloudId, input.project, net, { levels: input.levels === true })
   await issueTypesPut($, input.project, types)
   return { types, source: 'jira' }
 }
@@ -97,9 +133,16 @@ export async function issueTypesTool($: Ctx, input: Record<string, unknown>, net
       project,
       cloud_id: typeof input.cloud_id === 'string' ? input.cloud_id : undefined,
       refresh: input.refresh === true,
+      levels: true,
     },
     net,
   )
-  const lines = got.types.map(t => `- ${t.name} (${t.subtask ? 'sub-task' : `hierarchy level ${t.hierarchyLevel}`})`)
+  const levelText = (t: IssueType): string =>
+    t.subtask
+      ? 'sub-task'
+      : typeof t.hierarchyLevel === 'number'
+        ? `hierarchy level ${t.hierarchyLevel}`
+        : 'hierarchy level unknown: the project has no issue of this type'
+  const lines = got.types.map(t => `- ${t.name} (${levelText(t)})`)
   return [`Issue types of ${project} (source: ${got.source}):`, ...lines].join('\n')
 }

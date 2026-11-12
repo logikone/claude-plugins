@@ -8,7 +8,11 @@ import type { Ctx } from './script'
 // `jw-cache.sh` is the only writer of the cache file, and every call here runs with
 // no `cwd`, so `jw-config.sh root` and `jw-cache.sh` agree about the root.
 
-export type IssueType = { id: string; name: string; subtask: boolean; hierarchyLevel: number }
+/**
+ * `hierarchyLevel` is a number when it is known. `null` means the project holds no issue of the type, so no level can be read.
+ * Absent means that nobody looked: the V2 connector lists no level, and only a probe reads one.
+ */
+export type IssueType = { id: string; name: string; subtask: boolean; hierarchyLevel?: number | null }
 
 const failed = (what: string, exitCode: number, stderr: string): Error =>
   new Error(`${what} failed (exit ${exitCode}): ${stderr.trim()}`)
@@ -49,8 +53,11 @@ export async function resolveCloudId($: Ctx, given: string | undefined, net: Net
   if (cached.exitCode > 1) throw failed('jw-cache.sh cloud-id get', cached.exitCode, cached.stderr)
 
   const reply = await jira($, 'getAccessibleAtlassianResources', {}, net)
-  const first: unknown = Array.isArray(reply.json) ? reply.json[0] : undefined
-  const id = typeof first === 'object' && first !== null ? (first as { id?: unknown }).id : undefined
+  // The V1 connector lists the sites as an array with an `id` each. The V2 connector lists them under `resources`, with a `cloudId` each.
+  const sites: unknown = Array.isArray(reply.json) ? reply.json : (reply.json as { resources?: unknown } | undefined)?.resources
+  const first: unknown = Array.isArray(sites) ? sites[0] : undefined
+  const site = typeof first === 'object' && first !== null ? (first as { id?: unknown; cloudId?: unknown }) : undefined
+  const id = site?.id ?? site?.cloudId
   if (typeof id !== 'string' || id === '') {
     throw new ConnectorError('tool_error', 'getAccessibleAtlassianResources returned no Atlassian site')
   }

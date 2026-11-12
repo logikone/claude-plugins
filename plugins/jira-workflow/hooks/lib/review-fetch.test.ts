@@ -1,4 +1,6 @@
 import { expect, test } from 'claude-code/testing'
+import { only } from './connector-world'
+import type { Dialect } from './connector-world'
 import { fakeCtx, fakeProcess, ran } from './fake-ctx'
 import {
   pages120,
@@ -49,6 +51,9 @@ type Opts = {
   files?: Record<string, string>
   // The reply of getJiraProjectIssueTypesMetadata. Default: one Epic.
   types?: string
+  // The connected connector. Default v1. The v2 server lists Epic, Story, and Program with no level, and a probe finds `levels`.
+  dialect?: Dialect
+  levels?: Record<string, number>
   // Make the connector reject this call. `n` counts the calls so far, from 1.
   fail?: (tool: string, args: Record<string, unknown>, n: number) => boolean
 }
@@ -94,17 +99,31 @@ const world = (o: Opts = {}) => {
   const ctx = fakeCtx({
     process,
     mcp: {
-      call: async (_server: string, tool: string, args: Record<string, unknown>) => {
+      call: only(o.dialect ?? 'v1', async (_server: string, tool: string, args: Record<string, unknown>) => {
         seen.mcp.push({ tool, args })
         if (o.fail?.(tool, args, seen.mcp.length) === true) throw new Error('connector gone')
         if (tool === 'getJiraProjectIssueTypesMetadata') return text(o.types ?? TYPES_REPLY)
+        if (tool === 'executeRead') {
+          const listing = [
+            { id: '1', name: 'Epic', subtask: false },
+            { id: '2', name: 'Story', subtask: false },
+            { id: '3', name: 'Program', subtask: false },
+          ]
+          return text(JSON.stringify({ data: { issueTypes: listing, total: 3 } }))
+        }
+        const probed = /^project = "DEMO" AND issuetype = "([^"]+)" ORDER BY key ASC$/.exec(String(args.jql))?.[1]
+        if (probed !== undefined) {
+          const level = o.levels?.[probed]
+          const nodes = level === undefined ? [] : [{ key: 'DEMO-1', fields: { issuetype: { name: probed, hierarchyLevel: level } } }]
+          return text(JSON.stringify({ issues: { nodes } }))
+        }
         const name = nameOfJql(args.jql)
         if (args.searchResultMode === 'count') {
           const n = o.counts?.[name] ?? 3
           return text(typeof n === 'number' ? `{"issues":{"totalCount":${n},"nodes":[]}}` : n)
         }
         return text(queue(o.pages, name, EMPTY_PAGE))
-      },
+      }),
     },
     fs: {
       read: async (path: string) => {
@@ -338,18 +357,32 @@ test('success returns the four counts and complete names, with recent-closed hyp
   expect(seen.written['/work/prepared.json']).toBe(prepareOk.stdout)
 })
 
-test('the run writes the types reply to types.json and runs queries with --project', async () => {
+test('the run writes the types to types.json and runs queries with --project', async () => {
   const { ctx, seen, calls } = world()
 
   await reviewFetch(ctx, input, newNet(10_000))
 
-  expect(seen.written['/work/types.json']).toBe(TYPES_REPLY)
+  expect(JSON.parse(seen.written['/work/types.json']!)).toEqual({ issueTypes: [{ id: '1', name: 'Epic', subtask: false, hierarchyLevel: 1 }] })
   expect(seen.mcp[0]).toEqual({
     tool: 'getJiraProjectIssueTypesMetadata',
     args: { cloudId: 'c1', projectIdOrKey: 'DEMO', maxResults: 200 },
   })
   const queries = argvOf(calls, 'queries')[0]!
   expect(queries.slice(2)).toEqual(['queries', '--types', '/work/types.json', '--project', 'DEMO'])
+})
+
+test('on the V2 connector types.json holds the probed levels, and leaves out a type that the project holds no issue of', async () => {
+  const { ctx, seen, calls } = world({ dialect: 'v2', levels: { Epic: 1, Story: 0 } })
+
+  await reviewFetch(ctx, input, newNet(10_000))
+
+  expect(JSON.parse(seen.written['/work/types.json']!)).toEqual({
+    issueTypes: [
+      { id: '1', name: 'Epic', subtask: false, hierarchyLevel: 1 },
+      { id: '2', name: 'Story', subtask: false, hierarchyLevel: 0 },
+    ],
+  })
+  expect(argvOf(calls, 'queries')[0]!.slice(2)).toEqual(['queries', '--types', '/work/types.json', '--project', 'DEMO'])
 })
 
 test('prepare gets every saved page of each query as its own flag', async () => {

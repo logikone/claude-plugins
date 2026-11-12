@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import { configured, issueTypesGet, issueTypesPut, resolveCloudId } from './cache'
 import { fakeCtx, fakeProcess, ran, scriptArgv } from './fake-ctx'
+import { only } from './connector-world'
+import type { Dialect } from './connector-world'
 import { ConnectorError, newNet } from './jira'
 
 const TYPES = [
@@ -60,7 +62,7 @@ test('configured throws when jw-config.sh cannot name a root', async () => {
 })
 
 // resolveCloudId: a fake `$` with a process and an Atlassian connector.
-const cloudWorld = (cached: string | undefined, sites: unknown) => {
+const cloudWorld = (cached: string | undefined, sites: unknown, dialect: Dialect = 'v1') => {
   const { process, calls } = fakeProcess(argv => {
     if (argv[2] === 'cloud-id' && argv[3] === 'get') return cached === undefined ? ran('', 1) : ran(`${cached}\n`)
     if (argv[2] === 'cloud-id' && argv[3] === 'put') return ran()
@@ -70,10 +72,10 @@ const cloudWorld = (cached: string | undefined, sites: unknown) => {
   const ctx = fakeCtx({
     process,
     mcp: {
-      call: async (_server: string, tool: string, args: unknown) => {
+      call: only(dialect, async (_server: string, tool: string, args: unknown) => {
         mcpCalls.push({ tool, args })
         return { content: [{ type: 'text', text: JSON.stringify(sites) }], isError: false }
-      },
+      }),
     },
   })
   return { ctx, calls, mcpCalls }
@@ -100,6 +102,13 @@ test('resolveCloudId then discovers the first site and puts its id', async () =>
   expect(await resolveCloudId(ctx, undefined, newNet(10_000))).toBe('site-1')
   expect(mcpCalls).toEqual([{ tool: 'getAccessibleAtlassianResources', args: {} }])
   expect(calls.at(-1)).toEqual(scriptArgv('jw-cache.sh', 'cloud-id', 'put', 'site-1'))
+})
+
+test('resolveCloudId reads the site list of the V2 connector: the first resource, by its cloudId', async () => {
+  const { ctx, calls } = cloudWorld(undefined, { data: { resources: [{ cloudId: 'site-9', url: 'https://x.atlassian.net' }] } }, 'v2')
+
+  expect(await resolveCloudId(ctx, undefined, newNet(10_000))).toBe('site-9')
+  expect(calls.at(-1)).toEqual(scriptArgv('jw-cache.sh', 'cloud-id', 'put', 'site-9'))
 })
 
 test('resolveCloudId throws tool_error when no site is accessible, and puts nothing', async () => {

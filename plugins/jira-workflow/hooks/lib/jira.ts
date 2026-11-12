@@ -1,7 +1,44 @@
 import type { Ctx } from './script'
 
-/** The claude.ai connector that serves Jira. Every Atlassian call names it. */
-export const SERVER = 'claude.ai Atlassian'
+/**
+ * The claude.ai connectors that serve Jira, in the order that a call tries them. The V2
+ * connector replaced the V1 connector, and a person has one or the other, so a call tries the
+ * V2 server and falls through to the V1 server when no tool is connected under the first name.
+ * The dialect says which forms of the operations the server takes.
+ */
+export type Connector = { server: string; dialect: 'v1' | 'v2' }
+export const CONNECTORS: readonly Connector[] = [
+  { server: 'claude.ai Atlassian MCP', dialect: 'v2' },
+  { server: 'claude.ai Atlassian', dialect: 'v1' },
+]
+
+/** What the engine says when no tool is connected under a server name. */
+const NOT_CONNECTED = /no connected MCP tool/i
+
+/** The operations that the V2 server serves through `executeRead` and not as tools of their own. */
+const V2_READS: Readonly<Record<string, string>> = {
+  getJiraProjectIssueTypesMetadata: 'listJiraProjectIssueTypesMetadata',
+}
+
+/** The tool and arguments that one server takes for an operation, which is named as the V1 server names it. */
+function translate(dialect: Connector['dialect'], tool: string, args: Record<string, unknown>): { tool: string; args: Record<string, unknown> } {
+  if (dialect === 'v1') return { tool, args }
+  const read = V2_READS[tool]
+  if (read !== undefined) {
+    const { cloudId, ...inputs } = args
+    return { tool: 'executeRead', args: { name: read, cloudId, inputs } }
+  }
+  // The V2 server reads `fields` as field IDs unless it is told that they are keys.
+  if (tool === 'getJiraIssue' && args.fields !== undefined) return { tool, args: { ...args, fieldsByKeys: true } }
+  return { tool, args }
+}
+
+/** The V2 server wraps the reply of an operation that is not a search in `{ data }`. The V1 server did not. */
+function unwrap(json: unknown): unknown {
+  const body = json as { data?: unknown; issues?: unknown } | null
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return json
+  return typeof body.data === 'object' && body.data !== null && body.issues === undefined ? body.data : json
+}
 
 export type ConnectorReason = 'unavailable' | 'tool_error' | 'file_unreadable'
 
@@ -59,13 +96,31 @@ const parse = (text: string): unknown | undefined => {
 
 async function once($: Ctx, tool: string, args: Record<string, unknown>): Promise<Reply> {
   let result
-  try {
-    result = await $.mcp.call(SERVER, tool, args)
-  } catch (error) {
-    const why = error instanceof Error ? error.message : String(error)
+  let dialect: Connector['dialect'] = 'v1'
+  let lastAbsent = ''
+  for (const connector of CONNECTORS) {
+    const call = translate(connector.dialect, tool, args)
+    try {
+      result = await $.mcp.call(connector.server, call.tool, call.args)
+      dialect = connector.dialect
+      break
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error)
+      if (NOT_CONNECTED.test(why)) {
+        lastAbsent = why
+        continue
+      }
+      throw new ConnectorError(
+        'unavailable',
+        `${tool} could not reach ${connector.server}: ${clip(why)}. The connector may be disconnected, or ANTHROPIC_API_KEY may be set in the environment, which disables the claude.ai connectors.`,
+      )
+    }
+  }
+  if (result === undefined) {
+    const names = CONNECTORS.map(c => `"${c.server}"`).join(' or ')
     throw new ConnectorError(
       'unavailable',
-      `${tool} could not reach ${SERVER}: ${clip(why)}. The connector may be disconnected, or ANTHROPIC_API_KEY may be set in the environment, which disables the claude.ai connectors.`,
+      `${tool} could not reach the Atlassian connector: no tool is connected under ${names} (${clip(lastAbsent)}). The connector may be disconnected, or ANTHROPIC_API_KEY may be set in the environment, which disables the claude.ai connectors.`,
     )
   }
 
@@ -75,20 +130,28 @@ async function once($: Ctx, tool: string, args: Record<string, unknown>): Promis
   if (result.isError) throw new ConnectorError('tool_error', `${tool} returned an error: ${clip(text)}`)
 
   const pointer = POINTER.exec(text)
-  if (pointer === null) return { text, json: parse(text), viaFile: false }
+  let body = text
+  let viaFile = false
+  if (pointer !== null) {
+    const path = pointer[1]!
+    let saved: unknown
+    try {
+      saved = await $.fs.read(path)
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error)
+      throw new ConnectorError('file_unreadable', `${tool} saved its result to ${path}, and the mod could not read it: ${clip(why)}`)
+    }
+    if (typeof saved !== 'string') {
+      throw new ConnectorError('file_unreadable', `${tool} saved its result to ${path}, and the file did not read as text`)
+    }
+    body = saved
+    viaFile = true
+  }
 
-  const path = pointer[1]!
-  let saved: unknown
-  try {
-    saved = await $.fs.read(path)
-  } catch (error) {
-    const why = error instanceof Error ? error.message : String(error)
-    throw new ConnectorError('file_unreadable', `${tool} saved its result to ${path}, and the mod could not read it: ${clip(why)}`)
-  }
-  if (typeof saved !== 'string') {
-    throw new ConnectorError('file_unreadable', `${tool} saved its result to ${path}, and the file did not read as text`)
-  }
-  return { text: saved, json: parse(saved), viaFile: true }
+  const json = parse(body)
+  if (dialect === 'v1') return { text: body, json, viaFile }
+  const inner = unwrap(json)
+  return inner === json ? { text: body, json, viaFile } : { text: JSON.stringify(inner), json: inner, viaFile }
 }
 
 /**

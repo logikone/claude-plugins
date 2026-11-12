@@ -6,17 +6,27 @@ import { GUARD_PACE_MS, GUARD_PAUSE_MS, newNet } from './jira'
 import type { Net } from './jira'
 import type { Ctx } from './script'
 
-const CREATE = 'mcp__claude_ai_Atlassian__createJiraIssue'
+/** The create tool of the V1 connector (`claude.ai Atlassian`) and of the V2 connector (`claude.ai Atlassian MCP`). */
+const CREATE = /^mcp__claude_ai_Atlassian(_MCP)?__createJiraIssue$/
 const UNVERIFIED = 'jira-workflow: could not verify the issue type; the create goes on'
 
 type Target = { project: string; type: string; cloudId: string | undefined }
 
-/** The create call's project, type, and site, or `undefined` when the call names no project or no type. */
+/**
+ * The create call's project, type, and site, or `undefined` when the call names no project or no type.
+ * The V1 tool names the type `issueTypeName`, and the V2 tool names it `issueType`.
+ */
 function targetOf(e: object): Target | undefined {
-  const { projectKey, issueTypeName, cloudId } = e as { projectKey?: unknown; issueTypeName?: unknown; cloudId?: unknown }
+  const { projectKey, issueTypeName, issueType, cloudId } = e as {
+    projectKey?: unknown
+    issueTypeName?: unknown
+    issueType?: unknown
+    cloudId?: unknown
+  }
+  const type = typeof issueTypeName === 'string' && issueTypeName !== '' ? issueTypeName : issueType
   if (typeof projectKey !== 'string' || projectKey === '') return undefined
-  if (typeof issueTypeName !== 'string' || issueTypeName === '') return undefined
-  return { project: projectKey, type: issueTypeName, cloudId: typeof cloudId === 'string' ? cloudId : undefined }
+  if (typeof type !== 'string' || type === '') return undefined
+  return { project: projectKey, type, cloudId: typeof cloudId === 'string' ? cloudId : undefined }
 }
 
 function has(types: readonly IssueType[], type: string): boolean {

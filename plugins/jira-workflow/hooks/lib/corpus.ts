@@ -1,6 +1,6 @@
 import { resolveCloudId } from './cache'
 import type { Doc } from './bm25'
-import { issueTypes } from './issue-types'
+import { issueTypes, levelsOf } from './issue-types'
 import { ConnectorError, jira } from './jira'
 import type { Net } from './jira'
 import { readMirror, toRecord } from './mirror'
@@ -172,7 +172,7 @@ export async function liveIssue($: Ctx, key: string, net: Net): Promise<MirrorRe
   if (typeof node?.key !== 'string' || typeof node.fields !== 'object' || node.fields === null) {
     throw new ConnectorError('tool_error', `getJiraIssue returned no issue for ${key}`)
   }
-  return toRecord(node, project, new Map(types.types.map(t => [t.name, t.hierarchyLevel])), Infinity)
+  return toRecord(node, project, levelsOf(types.types), Infinity)
 }
 
 /** One document per record. A container's text also holds the summaries of its children. */

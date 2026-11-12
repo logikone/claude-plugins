@@ -1,7 +1,7 @@
 import type { ToolSpec } from 'claude-code'
 import { resolveCloudId } from './cache'
-import { typeEntries } from './issue-types'
-import { ConnectorError, jira } from './jira'
+import { discoverIssueTypes } from './issue-types'
+import { ConnectorError } from './jira'
 import type { Net } from './jira'
 import { countOf, fetchQuery, parseJson, planLines, Stop } from './paging'
 import type { Plan, Saved, State } from './paging'
@@ -97,15 +97,11 @@ async function fetchAll($: Ctx, project: string, cloudGiven: string | undefined,
   const cloudId = await resolveCloudId($, cloudGiven, net)
 
   st.current = 'types'
-  const types = await jira(
-    $,
-    'getJiraProjectIssueTypesMetadata',
-    { cloudId, projectIdOrKey: project, maxResults: 200 },
-    net,
-  )
-  typeEntries(types.json, project)
+  const discovered = await discoverIssueTypes($, cloudId, project, net, { levels: true })
   const typesFile = `${st.workdir}/types.json`
-  await $.fs.write(typesFile, types.text)
+  // jw-review.sh needs a level for every type that it reads. A type with no known level has no
+  // issue in the project, so the review has nothing to read of it.
+  await $.fs.write(typesFile, JSON.stringify({ issueTypes: discovered.filter(t => typeof t.hierarchyLevel === 'number') }))
 
   st.current = 'plan'
   const planned = await runScript($, 'jw-review.sh', ['queries', '--types', typesFile, '--project', project])

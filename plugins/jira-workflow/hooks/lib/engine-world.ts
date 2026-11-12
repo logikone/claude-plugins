@@ -1,5 +1,7 @@
 import type { On } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
+import { notConnected, serverOf } from './connector-world'
+import type { Dialect } from './connector-world'
 import { configHierarchy, sectionsOk } from './fixtures'
 
 // A fixture for tests that boot the plugin through the engine. The fakes sit beneath
@@ -7,6 +9,7 @@ import { configHierarchy, sectionsOk } from './fixtures'
 // result shapes all run. No module of the plugin imports this file.
 
 export const CREATE = 'mcp__claude_ai_Atlassian__createJiraIssue'
+export const CREATE_V2 = 'mcp__claude_ai_Atlassian_MCP__createJiraIssue'
 
 export const METADATA = {
   startAt: 0,
@@ -28,6 +31,8 @@ export type World = {
   cacheGetExit?: number
   /** 'ok' answers `metadata`. 'reject' makes every connector call reject. */
   connector?: 'ok' | 'reject'
+  /** The connected Atlassian connector. Default v1. The v2 server answers the type listing with no hierarchy level. */
+  dialect?: Dialect
   /** What the connector answers for the issue-type metadata. Default METADATA. */
   metadata?: unknown
   /** Make the create call itself end in an error. */
@@ -91,11 +96,14 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
     return { deny: `unexpected process call: ${e.argv.join(' ')}` }
   })
   on('mcp.call', (_, e) => {
+    if (e.server !== serverOf(world.dialect ?? 'v1')) return { deny: notConnected(e.tool, e.server).message }
     seen.mcp.push({ tool: e.tool, args: e.args })
     if (world.connector === 'reject') return { deny: 'connector gone' }
-    return {
-      value: { content: [{ type: 'text', text: JSON.stringify(world.metadata ?? METADATA) }], isError: false },
-    }
+    const reply =
+      world.dialect === 'v2' && world.metadata === undefined
+        ? { data: { ...METADATA, issueTypes: METADATA.issueTypes.map(({ hierarchyLevel: _level, ...rest }) => rest) } }
+        : (world.metadata ?? METADATA)
+    return { value: { content: [{ type: 'text', text: JSON.stringify(reply) }], isError: false } }
   })
   on('clock.sleep', (_, e) => {
     seen.sleeps.push(e.ms)

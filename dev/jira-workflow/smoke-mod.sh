@@ -11,7 +11,7 @@
 # cache file and the tool result in the event stream. It never trusts what the model
 # says, and no prompt holds the text that a check looks for.
 #
-# Needs: claude (signed in, with the claude.ai Atlassian connector), jq, and a
+# Needs: claude (signed in, with the claude.ai Atlassian connector, V1 or V2), jq, and a
 # PROJECT key that the connector can read. ANTHROPIC_API_KEY is unset for each run,
 # because that variable disables the claude.ai connectors.
 #
@@ -156,9 +156,11 @@ check_3() {
   fi
   # Two model turns: ToolSearch loads the connector tool, then the create runs. The
   # session ends before a third turn, so the model cannot retry with a valid type.
-  claude_run "$CONFIGURED" "$out" mcp__claude_ai_Atlassian__createJiraIssue 2 \
-    "Call the createJiraIssue tool of the claude.ai Atlassian connector exactly once, with cloudId $cloud, projectKey $PROJECT, issueTypeName NoSuchType, and summary smoke test. Make that one call and no other call." || true
-  creates=$(jq -s '[.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "mcp__claude_ai_Atlassian__createJiraIssue")] | length' "$out" 2> /dev/null)
+  # The create tool is named for the connector that the person has: V1 `claude.ai Atlassian`, or V2
+  # `claude.ai Atlassian MCP`. The prompt names the type and leaves the argument name to the tool.
+  claude_run "$CONFIGURED" "$out" mcp__claude_ai_Atlassian__createJiraIssue,mcp__claude_ai_Atlassian_MCP__createJiraIssue 2 \
+    "Call the createJiraIssue tool of the claude.ai Atlassian connector exactly once, with cloudId $cloud, projectKey $PROJECT, the issue type NoSuchType, and summary smoke test. Make that one call and no other call." || true
+  creates=$(jq -s '[.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and (.name | test("^mcp__claude_ai_Atlassian(_MCP)?__createJiraIssue$")))] | length' "$out" 2> /dev/null)
   [ "${creates:-0}" = "1" ] || why=$(add_why "$why" "expected one create call, saw ${creates:-0}")
   results=$(tool_results "$out")
   case "$results" in *"jira-workflow: \"NoSuchType\" is not an issue type of $PROJECT. Valid types: "*) ;; *)
