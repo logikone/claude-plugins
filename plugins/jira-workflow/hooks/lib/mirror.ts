@@ -49,8 +49,8 @@ export const MIRROR_SUBDIR = 'jira-workflow/mirror'
 
 const segment = (value: string): string => value.replace(/[^A-Za-z0-9._-]/g, '_')
 
-/** The directory of one project's mirror, under the config directory and the cloud ID. */
-export async function mirrorDir($: Ctx, cloudId: string, project: string): Promise<string> {
+/** The directory that holds every mirror, under the Claude config directory. */
+async function mirrorRoot($: Ctx): Promise<string> {
   const configured = await $.env.get('CLAUDE_CONFIG_DIR')
   let base: string
   if (configured !== undefined && configured !== '') {
@@ -62,7 +62,23 @@ export async function mirrorDir($: Ctx, cloudId: string, project: string): Promi
     }
     base = `${home}/.claude`
   }
-  return `${base}/${MIRROR_SUBDIR}/${segment(cloudId)}/${segment(project)}`
+  return `${base}/${MIRROR_SUBDIR}`
+}
+
+/** The directory of one project's mirror, under the mirror root and the cloud ID. */
+export async function mirrorDir($: Ctx, cloudId: string, project: string): Promise<string> {
+  return `${await mirrorRoot($)}/${segment(cloudId)}/${segment(project)}`
+}
+
+/**
+ * The mirror holds the text of tickets, so it must never reach a commit. The Claude config
+ * directory can be a git repository, which has no rule for this directory. A `.gitignore` of
+ * `*` in the mirror root makes the mirror ignore itself, with no help from any other file.
+ * An existing file stays as it is.
+ */
+async function ignoreMirror($: Ctx): Promise<void> {
+  const path = `${await mirrorRoot($)}/.gitignore`
+  if (!(await $.fs.exists(path))) await $.fs.write(path, '*\n')
 }
 
 const object = (value: unknown): Record<string, unknown> =>
@@ -81,8 +97,16 @@ function categoryOf(status: Record<string, unknown>): Category {
   return (text(status.name) ?? '').toLowerCase() === 'done' ? 'done' : null
 }
 
-/** A record of one search node. A node with no key, no type, or no level is an error, never a guess. */
-export function toRecord(node: unknown, project: string, levels: ReadonlyMap<string, number>): MirrorRecord {
+/**
+ * A record of one search node. A node with no key, no type, or no level is an error, never a
+ * guess. A description over `cap` characters is cut and marked. A live read passes `Infinity`.
+ */
+export function toRecord(
+  node: unknown,
+  project: string,
+  levels: ReadonlyMap<string, number>,
+  cap: number = DESCRIPTION_CAP,
+): MirrorRecord {
   const n = object(node)
   const key = text(n.key)
   if (key === null || key === '') throw new ConnectorError('tool_error', 'a search node has no issue key')
@@ -96,8 +120,8 @@ export function toRecord(node: unknown, project: string, levels: ReadonlyMap<str
   const status = object(fields.status)
   const full = plain(fields.description)
   let description = full
-  if (full.length > DESCRIPTION_CAP) {
-    description = full.slice(0, DESCRIPTION_CAP)
+  if (full.length > cap) {
+    description = full.slice(0, cap)
     const last = description.charCodeAt(description.length - 1)
     if (last >= 0xd800 && last <= 0xdbff) description = description.slice(0, -1)
   }
@@ -112,7 +136,7 @@ export function toRecord(node: unknown, project: string, levels: ReadonlyMap<str
     resolved: text(fields.resolutiondate),
     summary: text(fields.summary) ?? '',
     description,
-    truncated: full.length > DESCRIPTION_CAP,
+    truncated: full.length > cap,
     labels: Array.isArray(fields.labels) ? fields.labels.filter((l): l is string => typeof l === 'string') : [],
     parent: text(object(fields.parent).key),
     created: text(fields.created),
@@ -169,6 +193,7 @@ export async function writeMirror(
   meta: { now: number; watermark: string | null; mode: 'full' | 'incremental'; fetched: number },
 ): Promise<MirrorMeta> {
   const dir = await mirrorDir($, cloudId, project)
+  await ignoreMirror($)
   const previous = await listedShards($, `${dir}/meta.json`)
   const generation = String(meta.now)
   const shards = packShards(records)

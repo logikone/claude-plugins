@@ -1,6 +1,6 @@
 import type { ToolSpec } from 'claude-code'
 import { buildIndex, rank } from './bm25'
-import { loadCorpus } from './corpus'
+import { loadCorpus, requireProject } from './corpus'
 import type { Net } from './jira'
 import type { MirrorRecord } from './mirror'
 import type { Ctx } from './script'
@@ -81,9 +81,7 @@ export async function supersededScanTool($: Ctx, input: Record<string, unknown>,
   const limit = typeof input.limit === 'number' && Number.isInteger(input.limit) && input.limit >= 1 ? input.limit : DEFAULT_LIMIT
 
   const corpus = await loadCorpus($, { refresh: input.refresh === true }, net)
-  const missing = corpus.unavailable.find(u => u.project === project)
-  if (missing !== undefined) throw new Error(`the mirror of ${project} is unavailable: ${missing.reason}`)
-  if (!corpus.projects.includes(project)) throw new Error(`${project} is not in jira_projects of this repo`)
+  requireProject(corpus, project)
 
   const pairs = findSuperseded(corpus.records, {
     project,

@@ -36,7 +36,9 @@ test('a fresh mirror makes no Jira call and no toast, and the cloud ID names its
   expect(w.seen.mcp).toEqual([])
   expect(w.seen.toasts).toEqual([])
   expect(corpus.records.map(r => r.key)).toEqual(['DEMO-1', 'DEMO-2'])
-  expect(Object.keys(w.files).every(p => p.startsWith(DIR))).toBe(true)
+  // Every file sits in the project directory, except the .gitignore of the mirror root.
+  const ignore = DIR.replace(/\/c1\/DEMO$/, '/.gitignore')
+  expect(Object.keys(w.files).every(p => p.startsWith(DIR) || p === ignore)).toBe(true)
   expect(corpus.header).toEqual([
     'Mirror DEMO: 2 issues, synced 2026-11-12T11:00:00.000Z, 1 h ago.',
     CAVEAT,
@@ -179,6 +181,17 @@ test('liveIssue reads one issue by key with the sync fields, and returns its rec
   expect(record.project).toBe('DEMO')
   const call = w.seen.mcp.find(c => c.tool === 'getJiraIssue')!
   expect(call.args).toEqual({ cloudId: 'c1', issueIdOrKey: 'DEMO-9', fields: FIELDS })
+})
+
+test('liveIssue keeps the whole description of a long issue and does not mark it as cut', async () => {
+  const body = `Purpose\n${'x'.repeat(4500)}\nKPIs\nlatency under 5 ms`
+  const w = world({ server: [issue(9, OLD, { description: body })] })
+
+  const record = await liveIssue(w.ctx, 'DEMO-9', net())
+
+  expect(record.description.length).toBeGreaterThan(4500)
+  expect(record.description).toContain('KPIs\nlatency under 5 ms')
+  expect(record.truncated).toBe(false)
 })
 
 test('liveIssue throws tool_error for a reply that is not an issue, and for a read that fails', async () => {

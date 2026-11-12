@@ -1,7 +1,7 @@
 import type { ToolSpec } from 'claude-code'
 import { buildIndex, rank } from './bm25'
 import type { Hit } from './bm25'
-import { describe, docsOf, liveIssue, loadCorpus } from './corpus'
+import { describe, docsOf, liveIssue, loadCorpus, requireProject } from './corpus'
 import type { Net } from './jira'
 import type { MirrorRecord } from './mirror'
 import type { Ctx } from './script'
@@ -87,6 +87,7 @@ export async function similarIssuesTool($: Ctx, input: Record<string, unknown>, 
   const project = typeof input.project === 'string' && input.project !== '' ? input.project : undefined
 
   const corpus = await loadCorpus($, { refresh: input.refresh === true }, net)
+  if (project !== undefined) requireProject(corpus, project)
   let query = text ?? ''
   if (key !== undefined) {
     const issue = corpus.records.find(r => r.key === key) ?? (await liveIssue($, key, net))
@@ -97,7 +98,12 @@ export async function similarIssuesTool($: Ctx, input: Record<string, unknown>, 
   const byKey = new Map(corpus.records.map(r => [r.key, r]))
   const lines = [...corpus.header, `Query: ${key ?? label(text!)}`]
   if (hits.length === 0) {
-    lines.push('No issue shares a term with the query.')
+    const narrowed = scope !== 'all' || project !== undefined
+    lines.push(
+      narrowed
+        ? `No issue shares a term with the query within scope ${scope}${project === undefined ? '' : `, project ${project}`}.`
+        : 'No issue shares a term with the query.',
+    )
     return lines.join('\n')
   }
   hits.forEach((hit, i) => {

@@ -56,8 +56,10 @@ const weight = (termIdf: number, count: number, length: number, average: number)
 /**
  * Rank the documents against a query. Only a document that shares a term comes back. The
  * query keeps its `maxTerms` (24) highest-idf distinct terms, so a long query does not
- * lower a similarity. A term that no document holds stays in, because the query asked for
- * it and no document can supply it. Hits sort by score, then by id.
+ * lower a similarity. A term that no document holds ranks after every term that some
+ * document holds, so it takes no slot from a term that can match. It still fills a slot
+ * that is left over, because the query asked for it and no document can supply it. Hits
+ * sort by score, then by id.
  */
 export function rank(
   index: Index,
@@ -66,8 +68,11 @@ export function rank(
 ): Hit[] {
   const docs = index.ids.length
   const kept = [...new Set(tokens(query))]
-    .map(term => ({ term, idf: idf(docs, index.postings.get(term)?.size ?? 0) }))
-    .sort((a, b) => b.idf - a.idf || (a.term < b.term ? -1 : 1))
+    .map(term => {
+      const holding = index.postings.get(term)?.size ?? 0
+      return { term, held: holding > 0, idf: idf(docs, holding) }
+    })
+    .sort((a, b) => Number(b.held) - Number(a.held) || b.idf - a.idf || (a.term < b.term ? -1 : 1))
     .slice(0, opts.maxTerms ?? MAX_TERMS)
   if (docs === 0 || kept.length === 0) return []
 

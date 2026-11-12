@@ -141,7 +141,21 @@ export async function loadCorpus($: Ctx, input: { refresh?: boolean }, net: Net)
   return { projects, records, header, settings, now, unavailable }
 }
 
-/** One issue read live by key, as a record. A reply that is not an issue is an error. */
+/**
+ * A tool call that names a project must name one that it can read. A project that the repo does
+ * not list, or one whose mirror is unavailable, throws: an answer built on it would read as
+ * "nothing found" when the tool never looked.
+ */
+export function requireProject(corpus: Corpus, project: string): void {
+  const missing = corpus.unavailable.find(u => u.project === project)
+  if (missing !== undefined) throw new Error(`the mirror of ${project} is unavailable: ${missing.reason}`)
+  if (!corpus.projects.includes(project)) throw new Error(`${project} is not in jira_projects of this repo`)
+}
+
+/**
+ * One issue read live by key, as a record with its whole description. A reply that is not an
+ * issue is an error.
+ */
 export async function liveIssue($: Ctx, key: string, net: Net): Promise<MirrorRecord> {
   const cut = key.lastIndexOf('-')
   if (cut < 1) throw new Error(`"${key}" is not an issue key`)
@@ -155,7 +169,7 @@ export async function liveIssue($: Ctx, key: string, net: Net): Promise<MirrorRe
   if (typeof node?.key !== 'string' || typeof node.fields !== 'object' || node.fields === null) {
     throw new ConnectorError('tool_error', `getJiraIssue returned no issue for ${key}`)
   }
-  return toRecord(node, project, new Map(types.types.map(t => [t.name, t.hierarchyLevel])))
+  return toRecord(node, project, new Map(types.types.map(t => [t.name, t.hierarchyLevel])), Infinity)
 }
 
 /** One document per record. A container's text also holds the summaries of its children. */

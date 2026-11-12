@@ -108,6 +108,16 @@ test('the text of the issue does not raise its own parent: the parent ranks as i
   expect(out.current).toMatchObject({ key: 'DEMO-1', rank: null, why: 'shares no term with the issue' })
 })
 
+test('identifiers that no other issue holds do not push out the words that a candidate shares', () => {
+  const identifiers = Array.from({ length: 30 }, (_, i) => `host${i}ident`).join(' ')
+  const issueRec = rec('DEMO-10', 'payment routing', { description: identifiers })
+  const records = [issueRec, epic('DEMO-1', 'payment routing epic'), epic('DEMO-2', 'logging epic')]
+
+  const out = rankParents(records, issueRec, 10)
+
+  expect(out.candidates.map(h => h.id)).toEqual(['DEMO-1'])
+})
+
 test('an issue with no parent has no current parent', () => {
   const issueRec = rec('DEMO-10', 'payment routing')
 

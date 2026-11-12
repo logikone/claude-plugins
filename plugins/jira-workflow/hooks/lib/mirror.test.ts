@@ -179,7 +179,8 @@ const world = (opts: { failWrite?: (path: string) => boolean } = {}) => {
   const ctx = fakeCtx({ env: envOf({ HOME: '/h' }), fs: memoryFs(files, { ...opts, log }), process })
   return { ctx, files, log, rm: calls }
 }
-const DIR = '/h/.claude/jira-workflow/mirror/c1/DEMO'
+const ROOT = '/h/.claude/jira-workflow/mirror'
+const DIR = `${ROOT}/c1/DEMO`
 const meta = (now: number) => ({ now, watermark: '2026-02-03T04:05:06.000+0000', mode: 'full' as const, fetched: 3 })
 const shardFiles = (files: Record<string, string>) => Object.keys(files).filter(p => p.endsWith('.jsonl')).sort()
 
@@ -203,7 +204,27 @@ test('a mirror round-trips: records, meta, and the files under the cloud ID and 
   })
   expect(read!.meta).toEqual(written)
   expect(read!.records).toEqual([record(1, 'Épée'), record(2)])
-  expect(Object.keys(files).sort()).toEqual([`${DIR}/g1700000000000-0.jsonl`, `${DIR}/meta.json`])
+  expect(Object.keys(files).sort()).toEqual([`${ROOT}/.gitignore`, `${DIR}/g1700000000000-0.jsonl`, `${DIR}/meta.json`])
+})
+
+test('the mirror root gets a .gitignore that holds *, written before the first shard, so a config directory that is a repo never stages the mirror', async () => {
+  const { ctx, files, log } = world()
+
+  await writeMirror(ctx, 'c1', 'DEMO', [record(1)], meta(100))
+
+  expect(files[`${ROOT}/.gitignore`]).toBe('*\n')
+  expect(log[0]).toBe(`${ROOT}/.gitignore`)
+})
+
+test('a .gitignore that the mirror root already holds is left as it is, and a second project does not rewrite it', async () => {
+  const { ctx, files, log } = world()
+  files[`${ROOT}/.gitignore`] = '# a person edited this\n*\n!keep\n'
+
+  await writeMirror(ctx, 'c1', 'DEMO', [record(1)], meta(100))
+  await writeMirror(ctx, 'c1', 'OPS', [record(1)], meta(100))
+
+  expect(files[`${ROOT}/.gitignore`]).toBe('# a person edited this\n*\n!keep\n')
+  expect(log.filter(p => p.endsWith('.gitignore'))).toEqual([])
 })
 
 test('a mirror of zero records round-trips', async () => {

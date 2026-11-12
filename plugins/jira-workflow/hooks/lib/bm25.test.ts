@@ -127,6 +127,19 @@ test('a query keeps 24 terms: of 30 equally rare terms, the first 24 in alphabet
   expect(rank(index, query, { maxTerms: 30 }).length).toBe(30)
 })
 
+test('a term that no document holds ranks after every term that some document holds, so it takes no slot from one', () => {
+  const index = buildIndex([
+    { id: 'd1', summary: 'payment routing', body: '' },
+    { id: 'd2', summary: 'logging', body: '' },
+  ])
+  const dead = Array.from({ length: 30 }, (_, i) => `deadterm${i}`)
+
+  const hits = rank(index, `${dead.join(' ')} payment`)
+
+  expect(ids(hits)).toEqual(['d1'])
+  expect(hits[0]!.matched).toEqual(['payment'])
+})
+
 test('the kept terms are the rarest ones: 30 common words do not push out a rare term', () => {
   const index = buildIndex(fillerCorpus)
   const query = `${fillers.slice(0, 30).join(' ')} rarealpha`

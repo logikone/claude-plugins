@@ -67,6 +67,21 @@ type Step = { record: MirrorRecord; source: 'mirror' | 'live'; note?: string }
 const head = (step: Step): string =>
   `${step.record.key} ${step.record.type} "${step.record.summary}" [${step.record.status}] (source: ${step.source}${step.note === undefined ? '' : `; ${step.note}`})`
 
+/**
+ * The issue as a step. A mirrored record serves, unless its text is wanted and the mirror holds
+ * only a cut description: the issue is then read live, whole. A failed live read leaves the
+ * mirror text with a note that says why. An issue that the mirror lacks and Jira cannot give throws.
+ */
+async function stepOf($: Ctx, key: string, mirrored: MirrorRecord | undefined, wantText: boolean, net: Net): Promise<Step> {
+  if (mirrored !== undefined && !(wantText && mirrored.truncated)) return { record: mirrored, source: 'mirror' }
+  try {
+    return { record: await liveIssue($, key, net), source: 'live' }
+  } catch (error) {
+    if (mirrored === undefined) throw error
+    return { record: mirrored, source: 'mirror', note: `the description is cut and the live read failed: ${why(error)}` }
+  }
+}
+
 /** The section lines of one step: the sections that the settings require for its type, in order. */
 async function sectionBlock($: Ctx, required: Record<string, string[]>, step: Step): Promise<string[]> {
   const sections = await sectionsOf($, step.record.description)
@@ -83,8 +98,7 @@ export async function chainContextTool($: Ctx, input: Record<string, unknown>, n
   const byKey = new Map(corpus.records.map(r => [r.key, r]))
   const required = await requiredSections($)
 
-  const found = byKey.get(key)
-  const self: Step = found === undefined ? { record: await liveIssue($, key, net), source: 'live' } : { record: found, source: 'mirror' }
+  const self = await stepOf($, key, byKey.get(key), input.include_self === true, net)
 
   const ancestors: (Step | { key: string; unavailable: string })[] = []
   const seen = new Set([key])
@@ -101,22 +115,16 @@ export async function chainContextTool($: Ctx, input: Record<string, unknown>, n
       break
     }
     seen.add(parent)
-    const mirrored = byKey.get(parent)
-    let step: Step | undefined = mirrored === undefined ? undefined : { record: mirrored, source: 'mirror' }
-    if (mirrored === undefined || mirrored.truncated) {
-      try {
-        step = { record: await liveIssue($, parent, net), source: 'live' }
-      } catch (error) {
-        if (mirrored === undefined) {
-          ancestors.push({ key: parent, unavailable: why(error) })
-          stop = `The walk ends at ${parent}, which could not be read.`
-          break
-        }
-        step = { record: mirrored, source: 'mirror', note: `the description is cut and the live read failed: ${why(error)}` }
-      }
+    let step: Step
+    try {
+      step = await stepOf($, parent, byKey.get(parent), true, net)
+    } catch (error) {
+      ancestors.push({ key: parent, unavailable: why(error) })
+      stop = `The walk ends at ${parent}, which could not be read.`
+      break
     }
-    ancestors.push(step!)
-    current = step!.record
+    ancestors.push(step)
+    current = step.record
   }
 
   const lines = [...corpus.header, 'Quote these lines exactly. They are the text of the issue, not a judgment.']

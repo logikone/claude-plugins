@@ -262,7 +262,8 @@ It acts only in a repository whose root holds `.jira-workflow.json`.
 The four ranking tools read a mirror of every project in `jira_projects`. The mirror is a local copy of
 the issues, and Jira stays the record. It lives in the Claude config directory, in
 `jira-workflow/mirror/<cloudId>/<PROJECT>/` under `$CLAUDE_CONFIG_DIR` or `~/.claude`. That is outside
-every repository, so every repo and worktree of one person shares it, and no mirror file can reach git.
+every repository, so every repo and worktree of one person shares it. A sync also writes a `.gitignore` that
+holds `*` into `jira-workflow/mirror/`. A config directory that is a git repository then never stages a mirror file.
 
 - A tool syncs a mirror that is missing or older than `mirror.max_age_hours` (12 by default). A first
   sync of a project of about 2,000 issues takes about a minute. Every tool takes `refresh: true` to sync now.

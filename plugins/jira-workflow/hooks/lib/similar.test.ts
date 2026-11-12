@@ -126,10 +126,30 @@ test('with no hit at the threshold the answer says so', async () => {
 test('a query that shares no term with the mirror says so, after the header', async () => {
   const w = await seeded()
 
-  const out = await similarIssuesTool(w.ctx, { text: 'zzzunseen' }, net())
+  const out = await similarIssuesTool(w.ctx, { text: 'zzzunseen', scope: 'all' }, net())
 
-  expect(out).toContain('No issue shares a term with the query.')
+  expect(out.split('\n').pop()).toBe('No issue shares a term with the query.')
   expect(out).not.toContain('threshold')
+})
+
+test('an empty answer under a scope or a project names it, so it never reads as "nothing in the mirror"', async () => {
+  const w = await seeded({}, [rec('DEMO-1', 'unrelated work'), done('DEMO-2', 'payment routing', 200)])
+
+  const recent = await similarIssuesTool(w.ctx, { text: 'payment routing' }, net())
+  const open = await similarIssuesTool(w.ctx, { text: 'payment routing', scope: 'open', project: 'DEMO' }, net())
+
+  expect(recent.split('\n').pop()).toBe('No issue shares a term with the query within scope recent.')
+  expect(open.split('\n').pop()).toBe('No issue shares a term with the query within scope open, project DEMO.')
+})
+
+test('a project that the repo does not mirror, one that differs in case, and one that is unavailable each throw', async () => {
+  const down = world({ projects: ['DEMO', 'OPS'], fail: (_t, args) => JSON.stringify(args).includes('OPS') })
+  await writeMirror(down.ctx, 'c1', 'DEMO', KEEP, { now: NOW - HOUR, watermark: null, mode: 'full', fetched: KEEP.length })
+  const w = await seeded()
+
+  await expect(similarIssuesTool(w.ctx, { text: 'payment', project: 'OPS' }, net())).rejects.toThrow('OPS is not in jira_projects')
+  await expect(similarIssuesTool(w.ctx, { text: 'payment', project: 'demo' }, net())).rejects.toThrow('demo is not in jira_projects')
+  await expect(similarIssuesTool(down.ctx, { text: 'payment', project: 'OPS' }, net())).rejects.toThrow('the mirror of OPS is unavailable')
 })
 
 test('the default scope is recent: an old done issue is not listed, and scope all lists it', async () => {
@@ -187,8 +207,8 @@ test('limit caps the lines, and the project filter keeps one project', async () 
   ])
 
   const out = await similarIssuesTool(w.ctx, { text: 'payment routing', limit: 2 }, net())
-  const none = await similarIssuesTool(w.ctx, { text: 'payment routing', project: 'OPS' }, net())
+  const kept = await similarIssuesTool(w.ctx, { text: 'payment routing', project: 'DEMO' }, net())
 
   expect(out.match(/^\d+\. /gm)?.length).toBe(2)
-  expect(none).toContain('No issue shares a term with the query.')
+  expect(kept.match(/^\d+\. /gm)?.length).toBe(3)
 })

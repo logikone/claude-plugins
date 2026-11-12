@@ -37,7 +37,9 @@
 #      holds a meta.json with a count above 0, and a first record with a numeric level
 #      and a category. This proves the live search reply carries hierarchyLevel and
 #      statusCategory, and that the first sync fits the engine and the shard size. A second run leaves mode "incremental" and fetched below count. The mirror
-#      is the owner's real one, so the check never deletes it. When the directory is absent
+#      is the owner's real one, so the check never deletes it. The mirror root, two levels
+#      above PROJECT, holds a .gitignore whose first line is *, so a config directory that
+#      is a git repository never stages the mirror. When the directory is absent
 #      before the run, the first run must leave mode "full". Otherwise the check says that
 #      the full sync was not exercised. It prints the time of the first run.
 #   6  parent_candidates for a story of PROJECT that has a parent prints the header, a
@@ -193,6 +195,9 @@ check_5() {
     if ! printf '%s' "$first" | jq -e '(.level | type == "number") and (.category | IN("new", "indeterminate", "done"))' > /dev/null 2>&1; then
       why=$(add_why "$why" "the first record has no numeric level and no category")
     fi
+  fi
+  if [ "$(head -n 1 "$dir/../../.gitignore" 2> /dev/null)" != '*' ]; then
+    why=$(add_why "$why" "the mirror root has no .gitignore that starts with *")
   fi
   claude_run "$CONFIGURED" "$out2" mcp__jira-workflow__similar_issues 3 \
     "Call the similar_issues tool of the jira-workflow plugin with text 'smoke test' and refresh true, then reply with the single word done." || true

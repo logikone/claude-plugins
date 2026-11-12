@@ -110,6 +110,50 @@ test('a truncated record and an ancestor outside the mirror each read the issue 
   expect(out).toContain('DEMO-1 Project "Summary 1" [To Do] (source: live)')
 })
 
+// A description of more than 4,000 characters, with its KPIs heading past that mark.
+const LONG = `Purpose\nShip it.\n${'filler words here\n'.repeat(300)}KPIs\n- tail kpi\n`
+const longEpic = (n: number, extra: Record<string, unknown> = {}) =>
+  issue(n, OLD, { issuetype: { name: 'Epic', hierarchyLevel: 1 }, description: LONG, ...extra })
+
+test('a cut ancestor is read live in full, so a section past 4,000 characters reaches the section script', async () => {
+  const w = await seeded({ server: [longEpic(3)] }, [
+    rec('DEMO-10', 'Fix routing', { parent: 'DEMO-3' }),
+    epic('DEMO-3', 'Routing epic', { truncated: true, description: LONG.slice(0, 4000) }),
+  ])
+
+  await call(w, { key: 'DEMO-10' })
+
+  expect(w.seen.sectionsStdin.length).toBe(1)
+  expect(w.seen.sectionsStdin[0]).toContain('- tail kpi')
+})
+
+test('include_self reads a cut issue live in full, and says so on its line', async () => {
+  const w = await seeded({ server: [longEpic(3)] }, [epic('DEMO-3', 'Routing epic', { truncated: true, description: LONG.slice(0, 4000) })])
+
+  const out = await call(w, { key: 'DEMO-3', include_self: true })
+
+  expect(w.seen.mcp.filter(c => c.tool === 'getJiraIssue').map(c => c.args.issueIdOrKey)).toEqual(['DEMO-3'])
+  expect(out).toContain('Issue: DEMO-3 Epic "Summary 3" [To Do] (source: live)')
+  expect(w.seen.sectionsStdin[0]).toContain('- tail kpi')
+})
+
+test('include_self with a cut issue whose live read fails keeps the mirror text and names the reason', async () => {
+  const w = await seeded({}, [epic('DEMO-3', 'Routing epic', { truncated: true, description: LONG.slice(0, 4000) })])
+  const gone = world({ server: [], files: w.files })
+
+  const out = await chainContextTool(gone.ctx, { key: 'DEMO-3', include_self: true }, net())
+
+  expect(out).toMatch(/Issue: DEMO-3 Epic "Routing epic" \[To Do\] \(source: mirror; the description is cut and the live read failed: .+\)/)
+})
+
+test('without include_self a cut issue is not read live: its text is never printed', async () => {
+  const w = await seeded({ server: [longEpic(3)] }, [epic('DEMO-3', 'Routing epic', { truncated: true, description: LONG.slice(0, 4000) })])
+
+  await call(w, { key: 'DEMO-3' })
+
+  expect(w.seen.mcp).toEqual([])
+})
+
 test('a parent chain that loops stops with a stated reason', async () => {
   const w = await seeded({}, [
     rec('DEMO-10', 'Fix routing', { parent: 'DEMO-3' }),
