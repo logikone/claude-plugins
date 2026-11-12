@@ -237,7 +237,7 @@ guides. See `settings.example.md` and `references/hierarchy.md`.
 
 ## The mod
 
-The plugin is also a Claude Code mod (`hooks/register.ts`). It adds two tools and one guard.
+The plugin is also a Claude Code mod (`hooks/register.ts`). It adds six tools and one guard.
 It acts only in a repository whose root holds `.jira-workflow.json`.
 
 - `mcp__jira-workflow__review_fetch` fetches and saves the Jira data for the hierarchy review.
@@ -248,6 +248,30 @@ It acts only in a repository whose root holds `.jira-workflow.json`.
 - A guard on `createJiraIssue` denies an issue type that the project lacks and names the valid
   types. The guard fails open. When the cache or the connector is not available, or the guard
   has a fault, the call passes.
+- `mcp__jira-workflow__similar_issues` ranks the issues of the mirror by text similarity to a text
+  or to one issue. Pass a short text, such as a drafted summary. `jira-create` calls it before a create.
+- `mcp__jira-workflow__parent_candidates` ranks the open containers one level above an issue, and
+  shows where its current parent ranks. `jira-align` and `jira-groom` call it for an orphan.
+- `mcp__jira-workflow__chain_context` prints the chain of containers above an issue, with the sections
+  of each that the hierarchy settings require. `jira-align` quotes these lines.
+- `mcp__jira-workflow__superseded_scan` lists pairs of an old open issue and a newer issue that
+  shares its text. `jira-hierarchy-review` prints them as hints, outside its plan.
+
+### The mirror
+
+The four ranking tools read a mirror of every project in `jira_projects`. The mirror is a local copy of
+the issues, and Jira stays the record. It lives in the Claude config directory, in
+`jira-workflow/mirror/<cloudId>/<PROJECT>/` under `$CLAUDE_CONFIG_DIR` or `~/.claude`. That is outside
+every repository, so every repo and worktree of one person shares it, and no mirror file can reach git.
+
+- A tool syncs a mirror that is missing or older than `mirror.max_age_hours` (12 by default). A first
+  sync of a project of about 2,000 issues takes about a minute. Every tool takes `refresh: true` to sync now.
+- A later sync asks only for the issues that changed, and then checks the server count. A sync is all
+  or nothing: when it fails, the old mirror stays and the answer says so.
+- Every answer starts with the sync time of each mirror, and it says that the ranking is text
+  similarity, not judgment. A project that cannot sync shows as unavailable, and the answer says what it leaves out.
+- To rebuild a mirror, delete its directory. The `mirror` keys in `settings.example.md` set the
+  age and the two similarity thresholds.
 
 The mod needs Claude Code 2.1.287 or later, in a terminal. Its API is early access. An
 `ANTHROPIC_API_KEY` in the environment disables the claude.ai connectors, so the tools cannot
@@ -276,8 +300,8 @@ Edit these files to tune the plugin's behavior for your team's conventions.
 writing the config and cache files by hand:
 
 - `jw-config.sh` — merges `.jira-workflow.json` with `.jira-workflow.local.json`
-  (local wins), resolves and validates a target project key, builds the
-  issue-key regex
+  (local wins). It resolves and validates a target project key, builds the
+  issue-key regex, and prints the `hierarchy` and `mirror` settings
 - `jw-cache.sh` — reads and writes `.jira-workflow.cache.json`: transitions,
   the field role registry (points, sprint, epic link), sprints, per-issue
   snapshots, and the Atlassian cloud ID. Each write holds a lock
@@ -295,6 +319,8 @@ writing the config and cache files by hand:
   `paginate` plan and bound the fetch. `prepare` joins the saved pages. `check`
   finds the problems. `digest` prints the text that the skill reads. `plan`
   checks the proposals and prints the plan
+- `jw-sections.sh` — prints the sections of a plain description as JSON. The
+  `chain_context` tool of the mod runs it
 - `jw-parent-walk.sh` — walks an issue's parent chain through the cache, for
   `jira-done`
 - `jw-gh-evidence.sh` — finds the merged PR that proves an issue is done, and
