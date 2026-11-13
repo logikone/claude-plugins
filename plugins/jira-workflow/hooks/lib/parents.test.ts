@@ -118,6 +118,22 @@ test('identifiers that no other issue holds do not push out the words that a can
   expect(out.candidates.map(h => h.id)).toEqual(['DEMO-1'])
 })
 
+test('a topical word that many issues share is not pushed out by words that only one other issue holds', () => {
+  const rare = Array.from({ length: 30 }, (_, i) => `rareword${i}`).join(' ')
+  const issueRec = rec('DEMO-10', 'quanta incident states', { parent: 'DEMO-1', description: rare })
+  const records = [
+    issueRec,
+    epic('DEMO-1', 'quanta process updates'),
+    epic('DEMO-2', 'unrelated epic'),
+    rec('DEMO-11', 'notes', { description: rare }),
+    ...Array.from({ length: 9 }, (_, i) => rec(`DEMO-${20 + i}`, `quanta task ${i}`)),
+  ]
+
+  const out = rankParents(records, issueRec, 10)
+
+  expect(out.current).toMatchObject({ key: 'DEMO-1', rank: 1, why: null })
+})
+
 test('an issue with no parent has no current parent', () => {
   const issueRec = rec('DEMO-10', 'payment routing')
 

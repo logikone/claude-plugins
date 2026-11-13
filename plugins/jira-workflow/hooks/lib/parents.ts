@@ -8,6 +8,15 @@ import type { Ctx } from './script'
 
 const DEFAULT_LIMIT = 10
 
+/**
+ * The query of this tool is the whole text of an issue, so it can hold hundreds of terms. The default cap of 24
+ * keeps the rarest ones, and a long description fills it with identifiers that one other issue holds. The word
+ * that names the parent, such as a vendor or a subsystem, is common and drops out. The retrieval eval in
+ * `dev/jira-workflow/eval` measured it on the DEMO mirror, 563 issues: a cap of 100 raises hit@10 from 83% to 95% and hit@1
+ * from 55% to 66%.
+ */
+export const QUERY_TERMS = 100
+
 /** The current parent of an issue, ranked among the candidates, or the reason that it is not. */
 export type Current = { key: string; rank: number | null; similarity: number | null; why: string | null }
 export type Parents = { candidates: Hit[]; total: number; current: Current | null }
@@ -30,6 +39,7 @@ export function rankParents(records: readonly MirrorRecord[], issue: MirrorRecor
       ? []
       : rank(buildIndex(docsOf(records.filter(r => r.key !== issue.key))), `${issue.summary}\n${issue.description}`, {
           accept: id => open.has(id),
+          maxTerms: QUERY_TERMS,
         })
 
   let current: Current | null = null
