@@ -17,7 +17,7 @@ MODEL ?= claude-opus-4-7
 MAX_ITERATIONS ?= 5
 
 .PHONY: help trigger-eval trigger-eval-list discipline-test discipline-test-list \
-        agent-test agent-test-list docs-audit-test test-deep
+        agent-test agent-test-list docs-audit-test test-deep retrieval-eval retrieval-eval-test
 
 help:
 	@echo "Targets:"
@@ -32,6 +32,9 @@ help:
 	@echo "                                            templates for an operator to dispatch in Claude Code."
 	@echo "                                            e.g. make agent-test AGENT=jira-context-analyzer"
 	@echo "  make agent-test-list                      List agents with contract test cases."
+	@echo "  make retrieval-eval [ARGS=...]            Score the mod's ranking (BM25) against the local mirror."
+	@echo "                                            e.g. make retrieval-eval ARGS=\"--sample 100 --misses 5\""
+	@echo "  make retrieval-eval-test                  Run the unit tests of the retrieval eval."
 	@echo "  make docs-audit-test                      Run docs-audit plugin unit + smoke tests."
 	@echo "  make test-deep                            Run deep plugin validation tests."
 	@echo ""
@@ -167,3 +170,10 @@ docs-audit-test:
 
 test-deep:
 	@bash plugins/deep/tests/validate.sh
+
+# Offline: reads the mirror under ~/.claude, makes no Jira call. Needs bun. See dev/jira-workflow/eval/.
+retrieval-eval:
+	@bun $(DEV_DIR)/eval/retrieval-eval.ts $(ARGS)
+
+retrieval-eval-test:
+	@cd $(DEV_DIR)/eval && bun test
