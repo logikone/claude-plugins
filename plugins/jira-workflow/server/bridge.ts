@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { HostRead } from './runtime'
+import { HostReadError, type HostRead } from './runtime'
 
 const READS = new Set(['getAccessibleAtlassianResources', 'executeRead', 'searchJiraIssuesUsingJql', 'getJiraIssue'])
 const EXPIRY_MS = 10 * 60 * 1000
@@ -42,7 +42,7 @@ export function begin(name: string, work: (read: HostRead) => Promise<Result>): 
     pending.set(token, { name, accept(input) {
       clearTimeout(timeout)
       const reply = next()
-      if ('error' in input) reject(new Error(String(input.error)))
+      if ('error' in input) reject(new HostReadError(String(input.error)))
       else resolve(input.result)
       return reply
     } })

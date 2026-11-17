@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createInterface } from 'node:readline'
@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = (name: string) => Bun.file(join(root, 'scripts/tests/fixtures/review-fetch', name + '.json')).json()
 const atlassian = 'mcp__codex_apps__atlassian_'
+const thread = '00000000-0000-0000-0000-000000000001'
 const names = ['issue_types', 'review_fetch', 'similar_issues', 'parent_candidates', 'chain_context', 'superseded_scan']
 
 async function withServer(run: (api: Awaited<ReturnType<typeof client>>, dir: string) => Promise<void>) {
@@ -53,14 +54,25 @@ async function client(dir: string) {
     }
     throw new Error('Too many host reads')
   }
-  function guard(type: string, hookEvent = 'PreToolUse', response = {}) {
-    const input = { hook_event_name: hookEvent, tool_name: atlassian + 'createjiraissue', cwd: dir, tool_response: response,
-      tool_input: { projectKey: 'PROJ', cloudId: 'site', issueType: type } }
+  function event(type: string, hookEvent = 'PreToolUse', response = {}, session = thread, cloudId = 'site') {
+    return { session_id: session, hook_event_name: hookEvent, tool_name: atlassian + 'createjiraissue', cwd: dir, tool_response: response,
+      tool_input: { projectKey: 'PROJ', cloudId, issueType: type } }
+  }
+  function guard(...args: Parameters<typeof event>) {
+    const input = event(...args)
     const hook = spawnSync(process.execPath, [join(root, 'server/guard.ts')], { cwd: dir, env, encoding: 'utf8', input: JSON.stringify(input) })
     expect(hook.status).toBe(0)
     return JSON.parse(hook.stdout)
   }
-  return { proc, exit, request, call, finish, guard }
+  async function concurrentCreate(type: string) {
+    const hook = Bun.spawn([process.execPath, join(root, 'server/guard.ts')], {
+      cwd: dir, env, stdin: new Blob([JSON.stringify(event(type))]), stdout: 'pipe',
+    })
+    const output = await new Response(hook.stdout).text()
+    expect(await hook.exited).toBe(0)
+    return JSON.parse(output)
+  }
+  return { proc, exit, request, call, finish, guard, concurrentCreate }
 }
 
 test('stdio lists the workflow tools and leaves unconfigured repositories alone', async () => {
@@ -81,6 +93,7 @@ test('all six operations run from recorded connector data through the stdio brid
   await withServer(async ({ finish, call }, dir) => {
     await writeFile(join(dir, '.jira-workflow.json'), '{"jira_projects":["PROJ"]}')
     const types = await fixture('types')
+    const metadata = { ...types, issueTypes: types.issueTypes.map(({ hierarchyLevel, ...type }: any) => type) }
     const containers = await fixture('containers')
     const children = await fixture('children')
     const recent = await fixture('recent')
@@ -90,27 +103,35 @@ test('all six operations run from recorded connector data through the stdio brid
       if (tool === atlassian + 'executeread') {
         expect(args.name).toBe('listJiraProjectIssueTypesMetadata')
         expect(args.inputs.projectIdOrKey).toBe('PROJ')
-        return { content: [{ type: 'text', text: JSON.stringify({ data: types }) }] }
+        return { content: [{ type: 'text', text: JSON.stringify({ data: metadata }) }], structuredContent: null, isError: false }
       }
       if (tool === atlassian + 'getjiraissue') {
         expect(args.fieldsByKeys).toBe(true)
-        return { issues: { nodes: issues.filter(n => n.key === args.issueIdOrKey) } }
+        expect(args.view).toBe('full')
+        return { data: { ...children.issues.nodes[0], key: args.issueIdOrKey } }
       }
       expect(tool).toBe(atlassian + 'searchjiraissuesusingjql')
+      const probe = /AND issuetype = "([^"]+)"/.exec(args.jql)
+      if (probe) {
+        expect(args.view).toBe('full')
+        return { data: { issues: issues.filter(issue => issue.fields.issuetype.name === probe[1]).slice(0, 1), isLast: true } }
+      }
       let rows = issues
       if (args.jql.includes('issuetype in (')) rows = containers.issues.nodes
       if (args.jql.includes('issuetype not in (')) rows = children.issues.nodes
       if (args.jql.includes('statusCategory = Done')) rows = recent.issues.nodes
       if (args.jql.startsWith('parent in (')) rows = []
-      return args.searchResultMode === 'count'
-        ? { issues: { totalCount: rows.length } }
-        : { issues: { nodes: rows, pageInfo: { hasNextPage: false } } }
+      if (args.searchResultMode === 'count') return { data: { totalCount: rows.length, issues: [] } }
+      expect(args.view).toBe('full')
+      if (rows.length > 2 && !args.nextPageToken) return { data: { issues: rows.slice(0, 2), isLast: false, nextPageToken: 'second' } }
+      return { data: { issues: args.nextPageToken ? rows.slice(2) : rows, isLast: true } }
     }
     const expected: [string, object, string][] = [
       ['issue_types', { project: 'PROJ' }, 'Strategic Initiative'],
       ['similar_issues', { text: 'Summary', scope: 'all' }, 'PROJ-'],
       ['parent_candidates', { key: 'PROJ-10' }, 'PROJ-4'],
       ['chain_context', { key: 'PROJ-10' }, 'PROJ-2'],
+      ['chain_context', { key: 'PROJ-99', include_self: true }, 'source: live'],
       ['superseded_scan', { project: 'PROJ' }, 'Mirror PROJ'],
     ]
     for (const [name, args, text] of expected) {
@@ -119,11 +140,21 @@ test('all six operations run from recorded connector data through the stdio brid
       expect(out.isError).toBeUndefined()
     }
     const failedReview = await finish('review_fetch', { project: 'PROJ' }, (tool, args) =>
-      args.searchResultMode === 'count' ? { issues: {} } : host(tool, args))
+      args.searchResultMode === 'count' ? { data: { issues: {} } } : host(tool, args))
     expect(failedReview.isError).toBe(true)
     const previous = JSON.parse(failedReview.content[0].text)
     expect(previous.query).toBe('containers')
-    const review = await finish('review_fetch', { project: 'PROJ', previous }, host)
+    const wrongSite = await call('review_fetch', { project: 'PROJ', cloud_id: 'other', previous })
+    expect(wrongSite.isError).toBe(true)
+    const wrongProject = await call('review_fetch', { project: 'OTHER', previous })
+    expect(wrongProject.isError).toBe(true)
+    const failedRetry = await finish('review_fetch', { project: 'PROJ', previous }, (tool, args) =>
+      args.searchResultMode === 'count' ? { data: { issues: {} } } : host(tool, args))
+    const retry = JSON.parse(failedRetry.content[0].text)
+    expect(retry.resume_token).toBeString()
+    expect(retry.resume_token).not.toBe(previous.resume_token)
+    expect((await call('review_fetch', { project: 'PROJ', previous })).isError).toBe(true)
+    const review = await finish('review_fetch', { project: 'PROJ', previous: retry }, host)
     const status = JSON.parse(review.content[0].text)
     expect(status.ok).toBe(true)
     expect(status.counts.containers).toBe(containers.issues.nodes.length)
@@ -131,14 +162,25 @@ test('all six operations run from recorded connector data through the stdio brid
     expect(JSON.parse(await readFile(status.input, 'utf8'))).toBeObject()
     const bad = await call('review_fetch', { project: 'PROJ', previous: { ok: false, workdir: dir } })
     expect(bad.isError).toBe(true)
+    const failCount = (tool: string, args: any) => args.searchResultMode === 'count' ? { data: { issues: {} } } : host(tool, args)
+    const newReview = await finish('review_fetch', { project: 'PROJ' }, failCount)
+    const trusted = JSON.parse(newReview.content[0].text)
+    const modified = await call('review_fetch', { project: 'PROJ', previous: { ...trusted, workdir: dir } })
+    expect(modified.content[0].text).toContain('changed')
+    expect((await call('review_fetch', { project: 'PROJ', previous: trusted })).isError).toBe(true)
+    const blocked = JSON.parse((await finish('review_fetch', { project: 'PROJ' }, failCount)).content[0].text)
+    await mkdir(join(blocked.workdir, 'unexpected-directory'))
+    const invalid = await call('review_fetch', { project: 'PROJ', previous: blocked })
+    expect(invalid.content[0].text).toContain('invalid artifact')
   })
-}, 60000)
+}, 90000)
 
 test('preflight refreshes stale metadata once, denies invalid creates, and fails open offline', async () => {
-  await withServer(async ({ call, finish, guard }, dir) => {
+  await withServer(async ({ call, finish, guard, concurrentCreate }, dir) => {
     await writeFile(join(dir, '.jira-workflow.json'), '{"jira_projects":["PROJ"]}')
     const types = await fixture('types')
-    const config = { project: 'PROJ', cloud_id: 'site' }
+    const config = { project: 'PROJ', cloud_id: 'site', thread }
+    expect(guard('Task').hookSpecificOutput.permissionDecisionReason).toContain('Run issue_types')
     const refresh = await call('issue_types', { ...config, validate_create: 'Task' })
     const prompt = JSON.parse(refresh.content[0].text)
     expect(prompt.tool).toBe(atlassian + 'executeread')
@@ -149,8 +191,9 @@ test('preflight refreshes stale metadata once, denies invalid creates, and fails
     expect(JSON.parse(decision.content[0].text).decision).toBe('deny')
     expect((await call('issue_types', { bridge })).isError).toBe(true)
     expect(guard('Task').hookSpecificOutput.permissionDecision).toBe('deny')
-    expect(guard('tAsK').systemMessage).toContain('could not verify')
+    expect(guard('tAsK').hookSpecificOutput.permissionDecisionReason).toContain('Run issue_types')
     expect(guard('sTorY')).toEqual({})
+    expect(guard('Story', 'PreToolUse', {}, thread, 'other-site').hookSpecificOutput.permissionDecision).toBe('deny')
     let reads = 0
     const valid = await finish('issue_types', { ...config, validate_create: 'Task' }, () => {
       reads++
@@ -158,8 +201,23 @@ test('preflight refreshes stale metadata once, denies invalid creates, and fails
     })
     expect(reads).toBe(1)
     expect(JSON.parse(valid.content[0].text)).toEqual({ decision: 'allow' })
-    expect(guard('Task')).toEqual({})
+    await writeFile(join(dir, '.jira-workflow.cache.json'), '{}')
+    const simultaneous = await Promise.all([concurrentCreate('Task'), concurrentCreate('Task')])
+    expect(simultaneous.filter(result => !result.hookSpecificOutput)).toHaveLength(1)
+    expect(simultaneous.filter(result => result.hookSpecificOutput?.permissionDecision === 'deny')).toHaveLength(1)
+    await finish('issue_types', config, () => ({ data: types }))
+    expect(guard('Story')).toEqual({})
     expect(guard('Task', 'PostToolUse', { isError: true }).hookSpecificOutput.additionalContext).toContain('Refresh')
-    expect(guard('Story').systemMessage).toContain('could not verify')
+    expect(guard('Story').hookSpecificOutput.permissionDecision).toBe('deny')
+    const malformed = await finish('issue_types', { ...config, validate_create: 'Task' }, () => ({ data: {} }))
+    expect(malformed.isError).toBe(true)
+    expect(guard('Task').hookSpecificOutput.permissionDecision).toBe('deny')
+    const offline = await finish('issue_types', { ...config, validate_create: 'Task' }, () => ({
+      isError: true, content: [{ type: 'text', text: 'Atlassian connection unavailable' }],
+    }))
+    expect(JSON.parse(offline.content[0].text).reason).toContain('could not verify')
+    expect(guard('Task', 'PreToolUse', {}, 'second-session').hookSpecificOutput.permissionDecision).toBe('deny')
+    expect(guard('Task').systemMessage).toContain('could not verify')
+    expect(guard('Task').hookSpecificOutput.permissionDecision).toBe('deny')
   })
 }, 30000)

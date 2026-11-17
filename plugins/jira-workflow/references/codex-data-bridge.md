@@ -12,9 +12,9 @@ Use the tools named `mcp__jira-workflow__issue_types`, `mcp__jira-workflow__revi
 4. If the connector fails, send `{"bridge":{"token":"<token>","error":"<connector error>"}}`.
 5. Repeat for each requested read. Use the final text or JSON status as the workflow result. A final `isError` marks a failed workflow call.
 
-Each token answers one read and expires after ten minutes. Restart the workflow call if the server restarts or a token expires. For a failed hierarchy review, pass its complete `previous` status as the tool describes.
+Each token answers one read and expires after ten minutes. Restart the workflow call if the server restarts or a token expires. For a failed hierarchy review, pass the complete failure as `previous` when it contains a `resume_token`. Each token permits one retry for that workspace, site, and project. Use the new token if the retry fails.
 
-The server requests four read operations from the authenticated Atlassian app.
+The server requests four read operations from the authenticated Atlassian app. For connector names and operation mappings, see [the Atlassian connector](atlassian-connector.md).
 
 - `mcp__codex_apps__atlassian_getaccessibleatlassianresources` resolves the cloud ID.
 - `mcp__codex_apps__atlassian_executeread` runs `listJiraProjectIssueTypesMetadata`. Use Atlassian discovery to verify the operation if your host requires it.
@@ -50,15 +50,15 @@ Use the registered tool names from your host. Code mode can replace hyphens with
 
 ## Check a create
 
-Before `mcp__codex_apps__atlassian_createjiraissue`, call `issue_types` with the exact project, cloud ID, and proposed type.
+Before `mcp__codex_apps__atlassian_createjiraissue`, call `issue_types` with the exact project, cloud ID, proposed type, and thread ID. Read `CODEX_THREAD_ID` from the current session shell.
 
 ```json
-{"project":"PROJ","cloud_id":"example.atlassian.net","validate_create":"Incident"}
+{"project":"PROJ","cloud_id":"example.atlassian.net","validate_create":"Incident","thread":"<current thread ID>"}
 ```
 
 Complete each host read. A decision of `deny` lists the valid types. Stop that create. A decision of `allow` lets the create proceed. A failed lookup returns `allow` with a warning. The check accepts case differences and refreshes a cached list once when it lacks the type.
 
-The create hook consumes a matching preflight decision within two minutes. A direct create can also pass from a positive cache hit. With no preflight, a synchronous hook cannot refresh a missing type. It lets that create proceed with the same verification warning. A failed create clears the type cache. Use `issue_types` with `refresh: true` to refresh it through the connector.
+The create hook consumes a matching decision once within two minutes. It matches the workspace, thread, site, project, and issue type. A direct create can pass from a positive cache hit for that site and project. A cold cache or an unknown type requires a preflight. If the connector fails during preflight, its warning permits one matching create. A failed create clears the site-specific type cache. Use `issue_types` with `refresh: true` to refresh it through the connector.
 
 The hook entry point is `bun <plugin-root>/server/guard.ts`. It reads a `PreToolUse` or `PostToolUse` event from standard input. It acts only on the Atlassian create tool in a workspace with a shared Jira config.
 
