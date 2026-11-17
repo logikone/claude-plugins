@@ -1,4 +1,5 @@
 {
   "user_prefix": "yourname",
-  "agile_stance": "pragmatic"
+  "agile_stance": "pragmatic",
+  "codex_offload": { "disabled": ["DEMO"] }
 }

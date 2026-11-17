@@ -23,6 +23,8 @@
 #   jw-config.sh root                   Print the directory that holds the config
 #   jw-config.sh hierarchy              Print the resolved hierarchy settings
 #                                       (shared file only; defaults fill the gaps)
+#   jw-config.sh codex-offload [project]
+#                                       Print yes unless the local file opts out
 #   jw-config.sh mirror                 Print the resolved mirror settings
 #                                       (merged config, local wins by key; defaults
 #                                       fill the gaps)
@@ -99,7 +101,7 @@ jw_merged_config() {
     # project list. This matches load-config.sh.
     # The local file never supplies hierarchy.*. Only the shared file does, so
     # the alignment check gives every teammate the same answer.
-    ($s * ($l | del(.hierarchy))) as $m
+    (($s | del(.codex_offload)) * ($l | del(.hierarchy))) as $m
     | ($m.jira_projects // [] | map(select(. != null and . != ""))) as $explicit
     | (if ($explicit | length) > 0 then $explicit
        elif (($m.jira_project // "") | length) > 0 then [$m.jira_project]
@@ -435,6 +437,28 @@ case "${1:-}" in
                     | .max_children_catch_all |= floor
                     | .max_age_days |= map_values(floor)
                     | .max_children |= map_values(floor))'
+    ;;
+
+  codex-offload)
+    [ $# -le 2 ] || _usage
+    merged=$(jw_merged_config)
+    problem=$(printf '%s' "$merged" | jq -r '
+      .codex_offload
+      | if . == null then empty
+        elif type != "object" then "codex_offload must be an object"
+        elif has("enabled") and (.enabled | type != "boolean")
+        then "codex_offload.enabled must be a boolean"
+        elif has("disabled") and (.disabled | type != "array" or any(.[]; type != "string"))
+        then "codex_offload.disabled must be an array of strings"
+        else empty end')
+    if [ -n "$problem" ]; then
+      echo "jw-config: ${_local}: $problem" >&2
+      exit 2
+    fi
+    printf '%s' "$merged" | jq -r --arg project "${2:-}" '
+      (if $project == "" then .default_project else $project end) as $p
+      | .codex_offload
+      | if .enabled == false or ((.disabled // []) | index($p)) != null then "no" else "yes" end'
     ;;
 
   mirror)

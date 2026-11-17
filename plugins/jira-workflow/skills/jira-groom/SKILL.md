@@ -116,6 +116,9 @@ does not fetch. Offer it, and say what it does in one phrase. Never run it unask
 
 ### Step 2 — Evaluate Each Issue
 
+Follow `$CLAUDE_PLUGIN_ROOT/references/analysis-routing.md` inline for `groom-backlog`.
+Use the scoped issues and the rules below. On fallback, evaluate this step locally once.
+
 For each issue, check all DoR criteria and INVEST flags. The `jw-dor.sh` entry of
 `$JW_ROOT/references/helper-scripts.md` defines the DoR rubric once:
 what counts as an acceptance-criteria label, the 50-character description floor,

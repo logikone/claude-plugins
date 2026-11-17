@@ -551,6 +551,32 @@ expect_m_error '{"mirror":{"max_age_hours":0}}' '-' '.jira-workflow.json' 'mirro
 expect_m_error '{"mirror":{"superseded_after_days":-3}}' '-' '.jira-workflow.json' 'mirror.superseded_after_days'
 expect_m_error '-' '{"mirror":{"max_age_hours":"soon"}}' '.jira-workflow.local.json' 'mirror.max_age_hours'
 
+# Only the local file can turn off Codex.
+OPT_OUT='{"codex_offload":{"disabled":["WEB"]}}'
+OFF='{"codex_offload":{"enabled":false}}'
+assert_eq "yes" "$(run_cfg "$BOTH" '-' codex-offload)" "offload defaults to yes"
+assert_eq "no" "$(run_cfg "$BOTH" "$OFF" codex-offload API)" "enabled false disables every project"
+assert_eq "no" "$(run_cfg "$BOTH" "$OPT_OUT" codex-offload)" "the disabled list applies to the default project"
+assert_eq "no" "$(run_cfg "$BOTH" "$OPT_OUT" codex-offload WEB)" "the disabled list keeps WEB local"
+assert_eq "yes" "$(run_cfg "$BOTH" "$OPT_OUT" codex-offload API)" "the disabled list permits API"
+assert_eq "no" "$(run_cfg "$BOTH" '{"codex_offload":{"enabled":true,"disabled":["WEB"]}}' codex-offload WEB)" "enabled true honors the disabled list"
+assert_eq "yes" "$(run_cfg "$OFF" '-' codex-offload WEB)" "the shared switch is ignored"
+assert_eq "yes" "$(run_cfg "$OPT_OUT" '{"codex_offload":{}}' codex-offload WEB)" "a local block ignores the shared list"
+assert_eq "yes" "$(run_cfg '{"codex_offload":false}' '-' codex-offload WEB)" "a malformed shared setting is ignored"
+assert_eq "yes" "$(run_cfg "$BOTH" '{"codex_offload":{"projects":["WEB"]}}' codex-offload API)" "the old projects key has no effect"
+out=$(run_cfg "$OPT_OUT" '-')
+assert_eq "false" "$(jq 'has("codex_offload")' <<< "$out")" "the merged config omits the shared offload setting"
+for bad in 'false' '[]' '{"enabled":"false"}' '{"enabled":null}' '{"disabled":"WEB"}' '{"disabled":null}' '{"enabled":false,"disabled":["WEB",2]}'; do
+  err=$(run_cfg_err "$BOTH" "{\"codex_offload\":$bad}" codex-offload WEB); RC=$?
+  case "$bad" in
+    *disabled*) key=codex_offload.disabled ;;
+    *enabled*) key=codex_offload.enabled ;;
+    *) key=codex_offload ;;
+  esac
+  assert_eq "2/named" "$RC/$([[ "$err" == *".jira-workflow.local.json: $key must"* ]] && echo named || echo "$err")" \
+    "offload rejects $bad and names the local file and key"
+done
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

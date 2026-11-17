@@ -84,6 +84,10 @@ For per-developer overrides (gitignored), create `.jira-workflow.local.json`:
 
 See `settings.example.md` for full documentation of all config options.
 
+**Codex offload.** By default, backlog grooming and hierarchy review send one read-only batch of Jira text to your configured Codex account when ready.
+Use `.jira-workflow.local.json` to opt out for all projects or selected projects. The main thread prints the route and runs the companion through Bash.
+For settings and retention details, see [the configuration guide](settings.example.md#codex_offload).
+
 ## Skills (slash commands)
 
 ### Workflow

@@ -161,6 +161,11 @@ vocabulary. This release writes nothing to Jira. The marker label is `catch-all`
 one finding. `jira-groom` offers the review. A cloud routine cannot run the mod, so
 `jira-routine` does not schedule it.
 
+**Codex offload.** By default, backlog grooming and hierarchy review send Jira text to a ready Codex plugin.
+A developer can opt out for all projects or selected projects in `.jira-workflow.local.json`.
+The main thread prints the route and runs the companion through Bash. It validates stdout and runs the original local step on failure.
+Hierarchy review sends only its checked digest. See `plugins/jira-workflow/references/analysis-routing.md`.
+
 **The plugin is also a mod**: `hooks/hooks.json` lists `hooks/register.ts`, and the modules live in `hooks/lib/`.
 The mod has six tools and one guard, and it acts only in a configured repo, one whose root (from
 `jw-config.sh root`) holds `.jira-workflow.json`. `review_fetch` fetches the review data. `issue_types` lists

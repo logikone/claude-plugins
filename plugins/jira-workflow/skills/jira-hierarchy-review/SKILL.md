@@ -97,11 +97,16 @@ names the query with both numbers. Stop, and read the direction:
 bash "${JW_ROOT}/scripts/jw-review.sh" digest "<dir>/report.json"
 ```
 
-Read the whole output. Follow "Reading the digest" and "Rules of judgment" in the reference. Decide
-what to propose for each `act` finding, each group of orphans, each container with no parent, and
-each catch-all or hint.
+Read the whole output. Follow "Reading the digest" and "Rules of judgment" in the reference.
 
 ### Step 5 — Write the proposals and run plan
+
+Follow `$CLAUDE_PLUGIN_ROOT/references/analysis-routing.md` inline for `review-hierarchy`.
+Supply only the complete Step 4 digest after all four counts pass.
+On fallback, write the proposals locally once. Decide
+what to propose for each `act` finding, each group of orphans, each container with no parent, and
+each catch-all or hint.
+Run `jw-review.sh plan` on either path.
 
 Write `<dir>/proposals.json`, a JSON array, in the schema of the reference. Then run `plan` twice:
 

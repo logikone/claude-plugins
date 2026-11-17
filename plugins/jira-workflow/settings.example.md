@@ -296,6 +296,26 @@ The local file ignores the `hierarchy` block, so a personal setting cannot split
 > overrides of `agile_stance`, `points_scale`, and `sprint_auto_add`, and
 > always use the shared file's values. Skills honor them.
 
+### `codex_offload`
+
+By default, backlog grooming and hierarchy review send Jira text to your configured Codex provider when the plugin is ready.
+Grooming sends scoped issue text, field values, and rules. Hierarchy review sends the complete checked digest, including candidate descriptions.
+
+Set `codex_offload` in `.jira-workflow.local.json` to opt out. The helper ignores this key in the shared file.
+Set `enabled` to `false` to keep every project local. To keep specific projects local, list their keys in `disabled`.
+
+```json
+{ "codex_offload": { "disabled": ["DEMO"] } }
+```
+
+Use a boolean for `enabled` and an array of strings for `disabled`.
+If any contributing project opts out, the whole batch stays local.
+
+The main thread runs the companion through Bash in a fresh Codex thread. It retains task state and output under `$CLAUDE_PLUGIN_DATA/state` or in the temporary `codex-companion` directory.
+Your provider's retention policy also applies. Read-only mode restricts writes but permits file reads.
+Keep the project local if its policy requires enforced read isolation.
+Run `jw-config.sh codex-offload [project]` to print `yes` or `no`. The command uses the default project when you omit the argument.
+
 ---
 
 ## Cache File (`.jira-workflow.cache.json`)
