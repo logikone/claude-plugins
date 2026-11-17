@@ -44,6 +44,10 @@ names of an operation, call `discover` with the goal. It returns the exact `name
 ## Arguments that differ
 
 - **`createJiraIssue`:** V2 names the type `issueType`. V1 names it `issueTypeName`.
+- **`transitionJiraIssue`:** V2 takes the transition as a string, `transitionId` or `transitionName`.
+  V1 takes `transition: {"id": "..."}`. V2 rejects the V1 shape with "transition, targetStatus,
+  sprint and board not supported yet". V2 may drop a comment passed in `update`: use
+  `addOrEditJiraIssueComment`.
 - **`getJiraIssue`:** V2 reads `fields` as field IDs. Pass `fieldsByKeys: true` when `fields`
   names system fields such as `summary`. The reply holds the issue under `issues.nodes[0]`
   on both connectors.

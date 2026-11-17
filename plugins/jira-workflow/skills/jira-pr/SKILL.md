@@ -76,7 +76,7 @@ current status and ask whether to proceed.
 
 Show the draft: "Will transition PROJ-1234: In Progress → In Review."
 Confirm before you call `transitionJiraIssue` with
-the resolved transition ID.
+the resolved transition ID (`transitionId`; V1: `transition: {"id": ...}`).
 
 If the transition reports `hasScreen: true`, or the write fails with
 `Field ... is required`, follow the required-field procedure in

@@ -106,7 +106,7 @@ intermediate hop.
 
 Present this draft: "Will transition PROJ-1234 → Done."
 Confirm, then call `transitionJiraIssue` with the
-resolved transition ID.
+resolved transition ID (`transitionId`; V1: `transition: {"id": ...}`).
 
 If the transition reports `hasScreen: true`, or the write fails with
 `Field ... is required`, follow the required-field procedure in

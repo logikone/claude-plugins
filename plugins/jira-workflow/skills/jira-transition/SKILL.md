@@ -58,7 +58,8 @@ Confirm before writing.
 ### Step 3 — Transition
 
 Call `transitionJiraIssue` with the resolved
-transition ID (from cache or freshly fetched).
+transition ID (from cache or freshly fetched). Pass it as `transitionId`. V1 takes
+`transition: {"id": ...}` instead.
 
 If the transition reports `hasScreen: true`, or the write fails with
 `Field ... is required`, follow the required-field procedure in

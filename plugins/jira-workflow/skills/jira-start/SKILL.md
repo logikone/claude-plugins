@@ -199,7 +199,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
 
 Show a one-line draft: "Will transition PROJ-1234 → In Progress."
 Confirm before calling `transitionJiraIssue` with
-the resolved transition ID.
+the resolved transition ID (`transitionId`; V1: `transition: {"id": ...}`).
 
 ### Step 5 — Name the Branch
 
