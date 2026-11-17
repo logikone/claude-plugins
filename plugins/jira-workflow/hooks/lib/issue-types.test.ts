@@ -24,6 +24,7 @@ const STORED = [
 // A fake `$`: a cache that holds `cached` for DEMO, and a connector that answers `reply`.
 const world = (cached: unknown | undefined, reply: unknown | Error) => {
   const { process, calls } = fakeProcess(argv => {
+    if (argv[2] === 'cloud-id' && argv[3] === 'get') return ran('c1\n')
     if (argv[3] !== 'issue-types' && argv[2] !== 'issue-types') return undefined
     if (argv.includes('get')) return cached === undefined ? ran('', 1) : ran(JSON.stringify(cached))
     if (argv.includes('put')) return ran()
@@ -55,7 +56,7 @@ test('issueTypes on a cache miss calls Jira once and puts the list', async () =>
   expect(mcpCalls).toEqual([
     { tool: 'getJiraProjectIssueTypesMetadata', args: { cloudId: 'c1', projectIdOrKey: 'DEMO', maxResults: 200 } },
   ])
-  expect(puts(calls)).toEqual([scriptArgv('jw-cache.sh', 'issue-types', 'put', 'DEMO', JSON.stringify(STORED))])
+  expect(puts(calls)).toEqual([scriptArgv('jw-cache.sh', 'issue-types', 'put', 'DEMO', JSON.stringify(STORED), '--site', 'c1')])
 })
 
 test('issueTypes on a hit makes no Jira call', async () => {

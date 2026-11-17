@@ -94,7 +94,11 @@ async function consumePrevious(input: unknown, scope: string[]) {
   }
 }
 
-function call(name: string, input: Record<string, unknown>) {
+function call(name: string, input: Record<string, unknown>, hostThread?: string) {
+  if (hostThread && (name === 'session_schedule' || (name === 'issue_types' && 'validate_create' in input))) {
+    if (input.thread !== undefined && input.thread !== hostThread) return failure('The requested thread differs from the current Codex thread')
+    input = { ...input, thread: hostThread }
+  }
   if (scheduleSpecs.some(spec => spec.name === name)) {
     return Promise.resolve().then(() => runSchedule(name, input)).then(
       value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] }), failure,
@@ -102,7 +106,8 @@ function call(name: string, input: Record<string, unknown>) {
   }
   const op = operations.find(([spec]) => spec.name === name)
   if (!op) return failure('Unknown Jira workflow tool: ' + name)
-  if ('bridge' in input) return object(input.bridge) ? resume(name, input.bridge) : failure('bridge must be an object')
+  if ('bridge' in input) return object(input.bridge) ? resume(name, input.bridge, hostThread) : failure('bridge must be an object')
+  const thread = hostThread ?? (name === 'issue_types' && 'validate_create' in input && typeof input.thread === 'string' ? input.thread : undefined)
   return begin(name, async read => {
     const site = typeof input.cloud_id === 'string' ? input.cloud_id : undefined
     let hostError = false
@@ -111,7 +116,7 @@ function call(name: string, input: Record<string, unknown>) {
       if (typeof args.cloudId === 'string') activeSite = args.cloudId
       return read(tool, args)
     }, {
-      site, review: name === 'review_fetch', onHostError: failed => { hostError = failed },
+      review: name === 'review_fetch', onHostError: failed => { hostError = failed },
     })
     const answer = await serve(ctx, async net => {
       if (name === 'issue_types' && 'validate_create' in input) {
@@ -143,7 +148,7 @@ function call(name: string, input: Record<string, unknown>) {
       return { ...outcome, text: JSON.stringify(await recordFailure(JSON.parse(outcome.text), savedScope)) }
     })
     return { content: answer.result, ...('isError' in answer ? { isError: true } : {}) }
-  })
+  }, thread)
 }
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
@@ -170,7 +175,8 @@ async function dispatch(line: string) {
     else if (!initialized) error(id, -32002, 'Initialize the MCP connection first')
     else if (method === 'tools/list') reply(id, { result: { tools: [...schemas, ...scheduleSpecs] } })
     else if (method === 'tools/call' && typeof params?.name === 'string' && object(params.arguments ?? {})) {
-      reply(id, { result: await call(params.name, params.arguments ?? {}) })
+      const thread = params._meta?.threadId
+      reply(id, { result: await call(params.name, params.arguments ?? {}, typeof thread === 'string' && thread.trim() ? thread : undefined) })
     }
     else if (method === 'tools/call') error(id, -32602, 'Invalid tool call parameters')
     else error(id, -32601, 'Method not found')

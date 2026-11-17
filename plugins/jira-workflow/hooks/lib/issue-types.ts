@@ -111,13 +111,13 @@ export async function issueTypes(
   input: { project: string; cloud_id?: string; refresh?: boolean; levels?: boolean },
   net: Net,
 ): Promise<{ types: IssueType[]; source: 'cache' | 'jira' }> {
+  const cloudId = await resolveCloudId($, input.cloud_id, net)
   if (input.refresh !== true) {
-    const cached = await issueTypesGet($, input.project)
+    const cached = await issueTypesGet($, input.project, cloudId)
     if (cached !== undefined && (input.levels !== true || hasLevels(cached))) return { types: cached, source: 'cache' }
   }
-  const cloudId = await resolveCloudId($, input.cloud_id, net)
   const types = await discoverIssueTypes($, cloudId, input.project, net, { levels: input.levels === true })
-  await issueTypesPut($, input.project, types)
+  await issueTypesPut($, input.project, types, cloudId)
   return { types, source: 'jira' }
 }
 

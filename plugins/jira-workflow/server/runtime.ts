@@ -53,8 +53,7 @@ export async function privateWrite(path: string, body: string) {
 }
 
 /** Supply local files, plugin scripts and authenticated reads to the shared operations. */
-export function runtime(cwd: string, read: HostRead, settings: { site?: string; review?: boolean; onHostError?: (failed: boolean) => void } = {}): Ctx {
-  let currentSite = settings.site
+export function runtime(cwd: string, read: HostRead, settings: { review?: boolean; onHostError?: (failed: boolean) => void } = {}): Ctx {
   const env = { ...process.env }
   delete env.CLAUDE_PROJECT_DIR
   return {
@@ -77,28 +76,13 @@ export function runtime(cwd: string, read: HostRead, settings: { site?: string; 
         }
         return { exitCode: 0, stdout: await mkdtemp(join(parent, 'tmp.')), stderr: '' }
       }
-      if (cmd === 'bash' && args[0]?.endsWith('/jw-cache.sh') &&
-          (args[1] === 'issue-types' || (args[1] === 'forget' && args[2] === 'issue-types'))) {
-        if (!currentSite) {
-          const cached = spawnSync(cmd, [args[0], 'cloud-id', 'get'], { cwd, env, encoding: 'utf8' })
-          if (cached.error || (cached.status !== 0 && cached.status !== 1)) throw new Error('Cannot read the cached cloud ID')
-          currentSite = cached.stdout.trim()
-        }
-        if (!currentSite && args[2] === 'get') return { exitCode: 1, stdout: '', stderr: '' }
-        if (!currentSite) throw new Error('Issue-type cache writes require a site')
-        args[3] = 'codex:' + digest([currentSite, args[3]])
-      }
       const run = spawnSync(cmd, args, {
         cwd, env, input: options?.stdin, timeout: options?.timeoutMs ?? 30000, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
       })
       if (run.error) throw run.error
-      if (run.status === 0 && cmd === 'bash' && args[0]?.endsWith('/jw-cache.sh') && args[1] === 'cloud-id') {
-        currentSite = args[2] === 'put' ? args[3] : run.stdout.trim()
-      }
       return { exitCode: run.status ?? 1, stdout: run.stdout, stderr: run.stderr }
     } },
     mcp: { call: async (_server: string, tool: string, args: Record<string, unknown>) => {
-      if (typeof args.cloudId === 'string') currentSite = args.cloudId
       settings.onHostError?.(false)
       try {
         const full = tool === 'getJiraIssue' || (tool === 'searchJiraIssuesUsingJql' && args.searchResultMode !== 'count')

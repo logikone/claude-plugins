@@ -76,11 +76,11 @@ async function hook(event: Record<string, any>) {
   if (event.tool_name?.toLowerCase() !== 'mcp__codex_apps__atlassian_createjiraissue' || !event.tool_input) return {}
   const target = targetOf(event.tool_input)
   if (!target) return {}
-  const ctx = runtime(event.cwd ?? process.cwd(), async () => { throw new Error(required) }, { site: target.cloudId })
+  const ctx = runtime(event.cwd ?? process.cwd(), async () => { throw new Error(required) })
   if (!(await configured(ctx)).ok) return {}
   if (event.hook_event_name === 'PostToolUse') {
     if (event.tool_response?.isError === true) {
-      await runScript(ctx, 'jw-cache.sh', ['forget', 'issue-types', target.project])
+      if (target.cloudId) await runScript(ctx, 'jw-cache.sh', ['forget', 'issue-types', target.project, '--site', target.cloudId])
       return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'Refresh issue_types before the next create.' } }
     }
     return {}
@@ -89,7 +89,7 @@ async function hook(event: Record<string, any>) {
   const verdict = event.session_id ? await consume(ctx, target, event.session_id) : undefined
   if (verdict?.decision === 'deny') return deny(verdict.reason ?? required)
   if (verdict?.decision === 'allow') return verdict.reason ? { systemMessage: verdict.reason } : {}
-  const cached = await issueTypesGet(ctx, target.project)
+  const cached = target.cloudId ? await issueTypesGet(ctx, target.project, target.cloudId) : undefined
   const valid = cached?.some(entry => entry.name.trim().toLowerCase() === target.type.trim().toLowerCase())
   return valid ? {} : deny(required)
 }

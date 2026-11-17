@@ -13,31 +13,31 @@ const TYPES = [
 test('issueTypesGet returns the stored array on a hit', async () => {
   const { process, calls } = fakeProcess(() => ran(JSON.stringify(TYPES)))
 
-  const got = await issueTypesGet(fakeCtx({ process }), 'DEMO')
+  const got = await issueTypesGet(fakeCtx({ process }), 'DEMO', 'c1')
 
   expect(got).toEqual(TYPES)
-  expect(calls).toEqual([scriptArgv('jw-cache.sh', 'issue-types', 'get', 'DEMO', '--json')])
+  expect(calls).toEqual([scriptArgv('jw-cache.sh', 'issue-types', 'get', 'DEMO', '--json', '--site', 'c1')])
 })
 
 test('issueTypesGet returns undefined on a miss, exit 1', async () => {
   const { process } = fakeProcess(() => ran('', 1))
 
-  expect(await issueTypesGet(fakeCtx({ process }), 'DEMO')).toBeUndefined()
+  expect(await issueTypesGet(fakeCtx({ process }), 'DEMO', 'c1')).toBeUndefined()
 })
 
 test('issueTypesGet throws on a usage error, exit 2', async () => {
   const { process } = fakeProcess(() => ran('', 2, 'jw-cache: bad usage'))
 
-  await expect(issueTypesGet(fakeCtx({ process }), 'DEMO')).rejects.toThrow(/bad usage/)
+  await expect(issueTypesGet(fakeCtx({ process }), 'DEMO', 'c1')).rejects.toThrow(/bad usage/)
 })
 
 test('issueTypesPut passes the project and the JSON array, and throws on a failure', async () => {
   const ok = fakeProcess(() => ran())
-  await issueTypesPut(fakeCtx({ process: ok.process }), 'DEMO', TYPES)
-  expect(ok.calls).toEqual([scriptArgv('jw-cache.sh', 'issue-types', 'put', 'DEMO', JSON.stringify(TYPES))])
+  await issueTypesPut(fakeCtx({ process: ok.process }), 'DEMO', TYPES, 'c1')
+  expect(ok.calls).toEqual([scriptArgv('jw-cache.sh', 'issue-types', 'put', 'DEMO', JSON.stringify(TYPES), '--site', 'c1')])
 
   const bad = fakeProcess(() => ran('', 2, 'jw-cache: issue-types put expects'))
-  await expect(issueTypesPut(fakeCtx({ process: bad.process }), 'DEMO', TYPES)).rejects.toThrow(/expects/)
+  await expect(issueTypesPut(fakeCtx({ process: bad.process }), 'DEMO', TYPES, 'c1')).rejects.toThrow(/expects/)
 })
 
 test('configured is true when the root holds .jira-workflow.json', async () => {

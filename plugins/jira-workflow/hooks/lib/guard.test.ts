@@ -30,6 +30,17 @@ test('a type that differs only by case passes, with no Jira call', async ($, on)
   expect(seen.mcp).toEqual([])
 })
 
+test('two sites with the same project key validate against their own type lists', async ($, on) => {
+  const seen = await boot($, on, {
+    cached: STORED,
+    metadata: { total: 1, issueTypes: [{ id: '4', name: 'Support', subtask: false }] },
+  })
+  expect((await create($, { cloudId: 'c2', issueTypeName: 'Story' })).deny).toContain('Valid types: Support')
+  expect((await create($, { cloudId: 'c2', issueTypeName: 'Support' })).deny).toBeUndefined()
+  expect((await create($, { cloudId: 'c1', issueTypeName: 'Story' })).deny).toBeUndefined()
+  expect(seen.mcp.length).toBe(1)
+})
+
 test('a type that the cache lacks refreshes once, and passes when it is there now', async ($, on) => {
   const stale = STORED.filter(t => t.name !== 'Epic')
   const seen = await boot($, on, { cached: stale, connector: 'ok' })

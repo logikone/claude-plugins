@@ -176,18 +176,27 @@ test('all six operations run from recorded connector data through the stdio brid
 }, 90000)
 
 test('preflight refreshes stale metadata once, denies invalid creates, and fails open offline', async () => {
-  await withServer(async ({ call, finish, guard, concurrentCreate }, dir) => {
+  await withServer(async ({ request, call, finish, guard, concurrentCreate }, dir) => {
     await writeFile(join(dir, '.jira-workflow.json'), '{"jira_projects":["PROJ"]}')
     const types = await fixture('types')
     const config = { project: 'PROJ', cloud_id: 'site', thread }
     expect(guard('Task').hookSpecificOutput.permissionDecisionReason).toContain('Run issue_types')
-    const refresh = await call('issue_types', { ...config, validate_create: 'Task' })
+    const hostCall = (name: string, args: object, hostThread: string) =>
+      request('tools/call', { name, arguments: args, _meta: { threadId: hostThread } })
+    expect((await hostCall('session_schedule', { action: 'list', thread }, 'different')).isError).toBe(true)
+    const session = process.env.CODEX_THREAD_ID ?? thread
+    const schedule = await hostCall('session_schedule', { action: 'list' }, session)
+    expect(JSON.parse(schedule.content[0].text)).toEqual([])
+    const conflict = await hostCall('issue_types', { ...config, validate_create: 'Task' }, 'different')
+    expect(conflict.isError).toBe(true)
+    const refresh = await hostCall('issue_types', { project: 'PROJ', cloud_id: 'site', validate_create: 'Task' }, thread)
     const prompt = JSON.parse(refresh.content[0].text)
     expect(prompt.tool).toBe(atlassian + 'executeread')
     const bridge = { token: prompt.token, result: { data: types } }
     const mismatch = await call('chain_context', { bridge })
     expect(mismatch.isError).toBe(true)
-    const decision = await call('issue_types', { bridge })
+    expect((await hostCall('issue_types', { bridge }, 'different')).isError).toBe(true)
+    const decision = await hostCall('issue_types', { bridge }, thread)
     expect(JSON.parse(decision.content[0].text).decision).toBe('deny')
     expect((await call('issue_types', { bridge })).isError).toBe(true)
     expect(guard('Task').hookSpecificOutput.permissionDecision).toBe('deny')

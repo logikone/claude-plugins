@@ -532,6 +532,24 @@ assert_eq "1/" "$RC/$out" "forget issue-types makes get exit 1 for that project"
 assert_eq "Discovery" "$(cache issue-types get API)" "forget issue-types leaves other projects alone"
 rm -rf "$WORK"
 
+new_root
+cache issue-types put DEMO "$TYPES"
+cache cloud-id put c1
+cache issue-types get DEMO --site c1 >/dev/null; RC=$?
+assert_eq "1" "$RC" "a host never trusts a legacy type list with an unknown site"
+cache issue-types put DEMO '[{"name":"Story"}]' --site c1
+cache issue-types put DEMO '[{"name":"Support"}]' --site c2
+assert_eq "Story" "$(cache issue-types get DEMO)" "the default CLI reads the site's list"
+cache cloud-id put c2
+assert_eq "Support" "$(cache issue-types get DEMO)" "changing the default selects the other site's types"
+cache issue-types put DEMO '[{"name":"Discovery"}]'
+assert_eq "Discovery" "$(cache issue-types get DEMO --site c2)" "an unqualified put updates the default site"
+cache forget issue-types DEMO --site c1
+cache issue-types get DEMO --site c1 >/dev/null; RC=$?
+assert_eq "1" "$RC" "forgetting a site's types drops its entry"
+assert_eq "Discovery" "$(cache issue-types get DEMO)" "forgetting one site's types preserves the other site's list"
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

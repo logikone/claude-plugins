@@ -18,16 +18,16 @@ const failed = (what: string, exitCode: number, stderr: string): Error =>
   new Error(`${what} failed (exit ${exitCode}): ${stderr.trim()}`)
 
 /** The cached issue types of a project. A miss (exit 1) is `undefined`. */
-export async function issueTypesGet($: Ctx, project: string): Promise<IssueType[] | undefined> {
-  const run = await runScript($, 'jw-cache.sh', ['issue-types', 'get', project, '--json'])
+export async function issueTypesGet($: Ctx, project: string, cloudId: string): Promise<IssueType[] | undefined> {
+  const run = await runScript($, 'jw-cache.sh', ['issue-types', 'get', project, '--json', '--site', cloudId])
   if (run.exitCode === 1) return undefined
   if (run.exitCode !== 0) throw failed('jw-cache.sh issue-types get', run.exitCode, run.stderr)
   return JSON.parse(run.stdout) as IssueType[]
 }
 
 /** Replace the cached issue types of a project. */
-export async function issueTypesPut($: Ctx, project: string, types: readonly IssueType[]): Promise<void> {
-  const run = await runScript($, 'jw-cache.sh', ['issue-types', 'put', project, JSON.stringify(types)])
+export async function issueTypesPut($: Ctx, project: string, types: readonly IssueType[], cloudId: string): Promise<void> {
+  const run = await runScript($, 'jw-cache.sh', ['issue-types', 'put', project, JSON.stringify(types), '--site', cloudId])
   if (run.exitCode !== 0) throw failed('jw-cache.sh issue-types put', run.exitCode, run.stderr)
 }
 

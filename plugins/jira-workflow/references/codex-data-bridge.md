@@ -50,7 +50,7 @@ Use the registered tool names from your host. Code mode can replace hyphens with
 
 ## Check a create
 
-Before `mcp__codex_apps__atlassian_createjiraissue`, call `issue_types` with the exact project, cloud ID, proposed type, and thread ID. Read `CODEX_THREAD_ID` from the current session shell.
+Before `mcp__codex_apps__atlassian_createjiraissue`, call `issue_types` with the exact project, cloud ID, proposed type, and thread ID. Codex supplies the current thread when the host supports tool metadata. Otherwise, read `CODEX_THREAD_ID` from the current session shell.
 
 ```json
 {"project":"PROJ","cloud_id":"example.atlassian.net","validate_create":"Incident","thread":"<current thread ID>"}

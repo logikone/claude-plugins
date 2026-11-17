@@ -65,7 +65,7 @@ export const puts = (seen: Seen) => seen.process.filter(argv => argv.includes('p
 
 export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> {
   const seen: Seen = { process: [], mcp: [], sleeps: [], toasts: [], written: {}, reached: [], registered: [] }
-  let cached = world.cached
+  const cache = new Map<string, unknown>([['c1/DEMO', world.cached]])
   const files: Record<string, string> = { ...world.files }
   const done = (stdout = '', exitCode = 0) => ({
     value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
@@ -78,10 +78,11 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
     if (a?.endsWith('jw-config.sh') && b === 'root') return done('/work\n')
     if (a?.endsWith('jw-cache.sh') && b === 'issue-types' && c === 'get') {
       if (world.cacheGetExit !== undefined) return done('', world.cacheGetExit)
-      return cached === undefined ? done('', 1) : done(JSON.stringify(cached))
+      const entry = cache.get(e.argv.at(-1) + '/' + e.argv[4])
+      return entry === undefined ? done('', 1) : done(JSON.stringify(entry))
     }
     if (a?.endsWith('jw-cache.sh') && b === 'issue-types' && c === 'put') {
-      cached = JSON.parse(f ?? 'null')
+      cache.set(e.argv.at(-1) + '/' + e.argv[4], JSON.parse(f ?? 'null'))
       return done()
     }
     if (a?.endsWith('jw-cache.sh') && b === 'cloud-id' && c === 'get') return done('c1\n')

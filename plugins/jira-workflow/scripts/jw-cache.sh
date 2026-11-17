@@ -9,8 +9,8 @@
 # skill run: workflow transition IDs, custom field ids, the sprints of a
 # project, the issue types of a project, and the Atlassian cloud ID.
 #
-# `issue-types` lives under `project_types`, not `issue_types`. The config key
-# `issue_types` holds per-type settings, and the cache must not reuse the name.
+# Issue types use the site and project as keys. With no known site, legacy CLI
+# calls read and write project_types. Hosts always select a site before use.
 #
 # Keys for `transitions` start with the project, then the issue type. Jira
 # scopes workflows per project, not only per issue type.
@@ -52,9 +52,9 @@
 #   jw-cache.sh forget      transition <project> [<type>]
 #   jw-cache.sh forget      sprints <project>
 #   jw-cache.sh forget      issue <key>
-#   jw-cache.sh forget      issue-types <project>
-#   jw-cache.sh issue-types get <project> [--json]         One type name per line
-#   jw-cache.sh issue-types put <project> <json array>     Each entry has a name
+#   jw-cache.sh forget      issue-types <project> [--site <id>]
+#   jw-cache.sh issue-types get <project> [--json] [--site <id>]    One type name per line
+#   jw-cache.sh issue-types put <project> <json array> [--site <id>] Each entry has a name
 #   jw-cache.sh cloud-id    get
 #   jw-cache.sh cloud-id    put <id>
 #   jw-cache.sh path                       Print the cache file path
@@ -246,6 +246,21 @@ _field_get() {
   printf '%s\n' "$value"
 }
 
+# Resolve the default site from the same cache snapshot as the get or locked write.
+_site=""
+case "${1:-}/${2:-}" in
+  issue-types/*|forget/issue-types)
+    if [ "$#" -ge 5 ] && [ "${*: -2:1}" = "--site" ]; then
+      _site="${!#}"
+      [ -n "$_site" ] || _usage
+      set -- "${@:1:$#-2}"
+    fi
+    ;;
+esac
+_type_path='def typepath:
+  (if $site == "" then .cloud_id else $site end) as $id
+  | if ($id // "") == "" then ["project_types",$p]
+    else ["site_project_types",$id,$p] end;'
 case "${1:-}" in
   transition)
     case "${2:-}" in
@@ -468,7 +483,7 @@ case "${1:-}" in
         ;;
       issue-types)
         [ $# -eq 3 ] || _usage
-        _write_cache 'delpaths([["project_types",$p]])' --arg p "$3"
+        _write_cache "$_type_path"' delpaths([typepath])' --arg site "$_site" --arg p "$3"
         ;;
       *) _usage ;;
     esac
@@ -479,9 +494,9 @@ case "${1:-}" in
       get)
         # One name per line, or the stored array with --json. A miss exits 1.
         if [ $# -eq 3 ]; then
-          _get_path --arg p "$3" '(.project_types[$p].types // empty)[].name'
+          _get_path --arg site "$_site" --arg p "$3" "$_type_path"' (getpath(typepath).types // empty)[].name'
         elif [ $# -eq 4 ] && [ "$4" = "--json" ]; then
-          _get_path -c --arg p "$3" '.project_types[$p].types // empty'
+          _get_path -c --arg site "$_site" --arg p "$3" "$_type_path"' getpath(typepath).types // empty'
         else
           _usage
         fi
@@ -499,7 +514,7 @@ case "${1:-}" in
           echo "jw-cache: issue-types put expects a non-empty JSON array of objects that each have a name, got: $4" >&2
           exit 2
         }
-        _write_cache 'setpath(["project_types",$p]; {types: $v, fetched_at: $now})' \
+        _write_cache "$_type_path"' setpath(typepath; {types: $v, fetched_at: $now})' --arg site "$_site" \
           --arg p "$3" --argjson v "$4"
         ;;
       *) _usage ;;
