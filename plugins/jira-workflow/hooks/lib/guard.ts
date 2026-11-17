@@ -8,7 +8,7 @@ import type { Ctx } from './script'
 
 /** The create tool of the V1 connector (`claude.ai Atlassian`) and of the V2 connector (`claude.ai Atlassian MCP`). */
 const CREATE = /^mcp__claude_ai_Atlassian(_MCP)?__createJiraIssue$/
-const UNVERIFIED = 'jira-workflow: could not verify the issue type; the create goes on'
+export const UNVERIFIED = 'jira-workflow: could not verify the issue type; the create goes on'
 
 type Target = { project: string; type: string; cloudId: string | undefined }
 
@@ -16,7 +16,7 @@ type Target = { project: string; type: string; cloudId: string | undefined }
  * The create call's project, type, and site, or `undefined` when the call names no project or no type.
  * The V1 tool names the type `issueTypeName`, and the V2 tool names it `issueType`.
  */
-function targetOf(e: object): Target | undefined {
+export function targetOf(e: object): Target | undefined {
   const { projectKey, issueTypeName, issueType, cloudId } = e as {
     projectKey?: unknown
     issueTypeName?: unknown
@@ -39,7 +39,7 @@ function has(types: readonly IssueType[], type: string): boolean {
  * that the cache lacks refreshes the list once, because the project may have gained
  * the type since. A list that was just fetched is not fetched again.
  */
-async function check($: Ctx, target: Target, net: Net): Promise<string | undefined> {
+export async function checkCreate($: Ctx, target: Target, net: Net): Promise<string | undefined> {
   const asked = { project: target.project, cloud_id: target.cloudId }
   const first = await issueTypes($, asked, net)
   if (has(first.types, target.type)) return undefined
@@ -71,7 +71,7 @@ export function installGuard(on: On): void {
     const net = newNet(GUARD_PACE_MS, { retries: 1, pauseMs: GUARD_PAUSE_MS })
     try {
       inScope = (await configured($)).ok
-      if (inScope) denial = await check($, target, net)
+      if (inScope) denial = await checkCreate($, target, net)
     } catch {
       $.ui.toast(UNVERIFIED)
     }
