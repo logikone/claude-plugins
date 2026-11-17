@@ -14,6 +14,8 @@ allowed-tools: ["Bash", "Read", "mcp__jira-workflow__issue_types", "mcp__jira-wo
 
 # Jira Align
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Check how open work ties to the Epics, Projects, Programs, and Strategic
 Initiatives above it. A script does the arithmetic: verdicts, flags, and order.
 This skill fetches the data, runs the script, judges fit within strict limits,
@@ -70,7 +72,7 @@ The command exits 2 when the project is not in `jira_projects`. The skill works 
 one project per run.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ]
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ]
 ```
 
 Build one condition for the pile:
@@ -83,7 +85,7 @@ Build one condition for the pile:
 The default pile joins Assigned and Candidates with `OR`. The recipe runs one
 query for the pile, not one per queue, so an issue that sits in both arrives once.
 
-Steps 2 to 4 follow the recipe in `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`.
+Steps 2 to 4 follow the recipe in `$JW_ROOT/references/alignment-fetch.md`.
 Read it now. It holds the date, the site's `cloudId`, the queries, the page size,
 the script calls, the retry rule, and the shape of every input.
 
@@ -217,7 +219,7 @@ After Jira accepts the change, record it, because `jira-done` reads a cached
 `parent: null` as settled:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-301 PROJ-140
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-301 PROJ-140
 ```
 
 Then run Steps 3 to 6 again for that issue. The verdict shows the new parent.
@@ -265,9 +267,9 @@ exact draft. **Violating the letter of a rule is violating the spirit.**
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the fetch recipe, the
+- **`$JW_ROOT/references/alignment-fetch.md`** — the fetch recipe, the
   page size, the retry rule, and the shape of every input
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — the `jw-align.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — the `jw-align.sh`
   contract, the input shapes, and the exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/hierarchy.md`** — the heading aliases that
+- **`$JW_ROOT/references/hierarchy.md`** — the heading aliases that
   fill each card section, and the type definitions

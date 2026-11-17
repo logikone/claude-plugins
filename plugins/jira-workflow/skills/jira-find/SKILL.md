@@ -14,12 +14,11 @@ allowed-tools: ["Bash", "Read", "Agent"]
 
 # Jira Find Issue
 
-This skill finds the Jira issue most relevant to the current work. The
-`jira-context-analyzer` agent reads the git signals (branch name, commit
-trailers, modified files) and returns either an issue key or a search query.
-This skill keeps the user-facing steps. It passes the agent what only the main
-session knows, shows matches in a picker, and offers to create a new issue if
-none fit.
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
+Find the Jira issue for the current work. Check the branch and commit trailers
+first. Use the user's description and changed files to search when git gives
+no issue key. Let the user confirm the association.
 
 ## Invocation
 
@@ -41,8 +40,8 @@ agent uses all available context signals.
 configured project:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${JW_ROOT}/scripts/jw-config.sh" key-pattern
 ```
 
 ### 2. Summarize the Conversation
@@ -59,8 +58,11 @@ authoritative.
 
 ### 3. Run the Analyzer
 
-Invoke the `jira-context-analyzer` agent with:
+Read `$JW_ROOT/references/context-analysis.md`. In Claude Code, pass its absolute
+path and the inputs below to `jira-context-analyzer`. In Codex, apply that
+procedure in the current session with the same inputs and result contract.
 
+- The absolute plugin directory for `JW_ROOT` and the path to the shared procedure.
 - `free_text`: the user's argument, verbatim. Omit it when the user gave no argument.
 - `conversation_summary`: the text from step 2, when you wrote one.
 - `project`: the key from step 1. It limits the search to that project.
@@ -72,7 +74,7 @@ The agent returns JSON. Read `primary_key`, `extracted_keys`, `confidence`,
 priority, the key extraction, and the JQL. Do not repeat that work here.
 
 If the agent fails or returns no usable JSON, say so, and ask the user for the
-issue key or a description. Do not gather the signals inline.
+issue key or a description. Report which input or git command failed.
 
 ### 4. Act on the Result
 
@@ -92,7 +94,8 @@ issue key or a description. Do not gather the signals inline.
 
 `AskUserQuestion` is a deferred tool. Before the first call, load its schema
 with `ToolSearch` (`ToolSearch({query: "select:AskUserQuestion"})`). Then use
-it to present up to 4 top matches:
+it in Claude Code. In Codex, use the host question prompt or ask in chat.
+Present up to four choices:
 
 ```
 "Which Jira issue matches your current work?"
@@ -116,7 +119,7 @@ After the user selects an issue:
    sprint lives in a custom field, so resolve it with
    `jw-cache.sh sprint-field get <project>` and name it in `fields`. On a miss,
    see "Discovering the sprint field" in
-   `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Show the entry whose
+   `$JW_ROOT/references/helper-scripts.md`. Show the entry whose
    `state` is `active`.
 2. If the branch name has no project key, suggest renaming it or note the
    association for this session.
@@ -131,9 +134,8 @@ file.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Branch naming,
+- **`$JW_ROOT/references/conventions.md`** — Branch naming,
   commit trailer format, signal priority rules
-- **`$CLAUDE_PLUGIN_ROOT/agents/jira-context-analyzer.md`** — The analyzer's
-  inputs, JSON output, and confidence levels
+- **`$JW_ROOT/agents/jira-context-analyzer.md`** — The Claude agent entry point

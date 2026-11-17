@@ -12,6 +12,8 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Sprint Review
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Generate a sprint review: completed vs. planned issues, velocity, carryover,
 and retrospective signals. The skill makes no Jira writes. It records the sprint
 field id in the local cache on a Step 1 miss.
@@ -40,7 +42,7 @@ given, otherwise `default_project`. It exits 2 if the project is not in
 `jira_projects`:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 
 Resolve which sprint to review from the sprint field, not from a board
@@ -48,15 +50,15 @@ call. This tool surface has no `/rest/agile/1.0` route. Resolve the sprint
 field once:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 ```
 
 On exit 1, discover and record it — see "Discovering the sprint field" in
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
+`$JW_ROOT/references/helper-scripts.md`.
 
 - **No args:** run `sprints active <project>`. On exit 1, resolve it live —
   see "Resolving the active sprint" in
-  `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query.
+  `$JW_ROOT/references/helper-scripts.md`. Bound that query.
 - **`--last`:** query `sprint in closedSprints()` live, with `maxResults: 1`
   and `ORDER BY created DESC`. Take the closed entry with the latest
   `completeDate`. Do not read this from `sprints get`. The cache holds one
@@ -93,13 +95,13 @@ The call runs before any result names an issue type, so build `fields` first:
   and `story_points`.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" field ids <project>
 ```
 
 Each result carries its own `issuetype`. Resolve the scale and the field per
 type with the commands below. Read the value at the resolved `field_id`. See
 "Fetching Custom Fields" in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+`$JW_ROOT/references/conventions.md`.
 
 For each issue, collect: status, resolution, story points, assignee, type,
 and the sprint field.
@@ -108,7 +110,7 @@ and the sprint field.
 can hold a type that estimates and a type that does not:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
+bash "${JW_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 A type on `none` has no points to read or sum. Count those issues and label
@@ -116,7 +118,7 @@ the figure a count. Resolve the field for every other type. A sprint can mix
 issue types with different fields:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+bash "${JW_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
 ```
 
 On exit 0, read the issue's value at the returned `field_id`. If `type` is
@@ -157,7 +159,7 @@ Sum within one scale only. When the sprint mixes scales, compute each figure
 below per scale. Label every number with its scale. Adding a `3` to an `M`
 produces a number that means nothing. Issues on a `none` type stay out of
 every sum and are reported as a count. See "Totals Across Mixed Scales" in
-`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
+`$JW_ROOT/references/point-scale.md`.
 
 ```
 velocity        = sum of story points in bucket 1
@@ -235,7 +237,7 @@ Annotations:
 ### Step 4 — Flag Retrospective Signals
 
 Check for these patterns from
-`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:
+`$JW_ROOT/references/agile-practices.md`:
 
 - **Overloaded sprint**: more than 2 carryover items, or completion below 75%
 - **Velocity drop**: more than 20% below the 3-sprint average
@@ -259,9 +261,9 @@ Sprint 12: 32 pts  ████████████████████�
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Velocity, DoD,
+- **`$JW_ROOT/references/agile-practices.md`** — Velocity, DoD,
   retrospective signals, completion thresholds
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
   contract, and how to discover the sprint field on a cache miss
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per issue type; read in Step 1

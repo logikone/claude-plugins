@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "jira-workflow": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "set -eu\nversion=$(codex plugin list --marketplace logikone --json | jq -er '.installed[] | select(.pluginId == \"jira-workflow@logikone\" and .enabled) | .version')\nexec bun \"${CODEX_HOME:-$HOME/.codex}/plugins/cache/logikone/jira-workflow/$version/server/index.ts\""
+      ],
+      "env_vars": [
+        "CODEX_HOME"
+      ]
+    }
+  }
+}

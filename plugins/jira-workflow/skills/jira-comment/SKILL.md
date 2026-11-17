@@ -12,6 +12,8 @@ allowed-tools: ["Read"]
 
 # Jira Post Comment
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Posts a comment on a Jira issue. Always drafts the comment first and gets
 user approval before writing.
 
@@ -28,7 +30,7 @@ If the comment body is omitted, ask the user what to say before drafting.
 
 ### Step 1 — Compose Draft
 
-Apply the formatting rules in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+Apply the formatting rules in `$JW_ROOT/references/conventions.md`.
 Use plain prose with markdown-style structure: `-` bullets, `**bold**`,
 `[text](url)` links, and fenced code blocks. Do not use ATX headings (`#`,
 `##`), pipe tables, or raw HTML. The Atlassian MCP renders only this subset
@@ -73,12 +75,12 @@ Show the formatted comment and ask:
 
 ### Step 3 — Write
 
-Call `addOrEditJiraIssueComment` (V1: `addCommentToJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) with the confirmed
+Call `addOrEditJiraIssueComment` (V1: `addCommentToJiraIssue`; V2 detail in `$JW_ROOT/references/atlassian-connector.md`) with the confirmed
 comment body.
 
 Print: "✓ Comment posted to PROJ-1234."
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Jira formatting
+- **`$JW_ROOT/references/conventions.md`** — Jira formatting
   rules

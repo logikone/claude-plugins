@@ -13,6 +13,11 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Routine — Cloud Agent Scheduling
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
+In Codex, follow [Codex scheduling](../../references/codex-scheduling.md)
+for create, list and run. In Claude Code, use the procedure below.
+
 This skill creates persistent remote Claude Code agent (CCR) routines. A
 routine runs in Anthropic's cloud on a cron schedule, even when Claude Code is
 not open. Each run starts a fresh, isolated session with a git checkout of your
@@ -74,7 +79,7 @@ caller's working directory) and normalizes the legacy `jira_project` key into
 `jira_projects` + `default_project`:
 
 ```bash
-JW="${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"
+JW="${JW_ROOT}/scripts/jw-config.sh"
 JIRA_PROJECTS=$(bash "$JW" get jira_projects | paste -sd, -)
 DEFAULT_PROJECT=$(bash "$JW" resolve-project)
 GITHUB_REPO=$(bash "$JW" get github_repo)
@@ -145,7 +150,7 @@ Project key: {project}
 Use the Atlassian MCP tools available to you (searchJiraIssuesUsingJql,
 getJiraIssue, addOrEditJiraIssueComment (V1: addCommentToJiraIssue), editJiraIssue,
 transitionJiraIssue, etc.). Names differ between connectors: see
-`$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`.
+`$JW_ROOT/references/atlassian-connector.md`.
 
 After completing the workflow, if any issues require human attention
 (blockers, stale tickets, quality gaps, etc.), add a Jira comment to the

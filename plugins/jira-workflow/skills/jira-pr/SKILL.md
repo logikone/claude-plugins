@@ -11,6 +11,8 @@ allowed-tools: ["Bash", "Read", "Write"]
 
 # Jira PR Opened
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 This skill handles the Jira side of opening a pull request. It moves the
 linked issue to the project's review state when the project has one, and it
 posts the PR URL as a Jira comment. Draft the changes and confirm before you
@@ -49,11 +51,11 @@ one. The usual name is "In Review". A project may call it "Code Review" or
 "Peer Review", or have no review state. Run:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "<review status>"
+bash "${JW_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "<review status>"
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
-  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) entirely.
+  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$JW_ROOT/references/atlassian-connector.md`) entirely.
 - **Exit 1:** cache miss. A miss does not show whether the state exists.
   Call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`) to list the
   valid transitions. Pick the transition whose target status means "under
@@ -61,7 +63,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
   documented post-development state. Record it under the name Jira reports:
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "<review status>" <id>
+  bash "${JW_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "<review status>" <id>
   ```
 
 - **No review state in the live list:** the project goes straight from
@@ -80,7 +82,7 @@ the resolved transition ID (`transitionId`; V1: `transition: {"id": ...}`).
 
 If the transition reports `hasScreen: true`, or the write fails with
 `Field ... is required`, follow the required-field procedure in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md` ("Transitions That Require
+`$JW_ROOT/references/conventions.md` ("Transitions That Require
 Fields"). Fetch the transition's fields with `expand: "transitions.fields"`.
 Prompt for the allowed values. Retry the same transition id with a `fields`
 payload.
@@ -135,9 +137,9 @@ origin <branch>`. You can also ask the user to paste the actual URL.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
+- **`$JW_ROOT/references/conventions.md`** — State names,
   Jira comment formatting rules
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
   contract for transition lookups and write-back
 - **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
   project/issue type/status; source of truth for transition lookups before

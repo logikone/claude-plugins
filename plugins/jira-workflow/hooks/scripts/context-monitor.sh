@@ -86,5 +86,7 @@ EOF
 }
 context=$(_context_update)
 
-printf '{"continue": true, "suppressOutput": true, "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": %s}}' \
-  "$(printf '%s' "$context" | jq -Rs .)"
+suppress='"suppressOutput": true, '
+[ -z "${PLUGIN_ROOT:-}" ] || suppress=""
+printf '{"continue": true, %s"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": %s}}' \
+  "$suppress" "$(printf '%s' "$context" | jq -Rs .)"

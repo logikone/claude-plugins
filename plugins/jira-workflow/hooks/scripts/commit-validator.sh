@@ -40,5 +40,5 @@ fi
 
 msg="No Jira-Issue trailer found in commit $(git log -1 --format='%h' 2>/dev/null || echo '(unknown)'). ${suggestion}"
 
-printf '{"continue": true, "suppressOutput": false, "systemMessage": %s}' \
+printf '{"continue": true, "systemMessage": %s}' \
   "$(echo "$msg" | jq -Rs .)"

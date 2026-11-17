@@ -11,6 +11,8 @@ allowed-tools: ["Bash", "Read", "Write"]
 
 # Jira Manual Transition
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Transition a Jira issue to any valid workflow state. Use this for one-off
 state changes outside the normal jira-start / jira-pr / jira-done flow.
 
@@ -31,17 +33,17 @@ them as a picker.
 If the user gave a target state, look up the transition ID first:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> <target status>
+bash "${JW_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> <target status>
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
-  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) entirely.
+  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$JW_ROOT/references/atlassian-connector.md`) entirely.
 - **Exit 1:** call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`).
   Find the matching transition (case-insensitive). If no transition matches,
   show the picker. Record what you learned:
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> <target status> <id>
+  bash "${JW_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> <target status> <id>
   ```
 
 If the user gave no target state, a cache lookup cannot help. Call
@@ -63,7 +65,7 @@ transition ID (from cache or freshly fetched). Pass it as `transitionId`. V1 tak
 
 If the transition reports `hasScreen: true`, or the write fails with
 `Field ... is required`, follow the required-field procedure in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md` ("Transitions That Require
+`$JW_ROOT/references/conventions.md` ("Transitions That Require
 Fields"). Fetch the transition's fields with `expand: "transitions.fields"`.
 Prompt for the allowed values. Retry the same transition ID with a `fields`
 payload.
@@ -106,7 +108,7 @@ transition is an escape hatch, not a default.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Example state names
+- **`$JW_ROOT/references/conventions.md`** — Example state names
   and expected transitions; the project's workflow overrides them
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
   contract for transition lookups and write-back

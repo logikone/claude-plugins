@@ -8,6 +8,8 @@ allowed-tools: ["Bash", "Read", "Write", "Edit", "Skill", "Agent"]
 
 # jira-work
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Continue an issue from Jira kickoff into planning and implementation. `jira-start`
 owns the Definition-of-Ready gate and hands off here only once that gate passes.
 This skill never re-runs the gate and never bypasses it.
@@ -28,9 +30,9 @@ issues. When `jira-start` handed off, its fetch already holds them. When this
 skill runs standalone, fetch the issue the way `jira-start` Step 1 does.
 A bare `getJiraIssue` leaves out points and the sprint, because they live in
 custom fields. See "Fetching Custom Fields" in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md`. Then print a short read and
+`$JW_ROOT/references/conventions.md`. Then print a short read and
 ask. `AskUserQuestion` is a deferred tool. Load its schema with `ToolSearch`
-before you call it.
+before you call it in Claude Code. In Codex, use the host question prompt or chat.
 
 Print the read before the question. Include the repo, because nothing upstream
 proves the working directory is the right one for this issue:
@@ -209,6 +211,10 @@ branch now. Otherwise this skill commits on whatever branch the user is on,
 usually the default branch.
 
 ### Detect installed planning skills
+
+In Codex, check the active skill catalog for each preferred skill in the
+router. Use its inline fallback when the preferred skill is unavailable.
+In Claude Code, query the enabled plugins:
 
 ```bash
 claude plugin list --json | jq -r '.[] | select(.enabled) | .id'

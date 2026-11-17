@@ -49,7 +49,7 @@ Branch: ${branch:-none} | ${jira_status}
 
 Use your judgment: if meaningful work is clearly in progress (not a trivial
 or very early exchange) AND no Jira issue is yet associated, offer to help
-after addressing the user's primary request. When you do, use AskUserQuestion
+after addressing the user's primary request. When you do, use the host question prompt or ask in chat
 with these options:
   - Find or create using current context
   - I have the key (they type ${JIRA_DEFAULT_PROJECT}-XXXX)${skip_option}

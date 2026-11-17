@@ -46,5 +46,5 @@ else
   msg="Branch created: ${new_branch}. No Jira key found in branch name. Run /jira-workflow:jira-find to associate this work with a Jira issue, or rename the branch to include one (e.g. user/${JIRA_DEFAULT_PROJECT}-1234-short-description)."
 fi
 
-printf '{"continue": true, "suppressOutput": false, "systemMessage": %s}' \
+printf '{"continue": true, "systemMessage": %s}' \
   "$(echo "$msg" | jq -Rs .)"

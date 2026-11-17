@@ -12,6 +12,8 @@ allowed-tools: ["Bash", "Read", "Write", "Skill", "mcp__jira-workflow__issue_typ
 
 # Jira Start Work
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Run the full work-kickoff sequence for a Jira issue: quality check, sprint
 placement, and state transition in one flow. Draft every Jira write and
 confirm with the user before executing it.
@@ -25,7 +27,7 @@ confirm with the user before executing it.
 If the user gives no issue key, extract it from the current branch name:
 
 ```bash
-git branch --show-current | grep -oE "$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern)"
+git branch --show-current | grep -oE "$(bash "${JW_ROOT}/scripts/jw-config.sh" key-pattern)"
 ```
 
 If the branch has no project key, use the `jira-find` skill to locate or
@@ -42,14 +44,14 @@ Derive the project from the issue key's prefix (e.g. `API-42` → project
 cached field id, the sprint field included:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" fields <project>
+bash "${JW_ROOT}/scripts/jw-dor.sh" fields <project>
 ```
 
 Call `getJiraIssue` with the issue key, that array as
 `fields`, and `responseContentFormat: "markdown"`. The response holds
 `summary`, `description`, `assignee`, `status`, `issuetype`, `parent`, and each
 cached custom field. See "Running the DoR Check" in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+`$JW_ROOT/references/conventions.md`.
 
 ### Step 2 — Check Quality
 
@@ -64,11 +66,11 @@ f="${TMPDIR:-/tmp}/jira-dor-<PROJ-KEY>.json"
 cat > "$f" <<'JSON'
 {"key":"<PROJ-KEY>","fields":{ ... }}
 JSON
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
+bash "${JW_ROOT}/scripts/jw-dor.sh" check "$f"
 ```
 
 On the V2 connector, run `check --omitted-is-unset "$f"`: that connector omits a field that has no value, and
-files a custom field under `customFields`. See "Custom fields" in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`.
+files a custom field under `customFields`. See "Custom fields" in `$JW_ROOT/references/atlassian-connector.md`.
 
 Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
 
@@ -94,7 +96,7 @@ hierarchy. Alignment is advice. It never blocks the start under any
 `agile_stance`, and it never changes the transition. `textbook` blocks on
 Definition of Ready gaps and on nothing else.
 
-Follow `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md` for this one issue.
+Follow `$JW_ROOT/references/alignment-fetch.md` for this one issue.
 The pile condition is `key = <PROJ-KEY>`, and the run takes no counts.
 
 Stay quiet when alignment has nothing to say:
@@ -138,24 +140,24 @@ Derive the project from the issue key's prefix (e.g. `API-42` → project `API`)
 Resolve the sprint field. The Step 1 fetch names it when the cache holds it:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 ```
 
 On exit 1, discover and record it now. See "Discovering the sprint field" in
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. A Step 1 fetch of `["*all"]`
+`$JW_ROOT/references/helper-scripts.md`. A Step 1 fetch of `["*all"]`
 holds the field already. Any other Step 1 response does not, so read it from
 the discovery fetch.
 
 Resolve the active sprint:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprints active <project>
 ```
 
 On exit 0 the printed object is the active sprint, at no Jira cost. On exit 1
 query Jira and record the whole sprint array the query returned, not the one
 active entry. See "Resolving the active sprint" in
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query. The
+`$JW_ROOT/references/helper-scripts.md`. Bound that query. The
 sprint field holds an issue's whole sprint history, so an unbounded one reads
 thousands of tokens to learn one id.
 
@@ -167,7 +169,7 @@ it is not:
 
 1. Read the setting:
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get sprint_auto_add <project>
+   bash "${JW_ROOT}/scripts/jw-config.sh" get sprint_auto_add <project>
    ```
 2. If `false` (default): ask the user whether to add the issue to the
    active sprint now.
@@ -182,11 +184,11 @@ it is not:
 Look up the transition ID first:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "In Progress"
+bash "${JW_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> "In Progress"
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
-  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) entirely.
+  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$JW_ROOT/references/atlassian-connector.md`) entirely.
 - **Exit 1:** call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`) to
   get valid transitions. Select the transition whose target status is in the
   **In Progress** status category. Jira usually names it "In Progress", but read
@@ -194,7 +196,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue
   under the name Jira reports:
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "In Progress" <id>
+  bash "${JW_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> "In Progress" <id>
   ```
 
 Show a one-line draft: "Will transition PROJ-1234 → In Progress."
@@ -210,7 +212,7 @@ git checkout -b {user_prefix}/{PROJ-KEY}-<short-description>
 where `{user_prefix}` comes from:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get user_prefix
+bash "${JW_ROOT}/scripts/jw-config.sh" get user_prefix
 ```
 
 Omit the prefix segment if it is empty. `<short-description>` is a 2–4 word
@@ -288,12 +290,12 @@ curt refusal without an unblock offer is bad UX.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the alignment fetch
+- **`$JW_ROOT/references/alignment-fetch.md`** — the alignment fetch
   recipe that Step 2b follows
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
+- **`$JW_ROOT/references/agile-practices.md`** — DoR checklist,
   sprint hygiene rules
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — State names,
+- **`$JW_ROOT/references/conventions.md`** — State names,
   branch naming convention, commit trailer format
-- **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing rules
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+- **`$JW_ROOT/references/point-scale.md`** — T-shirt sizing rules
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes

@@ -16,13 +16,13 @@ All of them need `Bash` in the skill's `allowed-tools`.
 ## `jw-config.sh` — resolved settings
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"                    # merged config as JSON
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance   # one value
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project WEB # validate a project key
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" key-pattern        # (WEB|API)-[0-9]+
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root                # dir that holds the config
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" hierarchy           # alignment settings as JSON
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" mirror              # mirror settings as JSON
+bash "${JW_ROOT}/scripts/jw-config.sh"                    # merged config as JSON
+bash "${JW_ROOT}/scripts/jw-config.sh" get agile_stance   # one value
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project WEB # validate a project key
+bash "${JW_ROOT}/scripts/jw-config.sh" key-pattern        # (WEB|API)-[0-9]+
+bash "${JW_ROOT}/scripts/jw-config.sh" root                # dir that holds the config
+bash "${JW_ROOT}/scripts/jw-config.sh" hierarchy           # alignment settings as JSON
+bash "${JW_ROOT}/scripts/jw-config.sh" mirror              # mirror settings as JSON
 ```
 
 The command merges the shared and local files in full, and local wins. It
@@ -88,23 +88,23 @@ a team-wide quality gate. Hooks use it; skills use `jw-config.sh`.
 ## `jw-cache.sh` — cached Jira metadata
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get WEB Story Backlog "In Progress"
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put WEB Story Backlog "In Progress" 31
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get WEB Story
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put WEB Story '{"field_id":"customfield_10016","field_name":"Story Points","type":"number"}'
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get WEB
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field put WEB '{"field_id":"customfield_10020","field_name":"Sprint"}'
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get WEB Story epic_link
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":"customfield_10014"}'
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids WEB
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints get PROJ
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active PROJ
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get PROJ-1007
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status PROJ-1007 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-1007 PROJ-997
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status PROJ-997 PROJ-1007 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get
+bash "${JW_ROOT}/scripts/jw-cache.sh" transition get WEB Story Backlog "In Progress"
+bash "${JW_ROOT}/scripts/jw-cache.sh" transition put WEB Story Backlog "In Progress" 31
+bash "${JW_ROOT}/scripts/jw-cache.sh" points-field get WEB Story
+bash "${JW_ROOT}/scripts/jw-cache.sh" points-field put WEB Story '{"field_id":"customfield_10016","field_name":"Story Points","type":"number"}'
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field get WEB
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field put WEB '{"field_id":"customfield_10020","field_name":"Sprint"}'
+bash "${JW_ROOT}/scripts/jw-cache.sh" field get WEB Story epic_link
+bash "${JW_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":"customfield_10014"}'
+bash "${JW_ROOT}/scripts/jw-cache.sh" field ids WEB
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprints get PROJ
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprints active PROJ
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue get PROJ-1007
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-status PROJ-1007 Done
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-1007 PROJ-997
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-child-status PROJ-997 PROJ-1007 Done
+bash "${JW_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
+bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get
 ```
 
 `transition` and `points-field` take the project first, then the issue type,
@@ -150,7 +150,7 @@ under `Story`, it would resolve for stories and miss every other type.
 for a role, write the absence:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":null}'
+bash "${JW_ROOT}/scripts/jw-cache.sh" field put WEB Story epic_link '{"field_id":null}'
 ```
 
 `get` then prints `{"field_id":null}` and exits **0**. That is a hit. Read
@@ -178,11 +178,11 @@ results. See "Fetching Custom Fields" in `references/conventions.md`.
 ### `forget <section>`
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB Story
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget transition WEB
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget sprints PROJ
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue-types PROJ
+bash "${JW_ROOT}/scripts/jw-cache.sh" forget field WEB Story points
+bash "${JW_ROOT}/scripts/jw-cache.sh" forget transition WEB Story
+bash "${JW_ROOT}/scripts/jw-cache.sh" forget transition WEB
+bash "${JW_ROOT}/scripts/jw-cache.sh" forget sprints PROJ
+bash "${JW_ROOT}/scripts/jw-cache.sh" forget issue-types PROJ
 ```
 
 Invalidation is explicit. No TTL applies, because a field id almost never
@@ -197,10 +197,10 @@ only case the cache cannot detect on its own.
 ### `issue-types` — the issue types of a project
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue-types get PROJ
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue-types get PROJ --json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue-types put PROJ '[{"id":"10075","name":"Story","subtask":false,"hierarchyLevel":0}]'
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue-types PROJ
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue-types get PROJ
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue-types get PROJ --json
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue-types put PROJ '[{"id":"10075","name":"Story","subtask":false,"hierarchyLevel":0}]'
+bash "${JW_ROOT}/scripts/jw-cache.sh" forget issue-types PROJ
 ```
 
 Every Jira site names its own issue types, so a project can lack `Story`,
@@ -210,16 +210,17 @@ guard reads it.
 
 `get` prints one type name per line. `get --json` prints the stored array as
 compact JSON. Each entry keeps `id`, `name`, `subtask`, and `hierarchyLevel`.
-The array is stored under `project_types.<project>.types`, beside a
-`fetched_at` time.
+Pass `--site <cloud-id>` to get, put or forget a specific site's entry.
+The hosts store the array and fetch time under `site_project_types[site][project]`.
+A command without `--site` uses the cached default site, or the legacy
+`project_types[project]` entry when the site is unknown.
 
 `put` replaces the whole list. It never merges, because one Jira reply is one
 consistent list, and a merge could keep a type that the project dropped. `put`
 exits 2, and writes nothing, for a value that is not an array, for an empty
 array, and for an entry without a `name`.
 
-The cache section is `project_types` on purpose. The config key `issue_types`
-holds per-type settings, and the cache must not reuse that name.
+The config key `issue_types` holds per-type workflow settings.
 
 ### `issue` — the parent-chain cache
 
@@ -230,12 +231,12 @@ no epic) and `status`. It also holds a `children` map of child key to last-known
 status.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue get PROJ-1007
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue put PROJ-1007 '{"parent":"PROJ-997","status":"In Progress","children":{}}'
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-status PROJ-1007 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-997 null
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status PROJ-997 PROJ-1007 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" forget issue PROJ-1007
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue get PROJ-1007
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue put PROJ-1007 '{"parent":"PROJ-997","status":"In Progress","children":{}}'
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-status PROJ-1007 Done
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-parent PROJ-997 null
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-child-status PROJ-997 PROJ-1007 Done
+bash "${JW_ROOT}/scripts/jw-cache.sh" forget issue PROJ-1007
 ```
 
 Every write here is a targeted patch, not a put-the-whole-record
@@ -275,7 +276,7 @@ and it means "use the default". The script exits 2 only when a config file is
 not a JSON object, or a project or branch key has the wrong type.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale Story PROJ
+bash "${JW_ROOT}/scripts/jw-config.sh" points-scale Story PROJ
 ```
 
 `get <key> [project]` resolves the same way for `agile_stance`,
@@ -311,7 +312,7 @@ or sprint operation. Read the sprint field id off an issue instead. On a `sprint
 3. Record the field. The two calls above then cost nothing per run:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field put <project> '{"field_id":"...","field_name":"Sprint"}'
+   bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field put <project> '{"field_id":"...","field_name":"Sprint"}'
    ```
 
 Each entry in the array is a full sprint object: `id`, `name`, `state`,
@@ -329,7 +330,7 @@ not report a cache problem. A project with no board is a valid setup.
 Use this wherever a skill needs the active sprint. Do not write the JQL inline.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprints active <project>
 ```
 
 **Exit 0:** stdout is the active sprint object. Read `id` and `name` from it.
@@ -358,7 +359,7 @@ Make no Jira call.
 4. Record every entry in the array, unchanged:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints put <project> '<the sprint array>'
+   bash "${JW_ROOT}/scripts/jw-cache.sh" sprints put <project> '<the sprint array>'
    ```
 
    Store the array as Jira returned it. Future sprints come along at no cost.
@@ -413,8 +414,8 @@ and takes over any lock that outlives 10 seconds.
 ## `jw-resolve.sh` — the bundled type resolution
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-resolve.sh" WEB Story
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-resolve.sh" WEB Epic --no-sprint --no-epic
+bash "${JW_ROOT}/scripts/jw-resolve.sh" WEB Story
+bash "${JW_ROOT}/scripts/jw-resolve.sh" WEB Epic --no-sprint --no-epic
 ```
 
 jira-start, jira-groom, and jira-sprint-plan each resolve the same four
@@ -449,15 +450,15 @@ destructure the object the same way whatever flags it passed.
 ## `jw-dor.sh` — the Definition of Ready check
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" fields PROJ
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check <<'JSON'
+bash "${JW_ROOT}/scripts/jw-dor.sh" fields PROJ
+bash "${JW_ROOT}/scripts/jw-dor.sh" check <<'JSON'
 {"key":"PROJ-1234","fields":{"summary":"...","description":"...","assignee":null,
  "status":{"name":"Backlog"},"issuetype":{"name":"Story","hierarchyLevel":0},
  "customfield_10016":3,"parent":null}}
 JSON
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --fetched all issue.json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --omitted-is-unset issue.json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check --accept acceptance_criteria issue.json
+bash "${JW_ROOT}/scripts/jw-dor.sh" check --fetched all issue.json
+bash "${JW_ROOT}/scripts/jw-dor.sh" check --omitted-is-unset issue.json
+bash "${JW_ROOT}/scripts/jw-dor.sh" check --accept acceptance_criteria issue.json
 ```
 
 The DoR check is a set of rules, so a script runs it and needs no model call.
@@ -575,10 +576,10 @@ definition, and `jira-groom` follows it.
 ## `jw-align.sh` — the hierarchy alignment check
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" prepare --types types.json \
+bash "${JW_ROOT}/scripts/jw-align.sh" prepare --types types.json \
   --pile page-1.json --pile page-2.json --ancestors anc-1.json > input.json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 input.json > check.json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" merge \
+bash "${JW_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 input.json > check.json
+bash "${JW_ROOT}/scripts/jw-align.sh" merge \
   --expect total=120 --expect no_parent=9 --expect priority:High=4 \
   check.json
 ```
@@ -846,16 +847,16 @@ message.
 ## `jw-review.sh` — the hierarchy review
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" queries --types types.json --project PROJ
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" pages 120
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" paginate --state containers.state --expect-count 120 page-1.json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" prepare --types types.json \
+bash "${JW_ROOT}/scripts/jw-review.sh" queries --types types.json --project PROJ
+bash "${JW_ROOT}/scripts/jw-review.sh" pages 120
+bash "${JW_ROOT}/scripts/jw-review.sh" paginate --state containers.state --expect-count 120 page-1.json
+bash "${JW_ROOT}/scripts/jw-review.sh" prepare --types types.json \
   --containers c-1.json --children k-1.json --recent-closed r-1.json > prepared.json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" check --today 2026-11-06 \
+bash "${JW_ROOT}/scripts/jw-review.sh" check --today 2026-11-06 \
   --expect containers=120 --expect children=900 --expect recent_closed=40 --expect probe=12 \
   prepared.json > report.json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" digest report.json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" plan --report report.json --proposals proposals.json --format md
+bash "${JW_ROOT}/scripts/jw-review.sh" digest report.json
+bash "${JW_ROOT}/scripts/jw-review.sh" plan --report report.json --proposals proposals.json --format md
 ```
 
 The review finds the containers that need a decision. Some can close, some are empty, some have no
@@ -971,7 +972,7 @@ with its title in the message.
 ## `jw-sections.sh` — the sections of a description
 
 ```bash
-printf '%s' "$description" | bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-sections.sh"
+printf '%s' "$description" | bash "${JW_ROOT}/scripts/jw-sections.sh"
 ```
 
 The script reads a plain description on stdin and prints one compact JSON object with sorted keys. Each key is a section that the description holds: `purpose`, `kpis`, `in_scope`, `out_of_scope`, `decisions`, `ends_when`, or `admission_test`. The value is the text of that section. The parser is `sections` in `jw-sections.jq`, the one that `jw-align.sh` and `jw-review.sh` share, so the accepted headings are the ones in `references/hierarchy.md`. Empty input, or text with no label, prints `{}`. An argument exits 2. The script makes no Jira call and reads no settings.
@@ -981,7 +982,7 @@ The `chain_context` tool of the mod runs it on the description of each ancestor.
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-gh-evidence.sh" PROJ-1234
+bash "${JW_ROOT}/scripts/jw-gh-evidence.sh" PROJ-1234
 ```
 
 jira-done's DoD check needs one fact: is there a merged PR for this issue?
@@ -1005,8 +1006,8 @@ same as "no merged PR found by either lookup", and not 2.
 ## `jw-parent-walk.sh` — the bundled Step 3.5 cache walk
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done --no-walk
+bash "${JW_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done
+bash "${JW_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done --no-walk
 ```
 
 jira-done's Step 3.5 used to run `issue set-status`, then `issue get`. When a

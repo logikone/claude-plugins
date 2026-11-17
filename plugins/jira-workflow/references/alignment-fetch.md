@@ -149,7 +149,7 @@ page. Write the literal paths into the command. Save its output in the temporary
 directory:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" prepare --types <dir>/types.json \
+bash "${JW_ROOT}/scripts/jw-align.sh" prepare --types <dir>/types.json \
   --pile <pile page 1> --pile <pile page 2> \
   --ancestors <ancestor page 1> > <dir>/input.json
 ```
@@ -162,14 +162,14 @@ Run `check` once on the prepared file. It gets the date that you took before the
 step:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 <dir>/input.json > <dir>/check.json
+bash "${JW_ROOT}/scripts/jw-align.sh" check --today 2026-11-04 <dir>/input.json > <dir>/check.json
 ```
 
 Always run `merge` over the saved report. Pass the counts from "Take the counts", so
 Jira does the counting and the model does not:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-align.sh" merge \
+bash "${JW_ROOT}/scripts/jw-align.sh" merge \
   --expect total=120 --expect no_parent=9 --expect priority:High=4 \
   <dir>/check.json > <dir>/report.json
 ```

@@ -12,6 +12,8 @@ allowed-tools: ["Bash", "Read", "mcp__jira-workflow__issue_types"]
 
 # Jira Sprint Planning
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Run sprint planning. Surface ready backlog issues, score them, recommend a
 sprint load based on capacity, and move the confirmed set into the next
 sprint. Draft all Jira writes first.
@@ -43,7 +45,7 @@ given, otherwise `default_project`. It exits 2 if the project is not in
 `jira_projects`:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 ```jql
 project = {project}
@@ -74,19 +76,19 @@ The call runs before any result names an issue type, so build `fields` first:
   and `story_points`.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" field ids <project>
 ```
 
 Each result carries its own `issuetype`. Resolve the scale and the field per
 type with the commands below. Read the value at the resolved `field_id`. See
 "Fetching Custom Fields" in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+`$JW_ROOT/references/conventions.md`.
 
 **Resolving story points:** the scale is per issue type. Resolve it per type,
 not once for the sprint:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
+bash "${JW_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 Carry the result per type. Steps 3, 4, and 5 group by it. A type on `none`
@@ -94,7 +96,7 @@ needs no field and no points read. Resolve the field for every other type. A
 sprint can mix issue types with different fields:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+bash "${JW_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
 ```
 
 On exit 0, read the issue's value at the returned `field_id`. If `type` is
@@ -110,7 +112,7 @@ Show how each candidate ties to the Epics, Projects, and Programs above it.
 Alignment is advice. It never blocks an issue, never removes one from a list, and
 never changes the DoR check in Step 3.
 
-Follow `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md` for the candidates.
+Follow `$JW_ROOT/references/alignment-fetch.md` for the candidates.
 The project is the target project. The pile condition is the Step 2 condition,
 `status = Backlog AND sprint is EMPTY`. The recipe fetches the pile again, with
 the fields that the script needs. Keep the verdict of each issue from the merged
@@ -138,7 +140,7 @@ Run a quick DoR check on each backlog issue (inline, no agent):
   Step 2. An issue with no points is not Not Ready for that reason alone.
 - Has an epic link? — skip when the epic criterion is off:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
+  bash "${JW_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
   ```
   On `false`, an issue with no epic is not Not Ready for that reason alone.
 - Has an assignee?
@@ -149,7 +151,7 @@ recommendations unless the user overrides.
 Read the stance, then apply it:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+bash "${JW_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
 - `textbook`: only Ready issues are eligible
@@ -164,7 +166,7 @@ First find the three latest closed sprints. This tool surface has no board
 endpoint, so read them off the sprint field of recent issues. Resolve the
 sprint field with `jw-cache.sh sprint-field get <project>`. When it misses,
 discover it (see "Discovering the sprint field" in
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`). Then query, bounded:
+`$JW_ROOT/references/helper-scripts.md`). Then query, bounded:
 ```jql
 project = {project} AND sprint in closedSprints() ORDER BY updated DESC
 ```
@@ -205,7 +207,7 @@ presenting it as velocity misstates capacity.
 **Mixed scales.** Two estimated types can run different scales. Never add
 across them. Group by scale and report one labeled total per group. See
 "Totals Across Mixed Scales" in
-`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
+`$JW_ROOT/references/point-scale.md`.
 
 **Cold start (zero closed sprints).** Do not invent a velocity number. Say
 "cannot compute 3-sprint velocity — no closed sprints found." Offer the
@@ -291,7 +293,7 @@ Allow iterative adjustments before committing.
 Resolve the sprint field and the target sprint id the way `jira-sprint`
 Step 1 does. Run `sprint-field get <project>`, then `sprints active
 <project>`. Query Jira only on a miss, and bound that query — see "Resolving
-the active sprint" in `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
+the active sprint" in `$JW_ROOT/references/helper-scripts.md`.
 
 Then call `editJiraIssue` once per issue. Write
 the sprint id to the resolved field:
@@ -316,12 +318,12 @@ Print a summary: "✓ N issues added to Sprint 13 (X pts total)."
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the alignment fetch
+- **`$JW_ROOT/references/alignment-fetch.md`** — the alignment fetch
   recipe that Step 2b follows
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
+- **`$JW_ROOT/references/agile-practices.md`** — DoR checklist,
   sprint hygiene, capacity rules, velocity definition
-- **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide
+- **`$JW_ROOT/references/point-scale.md`** — T-shirt sizing guide
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per issue type; read in Step 2

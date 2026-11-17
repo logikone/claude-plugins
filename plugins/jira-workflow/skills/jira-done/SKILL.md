@@ -11,6 +11,8 @@ allowed-tools: ["Bash", "Read", "Write"]
 
 # Jira Mark Done
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Closes a Jira issue by transitioning it to Done. First checks the Definition
 of Done (DoD) checklist, using the configured agile stance.
 
@@ -43,12 +45,12 @@ evidence is the merged PR and the met AC (Step 2), not the status label.
 Read the agile stance:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+bash "${JW_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
 
 Run a lightweight DoD check against
-`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:
+`$JW_ROOT/references/agile-practices.md`:
 
 - `textbook`: Verify all DoD items. If any item is unmet (e.g. no merged
   PR, no assignee), warn and block unless the user overrides.
@@ -58,7 +60,7 @@ Run a lightweight DoD check against
 
 **Quick DoD heuristic:**
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-gh-evidence.sh" PROJ-1234
+bash "${JW_ROOT}/scripts/jw-gh-evidence.sh" PROJ-1234
 ```
 
 - **Exit 0:** a merged PR was found. The script searches by issue key first,
@@ -79,17 +81,17 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-gh-evidence.sh" PROJ-1234
 Look up the transition ID first:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> Done
+bash "${JW_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <current status> Done
 ```
 
 - **Exit 0:** use the printed transition ID. Skip
-  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`).
+  `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$JW_ROOT/references/atlassian-connector.md`).
 - **Exit 1:** call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`).
   Select the transition whose target status is in the **Done** category
   (usually named "Done"; a project may name it differently). Then record it:
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> Done <id>
+  bash "${JW_ROOT}/scripts/jw-cache.sh" transition put <project> <issue type> <current status> Done <id>
   ```
 
   Record it under the literal key `Done`, even when the workflow's terminal
@@ -110,7 +112,7 @@ resolved transition ID (`transitionId`; V1: `transition: {"id": ...}`).
 
 If the transition reports `hasScreen: true`, or the write fails with
 `Field ... is required`, follow the required-field procedure in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md` ("Transitions That Require
+`$JW_ROOT/references/conventions.md` ("Transitions That Require
 Fields"). Fetch the transition's fields with `expand: "transitions.fields"`.
 Prompt for the allowed values. Retry the same transition ID with a `fields`
 payload.
@@ -121,7 +123,7 @@ Run the bundled cache walk. If the epic criterion is off for this type, add
 `--no-walk`, which records the close and stops there:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done
+bash "${JW_ROOT}/scripts/jw-parent-walk.sh" PROJ-1234 Done
 ```
 
 The script first writes the transition through to the cache, the same
@@ -158,7 +160,7 @@ parent = <parent-key> ORDER BY created DESC
 ```
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-key> <each-child-key> <its-status>
+bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-key> <each-child-key> <its-status>
 ```
 
 Only once this live pass confirms every child reads Done, fetch the
@@ -258,10 +260,10 @@ amend the AC with the team in a comment. Do not fold the gate instead.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoD checklist
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Example state
+- **`$JW_ROOT/references/agile-practices.md`** — DoD checklist
+- **`$JW_ROOT/references/conventions.md`** — Example state
   names; the project's own workflow is authoritative
 - **`.jira-workflow.cache.json`** (project root) — cached transition IDs by
   project/issue type/status; source of truth for transition lookups before

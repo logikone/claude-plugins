@@ -1,13 +1,18 @@
 # jira-workflow
 
-A Claude Code plugin for full Jira lifecycle management with Agile/Scrum best
+A Claude Code and Codex plugin for full Jira lifecycle management with Agile/Scrum best
 practices built in. It handles issue discovery, quality gates, sprint
 management, state transitions, and scrum master ceremonies. All actions are
 draft-first: confirm before writing.
 
 ## Prerequisites
 
-- Claude Code with the Atlassian connector of claude.ai. It provides the Jira tools that the
+- For Codex, connect the Atlassian app. Put the Codex CLI and Bun 1.4.4 or later on PATH.
+  The bundled server uses Bun for the Jira tools and scheduling. A cloud
+  routine also needs a saved OpenAI agent with Jira access.
+
+
+- For Claude Code, connect the Atlassian connector of claude.ai. It provides the Jira tools that the
   plugin uses: `claude.ai Atlassian MCP` (`mcp__claude_ai_Atlassian_MCP__*`), or its
   predecessor `claude.ai Atlassian` (`mcp__claude_ai_Atlassian__*`). The predecessor stops
   working on 2027-03-01. See `references/atlassian-connector.md`.
@@ -23,6 +28,22 @@ draft-first: confirm before writing.
   review state (In Progress → Done).
 
 ## Installation
+
+From the Codex CLI, install the plugin from its marketplace:
+
+```bash
+codex plugin marketplace add logikone/claude-plugins
+codex plugin add jira-workflow@logikone
+```
+
+Start a new session and select jira-workflow:jira-find from the skill catalog.
+Review the plugin hooks in Codex if you want automatic Jira context and
+create validation. Manual workflows run with the prompt monitor disabled.
+See [Codex scheduling](references/codex-scheduling.md) for session reminders
+and cloud routines, and [the data bridge](references/codex-data-bridge.md)
+for connector reads.
+
+For Claude Code, load the plugin from a checkout:
 
 ```bash
 claude --plugin-dir ~/path/to/jira-workflow
@@ -229,8 +250,9 @@ The `review_fetch` tool of the plugin's mod fetches and saves the Jira data. A s
 therefore stops the review, and it never gives a smaller report. The skill reads a compact digest and writes
 proposals. A second script checks them and prints a plan. This release writes nothing to Jira.
 `jira-groom` offers the review when it finds orphans. To run it on a schedule, use `jira-cron`,
-which works in a session where the mod loads. `jira-routine` runs in the cloud, and a cloud
-agent cannot run the mod, so no routine runs the hierarchy check.
+which runs in a session with the workflow tools. Claude cloud routines cannot
+load the mod. A Codex cloud routine needs a provisioned agent and environment
+with the tools required by its scheduled workflow.
 
 Settings live in the `hierarchy` block of `.jira-workflow.json`: `anchor_type`,
 `required_sections`, `hard_signals`, `priority_order`, and `intake_types`. Only
@@ -238,6 +260,10 @@ the shared file supplies them. `type_guide_dir` points at your own issue type
 guides. See `settings.example.md` and `references/hierarchy.md`.
 
 ## The mod
+
+Codex serves the same six operations through its bundled MCP server. The
+create hook uses the host-assisted preflight described in
+[the data bridge](references/codex-data-bridge.md).
 
 The plugin is also a Claude Code mod (`hooks/register.ts`). It adds six tools and one guard.
 It acts only in a repository whose root holds `.jira-workflow.json`.

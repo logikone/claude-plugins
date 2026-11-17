@@ -12,6 +12,8 @@ allowed-tools: ["Bash", "Read", "Write", "Edit"]
 
 # Jira Issue Quality Check
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 This skill audits a Jira issue on demand. It evaluates every auto-evaluable
 Definition of Ready (DoR) criterion that applies to the issue's type, then
 produces a gap report with fixes.
@@ -36,12 +38,12 @@ Derive the project from the issue key's prefix (`API-42` → `API`). Fetch once.
 The `fields` array comes from the script, so it names every cached field id:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" fields <project>
+bash "${JW_ROOT}/scripts/jw-dor.sh" fields <project>
 ```
 
 Call `getJiraIssue` with the issue key, that array as
 `fields`, and `responseContentFormat: "markdown"`. See "Running the DoR Check"
-in `$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+in `$JW_ROOT/references/conventions.md`.
 
 ### Step 2 — Run the Check
 
@@ -54,11 +56,11 @@ f="${TMPDIR:-/tmp}/jira-dor-<PROJ-KEY>.json"
 cat > "$f" <<'JSON'
 {"key":"<PROJ-KEY>","fields":{ ... }}
 JSON
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
+bash "${JW_ROOT}/scripts/jw-dor.sh" check "$f"
 ```
 
 On the V2 connector, run `check --omitted-is-unset "$f"`: that connector omits a field that has no value, and
-files a custom field under `customFields`. See "Custom fields" in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`.
+files a custom field under `customFields`. See "Custom fields" in `$JW_ROOT/references/atlassian-connector.md`.
 
 Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
 
@@ -134,11 +136,11 @@ field, write the `id` of the matching entry in `values`, not the label. For a
 number field, write the number. When the scale and the field type disagree,
 write nothing. Report the
 mismatch and point to the per-type scale in
-`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
+`$JW_ROOT/references/point-scale.md`.
 
 **Missing assignee:**
 Ask who to assign. Look up the account ID with
-`lookupJiraAccountId` (V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`), then call `editJiraIssue`.
+`lookupJiraAccountId` (V2 detail in `$JW_ROOT/references/atlassian-connector.md`), then call `editJiraIssue`.
 
 **Missing epic:** (only when `require_epic_link` is true). The criterion is
 absent from the report otherwise, so nothing needs a fix.
@@ -192,11 +194,11 @@ If a new rationalization appears in the wild, add it here and re-test under
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Full DoR checklist
-- **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guidance
-- **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — AC format requirements
+- **`$JW_ROOT/references/agile-practices.md`** — Full DoR checklist
+- **`$JW_ROOT/references/point-scale.md`** — T-shirt sizing guidance
+- **`$JW_ROOT/references/issue-templates.md`** — AC format requirements
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per project/issue type; read by `jw-dor.sh`, self-healed from its
   `discovered` entries

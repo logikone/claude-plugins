@@ -44,3 +44,24 @@ jobs:
 
       - name: Run deep plugin tests
         run: bash plugins/deep/tests/validate.sh
+
+  jira-hosts:
+    name: Jira workflow on Claude Code and Codex
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install the tested host versions
+        run: npm install --global @anthropic-ai/claude-code@2.1.326 @openai/codex@0.169.0
+      - name: Test the Claude module and the Codex adapters
+        run: |
+          claude plugin test plugins/jira-workflow
+          bun test ./plugins/jira-workflow/server/protocol.bun.ts ./dev/jira-workflow/schedules.bun.ts
+      - name: Install and exercise both plugin packages
+        run: |
+          python3 dev/jira-workflow/smoke-hosts.py
+          python3 dev/jira-workflow/guard-host-smoke.py

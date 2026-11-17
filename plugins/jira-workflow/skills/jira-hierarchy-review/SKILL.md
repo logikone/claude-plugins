@@ -14,6 +14,8 @@ allowed-tools: ["Bash", "Read", "mcp__jira-workflow__review_fetch", "mcp__jira-w
 
 # Jira Hierarchy Review
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Review the containers of one project. A script finds the problems. A tool of the plugin's mod
 fetches the data. This skill reads a compact digest, adds judgment, and writes proposals that a
 second script checks and turns into a plan. This release writes nothing to Jira.
@@ -34,7 +36,7 @@ second script checks and turns into a plan. This release writes nothing to Jira.
 5. Give each `act` finding a proposal or a one-line reason.
 6. This release writes nothing to Jira. The plan is advice for the owner, and it stays unstored.
 
-The reference `$CLAUDE_PLUGIN_ROOT/references/hierarchy-review.md` holds the digest guide, the
+The reference `$JW_ROOT/references/hierarchy-review.md` holds the digest guide, the
 proposal schema, the vocabulary, and the full rules. Read it before Step 4.
 
 ## Workflow
@@ -48,7 +50,7 @@ An issue key names its project in the part before the hyphen. With no argument, 
 when the project is not in `jira_projects`.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ]
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ]
 ```
 
 Read the site's cloud id with `jw-cache.sh cloud-id get`. On exit 1, leave the cloud id out of
@@ -77,7 +79,7 @@ notice.
 ### Step 3 — Run check
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" check --today <date> \
+bash "${JW_ROOT}/scripts/jw-review.sh" check --today <date> \
   --expect containers=N --expect children=N --expect recent_closed=N --expect probe=N \
   "<input>" > "<dir>/report.json"
 ```
@@ -92,7 +94,7 @@ names the query with both numbers. Stop, and read the direction:
 ### Step 4 — Read the digest
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" digest "<dir>/report.json"
+bash "${JW_ROOT}/scripts/jw-review.sh" digest "<dir>/report.json"
 ```
 
 Read the whole output. Follow "Reading the digest" and "Rules of judgment" in the reference. Decide
@@ -104,9 +106,9 @@ each catch-all or hint.
 Write `<dir>/proposals.json`, a JSON array, in the schema of the reference. Then run `plan` twice:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" plan --report "<dir>/report.json" \
+bash "${JW_ROOT}/scripts/jw-review.sh" plan --report "<dir>/report.json" \
   --proposals "<dir>/proposals.json" --format json > "<dir>/plan.json"
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-review.sh" plan --report "<dir>/report.json" \
+bash "${JW_ROOT}/scripts/jw-review.sh" plan --report "<dir>/report.json" \
   --proposals "<dir>/proposals.json" --format md > "<dir>/plan.md"
 ```
 
@@ -130,7 +132,7 @@ Say that nothing changed in Jira. The owner decides which proposals to apply.
 
 ## References
 
-- **`$CLAUDE_PLUGIN_ROOT/references/hierarchy-review.md`** — the digest guide, the proposal schema,
+- **`$JW_ROOT/references/hierarchy-review.md`** — the digest guide, the proposal schema,
   the action vocabulary, and the rules of judgment.
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — the `jw-review.sh` commands and exit codes.
-- **`$CLAUDE_PLUGIN_ROOT/references/hierarchy.md`** — the section headings and the catch-all marker.
+- **`$JW_ROOT/references/helper-scripts.md`** — the `jw-review.sh` commands and exit codes.
+- **`$JW_ROOT/references/hierarchy.md`** — the section headings and the catch-all marker.

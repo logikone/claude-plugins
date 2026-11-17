@@ -167,7 +167,9 @@ _jw_timeout_fallback() {
 # empty line when the payload has no tool_response.
 jw_tool_output() {
   printf '%s' "$1" \
-    | jq -r '[.tool_response.stdout?, .tool_response.stderr?] | map(. // "") | join("\n")' 2>/dev/null \
+    | jq -r '.tool_response | if type == "string" then .
+      elif type == "object" then [.stdout, .stderr, .output] | map(strings) | join("\n")
+      else "" end' 2>/dev/null \
     || true
 }
 
@@ -236,7 +238,12 @@ jw_key_pattern() {
 # that need to write must `mkdir -p` first.
 jw_state_dir() {
   local base
-  base=$(git rev-parse --absolute-git-dir 2>/dev/null || echo "${TMPDIR:-/tmp}")
+  base=$(git rev-parse --absolute-git-dir 2>/dev/null || pwd -P)
+  if [ -n "${PLUGIN_DATA:-}" ]; then
+    printf '%s/worktrees/%s' "$PLUGIN_DATA" "$(printf '%s' "$base" | git hash-object --stdin)"
+    return
+  fi
+  git rev-parse --git-dir >/dev/null 2>&1 || base="${TMPDIR:-/tmp}"
   printf '%s/jira-workflow' "$base"
 }
 

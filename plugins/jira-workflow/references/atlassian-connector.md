@@ -1,6 +1,16 @@
 # The Atlassian connector
 
-The skills and the mod reach Jira through a claude.ai connector. Two connectors exist, and a
+In Codex, use the connected Atlassian app. Look up each operation in the host
+tool catalog. The Codex app uses the V2 inputs and runners in this reference.
+Read the tool schema before calling it. Unwrap the MCP text or structured
+result, then read its `data` object. A get returns the issue directly. A search
+returns an `issues` array. Continue with `nextPageToken` until `isLast` or
+the cursor ends. A count returns `totalCount`. When a workflow needs the
+issue type hierarchy, request `view: "full"` and name the required fields.
+Translate these shapes when a step below shows Claude's `issues.nodes` or
+`pageInfo.endCursor`.
+
+Claude Code skills and the mod reach Jira through a claude.ai connector. Two connectors exist, and a
 person has one of them. Atlassian replaced the first with the second, and the first stops
 working on 2027-03-01.
 

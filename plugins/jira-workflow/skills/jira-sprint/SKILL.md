@@ -12,6 +12,8 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Sprint Management
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Add or remove a Jira issue from a sprint. Check current sprint membership
 and show the active sprint before writing.
 
@@ -35,32 +37,32 @@ user gave one, and `default_project` otherwise. It exits 2 if the project is
 not in `jira_projects`:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 
 Resolve the sprint field for the project:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 ```
 
 - **Exit 0:** use the returned `field_id`.
 - **Exit 1:** discover it and record it. See "Discovering the sprint field"
-  in `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`.
+  in `$JW_ROOT/references/helper-scripts.md`.
 
 Do not call a board or sprint REST endpoint: no connector operation takes a
 REST path. Read the sprint from the issue instead. The V2 connector has board
-and sprint operations that this skill does not use. See `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`.
+and sprint operations that this skill does not use. See `$JW_ROOT/references/atlassian-connector.md`.
 
 Resolve the active sprint:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints active <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" sprints active <project>
 ```
 
 On exit 0, the printed object is the active sprint. On exit 1, query Jira and
 record the result. See "Resolving the active sprint" in
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. Bound that query, and read
+`$JW_ROOT/references/helper-scripts.md`. Bound that query, and read
 the `state == "active"` entry. Never take the first or last element of a
 sprint array, because a carried-over issue holds several.
 
@@ -122,7 +124,7 @@ field.
 Read the stance. Skip this step under any other value:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+bash "${JW_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
 Under `textbook`, after you add the issue, fetch the sprint's issues with
@@ -134,14 +136,14 @@ Under `textbook`, after you add the issue, fetch the sprint's issues with
 different scales:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
+bash "${JW_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 A type on `none` has no points. Count those issues and never sum them. Then
 resolve the field for every other type:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+bash "${JW_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
 ```
 
 On exit 0, read the issue's value at the returned `field_id`. If `type` is
@@ -149,7 +151,7 @@ On exit 0, read the issue's value at the returned `field_id`. If `type` is
 1, fall back to `customfield_10016`, `customfield_10028`, or `story_points`.
 
 Report one total per scale, each labeled. Never add across scales. See
-"Totals Across Mixed Scales" in `$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
+"Totals Across Mixed Scales" in `$JW_ROOT/references/point-scale.md`.
 
 The capacity is the 3-sprint average velocity × 0.85. Compute it as
 `jira-sprint-plan` Step 4 does. Warn "Sprint may be overloaded. Current total:
@@ -164,9 +166,9 @@ field id on a Step 1 cache miss.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Sprint hygiene,
+- **`$JW_ROOT/references/agile-practices.md`** — Sprint hygiene,
   WIP limits, capacity rules
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-cache.sh`
   contract, and how to discover the sprint field on a cache miss
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per issue type; read in Step 5

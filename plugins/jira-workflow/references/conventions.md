@@ -194,7 +194,7 @@ f="${TMPDIR:-/tmp}/jira-dor-PROJ-1234.json"
 cat > "$f" <<'JSON'
 {"key":"PROJ-1234","fields":{ ... }}
 JSON
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-dor.sh" check "$f"
+bash "${JW_ROOT}/scripts/jw-dor.sh" check "$f"
 ```
 
 On the V2 connector, add `--omitted-is-unset`: `check --omitted-is-unset "$f"`. That connector omits a
@@ -243,8 +243,8 @@ the user can overrule you. The script adds a note to the report.
 Write each entry in `discovered` to the cache, so the next run hits it:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put PROJ Story '{"field_id":"customfield_10028","type":"number"}'
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put PROJ Story epic_link '{"field_id":"parent"}'
+bash "${JW_ROOT}/scripts/jw-cache.sh" points-field put PROJ Story '{"field_id":"customfield_10028","type":"number"}'
+bash "${JW_ROOT}/scripts/jw-cache.sh" field put PROJ Story epic_link '{"field_id":"parent"}'
 ```
 
 Do not write an absence after this check. A scan that finds no field on one

@@ -12,6 +12,8 @@ allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__issue_type
 
 # Jira Backlog Grooming
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Audit the backlog for quality gaps. Surface issues that fail DoR or INVEST
 criteria. Offer bulk fixes. Draft all edits and confirm before writing.
 
@@ -49,7 +51,7 @@ given, otherwise `default_project`. It exits 2 if the project is not in
 `jira_projects`:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 Default query:
 ```jql
@@ -85,15 +87,15 @@ The call runs before any result names an issue type, so build `fields` first:
   and `story_points`.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field ids <project>
+bash "${JW_ROOT}/scripts/jw-cache.sh" field ids <project>
 ```
 
 Each result carries its own `issuetype`. Resolve the scale and the field per
 type with the commands below. Read the value at the resolved `field_id`. See
 "Fetching Custom Fields" in
-`$CLAUDE_PLUGIN_ROOT/references/conventions.md`.
+`$JW_ROOT/references/conventions.md`.
 
-**Alignment.** Follow `$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md` when the
+**Alignment.** Follow `$JW_ROOT/references/alignment-fetch.md` when the
 run shows the summary or the user passes `--missing parent`. A `--missing` filter for
 another gap needs no alignment. The project is the target project.
 The pile condition is `status = Backlog AND sprint is EMPTY`. With `--all`, it is
@@ -115,7 +117,7 @@ does not fetch. Offer it, and say what it does in one phrase. Never run it unask
 ### Step 2 — Evaluate Each Issue
 
 For each issue, check all DoR criteria and INVEST flags. The `jw-dor.sh` entry of
-`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md` defines the DoR rubric once:
+`$JW_ROOT/references/helper-scripts.md` defines the DoR rubric once:
 what counts as an acceptance-criteria label, the 50-character description floor,
 and which criteria skip. Apply the rubric here in context. Do not pass the issues
 to the script: writing out up to 100 issues costs more than reading them.
@@ -127,25 +129,25 @@ to the script: writing out up to 100 issues costs more than reading them.
   once for the run. A backlog can mix a type that estimates with one that
   does not:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
+  bash "${JW_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
   ```
   On `none`, omit that issue from the `Missing points` line rather than
   counting it as a gap, the same way `require_epic_link: false` drops the
   `Missing epic` line. Do not resolve the points field for that type.
   Otherwise resolve it from the cache:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+  bash "${JW_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
   ```
   - Exit 0: check the issue's value at the returned `field_id`.
   - Exit 1: fall back to `customfield_10016`, `customfield_10028`, or
     `story_points`. Once one succeeds, record it:
     ```bash
-    bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
+    bash "${JW_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
     ```
 
 - Epic linked — skip this check when the epic criterion is off:
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
+  bash "${JW_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
   ```
   On `false`, omit the `Missing epic` line from the report rather than
   printing it as zero. A criterion nobody asked for should not occupy a row.
@@ -156,7 +158,7 @@ Check dependencies (the 6th DoR item) manually — see jira-quality.
 Read the stance. The INVEST checks below run only under `textbook`:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get agile_stance <project>
+bash "${JW_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
 **INVEST checks (textbook stance only):**
@@ -248,21 +250,21 @@ percentage.
 ## INVEST Evaluation (textbook stance)
 
 When `agile_stance: textbook`, apply full INVEST evaluation from
-`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`. Flag any issue that
+`$JW_ROOT/references/agile-practices.md`. Flag any issue that
 fails more than two INVEST criteria as "needs refinement" — it needs a
 dedicated grooming session.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/alignment-fetch.md`** — the alignment fetch
+- **`$JW_ROOT/references/alignment-fetch.md`** — the alignment fetch
   recipe that Step 1 follows
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
+- **`$JW_ROOT/references/agile-practices.md`** — DoR checklist,
   INVEST criteria, sprint hygiene
-- **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — AC and description
+- **`$JW_ROOT/references/issue-templates.md`** — AC and description
   format for drafting fixes
-- **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing for
+- **`$JW_ROOT/references/point-scale.md`** — T-shirt sizing for
   bulk estimation
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per issue type; read in Step 2, self-healed on a cache miss

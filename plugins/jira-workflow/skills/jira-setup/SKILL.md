@@ -11,6 +11,8 @@ allowed-tools: ["Bash", "Read", "Write", "Edit"]
 
 # Jira Setup
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Configure the jira-workflow plugin for the current project. This skill creates or updates
 `.jira-workflow.json` (shared, committed), `.jira-workflow.local.json` (personal,
 gitignored), and `.jira-workflow.cache.json` (personal, gitignored, machine-generated
@@ -22,7 +24,7 @@ existing config.
 Run:
 
 ```bash
-root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
+root=$(bash "${JW_ROOT}/scripts/jw-config.sh" root)
 echo "root:$root"
 [ -f "$root/.jira-workflow.json" ]       && echo "shared:exists"  || echo "shared:missing"
 [ -f "$root/.jira-workflow.local.json" ] && echo "local:exists"   || echo "local:missing"
@@ -362,7 +364,7 @@ seeds only what it can find up front.
 Run:
 
 ```bash
-root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
+root=$(bash "${JW_ROOT}/scripts/jw-config.sh" root)
 [ -f "$root/.jira-workflow.cache.json" ] && echo "cache:exists" || echo "cache:missing"
 ```
 
@@ -391,14 +393,14 @@ clears `cloud_id`, so cloud ID discovery below re-fetches it.
 Check the cache first:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get
+bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get
 ```
 
 On exit 1, call `getAccessibleAtlassianResources` and
 cache the returned site's `id`:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id put <id>
+bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id put <id>
 ```
 
 If the call returns more than one site, ask the user which one this repo's Jira
@@ -422,11 +424,11 @@ For each `{project}` in `jira_projects`:
    `searchJiraIssuesUsingJql` with
    `project = {project} AND issuetype = "{type}" ORDER BY status`. One issue per
    distinct status is enough. Skip statuses that already have a sample.
-3. For each sampled issue, call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`)
+3. For each sampled issue, call `listJiraIssueTransitions` (V1: `getTransitionsForJiraIssue`; V2 detail in `$JW_ROOT/references/atlassian-connector.md`)
    and record every transition that it returns, one `put` per target status:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" transition put {project} {issueType} {fromStatus} {toStatus} <id>
+   bash "${JW_ROOT}/scripts/jw-cache.sh" transition put {project} {issueType} {fromStatus} {toStatus} <id>
    ```
 4. For each issue type found in step 1, discover the story-points field:
    1. Call `getJiraIssueTypeMetaWithFields`.
@@ -435,7 +437,7 @@ For each `{project}` in `jira_projects`:
    3. If exactly one field matches, cache it:
 
       ```bash
-      bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put {project} {issueType} '<json>'
+      bash "${JW_ROOT}/scripts/jw-cache.sh" points-field put {project} {issueType} '<json>'
       ```
 
       - Numeric schema field → `{ "field_id": ..., "field_name": ..., "type": "number" }`.
@@ -505,8 +507,8 @@ For each `{project}` in `jira_projects`:
    the built-in `parent`.
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":"customfield_10014","field_name":"Epic Link"}'
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":"parent","field_name":"Parent"}'
+   bash "${JW_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":"customfield_10014","field_name":"Epic Link"}'
+   bash "${JW_ROOT}/scripts/jw-cache.sh" field put {project} {issueType} epic_link '{"field_id":"parent","field_name":"Parent"}'
    ```
 
    `parent` is a normal outcome, not a fallback. A modern Jira carries the
@@ -524,11 +526,11 @@ For each `{project}` in `jira_projects`:
    it:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get {project}
+   bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field get {project}
    ```
 
    On exit 1, discover and record it. See "Discovering the sprint field" in
-   `$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`. A project that has never
+   `$JW_ROOT/references/helper-scripts.md`. A project that has never
    had a sprint has no field to find. Skip the seed and say so.
 
    Then query
@@ -538,7 +540,7 @@ For each `{project}` in `jira_projects`:
    query reads thousands of tokens for one id. Record the array as returned:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprints put {project} '<the sprint array>'
+   bash "${JW_ROOT}/scripts/jw-cache.sh" sprints put {project} '<the sprint array>'
    ```
 
    A project with no open sprint is a valid setup. Say so and move on.
@@ -564,7 +566,7 @@ API: seeded transitions for N status(es) across M issue type(s). Story-points fi
 Run:
 
 ```bash
-root=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" root)
+root=$(bash "${JW_ROOT}/scripts/jw-config.sh" root)
 [ -f "$root/.gitignore" ] && echo "gitignore:exists" || echo "gitignore:missing"
 grep -q "\.jira-workflow\.local\.json" "$root/.gitignore" 2>/dev/null \
   && echo "local:covered" || echo "local:missing"

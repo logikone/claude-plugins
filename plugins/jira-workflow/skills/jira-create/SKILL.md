@@ -12,6 +12,8 @@ allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__issue_type
 
 # Jira Create Issue
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Creates a well-structured Jira issue from a user prompt.
 Resolves the project's real issue types, picks a template matching the
 issue's shape, fills in all required fields, and drafts the issue for review.
@@ -45,7 +47,7 @@ of issue types, so resolve the project before you choose a type.
 `default_project`. It exits 2 if the project is not in `jira_projects`:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 
 Then call `mcp__jira-workflow__issue_types` with that project and keep the
@@ -54,7 +56,7 @@ names it returns. The tool marks each type as a `sub-task` or gives its
 a miss. Pass `refresh: true` after Jira rejected a create for its issue type.
 
 **If the tool is missing** — the mod is not loaded — call
-`listJiraProjectIssueTypesMetadata` (V1: `getJiraProjectIssueTypesMetadata`; V2 detail in `$CLAUDE_PLUGIN_ROOT/references/atlassian-connector.md`) for the project
+`listJiraProjectIssueTypesMetadata` (V1: `getJiraProjectIssueTypesMetadata`; V2 detail in `$JW_ROOT/references/atlassian-connector.md`) for the project
 yourself. That call is read-only and its reply is small, so write no cache
 from it. Keep the names it returns.
 
@@ -108,7 +110,7 @@ Collect context to pre-fill the template:
 ### Step 3 — Draft the Issue
 
 Apply the correct template from
-`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`. A work item uses the template
+`$JW_ROOT/references/issue-templates.md`. A work item uses the template
 of its shape. A container uses the template of its level:
 
 - Strategic Initiative: "Strategic Initiative Format"
@@ -157,7 +159,7 @@ from `XS` to `XL`. Under `fibonacci`, it is one of 1, 2, 3, 5, 8, 13, and 21.
 Under `linear`, it is a whole number from 1 to 10. The example above uses `tshirt`.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
+bash "${JW_ROOT}/scripts/jw-config.sh" points-scale <issue type> <project>
 ```
 
 Keep the draft tight:
@@ -240,7 +242,7 @@ Step 6 and omit the points field from the payload.
 Resolve the field for the project and issue type from Step 1:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
+bash "${JW_ROOT}/scripts/jw-cache.sh" points-field get <project> <issue type>
 ```
 
 **Exit 0:** use the returned `field_id` to write story points in Step 6.
@@ -251,7 +253,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field get <project> <iss
 The scale and the field type must agree: `tshirt` needs a `type: "option"`
 field, and a numeric scale needs `type: "number"`. When they disagree, do not
 convert. Create the issue without points, and tell the user to set a per-type
-scale. See `$CLAUDE_PLUGIN_ROOT/references/point-scale.md`.
+scale. See `$JW_ROOT/references/point-scale.md`.
 
 **Exit 1:** fall back to guessing. Try `customfield_10016`,
 `customfield_10028`, or `story_points` (confirm with
@@ -260,14 +262,14 @@ it. Omit `values` for a `number` field. Recording the field makes the guess a
 one-time cost per issue type per project.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
+bash "${JW_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{"field_id":"...","field_name":"...","type":"number"}'
 ```
 
 ### Step 6 — Write to Jira
 
 Call `createJiraIssue` with:
 - `cloudId`: the site ID. Read it with
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" cloud-id get`. When the
+  `bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get`. When the
   cache holds none, use `getAccessibleAtlassianResources`
 - `projectKey`: the project resolved in Step 1
 - `issueType` (V1 connector: `issueTypeName`): the type resolved in Step 1 — a name from that project's
@@ -288,7 +290,7 @@ Call `createJiraIssue` with:
 - The epic link, when the user gives one. Resolve the field first:
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
+  bash "${JW_ROOT}/scripts/jw-cache.sh" field get <project> <issue type> epic_link
   ```
 
   On exit 0 write the returned `field_id`. It is often `parent`, which this
@@ -317,7 +319,7 @@ Step 4, link the two now.
    than rediscovering it:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
+   bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
    ```
 
    On a cache miss, follow the sprint-field discovery steps in
@@ -339,7 +341,7 @@ Step 4, link the two now.
    before it can enter a sprint. Skip the warning when the epic criterion is off:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
+   bash "${JW_ROOT}/scripts/jw-config.sh" get require_epic_link <project>
    ```
 
    On `false`, skip the warning. The project does not track an epic layer,
@@ -347,16 +349,16 @@ Step 4, link the two now.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/issue-templates.md`** — templates by
+- **`$JW_ROOT/references/issue-templates.md`** — templates by
   issue shape and Jira formatting rules
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — DoR checklist,
+- **`$JW_ROOT/references/agile-practices.md`** — DoR checklist,
   INVEST criteria
-- **`$CLAUDE_PLUGIN_ROOT/references/point-scale.md`** — T-shirt sizing guide
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Issue hierarchy,
+- **`$JW_ROOT/references/point-scale.md`** — T-shirt sizing guide
+- **`$JW_ROOT/references/conventions.md`** — Issue hierarchy,
   Jira formatting rules
-- **`$CLAUDE_PLUGIN_ROOT/references/hierarchy.md`** — the levels above the Epic and
+- **`$JW_ROOT/references/hierarchy.md`** — the levels above the Epic and
   their definitions, for a container's parent
 - **`.jira-workflow.cache.json`** (project root) — cached story-points
   field per issue type; read in Step 5, written on a cache miss. Also the

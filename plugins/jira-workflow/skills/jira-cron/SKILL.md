@@ -2,7 +2,7 @@
 name: jira-cron
 description: >
   Use when the user wants to schedule a jira-workflow task to run
-  automatically on a recurring basis within their active Claude Code session —
+  automatically on a recurring basis within their active coding session —
   e.g. "remind me to run standup every morning", "schedule jira-groom weekly",
   "run sprint check every Friday", or "set up a recurring Jira check".
   Also handles listing and cancelling in-session schedules with --list / --cancel.
@@ -12,6 +12,11 @@ allowed-tools: ["Bash", "Read"]
 ---
 
 # Jira Cron — In-Session Scheduling
+
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
+In Codex, follow [Codex scheduling](../../references/codex-scheduling.md).
+In Claude Code, use the procedure below.
 
 This skill schedules jira-workflow tasks to fire automatically on a repeating
 schedule in the active Claude Code session. It uses `CronCreate`. Jobs fire
@@ -74,7 +79,7 @@ Read the merged config. The script resolves from the project root, so it works
 from any working directory:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh"
+bash "${JW_ROOT}/scripts/jw-config.sh"
 ```
 
 **Step 2 — Parse the schedule**

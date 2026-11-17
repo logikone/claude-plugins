@@ -11,6 +11,8 @@ allowed-tools: ["Bash", "Read"]
 
 # Jira Standup Recap
 
+Read [host instructions](../../references/hosts.md) before running this workflow.
+
 Generate a standup update in Yesterday / Today / Blockers format. Use
 recent Jira activity and git commits on active branches. Filter by issue,
 sprint, or date range.
@@ -39,7 +41,7 @@ gave one, or `default_project` if not. It exits 2 if the project is not in
 `jira_projects`:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
+bash "${JW_ROOT}/scripts/jw-config.sh" resolve-project [PROJ-KEY]
 ```
 Fetch issues assigned to the current
 user in the active sprint:
@@ -76,7 +78,7 @@ commits by issue.
 ### Step 3 — Build the Standup
 
 Combine the data into the three-part format from
-`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`:
+`$JW_ROOT/references/agile-practices.md`:
 
 **Yesterday:**
 List issues with commits or Jira transitions from the previous working day.
@@ -125,9 +127,9 @@ you write each one.
 
 ## Reference Files
 
-- **`$CLAUDE_PLUGIN_ROOT/references/helper-scripts.md`** — `jw-config.sh`
+- **`$JW_ROOT/references/helper-scripts.md`** — `jw-config.sh`
   and `jw-cache.sh` contracts, including exit codes
-- **`$CLAUDE_PLUGIN_ROOT/references/agile-practices.md`** — Standup format,
+- **`$JW_ROOT/references/agile-practices.md`** — Standup format,
   velocity signals
-- **`$CLAUDE_PLUGIN_ROOT/references/conventions.md`** — Commit trailer
+- **`$JW_ROOT/references/conventions.md`** — Commit trailer
   format for git parsing
