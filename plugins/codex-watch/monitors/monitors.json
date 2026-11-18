@@ -1,0 +1,8 @@
+[
+  {
+    "name": "codex-jobs",
+    "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/watch-codex.sh",
+    "description": "Codex job events",
+    "when": "always"
+  }
+]

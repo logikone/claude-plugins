@@ -1,0 +1,14 @@
+{
+  "name": "codex-watch",
+  "version": "0.1.0",
+  "description": "Report background Codex job events in the current Claude Code session.",
+  "author": {
+    "name": "logikone",
+    "email": "4296009+logikone@users.noreply.github.com"
+  },
+  "keywords": [
+    "codex",
+    "monitor",
+    "notifications"
+  ]
+}

@@ -303,3 +303,10 @@ for the initial announce-to-everyone-existing pass and for periodic
 reconciliation. `scripts/compose-intro.sh` and `scripts/reannounce-targets.sh`
 round out the announce and re-announce paths — see
 `plugins/sentinel/skills/sentinel-start/SKILL.md` for the full cycle.
+
+## codex-watch plugin
+
+The `codex-jobs` monitor starts with each interactive session. It checks the
+enabled Codex companion every 15 seconds and reports job events in that session.
+`monitors/monitors.json` starts `scripts/watch-codex.sh`. The shell tests use
+a local companion fixture.
