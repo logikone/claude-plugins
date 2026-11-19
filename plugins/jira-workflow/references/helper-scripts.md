@@ -844,6 +844,35 @@ message.
 - A section label must own its line. `Out of scope: text` on one line does not
   count.
 
+## `jw-rank.sh` — rank a container's descendants
+
+```text
+jw-rank.sh check [--today YYYY-MM-DD] [--dor FILE] [FILE]
+```
+
+`check` reads one JSON object from the file or stdin. It uses the shared hierarchy settings.
+The date defaults to the current date. Pass the same date to both runs in [container triage](container-triage.md).
+
+- `root` holds the container key.
+- `issues` holds the descendants in Jira rank order within each fetched level.
+- `ancestors` holds the containers above the root. Use an empty array when the chain ends at the root.
+- `types` holds an array of types or an object with an `issueTypes` array. Each type has a `name` and `hierarchyLevel`.
+
+Each issue and ancestor has a `key` and a `fields` object.
+The ranker reads `summary`, `issuetype`, `status`, `priority`, `parent`, `duedate`, `issuelinks`, and `assignee`.
+It can read the root's priority from a direct child's `fields.parent.fields.priority`.
+The optional `--dor` file maps issue keys to `pass` or `fail:<criterion>`.
+A missing key stays `unchecked` and keeps its rank eligibility.
+
+The script prints one JSON object. `meta` holds the root, date, settings, caps, and counts of Epics and open leaves.
+`epics` holds ranked child containers with their effective priority, ready and blocked counts, and cross-Epic dependencies.
+`groups` holds the `start_now`, `next_wave`, `not_ready`, and `in_flight` arrays.
+Each leaf carries its Epic, effective priority, priority source, flags, and DoR result.
+Group-specific fields identify blockers (`after`), the `reason`, or the `assignee`.
+
+Exit 0 means the script printed the report, including a report for an empty container.
+Exit 2 means invalid arguments, input, date, DoR map, or settings. The script makes no Jira or model calls.
+
 ## `jw-review.sh` — the hierarchy review
 
 ```bash

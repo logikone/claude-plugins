@@ -1,0 +1,19 @@
+{
+  "root": "PROG-1",
+  "types": [
+    {"name":"Program","hierarchyLevel":3},
+    {"name":"Initiative","hierarchyLevel":2},
+    {"name":"Epic","hierarchyLevel":1},
+    {"name":"Story","hierarchyLevel":0}
+  ],
+  "ancestors": [],
+  "issues": [
+    {"key":"INIT-1","fields":{"summary":"Summary of INIT-1","issuetype":{"name":"Initiative"},"parent":{"key":"PROG-1"},"priority":{"name":"High"},"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[],"assignee":null}},
+    {"key":"EPIC-2","fields":{"summary":"Summary of EPIC-2","issuetype":{"name":"Epic"},"parent":{"key":"INIT-1"},"priority":{"name":"Medium"},"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[],"assignee":null}},
+    {"key":"EPIC-3","fields":{"summary":"Summary of EPIC-3","issuetype":{"name":"Epic"},"parent":{"key":"PROG-1"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[],"assignee":null}},
+    {"key":"EPIC-4","fields":{"summary":"Summary of EPIC-4","issuetype":{"name":"Epic"},"parent":{"key":"PROG-1"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[],"assignee":null}},
+    {"key":"LEAF-1","fields":{"summary":"Summary of LEAF-1","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":{"name":"Medium"},"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[],"assignee":null}},
+    {"key":"LEAF-2","fields":{"summary":"Summary of LEAF-2","issuetype":{"name":"Story"},"parent":{"key":"EPIC-3"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":"2026-11-18","issuelinks":[],"assignee":null}},
+    {"key":"LEAF-3","fields":{"summary":"Summary of LEAF-3","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":{"name":"Unlisted"},"status":{"statusCategory":{"key":"new"}},"duedate":"2026-11-19","issuelinks":[],"assignee":null}}
+  ]
+}

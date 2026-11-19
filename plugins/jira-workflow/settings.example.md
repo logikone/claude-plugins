@@ -191,7 +191,11 @@ Only this shared file supplies them. The local file ignores them, so every teamm
 | `hard_signals.due_soon_days`  | `7`                                          | Due-date window, in days                           |
 | `hard_signals.blocks_phrases` | `["blocks"]`                                 | Outward link phrases that mean "this issue blocks" |
 | `priority_order`              | `["Highest","High","Medium","Low","Lowest"]` | Priority names, most urgent first                  |
+| `priority_unset`              | `["Medium"]`                                 | Priority names that inherit during container triage |
 | `intake_types`                | `["Support", "Incident"]`                    | Types that never need a parent                     |
+
+`hierarchy.priority_unset` takes an array of strings. A missing or listed priority inherits the nearest ancestor's set priority.
+If the chain has no set priority, the ranker uses Medium. Set `priority_unset` to `[]` to give an explicit Medium its own rank.
 
 `anchor_type` is a type name, such as `Program`. The script resolves it to a level through the project's issue types. A name that matches no type is an error.
 

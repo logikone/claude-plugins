@@ -1,0 +1,26 @@
+{
+  "root": "PROG-1",
+  "types": [
+    {"name":"Program","hierarchyLevel":3},
+    {"name":"Initiative","hierarchyLevel":2},
+    {"name":"Epic","hierarchyLevel":1},
+    {"name":"Story","hierarchyLevel":0}
+  ],
+  "ancestors": [],
+  "issues": [
+    {"key":"EPIC-2","fields":{"summary":"Summary of EPIC-2","issuetype":{"name":"Epic"},"parent":{"key":"PROG-1"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[],"assignee":null}},
+    {"key":"EPIC-3","fields":{"summary":"Summary of EPIC-3","issuetype":{"name":"Epic"},"parent":{"key":"PROG-1"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[],"assignee":null}},
+    {"key":"LEAF-1","fields":{"summary":"Summary of LEAF-1","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":"2026-11-27","issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"LEAF-7"}}],"assignee":null}},
+    {"key":"LEAF-2","fields":{"summary":"Summary of LEAF-2","issuetype":{"name":"Story"},"parent":{"key":"EPIC-3"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"LEAF-1"}},{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"LEAF-4"}}],"assignee":null}},
+    {"key":"LEAF-3","fields":{"summary":"Summary of LEAF-3","issuetype":{"name":"Story"},"parent":{"key":"EPIC-3"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"LEAF-2"}}],"assignee":null}},
+    {"key":"LEAF-4","fields":{"summary":"Summary of LEAF-4","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":"2026-11-26","issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"outwardIssue":{"key":"LEAF-2"}}],"assignee":null}},
+    {"key":"LEAF-5","fields":{"summary":"Summary of LEAF-5","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"EXT-1"}}],"assignee":null}},
+    {"key":"LEAF-6","fields":{"summary":"Summary of LEAF-6","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"indeterminate"}},"duedate":null,"issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"EXT-1"}}],"assignee":{"displayName":"Test Owner"}}},
+    {"key":"LEAF-7","fields":{"summary":"Summary of LEAF-7","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"done"}},"duedate":null,"issuelinks":[],"assignee":null}},
+    {"key":"LEAF-8","fields":{"summary":"Summary of LEAF-8","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"LEAF-9"}}],"assignee":null}},
+    {"key":"LEAF-9","fields":{"summary":"Summary of LEAF-9","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"LEAF-8"}}],"assignee":null}},
+    {"key":"LEAF-10","fields":{"summary":"Summary of LEAF-10","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"LEAF-8"}}],"assignee":null}},
+    {"key":"LEAF-11","fields":{"summary":"Summary of LEAF-11","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":"2026-11-17","issuelinks":[{"type":{"inward":"relates to","outward":"relates to"},"inwardIssue":{"key":"EPIC-3"}}],"assignee":null}},
+    {"key":"LEAF-12","fields":{"summary":"Summary of LEAF-12","issuetype":{"name":"Story"},"parent":{"key":"EPIC-2"},"priority":null,"status":{"statusCategory":{"key":"new"}},"duedate":null,"issuelinks":[{"type":{"inward":"is blocked by","outward":"blocks"},"inwardIssue":{"key":"LEAF-12"}}],"assignee":null}}
+  ]
+}

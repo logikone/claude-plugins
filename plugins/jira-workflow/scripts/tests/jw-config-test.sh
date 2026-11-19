@@ -371,7 +371,7 @@ run_cfg_err() {
   return $rc
 }
 
-DEFAULT_H='{"anchor_type":null,"required_sections":{"Strategic Initiative":["purpose","kpis","out_of_scope","decisions"],"Program":["purpose","kpis","in_scope","out_of_scope","decisions"],"Project":["purpose","in_scope","out_of_scope","ends_when"],"Epic":["purpose"],"*":["purpose"]},"hard_signals":{"priorities":["Highest","High"],"types":["Incident"],"due_soon_days":7,"blocks_phrases":["blocks"]},"priority_order":["Highest","High","Medium","Low","Lowest"],"intake_types":["Support","Incident"],"review":{"catch_all_label":"catch-all","catch_all_sections":["purpose","admission_test"],"catch_all_hints":["improvement","misc","general","one-off","toil","debt"],"stale_days":90,"empty_grace_days":14,"max_children_catch_all":40,"report_issue":null,"max_age_days":{"Epic":180,"Project":365},"max_children":{"Epic":20,"Project":30}}}'
+DEFAULT_H='{"anchor_type":null,"required_sections":{"Strategic Initiative":["purpose","kpis","out_of_scope","decisions"],"Program":["purpose","kpis","in_scope","out_of_scope","decisions"],"Project":["purpose","in_scope","out_of_scope","ends_when"],"Epic":["purpose"],"*":["purpose"]},"hard_signals":{"priorities":["Highest","High"],"types":["Incident"],"due_soon_days":7,"blocks_phrases":["blocks"]},"priority_order":["Highest","High","Medium","Low","Lowest"],"priority_unset":["Medium"],"intake_types":["Support","Incident"],"review":{"catch_all_label":"catch-all","catch_all_sections":["purpose","admission_test"],"catch_all_hints":["improvement","misc","general","one-off","toil","debt"],"stale_days":90,"empty_grace_days":14,"max_children_catch_all":40,"report_issue":null,"max_age_days":{"Epic":180,"Project":365},"max_children":{"Epic":20,"Project":30}}}'
 
 # jcmp DESC EXPECTED_JSON ACTUAL_JSON: equal as sorted compact JSON.
 jcmp() {
@@ -432,6 +432,8 @@ expect_h_error '{"hierarchy":{"hard_signals":{"due_soon_days":1.5}}}' 'hierarchy
 expect_h_error '{"hierarchy":{"hard_signals":{"priorities":"High"}}}' 'hierarchy.hard_signals.priorities'
 expect_h_error '{"hierarchy":{"intake_types":"Support"}}' 'hierarchy.intake_types'
 expect_h_error '{"hierarchy":{"priority_order":["High",5]}}' 'hierarchy.priority_order'
+expect_h_error '{"hierarchy":{"priority_unset":"Medium"}}' 'hierarchy.priority_unset'
+expect_h_error '{"hierarchy":{"priority_unset":["Medium",5]}}' 'hierarchy.priority_unset'
 
 # --- hierarchy.review: the settings of the hierarchy review ----------------
 

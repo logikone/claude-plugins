@@ -5,6 +5,7 @@ description: >
   "kick off this issue", "begin work on a Jira issue", "start PROJ-XXXX", or
   "set up my branch for this ticket". It runs Jira kickoff and then
   continues into planning and implementation unless you elect to stop.
+  On an Epic or higher issue, it ranks child work and offers a leaf to start.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
 allowed-tools: ["Bash", "Read", "Write", "Skill", "mcp__jira-workflow__issue_types"]
@@ -52,6 +53,30 @@ Call `getJiraIssue` with the issue key, that array as
 `summary`, `description`, `assignee`, `status`, `issuetype`, `parent`, and each
 cached custom field. See "Running the DoR Check" in
 `$JW_ROOT/references/conventions.md`.
+
+Read `issuetype.hierarchyLevel` from the loaded issue. If the level is above 0, use **Container mode**.
+If the level is missing and the type name is `Epic`, use **Container mode**.
+For all other issues, continue to Step 2.
+
+### Container mode
+
+Run the Step 2 quality check on the saved container response. Use the recipe below to save the response without copying fields by hand.
+Keep the description and acceptance criteria checks.
+The DoR script omits story points and the epic link for this tier.
+Apply the stance to the container transition. Show gaps and suggest fixes in chat.
+The ranking stays available under every stance.
+
+Skip Step 2b (alignment), Step 3 (sprint), Step 5 (branch), and Step 7 (handoff to `jira-work`).
+Follow [the container triage recipe](../../references/container-triage.md).
+It saves the Jira pages and runs `jw-rank.sh`. Show its Epic rankings and leaf groups in place of Step 6.
+
+After the report, offer once to move the container to In Progress if Step 2 permits the transition
+and the container still needs it. Show the draft from Step 4. Use Step 4 to apply it only after confirmation.
+This transition is the only Jira write in container mode.
+
+If the first child count is zero, print “No child issues” and offer only the eligible transition.
+If Start now has entries, ask the user to pick a leaf or stop. Otherwise, end here.
+A pick starts `jira-start` again at Step 1 with the leaf key and the normal leaf workflow.
 
 ### Step 2 — Check Quality
 
@@ -290,6 +315,7 @@ curt refusal without an unblock offer is bad UX.
 
 ## Reference Files
 
+- [Container triage](../../references/container-triage.md) describes the fetch, the two ranking passes, and the report.
 - **`$JW_ROOT/references/alignment-fetch.md`** — the alignment fetch
   recipe that Step 2b follows
 - **`$JW_ROOT/references/agile-practices.md`** — DoR checklist,

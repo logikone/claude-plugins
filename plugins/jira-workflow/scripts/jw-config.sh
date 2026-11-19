@@ -176,6 +176,7 @@ _HIERARCHY_DEFAULTS='{
     "blocks_phrases": ["blocks"]
   },
   "priority_order": ["Highest", "High", "Medium", "Low", "Lowest"],
+  "priority_unset": ["Medium"],
   "intake_types": ["Support", "Incident"],
   "review": {
     "catch_all_label": "catch-all",
@@ -234,7 +235,7 @@ _JQ_HIERARCHY='
                      else empty end))
               end)
          else empty end),
-        ((("priority_order", "intake_types") as $f
+        ((("priority_order", "priority_unset", "intake_types") as $f
           | if has($f) and (.[$f] | strs | not)
             then "hierarchy.\($f) must be an array of strings" else empty end)),
         (if has("review") then
