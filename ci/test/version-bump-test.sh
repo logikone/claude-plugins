@@ -39,7 +39,11 @@ JSON
 
 run_check_rc() {
   local repo="$1" strict="${2:-false}"
-  (cd "$repo" && STRICT_MODE="$strict" PLUGINS_DIR="$repo/plugins" \
+  # A pull_request run sets GITHUB_EVENT_NAME. The script then diffs against
+  # origin/<base>, and the throwaway repo has no origin. Clear both variables
+  # so the test behaves the same on a push run and on a pull_request run.
+  (cd "$repo" && env -u GITHUB_EVENT_NAME -u GITHUB_BASE_REF \
+    STRICT_MODE="$strict" PLUGINS_DIR="$repo/plugins" \
     bash "$CI_DIR/check-version-bumps.sh" >/dev/null 2>&1); echo $?
 }
 
