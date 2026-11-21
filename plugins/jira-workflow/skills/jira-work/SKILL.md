@@ -305,6 +305,21 @@ never-started issue would skip the Definition-of-Ready gate. That
 bypass is what the two-skill split exists to prevent. `jira-start` is the only
 entry to starting work. This skill is the only entry to continuing it.
 
+## Session length
+
+A long session costs more on every turn, because each turn re-reads the whole
+context. Work on one issue per session. Offer the user a checkpoint at the next
+natural stopping point in two cases: the `session-size-monitor` hook reports a
+large transcript, or the work moves to a different issue.
+
+1. Save the open tasks, the branch, the PR numbers, and the next step with
+   `work_state_write`.
+2. Tell the user that a fresh session starts cheaper and reads the checkpoint at
+   startup.
+
+Offer once for each size step. The user decides when to restart. Never stop work
+on your own.
+
 ## Common Rationalizations
 
 | Excuse | Reality |

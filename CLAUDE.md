@@ -88,8 +88,9 @@ It provides Jira lifecycle management via agents, hooks, and references.
   hooks — see below); a `hierarchy` block there is ignored
 
 **Hook behavior**: hooks fire on `SessionStart` (initial context injection), `PostToolUse:Bash` (commit trailer
-validation, branch detection), and `UserPromptSubmit` (ambient context monitor). Hooks use `$CLAUDE_PLUGIN_ROOT`
-to locate their scripts. Hooks only honor `user_prefix` and `branch_excludes` from the local config — project-wide
+validation, branch detection), and `UserPromptSubmit` (ambient context monitor and session size monitor). Hooks use
+`$CLAUDE_PLUGIN_ROOT` to locate their scripts. `session-size-monitor.sh` reads `transcript_path` from the payload.
+It asks the model to offer a checkpoint once for each step of `JW_SESSION_NUDGE_MB` (default 8, `0` turns it off). Hooks only honor `user_prefix` and `branch_excludes` from the local config — project-wide
 settings (`agile_stance`, `points_scale`, `sprint_auto_add`, `jira_projects`) are always read from the shared file
 at the top level — hooks do not resolve the `projects` block
 so team-wide quality gates stay consistent. Skills perform a full merge and honor all local overrides.
