@@ -601,6 +601,71 @@ scenario "commit-validator unrelated-bash: ignores commands that are not git com
   pass
 
 # ──────────────────────────────────────────────────────────────────────
+# session-size-monitor.sh
+# ──────────────────────────────────────────────────────────────────────
+
+echo ""
+echo "session-size-monitor.sh:"
+
+# Build a transcript file of $1 KB and print its path.
+make_transcript() {
+  local kb="$1" f
+  f=$(mktemp)
+  TMP_DIRS+=("$f")
+  head -c "$((kb * 1024))" /dev/zero | tr '\0' 'x' > "$f"
+  printf '%s' "$f"
+}
+
+# Payload for a session id and a transcript path.
+size_payload() {
+  printf '{"session_id":"%s","hook_event_name":"UserPromptSubmit","transcript_path":"%s"}' "$1" "$2"
+}
+
+scenario "session-size-monitor small-transcript: silent below one step"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  t=$(make_transcript 512)
+  run_hook session-size-monitor.sh "$proj" "$(size_payload size-small "$t")"
+  assert_exit 0
+  assert_empty_stdout
+  pass
+
+scenario "session-size-monitor large-transcript: nudges once per step"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  t=$(make_transcript 2048)
+  payload=$(size_payload "size-large-$$" "$t")
+  rm -f "${TMPDIR:-/tmp}/jw-size-nudge-size-large-$$"
+  JW_SESSION_NUDGE_MB=1 run_hook session-size-monitor.sh "$proj" "$payload"
+  assert_exit 0
+  assert_json_field '.hookSpecificOutput.hookEventName' "UserPromptSubmit"
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "fresh session"
+  # A second prompt at the same size stays silent.
+  JW_SESSION_NUDGE_MB=1 run_hook session-size-monitor.sh "$proj" "$payload"
+  assert_exit 0
+  assert_empty_stdout
+  # Growing past the next step nudges again.
+  t2=$(make_transcript 3072)
+  JW_SESSION_NUDGE_MB=1 run_hook session-size-monitor.sh "$proj" "$(size_payload "size-large-$$" "$t2")"
+  assert_exit 0
+  assert_json_field_contains '.hookSpecificOutput.additionalContext' "fresh session"
+  rm -f "${TMPDIR:-/tmp}/jw-size-nudge-size-large-$$"
+  pass
+
+scenario "session-size-monitor disabled: JW_SESSION_NUDGE_MB=0 stays silent"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  t=$(make_transcript 2048)
+  JW_SESSION_NUDGE_MB=0 run_hook session-size-monitor.sh "$proj" "$(size_payload size-off "$t")"
+  assert_exit 0
+  assert_empty_stdout
+  pass
+
+scenario "session-size-monitor no-transcript: silent when the payload has no transcript path"
+  proj=$(make_fake_project "$CONFIG_BASIC")
+  run_hook session-size-monitor.sh "$proj" '{"session_id":"size-none","hook_event_name":"UserPromptSubmit"}'
+  assert_exit 0
+  assert_empty_stdout
+  pass
+
+# ──────────────────────────────────────────────────────────────────────
 # Shell dialect
 # ──────────────────────────────────────────────────────────────────────
 
