@@ -156,6 +156,9 @@ On an Epic or higher issue, `jira-start` follows `references/container-triage.md
 `scripts/jw-rank.sh` ranks the Epics and their leaves before and after the top candidates get a DoR check.
 The user can start a leaf or confirm a transition for the container.
 
+Before closing a parent, `jira-done` runs `scripts/jw-epic-audit.sh` on its live children.
+It checks each child's acceptance criteria against the merged PR and drafts one follow-up issue per parent for deferred work.
+
 **The hierarchy review is a script, a mod tool, and a skill**: `scripts/jw-review.sh` has seven commands. `queries`,
 `pages`, and `paginate` plan and bound the fetch, and `paginate` stops a fetch that does not end with exit 3.
 `prepare`, `check`, `digest`, and `plan` are pure functions of the saved Jira data, the `hierarchy` settings, and

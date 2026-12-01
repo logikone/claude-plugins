@@ -361,6 +361,7 @@ writing the config and cache files by hand:
   `jira-done`
 - `jw-gh-evidence.sh` — finds the merged PR that proves an issue is done, and
   tells "no PR" (exit 1) from "could not check" (exit 2)
+- `jw-epic-audit.sh` — checks each Done child for a merged PR before `jira-done` evaluates the parent.
 
 These helpers are distinct from `hooks/scripts/`. Hooks invoke the scripts in
 that directory, and those scripts deliberately ignore local overrides for

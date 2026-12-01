@@ -88,6 +88,8 @@ fi'
 out=$(cd "$WORK" && PATH="$WORK/bin:$PATH" bash "$EVIDENCE" PROJ-1 2>/dev/null); RC=$?
 assert_eq "0" "$RC" "a merged PR found by the branch fallback is exit 0"
 assert_eq "7" "$(jq -r '.number' <<<"$out")" "the branch-matched PR's number is printed"
+out=$(cd "$WORK" && JW_GH_KEY_ONLY=1 evidence PROJ-2); RC=$?
+assert_eq "1/" "$RC/$out" "a sibling lookup cannot use the checked-out branch's PR"
 rm -rf "$WORK"
 
 # --- neither lookup finds anything --------------------------------------------

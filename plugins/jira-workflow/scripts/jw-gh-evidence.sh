@@ -11,6 +11,7 @@
 # enabled no longer has a source branch, so a --head lookup alone would miss
 # it. The branch lookup is the fallback for a PR whose title never named the
 # issue key.
+# Set JW_GH_KEY_ONLY=1 when the checked-out branch cannot identify the issue.
 #
 # Exit codes:
 #   0  merged PR found — stdout is its {number,title,url} as compact JSON
@@ -53,6 +54,7 @@ _lookup() {
 }
 
 _lookup search --search "$key" && exit 0
+[[ ${JW_GH_KEY_ONLY:-0} == 1 ]] && exit 1
 
 # The branch fallback only makes sense inside a git repo with a checked-out
 # branch. Neither condition holding is not a gh failure — skip straight to

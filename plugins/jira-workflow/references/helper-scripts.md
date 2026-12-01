@@ -1032,6 +1032,29 @@ branch. If the script runs outside a git repo, or with no checked-out branch,
 the fallback does not run. That is not a `gh` failure. The script exits 1, the
 same as "no merged PR found by either lookup", and not 2.
 
+Set `JW_GH_KEY_ONLY=1` to search only by issue key. The child audit uses this setting because siblings share one checkout.
+
+## `jw-epic-audit.sh` — closure evidence for each child
+
+```bash
+bash "${JW_ROOT}/scripts/jw-epic-audit.sh" PROJ-997 "$children_file"
+```
+
+Pass one JSON array of `{key,status,summary}` from the live child query. Use strings for all three fields.
+Only the literal status `Done` triggers a lookup. The script calls `jw-gh-evidence.sh` with the child key.
+Set `JW_GH_EVIDENCE` to an executable path to substitute a test helper.
+The audit makes no Jira calls and writes no cache entries.
+
+The script prints one compact JSON object with `parent`, `children`, and `counts`.
+Each child keeps its input order and has a `key`, `status`, and `verdict`.
+The verdict is `ok`, `no-merged-pr`, `evidence-unavailable`, or `not-done`.
+Only `ok` includes a `pr` object with `number`, `title`, and `url`.
+The counts use the keys `ok`, `no_merged_pr`, `evidence_unavailable`, and `not_done`.
+
+- Exit 0 means every child is `ok`, including an empty array.
+- Exit 1 means at least one child is `no-merged-pr` or `not-done` and every lookup completed.
+- Exit 2 takes precedence when any child has unavailable evidence. Invalid input also returns 2 and produces no report.
+
 ## `jw-parent-walk.sh` — the bundled Step 3.5 cache walk
 
 ```bash

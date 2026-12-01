@@ -6,7 +6,7 @@ description: >
   "PR merged — close the ticket", or "wrap up PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write"]
+allowed-tools: ["Bash", "Read", "Write", "Skill"]
 ---
 
 # Jira Mark Done
@@ -163,9 +163,40 @@ parent = <parent-key> ORDER BY created DESC
 bash "${JW_ROOT}/scripts/jw-cache.sh" issue set-child-status <parent-key> <each-child-key> <its-status>
 ```
 
-Only once this live pass confirms every child reads Done, fetch the
-parent issue itself (`getJiraIssue`; the default fields, description and
-status, are enough). Then evaluate its own DoD and AC in the same terms as
+Request the key, status, and summary from the live query. Read every page.
+Stop the walk if the query is incomplete or any child has a status other than `Done`.
+
+#### Audit the children
+
+1. Write the live children to a temporary JSON file as an array of `{key,status,summary}`.
+   Use the literal status name. Run the audit from the project checkout.
+
+   ```bash
+   bash "${JW_ROOT}/scripts/jw-epic-audit.sh" "$parent_key" "$children_file"
+   ```
+
+2. On exit 2, say "I could not check the closure evidence" and stop the walk.
+   On exit 1, read each verdict. A `not-done` child stops the walk.
+   For each `no-merged-pr` child, apply the parent's stance:
+   - `textbook`: Name the child and block parent closure.
+   - `pragmatic`: Warn with the child key. Proceed with parent closure only if the user confirms.
+   - `structural`: Skip the missing-PR check for that child.
+3. For each `ok` child, read its acceptance criteria (AC) with `getJiraIssue`.
+   Read the PR body with `gh pr view <n> --json body`. Compare each criterion with the merged change.
+   Inspect the PR diff if the body leaves coverage unclear. If you cannot read the evidence, stop the walk.
+   Explain in prose which criteria the PR covers and which it defers.
+   Look for “deferred”, “not fixing”, “follow-up”, or a criterion that no merged change covers.
+4. If any child has deferred AC, use the `jira-create` skill to draft **one follow-up issue per parent**.
+   Group the deferred criteria by child and cite each PR. Set the epic as the parent.
+   Assign the issue to the closing user and select the active sprint.
+   Include a `Relates` link to each child it covers.
+   Show the complete draft, including fields and links. Get confirmation before any Jira write.
+   If the follow-up adds an open child to this parent, stop the walk.
+
+#### Evaluate the parent
+
+If the audit permits closure, fetch the parent with `getJiraIssue`. Read its description and status.
+Then evaluate its own DoD and AC in the same terms as
 Step 2, in prose. Does its description or AC name a condition that current
 state satisfies? Such a condition might read "closes when PROJ-1234 closes",
 or it might be a criterion this session already knows is unmet. A parent
