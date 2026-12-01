@@ -85,7 +85,7 @@ It provides Jira lifecycle management via agents, hooks, and references.
   `issue_types`, `projects`, `sprint_auto_add`, `branch_excludes`, `hierarchy`, `type_guide_dir`
 - `.jira-workflow.local.json` — per-developer, gitignored: `user_prefix` sets branch naming prefix; can also
   override `agile_stance`, `points_scale`, `sprint_auto_add`, and `type_guide_dir` (honored by skills, not by
-  hooks — see below); a `hierarchy` block there is ignored
+  hooks — see below); a `hierarchy` block there is ignored. Set `watch_script` and `merge_script` here for the merge chain.
 
 **Hook behavior**: hooks fire on `SessionStart` (initial context injection), `PostToolUse:Bash` (commit trailer
 validation, branch detection), and `UserPromptSubmit` (ambient context monitor and session size monitor). Hooks use
@@ -155,6 +155,10 @@ not read them.
 On an Epic or higher issue, `jira-start` follows `references/container-triage.md` and saves the child issues.
 `scripts/jw-rank.sh` ranks the Epics and their leaves before and after the top candidates get a DoR check.
 The user can start a leaf or confirm a transition for the container.
+
+`jira-start --through merge` saves each completed step with `scripts/jw-chain.sh`.
+It waits for the user to approve the spec before the build and the PR before the merge.
+After the merge, it runs cleanup and `jira-done`.
 
 Before closing a parent, `jira-done` runs `scripts/jw-epic-audit.sh` on its live children.
 It checks each child's acceptance criteria against the merged PR and drafts one follow-up issue per parent for deferred work.

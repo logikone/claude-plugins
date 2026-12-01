@@ -1008,6 +1008,28 @@ The script reads a plain description on stdin and prints one compact JSON object
 
 The `chain_context` tool of the mod runs it on the description of each ancestor. The mod turns an ADF description into plain text first, because the parser reads lines.
 
+## `jw-chain.sh` — resume a merge chain
+
+```text
+jw-chain.sh get <key>
+jw-chain.sh set <key> <step> [--pr N] [--branch B]
+jw-chain.sh clear <key>
+```
+
+`get` prints one JSON object with `key`, `step`, `pr`, `branch`, and `updated` (UTC).
+The PR number and branch start as `null`. A later `set` keeps each value unless you supply it.
+The steps below are in order. `set` accepts the current step or any later step.
+
+```text
+kickoff spec spec-approved build review pr watch merge-approved merged done
+```
+
+Each issue has a private `<key>.json` file in `${JW_CHAIN_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/jira-workflow/chain}`.
+`set` replaces the file atomically. `clear` removes it. Both commands exit 0 on success.
+Both commands lock the issue during a write. If a process dies holding the lock, first verify that no writer is active.
+Then remove the empty `<key>.json.lock` directory and retry.
+`get` exits 0 on a hit and 1 on a miss. Invalid input or a tool failure prints `JW-CHAIN FAILED: <reason>` on stdout and exits 2.
+
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence
 
 ```bash

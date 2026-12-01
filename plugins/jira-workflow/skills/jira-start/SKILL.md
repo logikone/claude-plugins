@@ -7,7 +7,7 @@ description: >
   continues into planning and implementation unless you elect to stop.
   On an Epic or higher issue, it ranks child work and offers a leaf to start.
 version: 0.1.0
-argument-hint: "[PROJ-KEY]"
+argument-hint: "[issue-key] [--through merge]"
 allowed-tools: ["Bash", "Read", "Write", "Skill", "mcp__jira-workflow__issue_types"]
 ---
 
@@ -33,6 +33,8 @@ git branch --show-current | grep -oE "$(bash "${JW_ROOT}/scripts/jw-config.sh" k
 
 If the branch has no project key, use the `jira-find` skill to locate or
 create the issue first.
+
+With `--through merge`, start at [Through merge](#through-merge) before Step 1. Otherwise, follow the workflow below.
 
 ## Workflow
 
@@ -275,6 +277,47 @@ current state proves are done**. A person can create a branch by hand without th
 running. Such a branch leaves the issue in Backlog and out of the sprint. Step 1
 reads the status, so the check is free.
 
+## Through merge
+
+Run `bash "${JW_ROOT}/scripts/jw-chain.sh" get "$key"` on each invocation with the flag.
+On exit 1, start at kickoff. On exit 0, resume after the saved step. At `done`, report completion and stop.
+On exit 2, report the error and stop.
+
+Record each completed step with `bash "${JW_ROOT}/scripts/jw-chain.sh" set "$key" "$step"`.
+Stop if a checkpoint fails. Before retrying an interrupted step, check which actions already succeeded in Git, Jira, and the watcher.
+Verify that the saved branch and PR belong to this issue in this repository.
+Keep the configured agile stance and each skill's confirmation steps.
+Both approvals require an explicit reply from the user, including on resume.
+
+1. **Kickoff.** Run Steps 1–6. In container mode, carry the flag to the leaf the user selects. Use the leaf's key for its chain.
+   After the quality gate passes, record `kickoff` with `--branch "$branch"` for the issue branch.
+2. **Spec.** Follow the depth election and design steps in [jira-work](../jira-work/SKILL.md). Honor **Stop here**.
+   For a depth without a written spec, draft the proposed change or probe in chat. Record `spec`.
+3. **Hard stop for spec approval.** Show the spec and ask the user to approve it. End the turn before implementation.
+   On resume at `spec`, show the pending spec again. If needed, reconstruct it with the user.
+   Record `spec-approved` only when the user explicitly approves that spec.
+4. **Build.** Continue `jira-work` with the approved spec. If you cannot recover the approved text, show the replacement and wait for approval. Record `build` after the tests pass and the branch reaches the remote.
+   If a spike ends with findings alone, report the findings and stop.
+5. **Local review.** Review the branch diff against the approved spec. Resolve findings and rerun the affected tests. Push any review fixes before recording `review`.
+6. **PR.** Open the PR for the reviewed branch, or reuse its existing PR. Pass the verified URL and issue key to [jira-pr](../jira-pr/SKILL.md).
+   Record `pr` with `--pr "$pr"` after the Jira issue has the PR link.
+7. **Watch.** Read the path with `bash "${JW_ROOT}/scripts/jw-config.sh" get watch_script`.
+   If the path is unset or empty, stop and tell the user to set `watch_script` in `.jira-workflow.local.json`.
+   Run `"$watch_script" "$pr"` to monitor the saved PR without merging it. Record `watch` once the watcher is active.
+8. **Hard stop for merge approval.** Show the PR URL and current review and check results. Ask the user for the go-ahead to merge that PR.
+   End the turn. On resume at `watch`, wait for the same explicit go-ahead. A green check or a watcher notification cannot grant approval.
+   Record `merge-approved` only after the user gives the go-ahead.
+9. **Merge.** Read the path with `bash "${JW_ROOT}/scripts/jw-config.sh" get merge_script`.
+   If the path is unset or empty, stop and tell the user to set `merge_script` in `.jira-workflow.local.json`.
+   Check the live PR state. If the approved PR is open, run `"$merge_script" "$pr"`.
+   Record `merged` only after the host confirms the merge.
+10. **Cleanup and close.** Follow the repository's post-merge cleanup for the saved branch. Preserve unrelated changes.
+    Run [jira-done](../jira-done/SKILL.md) with the issue key. Record `done` once cleanup finishes and Jira confirms closure.
+
+Both script settings name executables. Run each from the checkout root with the PR number as its sole argument.
+Resolve relative paths from the checkout root. Quote the path and PR number as separate arguments.
+If a lookup or script fails, report the failure and keep the last checkpoint. Use only the configured script for each step.
+
 ## Configuration
 
 Read every setting through `jw-config.sh`, which merges
@@ -287,6 +330,8 @@ Read every setting through `jw-config.sh`, which merges
 | `agile_stance`    | `pragmatic` | Controls quality gate strictness                    |
 | `sprint_auto_add` | `false`     | Skip sprint-add confirmation when true              |
 | `user_prefix`     | `""`        | Branch name prefix (local only, e.g. `jsmith`)      |
+| `watch_script`    | none        | Arms the PR watcher for the merge chain             |
+| `merge_script`    | none        | Merges the PR after the user approves               |
 
 ## Common Rationalizations
 

@@ -301,6 +301,14 @@ Accept free-text input or empty to skip.
 
 ---
 
+**Optional scripts for `jira-start --through merge`**
+
+Ask for the executable paths for `watch_script` and `merge_script` if the user wants the merge chain.
+Each script takes the PR number. Both settings have no default.
+Include each selected path in the confirmation summary.
+
+---
+
 **Override a shared setting?**
 
 > You can override any shared `.jira-workflow.json` value here. Local values always win.
@@ -332,6 +340,8 @@ Show the current local file values (or empty defaults) with one-line description
 Field            Current/Default    Description
 ────────────────────────────────────────────────────────────────────
 user_prefix      (none)             Your branch name prefix
+watch_script     (none)             Arm the PR watcher
+merge_script     (none)             Merge the approved PR
 agile_stance     (inherited)        Override team agile_stance
 points_scale     (inherited)        Override team points_scale
 sprint_auto_add  (inherited)        Override team sprint_auto_add

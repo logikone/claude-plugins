@@ -82,6 +82,8 @@ For per-developer overrides (gitignored), create `.jira-workflow.local.json`:
 }
 ```
 
+For `jira-start --through merge`, set `watch_script` and `merge_script` in `.jira-workflow.local.json`. The chain waits for your spec and merge approvals.
+
 See `settings.example.md` for full documentation of all config options.
 
 **Codex offload.** By default, backlog grooming and hierarchy review send one read-only batch of Jira text to your configured Codex account when ready.

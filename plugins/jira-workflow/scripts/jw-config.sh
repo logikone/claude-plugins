@@ -101,7 +101,8 @@ jw_merged_config() {
     # project list. This matches load-config.sh.
     # The local file never supplies hierarchy.*. Only the shared file does, so
     # the alignment check gives every teammate the same answer.
-    (($s | del(.codex_offload)) * ($l | del(.hierarchy))) as $m
+    # Only the local file supplies executable paths for the merge chain.
+    (($s | del(.codex_offload, .watch_script, .merge_script)) * ($l | del(.hierarchy))) as $m
     | ($m.jira_projects // [] | map(select(. != null and . != ""))) as $explicit
     | (if ($explicit | length) > 0 then $explicit
        elif (($m.jira_project // "") | length) > 0 then [$m.jira_project]
