@@ -70,6 +70,16 @@ test('a pointer reply reads the saved file and returns its JSON, viaFile true', 
   expect(reply).toEqual({ text: '{"issues":{"nodes":[1,2]}}', json: { issues: { nodes: [1, 2] } }, viaFile: true })
 })
 
+test('a persisted-output pointer reads the saved file and returns its JSON, viaFile true', async () => {
+  const stub = '<persisted-output>\nOutput too large (50.7KB). Full output saved to: /tmp/r/tool-results/b.txt\n\nPreview (first 2KB):\n{"issues":'
+  const { ctx, reads } = world([{ text: stub }], { '/tmp/r/tool-results/b.txt': '{"issues":{"nodes":[3]}}' })
+
+  const reply = await jira(ctx, 'searchJiraIssuesUsingJql', {}, newNet(10_000))
+
+  expect(reads).toEqual(['/tmp/r/tool-results/b.txt'])
+  expect(reply).toEqual({ text: '{"issues":{"nodes":[3]}}', json: { issues: { nodes: [3] } }, viaFile: true })
+})
+
 test('a page whose description says "saved to /tmp/a.txt" is not followed', async () => {
   // The description quotes the whole pointer sentence, so only the anchor at the start keeps it out.
   const quoted = POINTER_TEXT.replace('86,827', '9')

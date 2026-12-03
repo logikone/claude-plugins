@@ -61,7 +61,7 @@ export type Reply = { text: string; json: unknown | undefined; viaFile: boolean 
  * description, and such a page is not a pointer.
  */
 export const POINTER =
-  /^Error: result \([\d,]+ characters\) exceeds maximum allowed tokens\. Output has been saved to (\S+\.txt)/
+  /^(?:Error: result \([\d,]+ characters\) exceeds maximum allowed tokens\. Output has been saved to|<persisted-output>\s*Output too large \([^)]*\)\. Full output saved to:) (\S+\.txt)/
 
 /** The time that the pauses of one dispatch may still take. Each pause draws from it. */
 export type Pace = { leftMs: number }
