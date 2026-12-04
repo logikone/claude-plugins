@@ -6,7 +6,7 @@ description: >
   Review", "I opened a PR for PROJ-XXXX", or "post the PR link to Jira".
 version: 0.1.0
 argument-hint: "[PROJ-KEY] [PR-URL]"
-allowed-tools: ["Bash", "Read", "Write"]
+allowed-tools: ["Bash", "Read", "Write", "Monitor", "Skill", "ToolSearch"]
 ---
 
 # Jira PR Opened
@@ -104,12 +104,45 @@ Use plain prose with markdown-style structure (`-` bullets, `**bold**`,
 `[text](url)` links, fenced code blocks). The Atlassian MCP renders this
 correctly in Jira.
 
-### Step 4 — Summary
+### Step 4 — Watch the PR and Run Review Rounds
+
+Opening the PR starts the review. Do not stop at the Jira comment. A review
+that never gets a re-request shows no error, because no call was made.
+
+1. Start the PR watcher under `Monitor`. `Monitor` is a deferred tool, so load
+   its schema with `ToolSearch` first. Read the watcher path from the
+   `watch_script` setting, as `jira-start --through merge` does. When the
+   setting is empty, use `~/.claude/scripts/watch-pr.sh`:
+
+   ```bash
+   watch_script=$(bash "${JW_ROOT}/scripts/jw-config.sh" get watch_script)
+   "${watch_script:-$HOME/.claude/scripts/watch-pr.sh}" <pr-number> <owner/repo>
+   ```
+
+2. When the watcher prints `ACTION:`, `NEW REVIEW COMMENT`, `NEW REVIEW BODY`,
+   `NEW PR COMMENT`, or `REVIEW: CHANGES_REQUESTED`, run the `review-round`
+   skill for that PR. Do not wait for the user to ask.
+3. After you push any commit to a PR that Copilot has reviewed, re-request
+   Copilot:
+
+   ```bash
+   bash ~/.claude/scripts/review-round.sh <pr-number> rerequest
+   ```
+
+   Copilot reviews the commit that is head at the time of the request. A push
+   after the request stays unreviewed until the next request.
+4. The watcher script, the review-round script, and the `review-round` skill
+   are part of the user's own setup in `~/.claude`. This plugin does not ship
+   them. When one is missing, say so in the summary and tell the user. Never
+   skip review handling without saying so.
+
+### Step 5 — Summary
 
 ```
 ✓ PROJ-1234: In Progress → In Review   (omit this line if the project has
                                         no review state)
 ✓ Comment posted with PR #42 link
+✓ PR watcher running; review rounds run on each ACTION line
 ```
 
 ## Common Rationalizations

@@ -317,6 +317,8 @@ When you open a PR:
 - Reference the project key in the title: `fix(area): {jira_project}-1234 short description`
 - Include a link to the Jira issue in the PR body
 - The jira-pr skill posts a comment on the Jira issue with the PR URL
+- After the PR opens, watch it and run a review round for each review event. Re-request Copilot
+  after every push to a PR that Copilot has reviewed. `jira-pr` Step 4 has the commands.
 
 ## Agile Stance Configuration
 
