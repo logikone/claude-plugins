@@ -26,8 +26,14 @@ plugins/
     *.local.example.json         # Per-developer config template
     settings.example.md          # Configuration documentation
     README.md
+ci/                              # gate.sh, validate-plugins.sh, check-version-bumps.sh, lint-skills.sh; test/ holds the CI self-tests; hook-tests/ runs the hooks
 dev/
-  <plugin-name>/                 # Test plans and eval data. Not shipped with the plugin
+  <plugin-name>/                 # Test plans, eval data, and smoke scripts. Not shipped with the plugin
+docs/
+  adr/                           # Architecture decision records
+  superpowers/                   # Specs and plans, in specs/ and plans/
+CONTEXT.md                       # Vocabulary of the repo: gate skill, engine skill, handoff, depth election
+Makefile                         # Manual evals that cost real LLM calls. CI does not run them
 ```
 
 ## Adding a new plugin
@@ -55,12 +61,25 @@ body. The Jira rules in the global instructions apply to the consuming projects 
 
 ## Run the gate before a commit
 
-`ci/gate.sh` runs the validator, then the same validator under jq 1.6 when a changed file
-ends in `.sh` or `.jq`, then every `ci/test/*-test.sh` as the CI workflow does, then the
-version check. It prints the time of each test file and of each stage. Set `JQ_COMPAT_DIR`
+`ci/gate.sh` runs the validator (`validate`), then the same validator under jq 1.6 when a changed
+file ends in `.sh` or `.jq` (`compat`), then every `ci/test/*-test.sh` as the CI workflow does
+(`selftests`), then `claude plugin validate` and `claude plugin test` for each plugin that
+declares hook modules (`mods`), then the version check (`versions`). The `mods` stage prints
+"NOT RUN" when the `claude` CLI is missing. It prints the time of each test file and of each stage. Set `JQ_COMPAT_DIR`
 to a directory that holds a jq 1.6 binary named `jq`, or the second pass reports "NOT RUN".
 While you work, run only the test file that your change touches, and run the gate once
 before the commit.
+
+## What CI runs
+
+The `ci.yml` workflow has two jobs. The first job runs `ci/validate-plugins.sh`, which discovers
+`*/scripts/tests/*-test.sh` for every plugin and runs `ci/hook-tests/run.sh`. It then runs
+`ci/check-version-bumps.sh`, the `ci/test/*-test.sh` self-tests, `plugins/docs-audit/tests/run-all.sh`,
+and `plugins/deep/tests/validate.sh`. The second job installs Claude Code 2.1.326 and Codex 0.169.0.
+It runs `claude plugin test`, the `bun test` of `server/protocol.bun.ts` and
+`dev/jira-workflow/schedules.bun.ts`, and the smoke scripts `smoke-hosts.py` and `guard-host-smoke.py`.
+A test that passes locally and fails only on a pull request may depend on `GITHUB_EVENT_NAME`:
+some scripts act on it.
 
 ## Plugin manifest schema
 
@@ -85,6 +104,11 @@ before the commit.
 
 It provides Jira lifecycle management via agents, hooks, and references.
 
+**Skills** (19): `jira-align`, `jira-comment`, `jira-create`, `jira-cron`, `jira-done`, `jira-find`, `jira-groom`,
+`jira-hierarchy-review`, `jira-pr`, `jira-quality`, `jira-routine`, `jira-setup`, `jira-sprint`, `jira-sprint-plan`,
+`jira-sprint-review`, `jira-standup`, `jira-start`, `jira-transition`, and `jira-work`. `CONTEXT.md` defines the terms
+gate skill, engine skill, and handoff. Run `bash ci/lint-skills.sh` after a skill change.
+
 **Configuration** (placed in the *consuming* project's root, not this repo):
 
 - `.jira-workflow.json` — shared, committed: sets `jira_projects` and `default_project` (the legacy single
@@ -95,8 +119,8 @@ It provides Jira lifecycle management via agents, hooks, and references.
   hooks — see below); a `hierarchy` block there is ignored. Set `watch_script` and `merge_script` here for the merge chain.
 
 **Hook behavior**: hooks fire on `SessionStart` (initial context injection), `PostToolUse:Bash` (commit trailer
-validation, branch detection), and `UserPromptSubmit` (ambient context monitor and session size monitor). Hooks use
-`$CLAUDE_PLUGIN_ROOT` to locate their scripts. `session-size-monitor.sh` reads `transcript_path` from the payload.
+validation, branch detection), and `UserPromptSubmit` (ambient context monitor and session size monitor). Hooks use `$CLAUDE_PLUGIN_ROOT` to locate their scripts. `SessionStart` matches `startup|clear|compact` in
+`hooks/hooks.json`. The Codex copy, `hooks/codex.json`, also matches `resume` and uses `$PLUGIN_ROOT`. `session-size-monitor.sh` reads `transcript_path` from the payload.
 It asks the model to offer a checkpoint once for each step of `JW_SESSION_NUDGE_MB` (default 8, `0` turns it off). Hooks only honor `user_prefix` and `branch_excludes` from the local config — project-wide
 settings (`agile_stance`, `points_scale`, `sprint_auto_add`, `jira_projects`) are always read from the shared file
 at the top level — hooks do not resolve the `projects` block
@@ -105,7 +129,9 @@ so team-wide quality gates stay consistent. Skills perform a full merge and hono
 **Two config readers, on purpose**: `hooks/scripts/load-config.sh` implements the hook semantics above (shared file
 wins for project-wide settings); `scripts/jw-config.sh` implements the skill semantics (full merge, local wins).
 Skills call `jw-config.sh` and `scripts/jw-cache.sh` rather than reading `.jira-workflow*.json` directly — see
-`plugins/jira-workflow/references/helper-scripts.md`. Any skill calling them needs `Bash` in its `allowed-tools`.
+`plugins/jira-workflow/references/helper-scripts.md`. Any skill calling them needs `Bash` in its `allowed-tools`. The plugin has more helpers than this file
+names (`jw-analysis`, `jw-context`, `jw-gh-evidence`, `jw-parent-walk`, `jw-resolve`, `jw-sections`, and
+`codex-routine.ts`). `references/helper-scripts.md` holds the contract of each one.
 
 **Per-project and per-issue-type settings**: `projects.<KEY>` overrides `agile_stance`, `points_scale`,
 `require_epic_link`, and `sprint_auto_add` for one project, and carries its own `issue_types` map.
@@ -132,7 +158,8 @@ id alone does not say what a project uses it for. A project-scoped role sits und
 fall through to it. `{"field_id": null}` records a role the project has no field for; it is a hit, and it is
 what stops a `fields: ["*all"]` discovery fetch from repeating forever. `points-field` and `sprint-field` remain
 as aliases, and the pre-registry `story_points_field` / `sprint_field` sections are still read, so an existing
-cache needs no migration. Invalidation is explicit through `forget`, never a TTL — a field id does not drift,
+cache needs no migration. The cache also holds `issue` records (`issue get|put|set-status|set-parent|set-child-status`),
+`cloud-id`, and `issue-types`, and `path` prints the file location. Invalidation is explicit through `forget`, never a TTL — a field id does not drift,
 but a rename makes a write reject it.
 
 `sprints[project]` holds every known sprint as Jira returns it. `sprints active` selects on `state` and uses
@@ -140,6 +167,11 @@ but a rename makes a write reject it.
 it, so past that the lookup reports a miss and the caller re-queries. Every active-sprint query is bounded
 (`ORDER BY created DESC`, `maxResults: 1`) because the sprint field carries an issue's whole sprint history —
 see "Resolving the active sprint" in `references/helper-scripts.md`.
+
+**The cache write lock is an mkdir lock** (`${CACHE}.lock`, with a pid file), because `flock` does not exist
+on macOS. A waiter reclaims a lock whose pid is dead. It takes over a live holder's lock only when the lock is
+older than `JW_LOCK_STALE_SECONDS` (default 10), measured from the mtime of the lock. It never counts its own
+wait: a queue of waiters would otherwise delete the lock of a live holder and lose a key.
 
 **The DoR check is a script, not an agent**: `scripts/jw-dor.sh` evaluates the five auto-evaluable Definition of
 Ready criteria in jq and prints the report `jira-start`, `jira-quality`, and `jira-work` read. The rules are
@@ -191,7 +223,15 @@ The mod has six tools and one guard, and it acts only in a configured repo, one 
 the issue types of a project from the cache (`jw-cache.sh issue-types get|put`, `forget issue-types`), and from
 Jira on a miss. The guard on `createJiraIssue` denies an issue type that the project lacks. It fails open: a
 fault in the guard lets the call pass, so the hook has no `.catch`. The mod needs Claude Code 2.1.287 or later
-in a terminal, and an `ANTHROPIC_API_KEY` disables the connectors it calls.
+in a terminal, and an `ANTHROPIC_API_KEY` disables the connectors it calls. CI tests against
+Claude Code 2.1.326.
+
+**Codex is a second host**: the same skills run in Codex through `server/` (`bridge.ts`, `guard.ts`,
+`runtime.ts`, `schedules.ts`, `protocol.bun.ts`), `hooks/codex.json`, and `codex-mcp.json`.
+`references/hosts.md` tells a skill how to find `JW_ROOT` on either host, and
+`references/codex-data-bridge.md` describes how the six tools and the create guard work in Codex.
+A change to a tool or to the guard needs a check on both hosts: run `claude plugin test`, the `bun test`
+files, and the smoke scripts in `dev/jira-workflow/`.
 
 **Two Atlassian connectors, one set of skills**: the V2 connector (`claude.ai Atlassian MCP`) replaced the V1
 connector (`claude.ai Atlassian`), which stops working on 2027-03-01. A call of the mod tries the V2 server and falls
