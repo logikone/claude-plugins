@@ -46,6 +46,13 @@ since nothing told it a new version exists. Bump `plugin.json` and the
 matching `marketplace.json` entry together, every time, even for a small
 fix.
 
+## Track follow-ups as GitHub issues
+
+This repo files tickets in GitHub, not in Jira. Open follow-ups, flaky tests, and deferred work as issues in
+`logikone/claude-plugins` with `gh issue create`. File as few issues as possible, and group related items in one
+issue. Do not look for a Jira project or epic for this repo. A fix that closes an issue names it in the commit or PR
+body. The Jira rules in the global instructions apply to the consuming projects of the jira-workflow plugin, not here.
+
 ## Run the gate before a commit
 
 `ci/gate.sh` runs the validator, then the same validator under jq 1.6 when a changed file
