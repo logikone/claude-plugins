@@ -474,6 +474,45 @@ out=$(cache cloud-id get)
 assert_eq "0/reclaimed" "$RC/$out" "a put reclaims an old lock that has no pid"
 rm -rf "$WORK"
 
+# The age of a lock decides a takeover, never the time that a waiter has waited.
+# A lock that holders keep refreshing stays young, so a waiter keeps waiting.
+new_root
+LOCKDIR="$WORK/.jira-workflow.cache.json.lock"
+mkdir "$LOCKDIR"; printf '%s' "$$" > "$LOCKDIR/pid"
+(
+  end=$((SECONDS + 6))
+  while [ "$SECONDS" -lt "$end" ]; do
+    touch "$LOCKDIR"
+    sleep 0.3
+  done
+  rm -rf "$LOCKDIR"
+) &
+CHURN=$!
+JW_LOCK_STALE_SECONDS=2 cache cloud-id put early >/dev/null 2>&1 &
+WAITER=$!
+sleep 4
+out=$(cache cloud-id get 2>/dev/null || true)
+assert_eq "" "$out" "a waiter does not take a lock that is younger than the stale age"
+wait "$CHURN" "$WAITER"
+out=$(cache cloud-id get)
+assert_eq "early" "$out" "the waiter writes once the lock is released"
+rm -rf "$WORK"
+
+# A live holder that never refreshes its lock is hung. A waiter takes the lock
+# once its age passes the stale age, and does not wait out a fixed try count.
+new_root
+mkdir "$WORK/.jira-workflow.cache.json.lock"
+sleep 300 & HUNG=$!
+printf '%s' "$HUNG" > "$WORK/.jira-workflow.cache.json.lock/pid"
+START=$SECONDS
+JW_LOCK_STALE_SECONDS=2 cache cloud-id put taken >/dev/null; RC=$?
+ELAPSED=$((SECONDS - START))
+out=$(cache cloud-id get)
+kill "$HUNG" 2>/dev/null; wait "$HUNG" 2>/dev/null
+assert_eq "0/taken" "$RC/$out" "a put takes over a lock that a live holder left past the stale age"
+[ "$ELAPSED" -lt 10 ]; assert_eq "0" "$?" "the takeover follows the stale age (took ${ELAPSED}s)"
+rm -rf "$WORK"
+
 # --- issue-types ------------------------------------------------------------
 
 TYPES='[{"id":"10075","name":"Story","subtask":false,"hierarchyLevel":0},{"id":"10000","name":"Epic","subtask":false,"hierarchyLevel":1},{"id":"10076","name":"Sub-task","subtask":true,"hierarchyLevel":-1}]'

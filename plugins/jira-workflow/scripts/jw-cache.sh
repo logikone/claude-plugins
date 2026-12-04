@@ -116,9 +116,12 @@ _read_cache() {
 #
 # The lock never blocks a skill for long. A holder that died leaves its lock
 # behind, so a waiter reclaims a lock whose pid is gone, or a pid-less lock
-# older than a minute. A lock that outlives 10 seconds is taken over: a put
-# takes milliseconds, so such a holder is hung. Taking over can in rare cases
-# let two writers overlap. That loses a cache key, which costs one live fetch.
+# older than a minute. A lock that is older than JW_LOCK_STALE_SECONDS (default
+# 10) is taken over: a put takes milliseconds, so such a holder is hung. The age
+# is the age of the lock, from its mtime, and not the time that this waiter has
+# waited. A queue of waiters would otherwise each reach the limit and delete
+# the lock of a live holder. Taking over can in rare cases let two writers
+# overlap. That loses a cache key, which costs one live fetch.
 #
 # A holder that finishes cleanly removes its own lock and then exits. A waiter
 # that read its pid can find the pid dead while a third writer already holds a
@@ -126,8 +129,16 @@ _read_cache() {
 # reclaims only when the same pid is still on file after the liveness check.
 _LOCK="${CACHE}.lock"
 
+_lock_age() {
+  local m now
+  m=$(stat -c %Y "$_LOCK" 2>/dev/null || stat -f %m "$_LOCK" 2>/dev/null) || return 1
+  now=$(date +%s)
+  echo $((now - m))
+}
+
 _lock() {
-  local tries=0 holder
+  local holder age stale="${JW_LOCK_STALE_SECONDS:-10}"
+  case "$stale" in '' | *[!0-9]*) stale=10 ;; esac
   until mkdir "$_LOCK" 2>/dev/null; do
     holder=$(cat "$_LOCK/pid" 2>/dev/null || true)
     if [ -n "$holder" ]; then
@@ -139,10 +150,8 @@ _lock() {
       rm -rf "$_LOCK"
       continue
     fi
-    tries=$((tries + 1))
-    if [ "$tries" -gt 200 ]; then
-      rm -rf "$_LOCK"
-      tries=0
+    if age=$(_lock_age) && [ "$age" -gt "$stale" ]; then
+      [ "$(cat "$_LOCK/pid" 2>/dev/null || true)" = "$holder" ] && rm -rf "$_LOCK"
       continue
     fi
     sleep 0.05
