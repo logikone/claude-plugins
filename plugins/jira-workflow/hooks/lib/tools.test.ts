@@ -12,6 +12,14 @@ type Outcome = { result: { type: string; text: string }[]; isError?: true }
 const call = async ($: Engine, input: Record<string, unknown> = { project: 'DEMO' }) =>
   (await $.tool.call({ tool: TOOL, ...input } as never)) as unknown as Outcome
 
+test('session.start registers seven workflow tools including issue_brief', async ($, on) => {
+  const seen = await boot($, on)
+  const names = seen.registered.map(spec => spec.name)
+
+  expect(names).toContain('issue_brief')
+  expect(names.length).toBe(7)
+})
+
 test('the tool registers on session.start with isDeferred false', async ($, on) => {
   const seen = await boot($, on)
 

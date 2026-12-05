@@ -267,15 +267,16 @@ guides. See `settings.example.md` and `references/hierarchy.md`.
 
 ## The mod
 
-Codex serves the same six operations through its bundled MCP server. The
+Codex serves the same seven operations through its bundled MCP server. The
 create hook uses the host-assisted preflight described in
 [the data bridge](references/codex-data-bridge.md).
 
-The plugin is also a Claude Code mod (`hooks/register.ts`). It adds six tools and one guard.
+The plugin is also a Claude Code mod (`hooks/register.ts`). It adds seven tools and one guard.
 It acts only in a repository whose root holds `.jira-workflow.json`.
 
 - `mcp__jira-workflow__review_fetch` fetches and saves the Jira data for the hierarchy review.
   Only this tool fetches that data. See `docs/adr/0005-the-mod-is-the-only-fetch-path.md`.
+- `mcp__jira-workflow__issue_brief` summarizes one Jira issue and gives the path to the raw reply.
 - `mcp__jira-workflow__issue_types` lists the issue types of one project. It reads the cache
   first and calls Jira on a miss. `jw-cache.sh issue-types get|put` and `forget issue-types`
   read, write, and clear the same cache entry.

@@ -1,4 +1,5 @@
 import type { Register } from 'claude-code'
+import { BRIEF_SPEC, issueBriefTool } from './lib/brief'
 import { CHAIN_CONTEXT_SPEC, chainContextTool } from './lib/chain'
 import { installGuard } from './lib/guard'
 import { ISSUE_TYPES_SPEC, issueTypesTool } from './lib/issue-types'
@@ -12,7 +13,7 @@ export const register: Register = on => {
   installGuard(on)
 
   on('session.start', async ($, e, next) => {
-    await registerTools($, [ISSUE_TYPES_SPEC, REVIEW_FETCH_SPEC, SIMILAR_SPEC, PARENT_CANDIDATES_SPEC, CHAIN_CONTEXT_SPEC, SUPERSEDED_SPEC])
+    await registerTools($, [ISSUE_TYPES_SPEC, REVIEW_FETCH_SPEC, SIMILAR_SPEC, PARENT_CANDIDATES_SPEC, CHAIN_CONTEXT_SPEC, SUPERSEDED_SPEC, BRIEF_SPEC])
     return next(e)
   })
 
@@ -38,5 +39,9 @@ export const register: Register = on => {
 
   on('tool.call', { tool: 'mcp__jira-workflow__superseded_scan' }, ($, e) =>
     serve($, net => supersededScanTool($, e as unknown as Record<string, unknown>, net)),
+  )
+
+  on('tool.call', { tool: 'mcp__jira-workflow__issue_brief' }, ($, e) =>
+    serve($, net => issueBriefTool($, e as unknown as Record<string, unknown>, net)),
   )
 }

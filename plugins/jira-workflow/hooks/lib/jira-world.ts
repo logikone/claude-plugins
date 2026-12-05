@@ -50,6 +50,13 @@ export type Opts = {
   reject?: boolean
   mktemp?: string
   files?: Record<string, string>
+  mtimes?: Record<string, number>
+  tmpdir?: string
+  rawDirOwned?: boolean
+  rawDirSymlink?: boolean
+  find?: Run
+  dorFields?: Run
+  resolve?: Run
   /** Make the connector reject this call. */
   fail?: (tool: string, args: Record<string, unknown>) => boolean
   /** What `getJiraIssue` answers, in place of the server's own node. */
@@ -67,6 +74,7 @@ export type Opts = {
 export const world = (o: Opts = {}) => {
   const server = [...(o.server ?? [])].sort((a, b) => numberOf(a) - numberOf(b))
   const files: Record<string, string> = { ...o.files }
+  const mtimes = { ...o.mtimes }
   const seen = { mcp: [] as { tool: string; args: Record<string, unknown> }[], toasts: [] as string[], sectionsStdin: [] as string[] }
 
   const select = (jql: string): Node[] => {
@@ -96,6 +104,30 @@ export const world = (o: Opts = {}) => {
     }
     if (script?.endsWith('jw-cache.sh') === true && sub === 'cloud-id') return ran('c1\n')
     if (script?.endsWith('jw-config.sh') === true && sub === 'hierarchy') return o.hierarchy ?? configHierarchy
+    if (script?.endsWith('jw-dor.sh') === true && sub === 'fields') {
+      return o.dorFields ?? ran(JSON.stringify([
+        'summary', 'description', 'status', 'issuetype', 'assignee', 'parent', 'customfield_10016', 'customfield_10020',
+      ]))
+    }
+    if (script?.endsWith('jw-resolve.sh') === true) {
+      return o.resolve ?? ran(JSON.stringify({
+        points_field: { field_id: 'customfield_10016', field_name: 'Story Points', type: 'number' },
+        sprint_field: { field_id: 'customfield_10020' },
+      }))
+    }
+    if (cmd === 'mkdir' && argv.slice(1, 4).join(' ') === '-p -m 700') return ran()
+    if (cmd === 'test' && script === '-O') return ran('', o.rawDirOwned === false ? 1 : 0)
+    if (cmd === 'test' && script === '!' && sub === '-L') return ran('', o.rawDirSymlink ? 1 : 0)
+    if (cmd === 'find' && argv.slice(2).join(' ') === '-type f -mmin +1440 -delete') {
+      if (o.find) return o.find
+      for (const path of Object.keys(files)) {
+        if (path.startsWith(`${argv[1]}/`) && NOW - (mtimes[path] ?? NOW) > 24 * 3600000) {
+          delete files[path]
+          delete mtimes[path]
+        }
+      }
+      return ran()
+    }
     if (script?.endsWith('jw-sections.sh') === true) {
       const stdin = init?.stdin ?? ''
       seen.sectionsStdin.push(stdin)
@@ -120,7 +152,7 @@ export const world = (o: Opts = {}) => {
 
   const ctx = fakeCtx({
     process,
-    env: envOf({ HOME: '/h' }),
+    env: envOf({ HOME: '/h', TMPDIR: o.tmpdir ?? '' }),
     fs: memoryFs(files),
     ui: { toast: (text: string) => void seen.toasts.push(text) },
     clock: { now: async () => NOW, sleep: async () => {} },

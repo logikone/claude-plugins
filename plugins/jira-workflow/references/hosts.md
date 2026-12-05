@@ -14,7 +14,7 @@ available question prompt. Ask in chat when the prompt is unavailable.
 Keep the choices, confirmation steps and Jira operations in the workflow.
 
 Use the host's signed-in Atlassian connector. For direct Jira operations,
-follow [the connector reference](atlassian-connector.md). For the six
+follow [the connector reference](atlassian-connector.md). For the seven
 jira-workflow tools on Codex, follow [the data bridge](codex-data-bridge.md).
 Match the operation name against the discovered tools, including any host
 namespace. Continue each pending read until the workflow tool returns its

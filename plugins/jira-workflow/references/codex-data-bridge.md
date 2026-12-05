@@ -1,8 +1,8 @@
 # Jira reads in Codex
 
-Codex runs the six Jira tools through a local MCP server. Start the server with `bun <plugin-root>/server/index.ts` from the workspace. The tools use the same project config, scripts, cache, and ranking rules as Claude Code. The Codex mirror lives under `$CODEX_HOME/jira-workflow/mirror`. The default Codex home is `~/.codex`.
+Codex runs the seven Jira tools through a local MCP server. Start the server with `bun <plugin-root>/server/index.ts` from the workspace. The tools use the same project config, scripts, cache, and ranking rules as Claude Code. The Codex mirror lives under `$CODEX_HOME/jira-workflow/mirror`. The default Codex home is `~/.codex`.
 
-Use the tools named `mcp__jira-workflow__issue_types`, `mcp__jira-workflow__review_fetch`, `mcp__jira-workflow__similar_issues`, `mcp__jira-workflow__parent_candidates`, `mcp__jira-workflow__chain_context`, and `mcp__jira-workflow__superseded_scan`. A cache hit can answer in one call.
+Use the tools named `mcp__jira-workflow__issue_types`, `mcp__jira-workflow__review_fetch`, `mcp__jira-workflow__similar_issues`, `mcp__jira-workflow__parent_candidates`, `mcp__jira-workflow__chain_context`, `mcp__jira-workflow__superseded_scan`, and `mcp__jira-workflow__issue_brief`. A cache hit can answer in one call.
 
 ## Complete a host read
 

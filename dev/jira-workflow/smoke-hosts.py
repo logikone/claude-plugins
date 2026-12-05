@@ -18,6 +18,7 @@ JIRA_TOOLS = {
     "parent_candidates",
     "chain_context",
     "superseded_scan",
+    "issue_brief",
 }
 
 

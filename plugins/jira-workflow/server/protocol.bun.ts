@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = (name: string) => Bun.file(join(root, 'scripts/tests/fixtures/review-fetch', name + '.json')).json()
 const atlassian = 'mcp__codex_apps__atlassian_'
 const thread = '00000000-0000-0000-0000-000000000001'
-const names = ['issue_types', 'review_fetch', 'similar_issues', 'parent_candidates', 'chain_context', 'superseded_scan']
+const names = ['issue_types', 'review_fetch', 'similar_issues', 'parent_candidates', 'chain_context', 'superseded_scan', 'issue_brief']
 
 async function withServer(run: (api: Awaited<ReturnType<typeof client>>, dir: string) => Promise<void>) {
   const dir = await mkdtemp(join(tmpdir(), 'jira-codex-test-'))
@@ -89,7 +89,7 @@ test('stdio lists the workflow tools and leaves unconfigured repositories alone'
   })
 })
 
-test('all six operations run from recorded connector data through the stdio bridge', async () => {
+test('all seven operations run from recorded connector data through the stdio bridge', async () => {
   await withServer(async ({ finish, call }, dir) => {
     await writeFile(join(dir, '.jira-workflow.json'), '{"jira_projects":["PROJ"]}')
     const types = await fixture('types')
@@ -133,12 +133,17 @@ test('all six operations run from recorded connector data through the stdio brid
       ['chain_context', { key: 'PROJ-10' }, 'PROJ-2'],
       ['chain_context', { key: 'PROJ-99', include_self: true }, 'source: live'],
       ['superseded_scan', { project: 'PROJ' }, 'Mirror PROJ'],
+      ['issue_brief', { key: 'PROJ-10' }, 'Raw:'],
     ]
     for (const [name, args, text] of expected) {
       const out = await finish(name, args, host)
       expect(out.content[0].text).toContain(text)
       expect(out.isError).toBeUndefined()
     }
+    const brief = await finish('issue_brief', { key: 'PROJ-10' }, host)
+    const rawPath = /^Raw: (.+)$/m.exec(brief.content[0].text)?.[1]
+    expect(rawPath).toBeString()
+    expect(await Bun.file(rawPath!).exists()).toBe(true)
     const failedReview = await finish('review_fetch', { project: 'PROJ' }, (tool, args) =>
       args.searchResultMode === 'count' ? { data: { issues: {} } } : host(tool, args))
     expect(failedReview.isError).toBe(true)

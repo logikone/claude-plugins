@@ -15,12 +15,14 @@ import { SIMILAR_SPEC, similarIssuesTool } from '../hooks/lib/similar'
 import { PARENT_CANDIDATES_SPEC, parentCandidatesTool } from '../hooks/lib/parents'
 import { CHAIN_CONTEXT_SPEC, chainContextTool } from '../hooks/lib/chain'
 import { SUPERSEDED_SPEC, supersededScanTool } from '../hooks/lib/superseded'
+import { BRIEF_SPEC, issueBriefTool } from '../hooks/lib/brief'
 import { serve } from '../hooks/lib/tools'
 
 const operations = [
   [ISSUE_TYPES_SPEC, issueTypesTool], [REVIEW_FETCH_SPEC, reviewFetchTool],
   [SIMILAR_SPEC, similarIssuesTool], [PARENT_CANDIDATES_SPEC, parentCandidatesTool],
   [CHAIN_CONTEXT_SPEC, chainContextTool], [SUPERSEDED_SPEC, supersededScanTool],
+  [BRIEF_SPEC, issueBriefTool],
 ] as const
 const schemas = operations.map(([spec]) => ({
   name: spec.name,

@@ -426,10 +426,24 @@ done
 
 new_root
 for i in $(seq 1 16); do
-  cache issue set-status "WEB-$i" Done >/dev/null &
+  (
+    CLAUDE_PROJECT_DIR="$WORK" bash "$JW_CACHE" issue set-status "WEB-$i" Done >/dev/null 2>"$WORK/err-$i"
+    echo $? >"$WORK/rc-$i"
+  ) &
 done
 wait
 out=$(jq '.issues | length' "$WORK/.jira-workflow.cache.json")
+if [[ "$out" != "16" ]]; then
+  # A lost key has two possible causes: a writer overlapped another, or a writer failed.
+  # Print the evidence so a CI log tells them apart.
+  echo "DIAG: keys present: $(jq -c '.issues | keys' "$WORK/.jira-workflow.cache.json")"
+  for i in $(seq 1 16); do
+    rc=$(cat "$WORK/rc-$i" 2>/dev/null || echo missing)
+    if [[ "$rc" != "0" || -s "$WORK/err-$i" ]]; then
+      echo "DIAG: writer $i exit $rc stderr: $(head -c 300 "$WORK/err-$i" 2>/dev/null)"
+    fi
+  done
+fi
 assert_eq "16" "$out" "16 parallel writers each keep their key"
 [[ ! -e "$WORK/.jira-workflow.cache.json.lock" ]]; RC=$?
 assert_eq "0" "$RC" "the lock is released once the writers finish"

@@ -105,8 +105,9 @@ some scripts act on it.
 It provides Jira lifecycle management via agents, hooks, and references.
 
 **Skills** (19): `jira-align`, `jira-comment`, `jira-create`, `jira-cron`, `jira-done`, `jira-find`, `jira-groom`,
-`jira-hierarchy-review`, `jira-pr`, `jira-quality`, `jira-routine`, `jira-setup`, `jira-sprint`, `jira-sprint-plan`,
-`jira-sprint-review`, `jira-standup`, `jira-start`, `jira-transition`, and `jira-work`. `CONTEXT.md` defines the terms
+`jira-hierarchy-review`, `jira-pr`, `jira-quality`, `jira-sprint-review`,
+`jira-routine`, `jira-setup`, `jira-sprint`, `jira-sprint-plan`, `jira-standup`, `jira-start`,
+`jira-transition`, and `jira-work`. `CONTEXT.md` defines the terms
 gate skill, engine skill, and handoff. Run `bash ci/lint-skills.sh` after a skill change.
 
 **Configuration** (placed in the *consuming* project's root, not this repo):
@@ -218,8 +219,8 @@ The main thread prints the route and runs the companion through Bash. It validat
 Hierarchy review sends only its checked digest. See `plugins/jira-workflow/references/analysis-routing.md`.
 
 **The plugin is also a mod**: `hooks/hooks.json` lists `hooks/register.ts`, and the modules live in `hooks/lib/`.
-The mod has six tools and one guard, and it acts only in a configured repo, one whose root (from
-`jw-config.sh root`) holds `.jira-workflow.json`. `review_fetch` fetches the review data. `issue_types` lists
+The mod has seven tools and one guard. It acts only in a repo whose root (from `jw-config.sh root`) holds `.jira-workflow.json`.
+`issue_brief` summarizes one Jira issue. `review_fetch` fetches the review data. `issue_types` lists
 the issue types of a project from the cache (`jw-cache.sh issue-types get|put`, `forget issue-types`), and from
 Jira on a miss. The guard on `createJiraIssue` denies an issue type that the project lacks. It fails open: a
 fault in the guard lets the call pass, so the hook has no `.catch`. The mod needs Claude Code 2.1.287 or later
@@ -229,7 +230,7 @@ Claude Code 2.1.326.
 **Codex is a second host**: the same skills run in Codex through `server/` (`bridge.ts`, `guard.ts`,
 `runtime.ts`, `schedules.ts`, `protocol.bun.ts`), `hooks/codex.json`, and `codex-mcp.json`.
 `references/hosts.md` tells a skill how to find `JW_ROOT` on either host, and
-`references/codex-data-bridge.md` describes how the six tools and the create guard work in Codex.
+`references/codex-data-bridge.md` describes how the seven tools and the create guard work in Codex.
 A change to a tool or to the guard needs a check on both hosts: run `claude plugin test`, the `bun test`
 files, and the smoke scripts in `dev/jira-workflow/`.
 
