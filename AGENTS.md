@@ -118,7 +118,8 @@ The first job runs these steps in order:
   `key-pattern-test.sh`. Set `HOOK_TESTS=skip` to skip the hook and helper suites.
 - `ci/check-version-bumps.sh`. It fails on an unchanged plugin version on pull requests and on `main`.
 - The self-tests in `ci/test/`. The workflow names each file. Add a new `ci/test/*-test.sh` to `ci.yml` so
-  that CI runs it too.
+  that CI runs it too. `ci/validate-plugins.sh` fails when the workflow omits a self-test file or names a
+  file that does not exist.
 - `plugins/docs-audit/tests/run-all.sh` and `plugins/deep/tests/validate.sh`.
 
 The second job pins Bun 1.4.4, Claude Code 2.1.326, and Codex 0.169.0. It runs `claude plugin test` and the

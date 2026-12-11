@@ -201,6 +201,26 @@ assert_exit 1 $rc "a Codex manifest with another version exits 1"
 assert_output "codex-plugin/plugin.json version '0.9.0'" "$out" "the Codex mismatch message names both versions"
 rm -rf "$T"
 
+# Test 13: every ci/test/*-test.sh file must be named in the CI workflow, and the
+# workflow must name no file that is missing. ci/gate.sh expands the glob, so a new
+# self-test would otherwise run locally and never in CI.
+T=$(mktemp -d); F=$(mktemp -d)
+make_plugin "$T" "valid-plugin"
+mkdir -p "$F/selftests"
+touch "$F/selftests/a-test.sh" "$F/selftests/b-test.sh"
+printf '        run: |\n          bash ci/test/a-test.sh\n          bash ci/test/b-test.sh\n' > "$F/ci.yml"
+out=$(CI_SELFTEST_DIR="$F/selftests" CI_WORKFLOW="$F/ci.yml" run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 0 $rc "a workflow that names every self-test passes"
+touch "$F/selftests/c-test.sh"
+out=$(CI_SELFTEST_DIR="$F/selftests" CI_WORKFLOW="$F/ci.yml" run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 1 $rc "a self-test that the workflow omits exits 1"
+assert_output "ci/test/c-test.sh is not named in" "$out" "the message names the omitted self-test"
+rm "$F/selftests/c-test.sh"; rm "$F/selftests/b-test.sh"
+out=$(CI_SELFTEST_DIR="$F/selftests" CI_WORKFLOW="$F/ci.yml" run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 1 $rc "a workflow line for a missing self-test exits 1"
+assert_output "ci/test/b-test.sh, which does not exist" "$out" "the message names the stale workflow entry"
+rm -rf "$T" "$F"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]
