@@ -52,6 +52,7 @@ export type Opts = {
   files?: Record<string, string>
   mtimes?: Record<string, number>
   tmpdir?: string
+  cloudId?: string
   rawDirOwned?: boolean
   rawDirSymlink?: boolean
   find?: Run
@@ -102,7 +103,7 @@ export const world = (o: Opts = {}) => {
     if (script?.endsWith('jw-config.sh') === true && sub === 'mirror') {
       return ran(`${JSON.stringify({ ...SETTINGS, ...o.settings })}\n`)
     }
-    if (script?.endsWith('jw-cache.sh') === true && sub === 'cloud-id') return ran('c1\n')
+    if (script?.endsWith('jw-cache.sh') === true && sub === 'cloud-id') return ran((o.cloudId ?? 'c1') + '\n')
     if (script?.endsWith('jw-config.sh') === true && sub === 'hierarchy') return o.hierarchy ?? configHierarchy
     if (script?.endsWith('jw-dor.sh') === true && sub === 'fields') {
       return o.dorFields ?? ran(JSON.stringify([

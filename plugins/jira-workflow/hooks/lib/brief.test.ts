@@ -266,8 +266,8 @@ test('a lowercase key uses the uppercase project for both cache calls and the up
   expect(w.calls).toContainEqual(scriptArgv('jw-dor.sh', 'fields', 'DEMO'))
   expect(w.seen.mcp[0]?.args.issueIdOrKey).toBe('DEMO-12')
   expect(w.calls).toContainEqual(scriptArgv('jw-resolve.sh', 'DEMO', 'Story', '--no-epic'))
-  expect(typeof out === 'string' && out.split('\n').at(-1)).toBe(`Raw: ${dir}/DEMO-12.json`)
-  expect(Object.keys(w.files)).toEqual([`${dir}/DEMO-12.json`])
+  expect(typeof out === 'string' && out.split('\n').at(-1)).toBe(`Raw: ${dir}/c1-DEMO-12.json`)
+  expect(Object.keys(w.files)).toEqual([`${dir}/c1-DEMO-12.json`])
 })
 
 test('a cold cache prints *all, and the tool requests the built-ins only', async () => {
@@ -278,11 +278,11 @@ test('a cold cache prints *all, and the tool requests the built-ins only', async
   expect(out).toContain('Sprint: not fetched (role not cached; run jira-setup)')
 })
 
-test('the raw reply is saved as <tmp>/jw-brief/<KEY>.json and the brief names its path', async () => {
+test('the raw reply is saved as <tmp>/jw-brief/<cloud id>-<KEY>.json and the brief names its path', async () => {
   const rawReply = JSON.stringify(v2Reply, null, 2) + '\n'
   const w = world({ connector: 'v2', live: rawReply, tmpdir: '/example/tmp/' })
   const out = await call(w, { include: ['comments'] })
-  const path = '/example/tmp/jw-brief/ABC-12.json'
+  const path = '/example/tmp/jw-brief/c1-ABC-12.json'
   expect(w.files[path]).toBe(rawReply)
   expect(typeof out === 'string' && out.split('\n').at(-1)).toBe(`Raw: ${path}`)
 })
@@ -292,13 +292,13 @@ test('a second call for the same key overwrites the file, and a call for another
   const other = { ...v2Node, key: 'ABC-14' }
   const w = world({ connector: 'v2', server: [node, other] })
   await call(w)
-  expect(Object.keys(w.files)).toEqual([`${dir}/ABC-12.json`])
+  expect(Object.keys(w.files)).toEqual([`${dir}/c1-ABC-12.json`])
   node.fields.summary = 'Route restored'
   await call(w)
-  expect(Object.keys(w.files)).toEqual([`${dir}/ABC-12.json`])
-  expect(w.files[`${dir}/ABC-12.json`]).toBe(JSON.stringify({ issues: { nodes: [node] } }))
+  expect(Object.keys(w.files)).toEqual([`${dir}/c1-ABC-12.json`])
+  expect(w.files[`${dir}/c1-ABC-12.json`]).toBe(JSON.stringify({ issues: { nodes: [node] } }))
   await call(w, { key: other.key })
-  expect(Object.keys(w.files).sort()).toEqual([`${dir}/ABC-12.json`, `${dir}/ABC-14.json`])
+  expect(Object.keys(w.files).sort()).toEqual([`${dir}/c1-ABC-12.json`, `${dir}/c1-ABC-14.json`])
 })
 
 test('a call removes files older than 24 hours from the directory and keeps fresh ones', async () => {
@@ -315,7 +315,7 @@ test('a call removes files older than 24 hours from the directory and keeps fres
 test('a cleanup failure still saves the reply and returns the brief', async () => {
   const w = world({ connector: 'v2', live: v2Reply, find: ran('', 1, 'file disappeared') })
   const out = await call(w)
-  const path = `${dir}/${key}.json`
+  const path = `${dir}/c1-${key}.json`
   expect(typeof out === 'string' && out.split('\n').at(-1)).toBe(`Raw: ${path}`)
   expect(w.files[path]).toBe(JSON.stringify(v2Reply))
 })
@@ -431,4 +431,15 @@ test('an empty issues.nodes reply is an isError result that names the key', asyn
   const out = await call(w)
   expect(out).toMatchObject({ isError: true })
   expect(JSON.stringify(out)).toContain(key)
+})
+
+test('two sites with the same key save to two raw files', async () => {
+  const files: string[] = []
+  for (const cloudId of ['c1', 'c2']) {
+    const w = world({ connector: 'v2', server: [v2Node], tmpdir: '/example/tmp', cloudId })
+    const out = await call(w)
+    files.push(...Object.keys(w.files))
+    expect(typeof out === 'string' && out.split('\n').at(-1)).toBe(`Raw: /example/tmp/jw-brief/${cloudId}-ABC-12.json`)
+  }
+  expect(new Set(files).size).toBe(2)
 })

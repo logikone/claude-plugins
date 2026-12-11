@@ -194,7 +194,7 @@ function fetchedRole(entry: unknown, fields: string[]): Roles['points'] {
   return typeof name === 'string' ? { id, name } : { id }
 }
 
-async function saveReply($: Ctx, key: string, reply: string): Promise<string> {
+async function saveReply($: Ctx, cloudId: string, key: string, reply: string): Promise<string> {
   const tmp = (await $.env.get('TMPDIR')) || '/tmp'
   const dir = `${tmp.replace(/\/+$/, '')}/jw-brief`
   checkedOutput('mkdir', await $.process.run(['mkdir', '-p', '-m', '700', dir]))
@@ -203,7 +203,8 @@ async function saveReply($: Ctx, key: string, reply: string): Promise<string> {
     throw new Error(`raw directory is not safe: ${dir}`)
   }
   await $.process.run(['find', dir, '-type', 'f', '-mmin', '+1440', '-delete'])
-  const path = `${dir}/${key}.json`
+  const site = cloudId.replace(/[^A-Za-z0-9_-]/g, '_')
+  const path = `${dir}/${site}-${key}.json`
   await $.fs.write(path, reply)
   return path
 }
@@ -238,7 +239,7 @@ export async function issueBriefTool($: Ctx, input: Record<string, unknown>, net
     const cached = object(JSON.parse(checkedOutput('jw-resolve.sh', resolved)))
     const roles = { points: fetchedRole(cached.points_field, fields), sprint: fetchedRole(cached.sprint_field, fields) }
     const acceptance = acceptanceOf(plain(issueFields.description))
-    const rawPath = await saveReply($, key, reply.text)
+    const rawPath = await saveReply($, cloudId, key, reply.text)
     return formatBrief({ key: node.key, fields: issueFields }, roles, { acceptance }, rawPath, options)
   } catch (error) {
     const reason = error instanceof ConnectorError ? `${error.reason}: ${error.message}` : String(error)
