@@ -187,6 +187,12 @@ the project lacks, and it passes the call when it cannot check. On Codex, the gu
 that has no matching type-cache hit or preflight decision from `issue_types`.
 _Avoid_: validator, blocker, type check
 
+**Read warning**:
+The mod's hint on a wide `getJiraIssue` call, which uses `view: full` or `fields: ["*all"]`. It points the
+caller to `issue_brief`. It never refuses a call, and it passes the call when it cannot run. Some skills
+make wide reads on purpose, so the warning does not mean the call is wrong.
+_Avoid_: read guard, deny, block
+
 **Host**:
 The client that runs a skill and supplies the authenticated Jira connector: Claude Code or Codex. A host
 read returns the Jira data that a workflow tool requests.
@@ -293,6 +299,7 @@ _Avoid_: watcher, poller
 - A **container** is the usual **chain top**. A Story can be the **chain top** of a Sub-task.
 - A **verdict** comes from the script. A **judgment** advises on it and never changes it.
 - The **guard** acts only in a **configured repo**. Elsewhere it passes every create call.
+- The **read warning** acts only in a **configured repo**. It never replaces the **guard**, and it never refuses a call.
 - A **mirror** belongs to a person and a Jira project, never to a repo. A **configured repo** reads the
   mirrors of its `jira_projects`.
 - A **run** has exactly one **manifest**. The **manifest** is the authority on the run, not the

@@ -10,6 +10,8 @@ import { configHierarchy, sectionsOk } from './fixtures'
 
 export const CREATE = 'mcp__claude_ai_Atlassian__createJiraIssue'
 export const CREATE_V2 = 'mcp__claude_ai_Atlassian_MCP__createJiraIssue'
+export const READ = 'mcp__claude_ai_Atlassian__getJiraIssue'
+export const READ_V2 = 'mcp__claude_ai_Atlassian_MCP__getJiraIssue'
 
 export const METADATA = {
   startAt: 0,
@@ -27,6 +29,8 @@ export type World = {
   configured?: boolean
   /** The issue types that the cache holds for every project. `undefined` is a miss. */
   cached?: unknown
+  /** Make `jw-config.sh root` exit with this code, so the config gate faults. */
+  rootExit?: number
   /** Make `jw-cache.sh issue-types get` exit with this code. */
   cacheGetExit?: number
   /** 'ok' answers `metadata`. 'reject' makes every connector call reject. */
@@ -37,6 +41,8 @@ export type World = {
   metadata?: unknown
   /** Make the create call itself end in an error. */
   createFails?: boolean
+  /** Make the `getJiraIssue` call end in an error. */
+  readFails?: boolean
   /** The files that exist, by absolute path. A write adds to them. */
   files?: Record<string, string>
   /** The environment variables. HOME is /h unless set here. */
@@ -75,7 +81,7 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
     seen.process.push(e.argv)
     const [cmd, a, b, c, , f] = e.argv
     if (cmd === 'test') return done('', world.configured === false ? 1 : 0)
-    if (a?.endsWith('jw-config.sh') && b === 'root') return done('/work\n')
+    if (a?.endsWith('jw-config.sh') && b === 'root') return world.rootExit === undefined ? done('/work\n') : done('', world.rootExit)
     if (a?.endsWith('jw-cache.sh') && b === 'issue-types' && c === 'get') {
       if (world.cacheGetExit !== undefined) return done('', world.cacheGetExit)
       const entry = cache.get(e.argv.at(-1) + '/' + e.argv[4])
@@ -141,6 +147,10 @@ export async function boot($: Engine, on: On, world: World = {}): Promise<Seen> 
     seen.reached.push(e.tool)
     if (e.tool === CREATE && world.createFails === true) {
       return { isError: true as const, result: 'Jira rejected the create', text: 'Jira rejected the create' }
+    }
+    if (e.tool === READ || e.tool === READ_V2) {
+      if (world.readFails === true) return { isError: true as const, result: 'Jira read failed', text: 'Jira read failed' }
+      return { result: [{ type: 'text' as const, text: 'issue' }] }
     }
     return { result: [{ type: 'text' as const, text: 'ok' }] }
   })
