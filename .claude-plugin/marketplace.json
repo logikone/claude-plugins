@@ -21,19 +21,19 @@
       "name": "deep",
       "source": "./plugins/deep",
       "description": "Structured profession research and general topic deep dives — produces personas, blueprints, checklists, and research reports as reusable artifacts, with scaffolding for agents and skills.",
-      "version": "0.3.0"
+      "version": "0.3.1"
     },
     {
       "name": "sentinel",
       "source": "./plugins/sentinel",
       "description": "Turn any Claude Code session into a named watcher that announces itself to new sessions and tells them what to hand off to it.",
-      "version": "0.2.11"
+      "version": "0.2.12"
     },
     {
       "name": "codex-watch",
       "source": "./plugins/codex-watch",
       "description": "Report background Codex job events in the current Claude Code session.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "codex-watch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Report background Codex job events in the current Claude Code session.",
   "author": {
     "name": "logikone",

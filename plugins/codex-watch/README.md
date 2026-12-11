@@ -3,7 +3,14 @@
 Get a notification when a background Codex job finishes. The monitor starts with each interactive Claude Code session and checks its jobs every 15 seconds.
 The first poll reports running jobs and silently records jobs that have already finished.
 
-Install the monitor with `/plugin install codex-watch --marketplace logikone/claude-plugins`.
+Install the monitor:
+
+```
+/plugin marketplace add logikone/claude-plugins
+/plugin install codex-watch@logikone
+```
+
+
 Enable the Codex plugin `codex@openai-codex`. The monitor needs Bash, jq, Perl, and Node.js.
 If the Codex plugin is missing or disabled, or its companion is missing, the monitor exits silently.
 
@@ -32,6 +39,14 @@ Use `/codex:result <id>` to read the full result.
 - The monitor stores `seen.tsv` and `stalled` in a session directory under `CLAUDE_PLUGIN_DATA`. The default data directory is `~/.claude/codex-watch`.
 - `status.json` holds the current companion reply during a poll.
 - `scripts/take-lock.pl` checks the PID before it reuses a lock. The PID file sits beside the data directory so it survives a data reset.
+
+## Tests
+
+```
+bash plugins/codex-watch/scripts/tests/watch-codex-test.sh
+```
+
+The tests use a local companion fixture, so they need no Codex account. `ci/validate-plugins.sh` runs them in CI.
 
 ## Disable the monitor
 
