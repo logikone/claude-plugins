@@ -88,6 +88,15 @@ validate_plugin() {
     fi
   fi
 
+  # Check 6b: a Codex manifest carries the same version as the Claude manifest
+  local codex_manifest="$plugin_dir/.codex-plugin/plugin.json"
+  if [[ -f "$codex_manifest" ]]; then
+    local codex_version; codex_version="$(jq_get "$codex_manifest" '.version')"
+    if [[ -n "$version" && "$codex_version" != "$version" ]]; then
+      fail "[$plugin_name] .codex-plugin/plugin.json version '$codex_version' != plugin.json version '$version'"
+    fi
+  fi
+
   # Check 7: hooks.json valid JSON and all referenced scripts exist
   local hooks_json="$plugin_dir/hooks/hooks.json"
   if [[ -f "$hooks_json" ]]; then

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # ci/bump.sh — bump one plugin's version in plugin.json and in marketplace.json together.
+# A plugin that ships a Codex manifest (.codex-plugin/plugin.json) gets the same version there.
 #
 #   ci/bump.sh <plugin> <patch|minor|major|X.Y.Z> [--dry-run]
 #
 # The script edits only the version line of each file, so no other byte changes.
-# It refuses to run when the two files disagree, or when an explicit version is not
+# It refuses to run when the files disagree, or when an explicit version is not
 # greater than the current one. It prints "<plugin>: <old> -> <new>" and writes
 # nothing when --dry-run is set.
 #
@@ -22,6 +23,7 @@ MARKETPLACE_JSON="${MARKETPLACE_JSON:-$(cd "$SCRIPT_DIR/.." && pwd)/.claude-plug
 # Global, so the EXIT trap can still read them after main returns.
 tmp_plugin=""
 tmp_market=""
+tmp_codex=""
 SEMVER_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 
 usage() {
@@ -101,6 +103,7 @@ main() {
   [[ -f "$manifest" ]] || die "no plugin named '$plugin': $manifest does not exist"
   [[ -f "$MARKETPLACE_JSON" ]] || die "$MARKETPLACE_JSON does not exist"
 
+  local codex="$PLUGINS_DIR/$plugin/.codex-plugin/plugin.json"
   local current market
   current="$(jq_get "$manifest" '.version')"
   market="$(jq -r --arg name "$plugin" '.plugins[] | select(.name == $name) | .version // empty' "$MARKETPLACE_JSON")"
@@ -108,6 +111,11 @@ main() {
   [[ "$current" =~ $SEMVER_RE ]] || die "plugin.json version '$current' is not X.Y.Z"
   [[ "$current" == "$market" ]] \
     || die "plugin.json version '$current' != marketplace.json version '$market'; fix the drift first"
+  if [[ -f "$codex" ]]; then
+    local codex_version; codex_version="$(jq_get "$codex" '.version')"
+    [[ "$current" == "$codex_version" ]] \
+      || die "plugin.json version '$current' != Codex manifest version '$codex_version'; fix the drift first"
+  fi
 
   local new="$kind"
   case "$kind" in
@@ -117,15 +125,22 @@ main() {
 
   tmp_plugin="$(mktemp)"
   tmp_market="$(mktemp)"
-  trap 'rm -f "${tmp_plugin:-}" "${tmp_market:-}"' EXIT
+  tmp_codex="$(mktemp)"
+  trap 'rm -f "${tmp_plugin:-}" "${tmp_market:-}" "${tmp_codex:-}"' EXIT
   set_plugin_version "$manifest" "$new" > "$tmp_plugin" || die "no version line found in $manifest"
   set_marketplace_version "$MARKETPLACE_JSON" "$plugin" "$new" > "$tmp_market" \
     || die "no version line found for '$plugin' in $MARKETPLACE_JSON"
+  if [[ -f "$codex" ]]; then
+    set_plugin_version "$codex" "$new" > "$tmp_codex" || die "no version line found in $codex"
+  fi
 
   # Check the result before it replaces anything.
   [[ "$(jq_get "$tmp_plugin" '.version')" == "$new" ]] || die "plugin.json edit did not take"
   [[ "$(jq -r --arg name "$plugin" '.plugins[] | select(.name == $name) | .version' "$tmp_market")" == "$new" ]] \
     || die "marketplace.json edit did not take"
+  if [[ -f "$codex" ]]; then
+    [[ "$(jq_get "$tmp_codex" '.version')" == "$new" ]] || die "Codex manifest edit did not take"
+  fi
 
   if [[ "$dry" == "true" ]]; then
     echo "$plugin: $current -> $new (dry run, nothing written)"
@@ -133,6 +148,7 @@ main() {
   fi
   cat "$tmp_plugin" > "$manifest"
   cat "$tmp_market" > "$MARKETPLACE_JSON"
+  if [[ -f "$codex" ]]; then cat "$tmp_codex" > "$codex"; fi
   echo "$plugin: $current -> $new"
 }
 
