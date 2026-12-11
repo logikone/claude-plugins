@@ -26,7 +26,7 @@ plugins/
     *.local.example.json         # Per-developer config template
     settings.example.md          # Configuration documentation
     README.md
-ci/                              # gate.sh, validate-plugins.sh, check-version-bumps.sh, lint-skills.sh; test/ holds the CI self-tests; hook-tests/ runs the hooks
+ci/                              # gate.sh, bump.sh, validate-plugins.sh, check-version-bumps.sh, lint-skills.sh; test/ holds the CI self-tests; hook-tests/ runs the hooks
 dev/
   <plugin-name>/                 # Test plans, eval data, and smoke scripts. Not shipped with the plugin
 docs/
@@ -51,6 +51,12 @@ copy stale — `/reload-plugins` reports success but serves the old files,
 since nothing told it a new version exists. Bump `plugin.json` and the
 matching `marketplace.json` entry together, every time, even for a small
 fix.
+
+Run `ci/bump.sh <plugin> <patch|minor|major|X.Y.Z>` to do it. The script edits
+only the version line of both files. It refuses when the two files already
+disagree, or when an explicit version is not greater than the current one. Add
+`--dry-run` to preview. Do not use release-please: it bumps only when its
+release PR merges, and the cache problem above needs the bump inside each PR.
 
 ## Track follow-ups as GitHub issues
 

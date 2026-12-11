@@ -36,6 +36,7 @@ jobs:
           bash ci/test/lint-skills-test.sh
           bash ci/test/validate-test.sh
           bash ci/test/version-bump-test.sh
+          bash ci/test/bump-test.sh
           bash ci/test/hook-lib-test.sh
           bash ci/test/gate-test.sh
 
