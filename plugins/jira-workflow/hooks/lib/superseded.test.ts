@@ -144,13 +144,14 @@ test('a container does not match the old issue that it holds: ranking uses each 
   expect(pairsOf([heldOld, container], base)).toEqual([])
 })
 
-// The 10 s hook budget counts the module's own code.
+// The 10 s hook budget counts the module's own code. The cap on old issues bounds the work, so the
+// test below checks the work done. A wall-clock bound stays only as a backstop at the real budget.
 function seeded(seed: number) {
   let s = seed
   return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296
 }
 
-test('1,000 old issues in a corpus of 5,000 records end in under 4,000 ms', () => {
+test('1,000 old issues in a corpus of 5,000 records are all ranked, inside the 10 s hook budget', () => {
   const next = seeded(5)
   const words = Array.from({ length: 2000 }, (_, i) => `w${i.toString(36)}x`)
   const text = (n: number) => Array.from({ length: n }, () => words[Math.floor(next() ** 2 * words.length)]!).join(' ')
@@ -163,11 +164,13 @@ test('1,000 old issues in a corpus of 5,000 records end in under 4,000 ms', () =
   )
 
   const started = Date.now()
-  const pairs = pairsOf(records, { ...base, threshold: 0.9 })
+  const result = findSuperseded(records, { ...base, threshold: 0.9 })
   const took = Date.now() - started
 
-  expect(pairs.length).toBeGreaterThanOrEqual(0)
-  expect(took).toBeLessThan(4000)
+  expect(result.total).toBe(1000)
+  expect(result.scanned).toBe(1000)
+  // Backstop only: the hook budget is the contract, and a loaded runner stays far below it.
+  expect(took).toBeLessThan(10_000)
 })
 
 // --- the tool ------------------------------------------------------------------------
