@@ -5,7 +5,7 @@ Status: draft for owner review. Nothing is built.
 ## Intent
 
 A Jira issue read puts 23 to 35 KB of JSON into the model context. A seven-day review of
-example-app sessions found that the same key was read up to six times in one session. About
+demo-app sessions found that the same key was read up to six times in one session. About
 440 KB of Jira reads sat in four long sessions, and each later turn re-read every byte at the cache
 price. Those four sessions cost about 85% of the week's spend.
 
@@ -55,7 +55,7 @@ reply to disk. The model reads the brief. A script reads the raw file.
 
 1. **Trim in the mod, two reads (recommended).** The tool reads the issue. It resolves the custom
    field ids from the cache with `jw-resolve.sh`, reads again for those fields, and saves the raw
-   replies. Then it prints the brief. It reuses `liveIssue`, `jira`, `runScript`, and `jw-sections.sh`.
+   replies. Then it prints the brief. It reuses `liveIssue`, `jira`, and `runScript`.
    Trade-off: two connector round trips per brief, and a dependency on a warm field cache.
 2. **One read with `fields: ["*all"]`, trim in the mod.** One round trip, and no ordering problem.
    The reply is large, but the mod absorbs it and the model never sees it.
@@ -84,7 +84,7 @@ with a test file `brief.test.ts`.
 
 **Output.** One text block. The first line carries the key, type, summary, and status. The blocks
 follow in a fixed order, so a model reads them the same way each time. The last lines are
-`Acceptance criteria:` (from `jw-sections.sh`, or `not in the description`) and
+`Acceptance criteria:` (read from the description with the label rule of `jw-dor.jq`, or `not in the description`) and
 `Raw: <path>` for the saved reply.
 
 **Raw file.** The tool saves each reply with `$.fs.write`, as `review_fetch` does for its pages. The
@@ -106,10 +106,9 @@ A failed second read leaves the first read's fields in the brief and marks the c
 - Test fixtures for both dialects. `connector-world.ts` and `jira-world.ts` already fake them.
 - A version bump of `jira-workflow`, as the repo rules require.
 
-## Open questions for the owner
+## Decisions of the owner
 
-1. **Comments.** I made them opt-in (last 3). Do the skills need them by default?
-2. **Caching.** I left it out of this release for staleness safety. Say so if you want a short
-   in-session cache, and I will add one with a clear invalidation rule.
-3. **Guard.** A later release could warn when a skill calls `getJiraIssue` with `view: full` or
-   `fields: ["*all"]`. I did not scope it here.
+1. **Comments.** Opt-in, last 3. A skill passes a flag to get them.
+2. **Caching.** None in v1. Add a cache later only if call counts show a need.
+3. **Guard.** Deferred. A later release can warn on `getJiraIssue` with `view: full` or `fields: ["*all"]`.
+   It is tracked in a GitHub issue.
