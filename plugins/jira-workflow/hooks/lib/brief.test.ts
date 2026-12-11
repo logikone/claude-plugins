@@ -31,6 +31,28 @@ test('the first line carries the key, type, summary, and status', () => {
   expect(brief({}).split('\n')[0]).toBe('DEMO-12 Story "Fix routing" [In Progress]')
 })
 
+test('the status category uses the key even when the status has another name', () => {
+  for (const key of ['new', 'indeterminate', 'done']) {
+    const fields = { status: { name: 'Custom status', statusCategory: { key } } }
+    expect(brief(fields).split('\n')).toContain(`Status category: ${key}`)
+  }
+})
+
+test('the hierarchy level includes containers, leaves, and subtasks', () => {
+  for (const hierarchyLevel of [1, 0, -1]) {
+    const fields = { issuetype: { hierarchyLevel } }
+    expect(brief(fields).split('\n')).toContain(`Hierarchy level: ${hierarchyLevel}`)
+  }
+})
+
+test('a status without a category prints not set', () => {
+  expect(brief({ status: { name: 'Closed' } }).split('\n')).toContain('Status category: not set')
+})
+
+test('a string hierarchy level prints not set', () => {
+  expect(brief({ issuetype: { hierarchyLevel: '1' } }).split('\n')).toContain('Hierarchy level: not set')
+})
+
 test('a missing assignee prints unassigned', () => {
   expect(brief({}).split('\n')).toContain('Assignee: unassigned')
 })
@@ -168,7 +190,7 @@ test('a typical brief is under 3000 characters', () => {
   expect(brief(fields)).not.toContain('Subtasks:')
   const out = brief(fields, { subtasks: true, comments: true }, roles, 'Both routes pass.')
   expect(out.length).toBeLessThan(3000)
-  expect(out).toContain('Priority: High\nAssignee: Example Owner\nParent: DEMO-1\nLabels: route, test\nDue: 2030-04-19\nPoints: 5\nSprint: Sprint 42 [active]\nLinks:')
+  expect(out).toContain('Priority: High\nStatus category: not set\nHierarchy level: not set\nAssignee: Example Owner\nParent: DEMO-1\nLabels: route, test\nDue: 2030-04-19\nPoints: 5\nSprint: Sprint 42 [active]\nLinks:')
   expect(out).toMatch(/Subtasks:\n\s*DEMO-14 "Check east" \[Done\]\n\s*DEMO-15 "Check west" \[Done\]\nDescription:/)
   expect(out).toMatch(/Description:[\s\S]*Comments:[\s\S]*Both paths work\.\nAcceptance criteria: Both routes pass\.\nRaw:/)
 })

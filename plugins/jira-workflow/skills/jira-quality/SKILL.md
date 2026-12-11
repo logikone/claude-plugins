@@ -7,7 +7,7 @@ description: >
   or "what's missing from PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Edit"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__issue_brief"]
 ---
 
 # Jira Issue Quality Check
@@ -34,38 +34,45 @@ If the user gives no issue key, extract it from the current branch name.
 
 ### Step 1 — Load Issue
 
-Derive the project from the issue key's prefix (`API-42` → `API`). Fetch once.
-The `fields` array comes from the script, so it names every cached field id:
+Derive the project from the issue key. Run `bash "${JW_ROOT}/scripts/jw-dor.sh" fields <project>`.
+Use the issue key as `key`. For a missing tool, use the printed fields.
+Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. If `issue_brief` is missing from the tool list, call `getJiraIssue` with `fields` set.
+On V2, pass `fieldsByKeys: true` with the fallback call.
+Pass the `Raw:` path to a script. Never read the file into the conversation.
 
-```bash
-bash "${JW_ROOT}/scripts/jw-dor.sh" fields <project>
-```
+If the script prints `["*all"]`, reuse the all-fields fallback reply or call `getJiraIssue` once with `fields: ["*all"]`.
 
-Call `getJiraIssue` with the issue key, that array as
-`fields`, and `responseContentFormat: "markdown"`. See "Running the DoR Check"
-in `$JW_ROOT/references/conventions.md`.
+For discovery or fallback, run `printf '%s' "${TMPDIR:-/tmp}"` first.
+Use the output as the absolute directory in `<directory>/jw-brief/<KEY>-discovery.json`. Replace `<KEY>` with the issue key.
+Create the parent directory with `mkdir -p -m 700 "${TMPDIR:-/tmp}/jw-brief"`.
+If the host saved the reply to a file, copy that file with `cp` to the absolute target path.
+Otherwise, pass the complete inline reply to the Write tool at that path. The Write tool does not expand variables.
+Save the V2 reply as it is. Save the V1 reply as it is. Never copy a page by hand.
+Stop if the host cannot save the complete reply.
+If points or sprint reads `not fetched`, finish the Step 2 check first.
+Offer `/jira-workflow:jira-setup` only if the role remains unknown after discovery.
 
 ### Step 2 — Run the Check
 
-Write the issue to a file that keeps only the fields the check reads. Then run
-the script. The script reads the stance, the scale for this issue type, and
-`require_epic_link` itself, and it skips each criterion that does not apply:
+Set `raw_path` to the brief's `Raw:` path. For discovery or fallback, set it to the absolute target path from Step 1.
+Before each check, run `jq -e 'has("issues")' "$raw_path"` on the saved reply.
+Add `--omitted-is-unset` when the saved reply has the top-level `issues` key. The V1 reply has no such key.
+Add `--fetched all` if the request used `fields: ["*all"]`.
+Pass the applicable flags to `bash "${JW_ROOT}/scripts/jw-dor.sh" check` before `"$raw_path"`.
 
-```bash
-f="${TMPDIR:-/tmp}/jira-dor-<PROJ-KEY>.json"
-cat > "$f" <<'JSON'
-{"key":"<PROJ-KEY>","fields":{ ... }}
-JSON
-bash "${JW_ROOT}/scripts/jw-dor.sh" check "$f"
-```
+If the check exits 3, a field role is missing for this issue type.
 
-On the V2 connector, run `check --omitted-is-unset "$f"`: that connector omits a field that has no value, and
-files a custom field under `customFields`. See "Custom fields" in `$JW_ROOT/references/atlassian-connector.md`.
+1. Call `getJiraIssue` with `fields: ["*all"]`.
+2. Follow Step 1 to copy the host file with `cp` or save the inline reply with the Write tool.
+   Set `raw_path` to the absolute target path.
+3. Test the saved reply for the top-level `issues` key again. Rerun the check with the matching flags and `--fetched all`.
+   Stop if the report is still incomplete.
 
-Follow steps 3 to 5 of "Running the DoR Check" in `conventions.md`:
+Evaluate gaps only from the complete report.
 
-- When `fields` printed `["*all"]`, run `check --fetched all` at once. On exit
-  3, fetch again with `fields: ["*all"]` and run `check --fetched all`.
+The script reads the stance, points scale, and epic-link setting. It skips criteria that do not apply.
+Follow steps 4 and 5 of "Running the DoR Check" in `$JW_ROOT/references/conventions.md`:
+
 - Review a gap that carries `second_opinion: true`. Accept it only under the
   rule there, and show the quoted lines.
 - Record each entry in `discovered` in the cache.
@@ -108,6 +115,7 @@ Both come from the report and already exclude skipped criteria.
 For each gap, offer a fix.
 
 **Missing AC:**
+Before drafting the edit, call `issue_brief` with `description: "full"`.
 Ask the user to describe the acceptance criteria. Draft it, confirm it, then
 call `editJiraIssue` to add the AC section to the
 description.

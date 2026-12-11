@@ -474,19 +474,15 @@ project. On a cold cache it prints `["*all"]`, and the caller runs
 too, so the description arrives as a plain string. The script also reads an
 ADF object.
 
-**`check`** reads `{"key": ..., "fields": {...}}` from the file argument, or
-from stdin. It also takes the `getJiraIssue` response as returned,
-`{"issues":{"nodes":[issue]}}`, and reads the first node. The response carries
-avatar URLs and status links. Write only what the check reads: the fields
-listed above, with `assignee` set to `null` when the issue has none. The
-`accountId` alone is enough for a set assignee.
+**`check`** takes the saved reply as a file argument or through stdin.
+Pass the brief's `Raw:` path. For discovery or fallback, pass the path of the saved reply from that request.
+Keep the complete reply. On V2, the script reads the issue under `issues.nodes[0]`. On V1, it reads the top-level issue.
 
 **`--omitted-is-unset`** is for the V2 connector, which omits a requested field that has no value
 and files a custom field under `fields.customFields`, by label, as `{id, value}`. The script lifts
 each `customFields` entry to `fields.<id>`. With the flag, a points or epic field that the cache
 names and the issue lacks counts as unset, and the report holds a gap. Without it, such a field
-stays not evaluable. A caller on the V2 connector always passes the flag, because it always
-requests the fields that `fields <project>` printed.
+stays not evaluable. Pass the flag when the saved reply has a top-level `issues` key.
 
 A missing `fields` key is not the same as a key that is `null`. The V1 connector returns a
 requested field that is empty as an explicit `null`, so a missing key means the

@@ -7,7 +7,7 @@ description: >
   or "check sprint membership".
 version: 0.1.0
 argument-hint: "[project-key] [PROJ-KEY] [--remove]"
-allowed-tools: ["Bash", "Read"]
+allowed-tools: ["Bash", "Read", "mcp__jira-workflow__issue_brief"]
 ---
 
 # Jira Sprint Management
@@ -18,8 +18,7 @@ Add or remove a Jira issue from a sprint. Check current sprint membership
 and show the active sprint before writing.
 
 Sprint state comes from the issue's sprint field, not from a board endpoint.
-This tool surface has no board or sprint route. Read every sprint fact
-through JQL. Make every write through `editJiraIssue`.
+This tool surface has no board or sprint route. Use bounded JQL to find the project's active sprint. Make every write through `editJiraIssue`.
 
 ## Invocation
 
@@ -47,8 +46,7 @@ bash "${JW_ROOT}/scripts/jw-cache.sh" sprint-field get <project>
 ```
 
 - **Exit 0:** use the returned `field_id`.
-- **Exit 1:** discover it and record it. See "Discovering the sprint field"
-  in `$JW_ROOT/references/helper-scripts.md`.
+- **Exit 1:** report the missing sprint role. Offer `/jira-workflow:jira-setup` and stop here before the sprint query.
 
 Do not call a board or sprint REST endpoint: no connector operation takes a
 REST path. Read the sprint from the issue instead. The V2 connector has board
@@ -70,11 +68,16 @@ If the project has no open sprint, say so and stop. Do not create one.
 
 ### Step 2 — Check Current Membership
 
-Call `getJiraIssue` with `fields` that name the
-sprint field id from Step 1. A default call omits every custom field, so the
-sprint array is absent and the issue reads as being in no sprint. Read the
-sprint field and filter its entries for `state == "active"`. Show the current
-state: "PROJ-1234 is currently in [Sprint X / no sprint]."
+Use the issue key as `key` and set `description: "none"`.
+Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. If `issue_brief` is missing from the tool list, call `getJiraIssue` with `fields` set.
+On V2, pass `fieldsByKeys: true` with the fallback call.
+Pass the `Raw:` path to a script. Never read the file into the conversation.
+
+If `Sprint:` reads `not fetched`, report it and stop. Offer `/jira-workflow:jira-setup`.
+For each `Sprint:` line that ends with `[active]`, report “currently in Sprint X” with that sprint's name.
+If no line ends with `[active]`, report that the issue is in no active sprint.
+For a fallback read, request the sprint field ID from Step 1 and select entries with `state == "active"`.
+If the ID is unknown, report it and stop.
 
 ### Step 3 — Add to Sprint
 

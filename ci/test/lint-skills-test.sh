@@ -127,6 +127,51 @@ assert_exit 1 $rc "config-key-typo exits 1"
 assert_output "config-key typo" "$out" "config-key-typo diagnostic"
 rm -rf "$T"
 
+# Issue brief reads
+T=$(mktemp -d)
+build_plugin "$T" "p1" "bad-brief" "$FIXTURES_DIR/bad-brief.md"
+out=$(run_lint "$T"); rc=$?
+assert_exit 1 $rc "bad-brief exits 1"
+assert_output "SKILL.md:7:.*getJiraIssue" "$out" "raw issue read names the line"
+assert_output "SKILL.md:8:.*Raw" "$out" "cat on the Raw path names the line"
+assert_output "SKILL.md:9:.*Raw" "$out" "Read on the Raw path names the line"
+rm -rf "$T"
+
+for name in missing-raw-rule missing-retry-rule; do
+  T=$(mktemp -d)
+  build_plugin "$T" "jira-workflow" "$name" "$FIXTURES_DIR/$name.md"
+  out=$(run_lint "$T"); rc=$?
+  assert_exit 1 $rc "$name exits 1"
+  case "$name" in
+    missing-raw-rule) assert_output 'Pass the `Raw:` path to a script' "$out" "diagnostic names the raw path rule" ;;
+    missing-retry-rule) assert_output 'do not retry through a raw `getJiraIssue`' "$out" "diagnostic names the retry rule" ;;
+  esac
+  rm -rf "$T"
+done
+
+T=$(mktemp -d)
+build_plugin "$T" "jira-workflow" "direct-read" "$FIXTURES_DIR/direct-read.md"
+out=$(run_lint "$T"); rc=$?
+assert_exit 0 $rc "a skill outside the five can call getJiraIssue without issue_brief"
+rm -rf "$T"
+
+T=$(mktemp -d)
+build_plugin "$T" "jira-workflow" "jira-start" "$FIXTURES_DIR/jira-start.md"
+out=$(run_lint "$T"); rc=$?
+assert_exit 0 $rc "the missing-tool and cold-cache branches pass"
+skill="$T/plugins/jira-workflow/skills/jira-start/SKILL.md"
+sed '/^allowed-tools:/d' "$FIXTURES_DIR/jira-start.md" > "$skill"
+out=$(run_lint "$T"); rc=$?
+assert_exit 1 $rc "jira-start must list issue_brief"
+assert_output "SKILL.md:1:.*allowed-tools" "$out" "missing tool names the skill"
+rm -rf "$T"
+
+for name in jira-start jira-quality jira-work jira-done jira-sprint; do
+  skill="$CI_DIR/../plugins/jira-workflow/skills/$name/SKILL.md"
+  yq -e --front-matter=extract '."allowed-tools"[] | select(. == "mcp__jira-workflow__issue_brief")' "$skill" >/dev/null 2>&1
+  assert_exit 0 $? "$name lists issue_brief in allowed-tools"
+done
+
 # version-drift — versions in plugin.json and marketplace.json don't match
 T=$(mktemp -d)
 mkdir -p "$T/plugins/p1/.claude-plugin" "$T/plugins/p1/skills/ok-skill" "$T/.claude-plugin"

@@ -3,7 +3,7 @@ name: jira-work
 description: This skill should be used when the user asks to "continue work on PROJ-XXXX", "pick this issue back up", "plan out PROJ-XXXX", "what's next on this ticket", or wants to resume implementation of an issue that is already in progress. Also invoked by jira-start once its quality gate passes.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Edit", "Skill", "Agent"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "Skill", "Agent", "mcp__jira-workflow__issue_brief"]
 ---
 
 # jira-work
@@ -25,13 +25,16 @@ hand it to another skill to redo.
 
 ## Step 7a — Depth election
 
-Read the issue: type, description, acceptance criteria, points, and linked
-issues. When `jira-start` handed off, its fetch already holds them. When this
-skill runs standalone, fetch the issue the way `jira-start` Step 1 does.
-A bare `getJiraIssue` leaves out points and the sprint, because they live in
-custom fields. See "Fetching Custom Fields" in
-`$JW_ROOT/references/conventions.md`. Then print a short read and
-ask. `AskUserQuestion` is a deferred tool. Load its schema with `ToolSearch`
+Use the Step 1 brief and its `Raw:` path when the `jira-start` handoff names both.
+Otherwise, call `issue_brief` with the issue key as `key`.
+Report any tool error and stop. After an error, do not retry through a raw `getJiraIssue`.
+If `issue_brief` is missing from the tool list, call `getJiraIssue` with `fields` set.
+On V2, pass `fieldsByKeys: true` with the fallback call.
+Pass the `Raw:` path to a script. Never read the file into the conversation.
+
+Use the type, description, acceptance criteria, points, sprint, and links to recommend a planning depth.
+For a fallback read, request those fields by name or cached field ID.
+Print a short summary and ask the user to choose. `AskUserQuestion` is a deferred tool. Load its schema with `ToolSearch`
 before you call it in Claude Code. In Codex, use the host question prompt or chat.
 
 Print the read before the question. Include the repo, because nothing upstream
@@ -183,7 +186,7 @@ The input is the DoR report's `gaps[]` entries with `fixable: true` and
 code. Wording comes from each gap's `message` and `fix_hint`, so an amendment
 reads like the check's original complaint.
 
-**Guard: read, then compare.** Re-read the current description before writing:
+**Guard: read, then compare.** Before writing, re-read the current description with `issue_brief` and `description: "full"`.
 
 - Substance already present → report "already amended" and write nothing.
 - Absent → show the delta and confirm.
