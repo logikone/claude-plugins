@@ -8,6 +8,10 @@ source "$SCRIPT_DIR/lib/common.sh"
 PLUGINS_DIR="${PLUGINS_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)/plugins}"
 MARKETPLACE_JSON="${MARKETPLACE_JSON:-$(cd "$SCRIPT_DIR/.." && pwd)/.claude-plugin/marketplace.json}"
 
+# The CI workflow and the directory of CI self-tests. Tests point these at fixtures.
+CI_WORKFLOW="${CI_WORKFLOW:-$(cd "$SCRIPT_DIR/.." && pwd)/.github/workflows/ci.yml}"
+CI_SELFTEST_DIR="${CI_SELFTEST_DIR:-$SCRIPT_DIR/test}"
+
 require_jq
 
 # Seconds that each test file took, as "seconds<TAB>label". The summary at the end
@@ -133,6 +137,26 @@ validate_plugin() {
   fi
 }
 
+# check_workflow_selftests: ci/gate.sh runs every ci/test/*-test.sh by glob, but the
+# workflow names each file. A new self-test would run locally and never in CI. Fail
+# when the two lists differ in either direction.
+check_workflow_selftests() {
+  [[ -f "$CI_WORKFLOW" && -d "$CI_SELFTEST_DIR" ]] || return 0
+  local f name
+  for f in "$CI_SELFTEST_DIR"/*-test.sh; do
+    [[ -f "$f" ]] || continue
+    name="$(basename "$f")"
+    if ! grep -qF "ci/test/$name" "$CI_WORKFLOW"; then
+      fail "ci/test/$name is not named in $(basename "$CI_WORKFLOW"), so CI never runs it"
+    fi
+  done
+  while IFS= read -r name; do
+    if [[ ! -f "$CI_SELFTEST_DIR/$name" ]]; then
+      fail "$(basename "$CI_WORKFLOW") runs ci/test/$name, which does not exist"
+    fi
+  done < <(grep -oE 'ci/test/[A-Za-z0-9._-]+-test\.sh' "$CI_WORKFLOW" | sed 's|^ci/test/||' | sort -u)
+}
+
 main() {
   if [[ ! -d "$PLUGINS_DIR" ]]; then
     exit 0
@@ -184,6 +208,8 @@ main() {
       run_timed "${helper_test#"$PLUGINS_DIR"/}" bash "$helper_test" || FAILED=$((FAILED+1))
     fi
   done
+
+  check_workflow_selftests
 
   print_timings
 
