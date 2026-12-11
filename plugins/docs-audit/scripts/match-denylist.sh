@@ -29,6 +29,8 @@ BASE_PATTERNS=(
   '.claude-plugin/**'
   'CLAUDE.md'
   '**/CLAUDE.md'
+  'AGENTS.md'
+  '**/AGENTS.md'
 )
 
 # Load extra patterns from config if present

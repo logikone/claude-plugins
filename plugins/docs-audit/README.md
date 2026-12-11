@@ -69,6 +69,7 @@ The audit will never modify any file matching:
 - `**/.claude-plugin/**`
 - `.claude-plugin/**`
 - `**/CLAUDE.md`
+- `**/AGENTS.md`
 
 These files are loaded by Claude Code at runtime; mistakes here change behavior. Issues in these files are reported as `flag-only` — the audit recommends a fix but never writes to the file.
 

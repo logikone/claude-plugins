@@ -12,6 +12,7 @@ Seven operational categories, enumerated below as the glob patterns the matcher 
 - `**/references/**`
 - `**/.claude-plugin/**` (plus `.claude-plugin/**` for top-level)
 - `**/CLAUDE.md` (plus `CLAUDE.md` for top-level)
+- `**/AGENTS.md` (plus `AGENTS.md` for top-level)
 
 ## Configurable additions
 

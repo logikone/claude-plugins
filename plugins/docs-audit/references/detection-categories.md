@@ -11,7 +11,7 @@ Reads each human-facing doc and verifies factual claims against actual code stat
 **Examples of findings:**
 - Plugin README mentions a flag/option that the SKILL.md no longer documents
 - Root README claims "5 plugins" but only 2 exist
-- CLAUDE.md describes a directory layout that no longer matches reality (operational → flag-only)
+- CLAUDE.md or AGENTS.md describes a directory layout that no longer matches reality (operational → flag-only)
 
 LLM-judgment-heavy; the sub-agent receives docs and a structural index, identifies claims, and verifies each.
 

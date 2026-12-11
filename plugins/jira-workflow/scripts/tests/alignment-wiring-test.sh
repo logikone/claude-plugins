@@ -176,10 +176,10 @@ assert_eq "" "$(grep -n 'a type at the anchor level' "$CREATE" | head -1)" \
 skill_step_has $CR 4 "create does not read --epic as the parent of a container" \
   'a container takes `--parent`' 'Never read the `--epic` value as the parent'
 
-# --- README and CLAUDE.md -----------------------------------------------------
+# --- README and AGENTS.md -----------------------------------------------------
 
 README="$PLUGIN_ROOT/README.md"
-CLAUDE_MD="$(cd "$SCRIPT_DIR/../../../.." && pwd)/CLAUDE.md"
+AGENTS_MD="$(cd "$SCRIPT_DIR/../../../.." && pwd)/AGENTS.md"
 
 # doc_has FILE DESC PHRASE...: pass when the file holds every phrase, as fixed text.
 doc_has() {
@@ -213,15 +213,15 @@ doc_has "$PLUGIN_ROOT/references/helper-scripts.md" \
   "helper-scripts documents prepare, its flags, and its fills" \
   '### `prepare`' '`prepare --types FILE --pile FILE' "A bare array is the caller's own projection"
 
-config_block=$(awk '/^\*\*Configuration\*\*/ { want = 1 } want && /^\*\*Hook behavior/ { exit } want { print }' "$CLAUDE_MD" 2>/dev/null)
+config_block=$(awk '/^\*\*Configuration\*\*/ { want = 1 } want && /^\*\*Hook behavior/ { exit } want { print }' "$AGENTS_MD" 2>/dev/null)
 missing=""
 for k in '`hierarchy`' '`type_guide_dir`'; do
   printf '%s\n' "$config_block" | grep -qF -- "$k" || missing="$missing [$k]"
 done
-assert_eq "" "$missing" "CLAUDE.md lists the keys in the configuration list"
+assert_eq "" "$missing" "AGENTS.md lists the keys in the configuration list"
 
-doc_has "$CLAUDE_MD" "CLAUDE.md has the alignment paragraph" "Hierarchy alignment is a script plus a skill" "jw-align.sh" "jira-align"
-doc_has "$CLAUDE_MD" "CLAUDE.md lists the three subcommands" '(`prepare`, `check`, and `merge`)'
-doc_has "$CLAUDE_MD" "CLAUDE.md states the shared-only rule" '`hierarchy.*` settings come from the shared file only'
+doc_has "$AGENTS_MD" "AGENTS.md has the alignment paragraph" "Hierarchy alignment is a script plus a skill" "jw-align.sh" "jira-align"
+doc_has "$AGENTS_MD" "AGENTS.md lists the three subcommands" '(`prepare`, `check`, and `merge`)'
+doc_has "$AGENTS_MD" "AGENTS.md states the shared-only rule" '`hierarchy.*` settings come from the shared file only'
 
 align_finish
