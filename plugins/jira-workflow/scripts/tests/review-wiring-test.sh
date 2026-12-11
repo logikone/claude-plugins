@@ -29,7 +29,7 @@ DONE="$PLUGIN_ROOT/skills/jira-done/SKILL.md"
 HELPERS="$PLUGIN_ROOT/references/helper-scripts.md"
 HIERARCHY="$PLUGIN_ROOT/references/hierarchy.md"
 README="$PLUGIN_ROOT/README.md"
-CLAUDE="$REPO_ROOT/CLAUDE.md"
+AGENTS="$REPO_ROOT/AGENTS.md"
 
 # --- jira-groom -------------------------------------------------------------------------------
 
@@ -44,7 +44,7 @@ ROUTINE_ROW=$(grep -cF '| hierarchy-review' "$ROUTINE" || true)
 assert_eq "0" "$ROUTINE_ROW" "the routine table has no hierarchy-review row"
 assert_eq "0" "$(grep -cF 'jw-review.sh' "$ROUTINE" || true)" "the routine skill does not run jw-review.sh"
 assert_eq "" "$(grep -n 'jira-routine' "$README" | grep -i 'review' || true)" "the README does not say that jira-routine runs the review"
-assert_eq "" "$(grep -n 'jira-routine' "$CLAUDE" | grep -i 'review' || true)" "CLAUDE.md does not say that jira-routine runs the review"
+assert_eq "" "$(grep -n 'jira-routine' "$AGENTS" | grep -i 'review' || true)" "AGENTS.md does not say that jira-routine runs the review"
 
 # --- jira-done ----------------------------------------------------------------------------------
 
@@ -71,11 +71,11 @@ for phrase in 'Exit codes' '`cursor_repeat`' '`no_new_keys`' '`page_bound`' '`me
 done
 assert_eq "" "$MISSING" "the section documents the exit codes and the report keys"
 
-# --- hierarchy.md, README, and CLAUDE.md -----------------------------------------------------------
+# --- hierarchy.md, README, and AGENTS.md -----------------------------------------------------------
 
 has_text "$HIERARCHY" "hierarchy.md says what the review reads" '## What the review reads' 'catch-all'
 has_text "$README" "the README names the skill, the script, and the mod tool" 'jira-hierarchy-review' 'jw-review.sh' 'review_fetch'
-has_text "$CLAUDE" "CLAUDE.md names the script" 'jw-review.sh'
+has_text "$AGENTS" "AGENTS.md names the script" 'jw-review.sh'
 
 # --- The fetcher agent is gone -----------------------------------------------------------------------
 

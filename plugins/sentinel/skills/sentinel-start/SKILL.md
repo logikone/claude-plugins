@@ -69,7 +69,7 @@ context** rather than asking a blank question:
 
 - What has this conversation been doing (recent messages, files touched,
   commits made)?
-- The repo's `CLAUDE.md` (root and any subdirectory ones) — what does it say
+- The repo's `CLAUDE.md` or `AGENTS.md` (root and any subdirectory ones) — what does it say
   this repo/project is?
 - `git remote -v` and current branch — what repo and work-in-progress does
   this point to?

@@ -40,6 +40,8 @@ expect_match "plugins/jira-workflow/.claude-plugin/plugin.json" "plugin.json"
 expect_match ".claude-plugin/marketplace.json" "marketplace.json"
 expect_match "CLAUDE.md" "root CLAUDE.md"
 expect_match "plugins/foo/CLAUDE.md" "nested CLAUDE.md"
+expect_match "AGENTS.md" "root AGENTS.md"
+expect_match "plugins/foo/AGENTS.md" "nested AGENTS.md"
 
 echo "TEST: human-facing paths do not match"
 expect_no_match "README.md" "root README"
