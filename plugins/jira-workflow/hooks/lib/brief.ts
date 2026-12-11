@@ -37,6 +37,7 @@ function customValue(fields: Record<string, unknown>, role: { id: string } | nul
 
 function pointsText(fields: Record<string, unknown>, role: Roles['points']): string {
   if (role === 'unresolved') return NOT_FETCHED
+  if (role === null) return 'no points field in this project'
   const value = customValue(fields, role)
   if (typeof value === 'number') return String(value)
   return text(typeof value === 'string' ? value : object(value).value)
@@ -46,12 +47,15 @@ function sprintLines(fields: Record<string, unknown>, role: Roles['sprint']): st
   if (role === 'unresolved') return [`Sprint: ${NOT_FETCHED}`]
   const lines: string[] = []
   let closed = 0
+  let unknown = 0
   for (const entry of list(customValue(fields, role))) {
     const { name, state } = object(entry)
     if (state === 'closed') closed++
-    if (state === 'active' || state === 'future') lines.push(`Sprint: ${text(name)} [${state}]`)
+    else if (state === 'active' || state === 'future') lines.push(`Sprint: ${text(name)} [${state}]`)
+    else unknown++
   }
   if (closed > 0) lines.push(`Sprint: ${closed} closed sprint${closed === 1 ? '' : 's'} not shown`)
+  if (unknown > 0) lines.push(`Sprint: ${unknown} sprint${unknown === 1 ? '' : 's'} with an unknown state not shown`)
   return lines.length ? lines : ['Sprint: none']
 }
 
@@ -138,8 +142,13 @@ export function formatBrief(
     lines.push(...block('Description', [options.description === 'cut' ? cut(body, DESCRIPTION_LIMIT, true) : body]))
   }
   if (options.comments) {
-    const comments = list(object(fields.comment).comments).slice(-3)
-    lines.push(...block('Comments', comments.map(comment => cut(bodyText(object(comment).body), COMMENT_LIMIT, false))))
+    const thread = object(fields.comment)
+    const all = list(thread.comments)
+    const shown = all.slice(-3).map(comment => cut(bodyText(object(comment).body), COMMENT_LIMIT, false))
+    if (typeof thread.total === 'number' && thread.total > all.length) {
+      shown.push(`(the reply holds ${all.length} of ${thread.total} comments; the last ones shown may not be the latest)`)
+    }
+    lines.push(...block('Comments', shown))
   }
   const acceptance = sections.acceptance?.trim() ? sections.acceptance.replace(LINE_BREAK, ' ') : 'not in the description'
   lines.push(`Acceptance criteria: ${acceptance}`, `Raw: ${rawPath}`)

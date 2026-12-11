@@ -31,7 +31,7 @@ The `Status category:` line gives the category key. The `Hierarchy level:` line 
 Either line can say `not set`.
 
 Points and sprint have three states. A value gives the estimate or sprint membership.
-`Points: not set` and `Sprint: none` indicate an empty field or a role with no field.
+`Points: no points field in this project` means the project has no points field. `Points: not set` and `Sprint: none` mean an empty value.
 `not fetched (role not cached; run jira-setup)` means the tool could not request the role.
 The final `Raw:` line names the saved reply. Pass the path to a script.
 

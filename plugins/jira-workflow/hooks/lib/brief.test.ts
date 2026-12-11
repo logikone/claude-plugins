@@ -68,7 +68,7 @@ test('points print as a value, as not set, or as not fetched', () => {
   expect(brief({}, {}, { ...roles, points: 'unresolved' }).split('\n')).toContain('Points: not fetched (role not cached; run jira-setup)')
   const fields = { customFields: { Estimate: { id: 'customfield_905', value: 8 }, Size: { id: 'customfield_901', value: 0 } } }
   expect(brief(fields).split('\n')).toContain('Points: 0')
-  expect(brief(fields, {}, { points: null, sprint: null }).split('\n')).toContain('Points: not set')
+  expect(brief(fields, {}, { points: null, sprint: null }).split('\n')).toContain('Points: no points field in this project')
 })
 
 test('a role that is unresolved prints not fetched for points and sprint', () => {
@@ -403,4 +403,32 @@ test('description none keeps the brief free of description text', async () => {
   expect(out).toContain('ABC-12 Story')
   expect(out).not.toContain('Description:')
   expect(out).not.toContain(sharedFields.description)
+})
+
+test('a sprint with an unknown state is counted, not dropped', () => {
+  const history = [{ name: 'Sprint 42', state: 'active' }, { name: 'Sprint 50', state: 'planned' }, { name: 'Sprint 51' }]
+  const lines = brief({ customfield_902: history }).split('\n')
+  expect(lines).toContain('Sprint: Sprint 42 [active]')
+  expect(lines).toContain('Sprint: 2 sprints with an unknown state not shown')
+})
+
+test('comments mark a list that holds fewer comments than Jira reports', () => {
+  const comments = [1, 2, 3].map(n => ({ body: `comment ${n}` }))
+  const out = brief({ comment: { comments, total: 7 } }, { comments: true })
+  expect(out).toContain('the reply holds 3 of 7 comments')
+  expect(brief({ comment: { comments, total: 3 } }, { comments: true })).not.toContain('the reply holds')
+})
+
+test('empty labels, subtasks, and a missing priority print none, none, and not set', () => {
+  const lines = brief({ labels: [], subtasks: [] }, { subtasks: true }).split('\n')
+  expect(lines).toContain('Labels: none')
+  expect(lines).toContain('Subtasks: none')
+  expect(lines).toContain('Priority: not set')
+})
+
+test('an empty issues.nodes reply is an isError result that names the key', async () => {
+  const w = world({ connector: 'v2', live: JSON.stringify({ issues: { nodes: [] } }) })
+  const out = await call(w)
+  expect(out).toMatchObject({ isError: true })
+  expect(JSON.stringify(out)).toContain(key)
 })
