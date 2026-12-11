@@ -2,6 +2,16 @@
 
 Structured research for Claude Code. Research professions, topics, and domains — and turn the results into agents, skills, and reference docs.
 
+## Installation
+
+```
+/plugin marketplace add logikone/claude-plugins
+/plugin install deep@logikone
+```
+
+The helper scripts need `jq` and `bash` on `PATH`. Live web search needs a Claude Code session that
+can search the web.
+
 ## Skills
 
 | Skill | Purpose |
@@ -111,3 +121,15 @@ After any research run, `deep:deep-generate` can scaffold:
 - **Reference** — a reference doc for inclusion in `references/` of any plugin
 
 Always review the diff before confirming.
+
+## Tests
+
+```
+make test-deep
+bash plugins/deep/scripts/tests/deep-config-test.sh
+bash plugins/deep/scripts/tests/deep-artifact-test.sh
+bash plugins/deep/scripts/tests/deep-workflow-test.sh
+```
+
+`make test-deep` runs `tests/validate.sh`, which checks the manifests, the example config, and the skill
+files. The three script tests cover the helper scripts. CI runs both groups.
