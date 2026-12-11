@@ -155,6 +155,43 @@ rc=$(run_bump "$D" alpha patch --nope)
 assert_eq "2" "$rc" "unknown flag exits 2"
 rm -rf "$D"
 
+# Case 9: a plugin with a Codex manifest gets the same version there.
+add_codex() {
+  mkdir -p "$1/plugins/alpha/.codex-plugin"
+  cat > "$1/plugins/alpha/.codex-plugin/plugin.json" <<JSON
+{
+  "name": "alpha",
+  "version": "$2",
+  "description": "first"
+}
+JSON
+}
+codex_version() { jq -r '.version' "$1/plugins/alpha/.codex-plugin/plugin.json"; }
+D=$(setup_tree)
+add_codex "$D" 1.2.3
+cp "$D/plugins/alpha/.codex-plugin/plugin.json" "$D/before-codex"
+rc=$(run_bump "$D" alpha patch --dry-run)
+assert_eq "1.2.3" "$(codex_version "$D")" "dry run leaves the Codex manifest"
+rc=$(run_bump "$D" alpha patch)
+assert_eq "0" "$rc" "bump with a Codex manifest exits 0"
+assert_eq "1.2.4" "$(codex_version "$D")" "bump updates the Codex manifest"
+assert_eq "1.2.4" "$(plugin_version "$D" alpha)" "bump still updates plugin.json beside a Codex manifest"
+changed=$(diff "$D/before-codex" "$D/plugins/alpha/.codex-plugin/plugin.json" | grep -c '^[<>]')
+assert_eq "2" "$changed" "Codex manifest differs on one line only"
+rc=$(run_bump "$D" alpha 2.0.0)
+assert_eq "2.0.0" "$(codex_version "$D")" "explicit version reaches the Codex manifest"
+rm -rf "$D"
+
+# Case 10: a Codex manifest that disagrees is drift, and nothing is written.
+D=$(setup_tree)
+add_codex "$D" 1.0.0
+rc=$(run_bump "$D" alpha patch)
+assert_eq "1" "$rc" "Codex drift exits 1"
+assert_eq "1.2.3" "$(plugin_version "$D" alpha)" "Codex drift refusal leaves plugin.json"
+assert_eq "1.2.3" "$(market_version "$D" alpha)" "Codex drift refusal leaves marketplace.json"
+assert_eq "1.0.0" "$(codex_version "$D")" "Codex drift refusal leaves the Codex manifest"
+rm -rf "$D"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

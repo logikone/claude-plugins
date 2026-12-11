@@ -188,6 +188,19 @@ assert_exit 0 $rc "HOOK_TESTS=skip runs no helper test, so the planted failure d
 assert_no_output "planted failure" "$out" "the planted helper test did not run under skip"
 rm -rf "$T"
 
+# Test 12: a Codex manifest must carry the Claude manifest version
+T=$(mktemp -d)
+make_plugin "$T" "valid-plugin"
+mkdir -p "$T/valid-plugin/.codex-plugin"
+echo '{"name":"valid-plugin","version":"1.0.0","description":"d"}' > "$T/valid-plugin/.codex-plugin/plugin.json"
+out=$(run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 0 $rc "a Codex manifest with the same version passes"
+echo '{"name":"valid-plugin","version":"0.9.0","description":"d"}' > "$T/valid-plugin/.codex-plugin/plugin.json"
+out=$(run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 1 $rc "a Codex manifest with another version exits 1"
+assert_output "codex-plugin/plugin.json version '0.9.0'" "$out" "the Codex mismatch message names both versions"
+rm -rf "$T"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

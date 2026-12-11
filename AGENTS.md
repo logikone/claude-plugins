@@ -20,7 +20,7 @@ plugin.
 plugins/
   <plugin-name>/
     .claude-plugin/plugin.json   # Plugin manifest (name, version, description, author)
-    .codex-plugin/plugin.json    # Codex manifest, jira-workflow only; it has its own version
+    .codex-plugin/plugin.json    # Codex manifest, jira-workflow only; same version as the Claude manifest
     agents/                      # Agent definitions (.md files)
     hooks/
       hooks.json                 # Hook declarations referencing scripts via $CLAUDE_PLUGIN_ROOT
@@ -75,9 +75,9 @@ Run `ci/bump.sh <plugin> <patch|minor|major|X.Y.Z>` to do it. The script edits o
 both files. It refuses when the two files already disagree, or when an explicit version is not greater than
 the current one. Add `--dry-run` to preview.
 
-`ci/bump.sh` does not touch `plugins/jira-workflow/.codex-plugin/plugin.json`. That Codex manifest has its
-own version, and it does not match the Claude version today. No CI check compares the two (issue 10). Check the Codex
-manifest by hand when a change reaches the Codex host.
+The Codex manifest `plugins/jira-workflow/.codex-plugin/plugin.json` carries the same version as the Claude
+manifest. `ci/bump.sh` writes it with the other two files, and it refuses to run when the Codex version
+differs. `ci/validate-plugins.sh` fails on a mismatch.
 
 Do not use release-please. It bumps a version only when its release PR merges, and the cache problem above
 needs the bump inside each PR.
