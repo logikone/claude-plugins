@@ -343,7 +343,8 @@ Hierarchy review sends only its checked digest. See `plugins/jira-workflow/refer
 call acts only in a repo whose root (from `jw-config.sh root`) holds `.jira-workflow.json`.
 `issue_brief` summarizes one Jira issue. `review_fetch` fetches the review data. `issue_types` lists the
 issue types of a project from the cache (`jw-cache.sh issue-types get|put`, `forget issue-types`, each with
-`--site <cloud-id>`), and from Jira on a miss. The guard on `createJiraIssue` denies an issue type that the
+`--site <cloud-id>`), and from Jira on a miss. The read warning adds one hint to a successful `getJiraIssue` read with `view: full` or `fields: ["*all"]`. It
+never refuses a call. The guard on `createJiraIssue` denies an issue type that the
 project lacks. It refreshes a cached list before it denies a type, and it refreshes again after a failed
 create. It fails open: a fault in the guard lets the call pass, so the hook has no `.catch`. The ADR
 `docs/adr/0005-the-mod-is-the-only-fetch-path.md` sets the floor of Claude Code 2.1.287 in a terminal. It

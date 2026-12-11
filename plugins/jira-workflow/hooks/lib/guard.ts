@@ -10,6 +10,37 @@ import type { Ctx } from './script'
 const CREATE = /^mcp__claude_ai_Atlassian(_MCP)?__createJiraIssue$/
 export const UNVERIFIED = 'jira-workflow: could not verify the issue type; the create goes on'
 
+/** The read tool of the V1 connector and of the V2 connector. */
+const READ = /^mcp__claude_ai_Atlassian(_MCP)?__getJiraIssue$/
+/** A hint, not an error: some skills read all fields on purpose. It states no size, because no test checks one. */
+export const WIDE_READ_WARNING =
+  'jira-workflow: If you need only the summary, status, points, or sprint, use issue_brief. It returns a short summary of them.'
+export const UNVERIFIED_READ = 'jira-workflow: could not check the read for a warning; the read goes on'
+
+/**
+ * Whether a `getJiraIssue` call asks for every field: `view: "full"`, or `fields` as an array
+ * with an element `*all`, or as the string `*all`. The match is exact. A miss costs only a hint.
+ */
+export function isWideRead(e: object): boolean {
+  const { view, fields } = e as { view?: unknown; fields?: unknown }
+  if (view === 'full') return true
+  if (fields === '*all') return true
+  return Array.isArray(fields) && fields.includes('*all')
+}
+
+type Block = { type: 'text'; text: string }
+
+/**
+ * The result with one warning block added. The engine gives a tool call the result
+ * `{ result: [text blocks] }`, and it rejects any other shape. A failed read passes unchanged.
+ */
+export function withWarning<T extends object>(ran: T): T {
+  const r = ran as { isError?: unknown; result?: unknown }
+  if (r.isError === true || !Array.isArray(r.result)) return ran
+  const block: Block = { type: 'text', text: WIDE_READ_WARNING }
+  return { ...ran, result: [...r.result, block] }
+}
+
 type Target = { project: string; type: string; cloudId: string | undefined }
 
 /**
@@ -59,6 +90,7 @@ export async function checkCreate($: Ctx, target: Target, net: Net): Promise<str
  * `next` runs outside every `try`, so a failed create is never run twice.
  */
 export function installGuard(on: On): void {
+  installReadWarning(on)
   on('tool.call', { tool: CREATE }, async ($, e, next) => {
     const target = targetOf(e)
     if (target === undefined) return next(e)
@@ -87,5 +119,29 @@ export function installGuard(on: On): void {
       }
     }
     return ran
+  })
+}
+
+/**
+ * Add the read warning to a successful wide `getJiraIssue` read. It never refuses a call, and
+ * a fault lets the call go on with a toast. `next` runs outside every `try`, so a failed read
+ * is never run twice. A repo with no `.jira-workflow.json` gets no action.
+ */
+export function installReadWarning(on: On): void {
+  on('tool.call', { tool: READ }, async ($, e, next) => {
+    if (!isWideRead(e)) return next(e)
+    let inScope = false
+    try {
+      inScope = (await configured($)).ok
+    } catch {
+      $.ui.toast(UNVERIFIED_READ)
+    }
+    if (!inScope) return next(e)
+    const ran = await next(e)
+    try {
+      return withWarning(ran)
+    } catch {
+      return ran
+    }
   })
 }
