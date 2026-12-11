@@ -6,7 +6,7 @@ description: >
   "PR merged — close the ticket", or "wrap up PROJ-XXXX".
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Skill"]
+allowed-tools: ["Bash", "Read", "Write", "Skill", "mcp__jira-workflow__issue_brief"]
 ---
 
 # Jira Mark Done
@@ -28,11 +28,18 @@ If the user gives no issue key, extract it from the current branch name.
 
 ### Step 1 — Load Issue
 
-Call `getJiraIssue`. Make two checks only:
+Use the issue key as `key` and set `description: "none"`.
+Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. If `issue_brief` is missing from the tool list, call `getJiraIssue` with `fields` set.
+On V2, pass `fieldsByKeys: true` with the fallback call.
+Pass the `Raw:` path to a script. Never read the file into the conversation.
+
+For a fallback read, request the issue type, summary, status, assignee, and parent.
+Make two checks only:
 
 - The issue exists and is the one the user means.
-- If its status is already in the **Done** status category, stop. Report the
-  current status and do not transition.
+- If the brief shows `Status category: done`, report the current status and stop.
+  If the brief shows `Status category: not set`, report the missing category and stop.
+  On a fallback read, use `status.statusCategory.key`. If the category is missing, report it and stop.
 
 Do not gate on a named pre-Done status. The project's workflow decides which
 statuses may reach Done, not this skill. Step 3 resolves them from the
@@ -48,9 +55,9 @@ Read the agile stance:
 bash "${JW_ROOT}/scripts/jw-config.sh" get agile_stance <project>
 ```
 
-
-Run a lightweight DoD check against
-`$JW_ROOT/references/agile-practices.md`:
+For `textbook` and `pragmatic`, call `issue_brief` again for this issue with `description: "full"`.
+On a missing-tool fallback, request the full description.
+Verify each acceptance criterion in the description and each DoD item in `$JW_ROOT/references/agile-practices.md`.
 
 - `textbook`: Verify all DoD items. If any item is unmet (e.g. no merged
   PR, no assignee), warn and block unless the user overrides.
@@ -133,10 +140,14 @@ of:
 - `{"resolved": true, "parent": null}` — the cache already records no
   parent for this issue. Stop the walk here.
 - `{"resolved": false, "need": "parent-lookup", "key": "PROJ-1234"}` — the
-  parent is unknown. Resolve it live. Get the epic-link field id with
-  `jw-cache.sh field get <project> <issue type> epic_link`, using the same
-  fallback-to-`*all` procedure as jira-start. Fetch this issue with that
-  field named, plus `parent`. Record the result with
+  parent is unknown. Call `issue_brief` for the reported key with `description: "none"`.
+  Use the key on the brief's `Parent:` line. If it reads `none`, check the epic-link role with
+  `jw-cache.sh field get <project> <issue type> epic_link`.
+  For a cached custom field, pass the brief's `Raw:` path to jq to extract only the epic-link key.
+  The issue sits under `issues.nodes[0]` on V2 and at the top level on V1.
+  On V2, select the entry in `fields.customFields` whose `id` matches the cached field ID. Use its `value`.
+  On a fallback read, request `parent` and the cached epic-link field. If the role is unknown, offer `/jira-workflow:jira-setup` and stop the walk.
+  Record the result with
   `jw-cache.sh issue set-parent PROJ-1234 <parent-key-or-null>`. Then run the
   same `jw-parent-walk.sh` command again. Re-running it is safe, because
   `set-status` is a patch, and the walk now has a parent to resolve.
@@ -181,7 +192,8 @@ Stop the walk if the query is incomplete or any child has a status other than `D
    - `textbook`: Name the child and block parent closure.
    - `pragmatic`: Warn with the child key. Proceed with parent closure only if the user confirms.
    - `structural`: Skip the missing-PR check for that child.
-3. For each `ok` child, read its acceptance criteria (AC) with `getJiraIssue`.
+3. For each `ok` child, call `issue_brief` with the child key and `description: "full"`.
+   Read every acceptance criterion (AC) in the full description. Include the description in a fallback read.
    Read the PR body with `gh pr view <n> --json body`. Compare each criterion with the merged change.
    Inspect the PR diff if the body leaves coverage unclear. If you cannot read the evidence, stop the walk.
    Explain in prose which criteria the PR covers and which it defers.
@@ -195,7 +207,8 @@ Stop the walk if the query is incomplete or any child has a status other than `D
 
 #### Evaluate the parent
 
-If the audit permits closure, fetch the parent with `getJiraIssue`. Read its description and status.
+If the audit permits closure, call `issue_brief` with the parent key and `description: "full"`.
+Read its full description and status. Request both fields on a fallback read.
 Then evaluate its own DoD and AC in the same terms as
 Step 2, in prose. Does its description or AC name a condition that current
 state satisfies? Such a condition might read "closes when PROJ-1234 closes",

@@ -6,8 +6,9 @@
    Keep the same date for both ranking passes. In each shell call, use the actual temporary paths and run helpers from the project checkout.
 2. Save the project types in `types.json` with their Jira names and hierarchy levels.
    An Epic can have children even when the project has no higher type. Continue in that case.
-3. Extract the root as one `{key, fields}` object in `root.json`. Keep the summary, priority, parent, status, and issue type.
-   If Step 1 did not request priority, fetch the root with these fields.
+3. Extract one `{key, fields}` object from the root's saved reply into `root.json`.
+   Keep the summary, priority, parent, status, and issue type. The brief requests priority.
+   If a fallback omitted priority, fetch the root with these fields.
    Follow its parent chain as in the alignment recipe. Save the ancestors above the root in `ancestors.json` as an array of `{key, fields}` objects.
    Use `[]` when the root has no ancestors in scope.
 
@@ -78,15 +79,17 @@ jq -s --slurpfile root <dir>/root.json --slurpfile ancestors <dir>/ancestors.jso
    jq -r '.groups.start_now[].key' <dir>/first.json
    ```
 
-2. For each candidate, fetch the fields from `jw-dor.sh fields <project>` as in Step 1 of `jira-start`.
-   Run the DoR check on the saved issue. Save each complete report in its own file.
+2. For each candidate, follow Step 1 of `jira-start`. Use the `Raw:` path from `issue_brief` for the saved reply.
+   For discovery or fallback, use the path of the saved reply from that request.
+   Select the flags as in Step 2 of `jira-start`. Save each candidate's report in its own file.
 
    ```bash
-   bash "${JW_ROOT}/scripts/jw-dor.sh" check <dir>/candidate.json > <dir>/candidate-dor.json
+   bash "${JW_ROOT}/scripts/jw-dor.sh" check <flags> <saved-reply-path> > <dir>/candidate-dor.json
    ```
 
-   On V2, include `--omitted-is-unset`. After an all-fields fetch, include `--fetched all`.
-   On exit 3, fetch all fields and rerun the check. Stop on an error or a second incomplete report.
+   On exit 3, fetch all fields once and save the reply as in Step 1 of `jira-start`.
+   Select the flags for this saved reply. Rerun the check with `--fetched all`.
+   Stop on an error or a second incomplete report.
 3. Build `dor.json` from the final candidate reports. A FAIL names the first failing criterion in script order.
    A complete report with no FAIL maps to `pass`. Use `{}` when the first pass has no candidates.
 

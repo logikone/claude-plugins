@@ -52,6 +52,7 @@
 #   8  superseded_scan for PROJECT prints the caveat, and either the "Hints only." line or
 #      the sentence for no pair. It proves the tool inside the engine over the real mirror,
 #      and the run time stays inside the hook budget. It prints the time of the run.
+#   9  issue_brief prints the issue header, status category, hierarchy level, and Raw path.
 #
 # The script makes one configured directory and one empty directory with mktemp -d,
 # and removes both on exit. No check runs in a real repo, so no cache file lands in
@@ -289,6 +290,35 @@ check_8() {
   report 8 "superseded_scan returns hints for $PROJECT" "$why"
 }
 
+check_9() {
+  local out="$WORK/check9.jsonl" why="" cloud dir shard key results
+  cloud=$(jq -r '.cloud_id // empty' "$CONFIGURED/.jira-workflow.cache.json" 2> /dev/null)
+  dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/jira-workflow/mirror/$cloud/$PROJECT"
+  shard=$(jq -r '.shards[0] // empty' "$dir/meta.json" 2> /dev/null)
+  if [ -z "$shard" ] || [ ! -s "$dir/$shard" ]; then
+    report 9 "issue_brief reads a real issue" "no mirror records, so run checks 1 and 5 first"
+    return
+  fi
+  key=$(head -n 1 "$dir/$shard" | jq -r '.key // empty')
+  if [ -z "$key" ]; then
+    report 9 "issue_brief reads a real issue" "the first mirror record has no key"
+    return
+  fi
+  claude_run "$CONFIGURED" "$out" mcp__jira-workflow__issue_brief 3 \
+    "Call the issue_brief tool of the jira-workflow plugin with key $key, then reply with the single word done." || true
+  tool_used "$out" mcp__jira-workflow__issue_brief || why=$(add_why "$why" "the model never called issue_brief")
+  results=$(tool_results "$out")
+  if ! awk -v key="$key" '
+    NR == 1 && $1 == key && NF >= 4 && / ".+" \[.+\]$/ { header = 1 }
+    /^Status category: (new|indeterminate|done)$/ { category = 1 }
+    /^Hierarchy level: -?[0-9]+$/ { level = 1 }
+    END { exit !(header && category && level && /^Raw: \/.+/) }
+  ' <<< "$results"; then
+    why=$(add_why "$why" "the brief lacks the issue header, status category, hierarchy level, or final Raw path")
+  fi
+  report 9 "issue_brief returns a brief for $key" "$why"
+}
+
 check_2() {
   local out="$WORK/check2.jsonl" why="" results input counts workdir
   claude_run "$CONFIGURED" "$out" mcp__jira-workflow__review_fetch 2 \
@@ -313,10 +343,10 @@ check_2() {
   report 2 "review_fetch returns a status that check accepts" "$why"
 }
 
-# The order is 1 2 3 4 5 6 7 8. Checks 3, 5, 6, 7, and 8 read the cloud ID that check 1 cached, so a
+# The order is 1 2 3 4 5 6 7 8 9. Checks 3, 5, 6, 7, 8, and 9 read the cloud ID that check 1 cached, so a
 # partial run starts with check 1. SMOKE_CHECKS="1 6" runs only those checks.
 # shellcheck disable=SC2206 # SMOKE_CHECKS is a list of words on purpose
-CHECKS=(${SMOKE_CHECKS:-1 2 3 4 5 6 7 8})
+CHECKS=(${SMOKE_CHECKS:-1 2 3 4 5 6 7 8 9})
 for n in "${CHECKS[@]}"; do
   "check_$n"
 done

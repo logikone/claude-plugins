@@ -23,6 +23,22 @@ A skill names an operation by its bare name, such as `getJiraIssue`. The tool to
 name with the prefix of the connected connector. The mod tries the V2 server first, and then
 the V1 server. It needs no setting.
 
+## `issue_brief`
+
+Call `issue_brief` with the issue key. Each call reads Jira and replaces the saved reply for that key.
+The tool does not cache briefs. To include the last three comments, pass `include: ["comments"]`.
+The `Status category:` line gives the category key. The `Hierarchy level:` line gives the numeric level.
+Either line can say `not set`.
+
+Points and sprint have three states. A value gives the estimate or sprint membership.
+`Points: not set` and `Sprint: none` indicate an empty field or a role with no field.
+`not fetched (role not cached; run jira-setup)` means the tool could not request the role.
+The final `Raw:` line names the saved reply. Pass the path to a script.
+
+Only `jira-start` and `jira-quality` request all fields for DoR discovery.
+When `jw-dor.sh fields <project>` prints `["*all"]`, fetch all fields once and check the saved reply.
+See "Running the DoR Check" in `references/conventions.md`.
+
 ## Operations that differ
 
 Most operations keep their name and their arguments. These do not.
@@ -59,8 +75,8 @@ names of an operation, call `discover` with the goal. It returns the exact `name
   sprint and board not supported yet". V2 may drop a comment passed in `update`: use
   `addOrEditJiraIssueComment`.
 - **`getJiraIssue`:** V2 reads `fields` as field IDs. Pass `fieldsByKeys: true` when `fields`
-  names system fields such as `summary`. The reply holds the issue under `issues.nodes[0]`
-  on both connectors.
+  names system fields such as `summary`. The V2 reply holds the issue under `issues.nodes[0]`.
+  The V1 reply holds the issue at the top level.
 - **A custom field:** V2 returns it only when `fields` names it, or when `view` is `evidence`
   or `full`, and it does not appear as `fields.customfield_<id>`. See "Custom fields".
 - **A search:** both connectors take `nextPageToken` and return `pageInfo.endCursor`.

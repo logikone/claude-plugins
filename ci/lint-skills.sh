@@ -258,6 +258,35 @@ check_tool_annot() {
   done < "$DEFERRED_TOOLS_FILE"
 }
 
+check_issue_brief() {
+  local file="$1" diagnostic instruction
+  if ! yq -e --front-matter=extract '."allowed-tools"[] | select(. == "mcp__jira-workflow__issue_brief")' "$file" >/dev/null 2>&1; then
+    case "${file#"$PLUGINS_DIR/jira-workflow/skills/"}" in
+      jira-start/SKILL.md|jira-quality/SKILL.md|jira-work/SKILL.md|jira-done/SKILL.md|jira-sprint/SKILL.md) fail "$file:1: allowed-tools must list mcp__jira-workflow__issue_brief" ;;
+    esac
+    return
+  fi
+
+  for instruction in 'Pass the `Raw:` path to a script. Never read the file into the conversation.' \
+                     'do not retry through a raw `getJiraIssue`'; do
+    if ! grep -Fq -- "$instruction" "$file"; then
+      fail "$file:1: missing instruction: $instruction"
+    fi
+  done
+
+  while IFS= read -r diagnostic; do
+    fail "$file:$diagnostic"
+  done < <(awk '
+    { sub(/do not retry through a raw `getJiraIssue`/, ""); gsub(/`/, "") }
+    /getJiraIssue/ && !/issue_brief is missing from the tool list|\*all/ {
+      print NR ": getJiraIssue requires a missing tool or a cold cache"
+    }
+    tolower($0) ~ /(^|[^[:alnum:]_])(cat|read)([^[:alnum:]_]|$).*raw([^[:alnum:]]|$)/ {
+      print NR ": pass the Raw path to a script"
+    }
+  ' "$file")
+}
+
 # 6. Config-key consistency — flag near-miss typos
 check_config_keys() {
   local file="$1"
@@ -314,6 +343,7 @@ main() {
     check_placeholders "$skill"
     check_cross_refs   "$skill"
     check_tool_annot   "$skill"
+    check_issue_brief  "$skill"
     check_config_keys  "$skill"
   done < <(find "$PLUGINS_DIR" -path '*/skills/*/SKILL.md' -type f 2>/dev/null | sort)
 

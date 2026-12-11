@@ -117,9 +117,13 @@ export function formatBrief(
   options: BriefOptions,
 ): string {
   const fields = node.fields
+  const status = object(fields.status)
+  const issueType = object(fields.issuetype)
   const lines = [
-    `${node.key} ${text(object(fields.issuetype).name)} "${text(fields.summary)}" [${text(object(fields.status).name)}]`,
+    `${node.key} ${text(issueType.name)} "${text(fields.summary)}" [${text(status.name)}]`,
     `Priority: ${text(object(fields.priority).name)}`,
+    `Status category: ${text(object(status.statusCategory).key)}`,
+    `Hierarchy level: ${typeof issueType.hierarchyLevel === 'number' ? issueType.hierarchyLevel : 'not set'}`,
     `Assignee: ${text(object(fields.assignee).displayName, 'unassigned')}`,
     `Parent: ${text(object(fields.parent).key, 'none')}`,
     `Labels: ${list(fields.labels).filter(label => typeof label === 'string').join(', ') || 'none'}`,

@@ -114,6 +114,8 @@ is a false FAIL on a complete issue. The cached field ids exist to prevent it,
 and a default fetch defeats them silently. The response is well formed, and the
 criterion still runs.
 
+If the skill lists `issue_brief`, follow the [issue brief instructions](#issue_brief).
+
 ### Fetch twice
 
 `points-field get <project> <issue type>` and `points-scale <issue type>` both
@@ -154,10 +156,6 @@ every id from `jw-cache.sh field ids <project>` for each project in scope. On
 exit 1 the cache holds no ids, so name the fallback candidates from step 4 instead.
 Resolve the scale and the field per type after the results arrive.
 
-A skill that runs the DoR check fetches once instead. `jw-dor.sh` resolves the
-type after the fetch, so the skill names every cached id up front. See
-"Running the DoR Check".
-
 ### Do not reach for JQL instead
 
 JQL carries the same default set, so it needs the same explicit `fields`. For
@@ -165,58 +163,54 @@ a read-after-write it is worse: the search index lags writes by seconds and
 can return a stale value. Use `getJiraIssue` with `fields` for a known key.
 Use JQL only to find keys.
 
+## `issue_brief`
+
+Call `issue_brief` with a key for a fresh Jira read. The tool does not cache briefs.
+The `Status category:` line gives the Jira category key. Use `done` to recognize a terminal status such as Declined.
+The `Hierarchy level:` line gives the issue type's level. Both lines show `not set` for a missing value.
+Comments appear only with `include: ["comments"]`. The final `Raw:` line names the saved reply.
+
+For points and sprint, distinguish a value, an empty field (`not set` or `Sprint: none`), and an unknown role.
+If the brief shows `not fetched (role not cached; run jira-setup)`, finish any DoR discovery first.
+If the role remains unknown, report it and offer `/jira-workflow:jira-setup`.
+Pass the `Raw:` path to a script. Never read the file into the conversation.
+
 ## Running the DoR Check
 
-`jira-start` and `jira-quality` run the Definition of Ready check with
-`jw-dor.sh`. The rules are mechanical, so a script runs them and no agent is
-needed. `references/helper-scripts.md` holds the contract.
+`jira-start` and `jira-quality` run the Definition of Ready check with `jw-dor.sh`.
+See `references/helper-scripts.md` for the script contract.
 
-### 1. Fetch once
+### 1. Load the issue
 
-Derive the project from the key prefix. Run `jw-dor.sh fields <project>`.
-Pass its output as `fields` to `getJiraIssue`, with `responseContentFormat:
-"markdown"`. The array names the built-ins, `parent`, and every cached field
-id, so a warm cache needs no second fetch. A cold cache gets `["*all"]`. That
-fetch already holds every field, so run `check --fetched all` on it at once.
+Use the brief for issue facts. Run `jw-dor.sh fields <project>` with the project from the key.
+When it prints named fields, use the brief's `Raw:` path for the check.
+When it prints `["*all"]`, call `getJiraIssue` once with `fields: ["*all"]` to discover the field roles.
+For a direct connector read, request `responseContentFormat: "markdown"`. On V2, use `fieldsByKeys: true` for named fields.
+Save the discovery reply to a separate file and add `--fetched all` to the check.
+If the brief tool is missing, save the connector reply for the printed fields. A single all-fields fallback also serves discovery.
 
-### 2. Write the issue to a file and check it
+### 2. Check the saved reply
 
-Keep only what the check reads: `summary`, `description`, `assignee` (`null`
-when unset, else the `accountId` alone), `status`, `issuetype` (`name` and
-`hierarchyLevel`), and `parent`. Keep each custom field the array named as
-well. Drop the rest, and pass the description as received. The response nests the issue under
-`issues.nodes[0]`. The script accepts that shape, but its avatar URLs and
-status links make it long to write out. A file lets a rerun read the issue
-without writing it again.
-
-```bash
-f="${TMPDIR:-/tmp}/jira-dor-PROJ-1234.json"
-cat > "$f" <<'JSON'
-{"key":"PROJ-1234","fields":{ ... }}
-JSON
-bash "${JW_ROOT}/scripts/jw-dor.sh" check "$f"
-```
-
-On the V2 connector, add `--omitted-is-unset`: `check --omitted-is-unset "$f"`. That connector omits a
-requested field that has no value, so an unset field and an unrequested field look alike, and the flag
-tells the script to read a field that the cache names and the issue lacks as unset. It also files a
-custom field under `customFields`, by label, as `{id, value}`. Keep `customFields` as received. The
-script lifts each field to its id. See "Custom fields" in `references/atlassian-connector.md`.
+Set `f` to the path of the saved reply from step 1.
+Before each check, run `jq -e 'has("issues")' "$f"`.
+Add `--omitted-is-unset` when the saved reply has the top-level `issues` key. The V1 reply has no such key.
+Pass the applicable flags to `bash "${JW_ROOT}/scripts/jw-dor.sh" check` before `"$f"`.
+The script lifts `fields.customFields` entries to their IDs. See "Custom fields" in `references/atlassian-connector.md`.
 
 ### 3. Handle the exit code
 
 - **0:** read the report.
-- **3:** the report is partial, because a field the cache could not name is
-  missing from the issue. Fetch again with `fields: ["*all"]`, write the file
-  again, and run `check --fetched all "$f"`. Never read gaps from a partial
-  report. A cold-cache fetch already used `["*all"]`, so it never gets exit 3.
+- **3:** fetch the issue with `fields: ["*all"]` and save the discovery reply.
+  Set `f` to the path of this saved reply. Repeat step 2 with `--fetched all`.
+  Stop on a second incomplete report. Evaluate gaps only from the complete report.
 - **2:** the input or the config is wrong. Show the message and fix the input.
   Stop on a config error. Never guess a verdict.
 
 ### 4. Review an acceptance-criteria gap
 
 The label match is strict on purpose. A gap with `second_opinion: true` gets a
-second reading. Read the description you already hold, and answer one
+second reading. If the brief cut the description, call `issue_brief` with `description: "full"`.
+Use the full description to answer one
 question: does it state explicit, testable conditions that define done, in a
 form the match missed?
 
@@ -234,7 +228,7 @@ Do not accept it when:
   reviewer can check.
 
 When in doubt, keep the gap. When you accept, run `check --accept
-acceptance_criteria "$f"`, with `--fetched all` if step 3 needed it. Show the
+acceptance_criteria "$f"` with the same connector and discovery flags. Show the
 lines you relied on in the report, under the label "accepted on review", so
 the user can overrule you. The script adds a note to the report.
 
