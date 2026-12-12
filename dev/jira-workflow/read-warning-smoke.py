@@ -95,7 +95,12 @@ class Model(BaseHTTPRequestHandler):
         else:
             ns = next((t for t in body.get("tools", []) if t.get("type") == "namespace"
                        and t.get("name", "").startswith(f"mcp__{SERVER}")), None)
-            events = [
+            namespace = (ns or {}).get("name", f"mcp__{SERVER}")
+            child = next((c["name"] for c in (ns or {}).get("tools", []) if "getjiraissue" in c["name"].lower()), TOOL)
+            args = json.dumps({"cloudId": "fixture", **Model.args})
+            item = {"type": "function_call", "call_id": "call_1", "name": child,
+                    "namespace": namespace, "arguments": args}
+        events = [
             {"type": "response.created", "response": {"id": "resp_1"}},
             {"type": "response.output_item.done", "item": item},
             {"type": "response.completed", "response": {"id": "resp_1", "output": [item],
