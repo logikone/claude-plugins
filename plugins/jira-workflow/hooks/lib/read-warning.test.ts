@@ -40,12 +40,17 @@ test('a wide read on V2 gets the warning', async ($, on) => {
   expect(seen.reached).toEqual([READ_V2, READ_V2])
 })
 
+test('a read with view evidence gets the warning, on V1 and V2', async ($, on) => {
+  const seen = await boot($, on, { dialect: 'v2' })
+  expect((await read($, { view: 'evidence' }, READ_V2)).result).toEqual(WARNED)
+  expect(seen.reached).toEqual([READ_V2])
+})
+
 test('a narrow read passes unchanged', async ($, on) => {
   await boot($, on)
   const plain = blocks('issue')
   expect((await read($)).result).toEqual(plain)
   expect((await read($, { view: 'compact' })).result).toEqual(plain)
-  expect((await read($, { view: 'evidence' })).result).toEqual(plain)
   expect((await read($, { fields: ['summary', 'status'] })).result).toEqual(plain)
 })
 

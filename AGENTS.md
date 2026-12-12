@@ -124,7 +124,10 @@ The first job runs these steps in order:
 
 The second job pins Bun 1.4.4, Claude Code 2.1.326, and Codex 0.169.0. It runs `claude plugin test` and the
 `bun test` of `plugins/jira-workflow/server/protocol.bun.ts` and `dev/jira-workflow/schedules.bun.ts`. It
-then runs the smoke scripts `smoke-hosts.py` and `guard-host-smoke.py`.
+then runs the smoke scripts `smoke-hosts.py`, `guard-host-smoke.py`, and `read-warning-smoke.py`. The last
+one runs real Codex against a scripted model server and needs no credential. It checks that the installed
+read hook delivers the read warning to the model. A Codex upgrade that changes hook delivery fails it on
+purpose.
 
 A test that passes locally and fails only on a pull request may depend on `GITHUB_EVENT_NAME`. The version
 checker compares `HEAD` with the merge base of the target branch on a pull request. Elsewhere it compares
@@ -187,7 +190,8 @@ a guide in `references/issue-types/` replaces that guide as a whole.
 context monitor and the session size monitor. Hooks use `$CLAUDE_PLUGIN_ROOT` to find their scripts.
 `SessionStart` matches `startup|clear|compact` in `hooks/hooks.json`. The Codex copy, `hooks/codex.json`,
 also matches `resume` and uses `$PLUGIN_ROOT`. On a prompt, Codex runs only `context-monitor.sh`. It adds a
-pre-call hook and a post-call hook (`server/guard.ts`) for the Atlassian create tool.
+pre-call hook and a post-call hook (`server/guard.ts`) for the Atlassian create tool, and a post-call
+hook for the Atlassian read tool (the read warning).
 
 `session-size-monitor.sh` reads `transcript_path` from the payload. It asks the model to offer a checkpoint
 once for each step of `JW_SESSION_NUDGE_MB` (default 8, `0` turns it off). Worktree snapshots live under
@@ -344,8 +348,9 @@ Hierarchy review sends only its checked digest. See `plugins/jira-workflow/refer
 call acts only in a repo whose root (from `jw-config.sh root`) holds `.jira-workflow.json`.
 `issue_brief` summarizes one Jira issue. `review_fetch` fetches the review data. `issue_types` lists the
 issue types of a project from the cache (`jw-cache.sh issue-types get|put`, `forget issue-types`, each with
-`--site <cloud-id>`), and from Jira on a miss. The read warning adds one hint to a successful `getJiraIssue` read with `view: full` or `fields: ["*all"]`. It
-never refuses a call. The guard on `createJiraIssue` denies an issue type that the
+`--site <cloud-id>`), and from Jira on a miss. The read warning adds one hint to a successful `getJiraIssue` read with `view: full`, `view: evidence`, or `fields: ["*all"]`. It
+never refuses a call. Codex has the same warning, through a PostToolUse hook in `server/guard.ts`
+(`readWarning`). It warns only when `tool_response` is an object with no `isError` or `isError: false`. The guard on `createJiraIssue` denies an issue type that the
 project lacks. It refreshes a cached list before it denies a type, and it refreshes again after a failed
 create. It fails open: a fault in the guard lets the call pass, so the hook has no `.catch`. The ADR
 `docs/adr/0005-the-mod-is-the-only-fetch-path.md` sets the floor of Claude Code 2.1.287 in a terminal. It
@@ -366,7 +371,8 @@ either host, and `references/codex-data-bridge.md` describes how the tools and t
 Codex.
 
 A change to a tool or to the guard needs a check on both hosts. Run `claude plugin test`, the `bun test`
-files, and the CI smoke scripts in `dev/jira-workflow/` (`smoke-hosts.py` and `guard-host-smoke.py`). Before
+files, and the CI smoke scripts in `dev/jira-workflow/` (`smoke-hosts.py`, `guard-host-smoke.py`, and
+`read-warning-smoke.py`). Before
 a release, also run the live check `bash dev/jira-workflow/smoke-mod.sh PROJECT`. `smoke-codex-offload.sh`
 can make a paid call.
 

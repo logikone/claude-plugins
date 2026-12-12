@@ -60,7 +60,16 @@ Complete each host read. A decision of `deny` lists the valid types. Stop that c
 
 The create hook consumes a matching decision once within two minutes. It matches the workspace, thread, site, project, and issue type. A direct create can pass from a positive cache hit for that site and project. A cold cache or an unknown type requires a preflight. If the connector fails during preflight, its warning permits one matching create. A failed create clears the site-specific type cache. Use `issue_types` with `refresh: true` to refresh it through the connector.
 
-The hook entry point is `bun <plugin-root>/server/guard.ts`. It reads a `PreToolUse` or `PostToolUse` event from standard input. It acts only on the Atlassian create tool in a workspace with a shared Jira config.
+The hook entry point is `bun <plugin-root>/server/guard.ts`. It reads a `PreToolUse` or `PostToolUse` event from standard input. It acts only on the Atlassian create tool and the Atlassian read tool, in a workspace with a shared Jira config.
+
+## Read warning
+
+`hooks/codex.json` runs the same entry point after `mcp__codex_apps__atlassian_getjiraissue`. A wide read
+(`view: full`, `view: evidence`, or `fields` with `*all`) that succeeded gets one hint in `additionalContext`.
+The hint points to `issue_brief`. Codex shows it to the model as a developer message. The hook warns only when
+`tool_response` is an object and `isError` is absent or `false`. Codex 0.169.0 runs no PostToolUse hook for
+a failed call. The hook never denies a call, and any fault returns an empty result.
+`dev/jira-workflow/read-warning-smoke.py` checks the delivery against the pinned Codex version.
 
 ## Verify the tool in Codex
 

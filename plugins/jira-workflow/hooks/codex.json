@@ -37,6 +37,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^mcp__codex_apps__atlassian_getjiraissue$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$PLUGIN_ROOT/server/guard.ts\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

@@ -188,9 +188,9 @@ that has no matching type-cache hit or preflight decision from `issue_types`.
 _Avoid_: validator, blocker, type check
 
 **Read warning**:
-The mod's hint on a wide `getJiraIssue` call, which uses `view: full` or `fields: ["*all"]`. It points the
-caller to `issue_brief`. It never refuses a call, and it passes the call when it cannot run. Some skills
-make wide reads on purpose, so the warning does not mean the call is wrong.
+The hint on a wide `getJiraIssue` call, which uses `view: full`, `view: evidence`, or `fields: ["*all"]`, on
+Claude Code and on Codex. It points the caller to `issue_brief`. It never refuses a call, and it
+passes the call when it cannot run. Some skills make wide reads on purpose, so the warning does not mean the call is wrong.
 _Avoid_: read guard, deny, block
 
 **Host**:

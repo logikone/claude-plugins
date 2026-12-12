@@ -12,6 +12,11 @@ const atlassian = 'mcp__codex_apps__atlassian_'
 const thread = '00000000-0000-0000-0000-000000000001'
 const names = ['issue_types', 'review_fetch', 'similar_issues', 'parent_candidates', 'chain_context', 'superseded_scan', 'issue_brief']
 
+const readEvent = (input: unknown, response: unknown, hookEvent = 'PostToolUse') => ({
+  session_id: thread, hook_event_name: hookEvent, tool_name: atlassian + 'getjiraissue',
+  tool_input: input, tool_response: response,
+})
+
 async function withServer(run: (api: Awaited<ReturnType<typeof client>>, dir: string) => Promise<void>) {
   const dir = await mkdtemp(join(tmpdir(), 'jira-codex-test-'))
   const server = await client(dir)
@@ -58,6 +63,11 @@ async function client(dir: string) {
     return { session_id: session, hook_event_name: hookEvent, tool_name: atlassian + 'createjiraissue', cwd: dir, tool_response: response,
       tool_input: { projectKey: 'PROJ', cloudId, issueType: type } }
   }
+  function hook(input: object) {
+    const run = spawnSync(process.execPath, [join(root, 'server/guard.ts')], { cwd: dir, env, encoding: 'utf8', input: JSON.stringify({ cwd: dir, ...input }) })
+    expect(run.status).toBe(0)
+    return JSON.parse(run.stdout)
+  }
   function guard(...args: Parameters<typeof event>) {
     const input = event(...args)
     const hook = spawnSync(process.execPath, [join(root, 'server/guard.ts')], { cwd: dir, env, encoding: 'utf8', input: JSON.stringify(input) })
@@ -72,7 +82,7 @@ async function client(dir: string) {
     expect(await hook.exited).toBe(0)
     return JSON.parse(output)
   }
-  return { proc, exit, request, call, finish, guard, concurrentCreate }
+  return { proc, exit, request, call, finish, guard, hook, concurrentCreate }
 }
 
 test('stdio lists the workflow tools and leaves unconfigured repositories alone', async () => {
@@ -235,3 +245,41 @@ test('preflight refreshes stale metadata once, denies invalid creates, and fails
     expect(guard('Task').hookSpecificOutput.permissionDecision).toBe('deny')
   })
 }, 30000)
+
+test('the Codex read warning adds the hint to a wide successful read and nothing else', async () => {
+  await withServer(async ({ hook }, dir) => {
+    await writeFile(join(dir, '.jira-workflow.json'), '{"jira_projects":["PROJ"]}')
+    const warning = (await import('../hooks/lib/guard')).WIDE_READ_WARNING
+    const warned = { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: warning } }
+    const ok = { content: [{ type: 'text', text: 'issue' }], isError: false }
+    for (const input of [{ view: 'full' }, { view: 'evidence' }, { fields: ['*all'] }, { fields: '*all' }])
+      expect(hook(readEvent(input, ok))).toEqual(warned)
+    expect(hook(readEvent({ view: 'full' }, { content: [] }))).toEqual(warned)
+    for (const input of [{}, { view: 'compact' }, { fields: ['summary'] }, { fields: ['*ALL'] }])
+      expect(hook(readEvent(input, ok))).toEqual({})
+    expect(hook(readEvent({ view: 'full' }, { ...ok, isError: true }))).toEqual({})
+    for (const response of [null, 'issue', undefined, 7, []])
+      expect(hook(readEvent({ view: 'full' }, response as never))).toEqual({})
+    expect(hook(readEvent({ view: 'full' }, ok, 'PreToolUse'))).toEqual({})
+    expect(hook({ ...readEvent({ view: 'full' }, ok), tool_input: 'bad' })).toEqual({})
+    expect(hook({ hook_event_name: 'PostToolUse', tool_name: atlassian + 'getjiraissue' })).toEqual({})
+  })
+})
+
+test('the Codex read warning does nothing in a repo with no .jira-workflow.json', async () => {
+  await withServer(async ({ hook }) => {
+    const ok = { content: [{ type: 'text', text: 'issue' }], isError: false }
+    expect(hook(readEvent({ view: 'full' }, ok))).toEqual({})
+  })
+})
+
+test('the Codex read warning never denies when its own code fails', async () => {
+  await withServer(async ({ hook }, dir) => {
+    await writeFile(join(dir, '.jira-workflow.json'), '{"jira_projects":["PROJ"]}')
+    const ok = { content: [{ type: 'text', text: 'issue' }], isError: false }
+    // A cwd that is not a directory makes the config check throw.
+    const out = hook({ ...readEvent({ view: 'full' }, ok), cwd: join(dir, 'missing', 'nowhere') })
+    expect(out.hookSpecificOutput?.permissionDecision).toBeUndefined()
+    expect(out).toEqual({})
+  })
+})
