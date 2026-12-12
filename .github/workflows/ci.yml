@@ -66,3 +66,4 @@ jobs:
         run: |
           python3 dev/jira-workflow/smoke-hosts.py
           python3 dev/jira-workflow/guard-host-smoke.py
+          python3 dev/jira-workflow/read-warning-smoke.py

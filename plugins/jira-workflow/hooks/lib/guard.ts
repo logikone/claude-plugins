@@ -18,12 +18,16 @@ export const WIDE_READ_WARNING =
 export const UNVERIFIED_READ = 'jira-workflow: could not check the read for a warning; the read goes on'
 
 /**
- * Whether a `getJiraIssue` call asks for every field: `view: "full"`, or `fields` as an array
- * with an element `*all`, or as the string `*all`. The match is exact. A miss costs only a hint.
+ * Whether a `getJiraIssue` call asks for every field: `view: "full"` or `view: "evidence"`, or `fields`
+ * as an array with an element `*all`, or as the string `*all`. The match is exact. A miss costs only a hint.
+ *
+ * `evidence` matches because a measurement on two V2 issues found its reply byte-identical to the `full`
+ * reply (26,943 and 47,434 bytes). A V1 call with no `fields` does not match: it returns a fixed default
+ * set of 13 built-in fields, and skills make it on purpose (`references/conventions.md`).
  */
 export function isWideRead(e: object): boolean {
   const { view, fields } = e as { view?: unknown; fields?: unknown }
-  if (view === 'full') return true
+  if (view === 'full' || view === 'evidence') return true
   if (fields === '*all') return true
   return Array.isArray(fields) && fields.includes('*all')
 }
