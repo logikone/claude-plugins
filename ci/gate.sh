@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # ci/gate.sh — the checks to run before a commit or a push, in one command.
 #
-#   ci/gate.sh [--compat=auto|always|never]
+#   ci/gate.sh [--compat=auto|always|never] [--changed]
+#
+# --changed runs a partial gate for a quick check while you work. The validator runs
+# only the test files of the plugins that the change touches, and the self-tests and
+# mod checks run only when the change calls for them. A change under ci/ or .github/,
+# or a tree outside git, runs everything. The structure checks, the skill lint, and the
+# version check always run. The full gate stays the default, and CI runs everything.
 #
 # Stages, each timed. A failed stage does not stop the later ones.
 #   validate   ci/validate-plugins.sh with the jq on PATH
@@ -97,6 +103,9 @@ run_mods() {
   local dir rc=0
   while IFS= read -r dir; do
     [ -n "$dir" ] || continue
+    if [ -n "${CHANGED_PLUGINS+set}" ] && ! printf '%s\n' "$CHANGED_PLUGINS" | grep -qxF "$(basename "$dir")"; then
+      continue
+    fi
     echo "-- ${dir#"$GATE_ROOT"/}"
     claude plugin validate "$dir" || rc=1
     claude plugin test "$dir" || rc=1
@@ -104,8 +113,29 @@ run_mods() {
   return "$rc"
 }
 
+# changed_plugins: read changed file names on stdin. Print ALL when one is under ci/
+# or .github/, otherwise the name of each plugin that a file is under.
+changed_plugins() {
+  awk -F/ '
+    /^(ci|\.github)\// { all = 1 }
+    $1 == "plugins" && NF > 2 { seen[$2] = 1 }
+    END { if (all) print "ALL"; else for (p in seen) print p }
+  ' | sort -u
+}
+
+# plugin_tests PLUGIN: print the validator label of each test file of the plugin. A
+# plugin with hook scripts also gets the hook contract suite.
+plugin_tests() {
+  local p="$1" f
+  for f in "$GATE_ROOT/plugins/$p"/scripts/tests/*-test.sh "$GATE_ROOT/plugins/$p"/hooks/scripts/tests/*-test.sh; do
+    [ -f "$f" ] && echo "${f#"$GATE_ROOT/plugins/"}"
+  done
+  if [ -d "$GATE_ROOT/plugins/$p/hooks/scripts" ]; then echo "ci/hook-tests/run.sh"; fi
+  return 0
+}
+
 usage() {
-  echo "usage: ci/gate.sh [--compat=auto|always|never]" >&2
+  echo "usage: ci/gate.sh [--compat=auto|always|never] [--changed]" >&2
   exit 2
 }
 
@@ -148,11 +178,12 @@ print_summary() {
 }
 
 main() {
-  local mode=auto arg run_compat=no skip_note=""
+  local mode=auto arg run_compat=no skip_note="" changed=no partial="" plugins p
 
   for arg in "$@"; do
     case "$arg" in
       --compat=auto|--compat=always|--compat=never) mode="${arg#--compat=}" ;;
+      --changed) changed=yes ;;
       *) usage ;;
     esac
   done
@@ -184,6 +215,21 @@ main() {
     exit 2
   fi
 
+  # --changed: pick the test files from the changed plugins. CHANGED_PLUGINS, when set,
+  # limits the mods stage too.
+  if [ "$changed" = yes ] && git -C "$GATE_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+    plugins=$(changed_files | changed_plugins)
+    if [ "$plugins" != "ALL" ]; then
+      CHANGED_PLUGINS="$plugins"
+      VALIDATE_ONLY_FILE=$(mktemp)
+      trap 'rm -f "$VALIDATE_ONLY_FILE"' EXIT
+      for p in $plugins; do plugin_tests "$p"; done | sort -u > "$VALIDATE_ONLY_FILE"
+      export VALIDATE_ONLY_FILE
+      partial="PARTIAL: --changed ran the tests of: ${plugins:-no plugin}. CI runs every test."
+      partial=$(printf '%s' "$partial" | tr '\n' ' ')
+    fi
+  fi
+
   run_stage validate bash "$GATE_CI_DIR/validate-plugins.sh"
   if [ "$run_compat" = yes ]; then
     run_stage compat env PATH="$JQ_COMPAT_DIR:$PATH" bash "$GATE_CI_DIR/validate-plugins.sh"
@@ -192,7 +238,9 @@ main() {
   else
     note_stage compat skipped "($skip_note)"
   fi
-  if has_selftests; then
+  if [ -n "$partial" ]; then
+    note_stage selftests skipped "(--changed: no ci/ file changed)"
+  elif has_selftests; then
     run_stage selftests run_selftests
   else
     note_stage selftests skipped "(no ci/test/*-test.sh)"
@@ -207,6 +255,7 @@ main() {
   run_stage versions bash "$GATE_CI_DIR/check-version-bumps.sh"
 
   print_summary
+  if [ -n "$partial" ]; then echo; echo "$partial"; fi
   [ "$GATE_FAILED" -eq 0 ]
 }
 

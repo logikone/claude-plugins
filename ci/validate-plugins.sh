@@ -39,7 +39,111 @@ print_timings() {
     | awk -F'\t' 'NR <= 10 { printf "  %5ss  %s\n", $1, $2 }'
   printf '%s\n' "${TIMINGS[@]}" \
     | awk -F'\t' '{ t += $1 } END { printf "  %5ss  in all, over %d test files\n", t, NR }'
+  printf '  Wall time: %ss with %s jobs\n' "$WALL_SECONDS" "$VALIDATE_JOBS"
 }
+
+# The test files to run, as parallel arrays of label and path. The label is the
+# path under the plugins directory, or ci/... for a CI script.
+TEST_LABELS=()
+TEST_PATHS=()
+
+# add_test_file LABEL PATH: queue one test file.
+add_test_file() { TEST_LABELS+=("$1"); TEST_PATHS+=("$2"); }
+
+# VALIDATE_JOBS: how many test files run at once. 1 runs them one at a time.
+default_jobs() { getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4; }
+VALIDATE_JOBS="${VALIDATE_JOBS:-$(default_jobs)}"
+[[ "$VALIDATE_JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "ERROR: VALIDATE_JOBS must be a positive integer" >&2; exit 2; }
+
+# VALIDATE_SERIAL_LIST names the test files that must run alone, one label a line.
+# These are timing-sensitive, so the load of a full pool could make them fail.
+VALIDATE_SERIAL_LIST="${VALIDATE_SERIAL_LIST:-$SCRIPT_DIR/serial-tests.txt}"
+
+# VALIDATE_ONLY_FILE, when set, names the only test files to run, one label a line.
+# ci/gate.sh --changed sets it. The skill lint always runs.
+
+# in_list FILE LABEL: succeed when FILE holds LABEL as a whole line.
+in_list() { [[ -f "$1" ]] && grep -qxF -- "$2" "$1"; }
+
+# start_test_file INDEX DIR: run one queued test file in the background. Its output,
+# exit status, and seconds go to files in DIR, because a background job cannot set
+# the variables of this shell. Each job gets its own TMPDIR.
+start_test_file() {
+  local i="$1" dir="$2"
+  (
+    export TMPDIR="$dir/tmp.$i"
+    mkdir -p "$TMPDIR"
+    start=$(date +%s)
+    rc=0
+    if [[ "${TEST_LABELS[$i]}" == "ci/lint-skills.sh" ]]; then
+      PLUGINS_DIR="$PLUGINS_DIR" MARKETPLACE_JSON="$MARKETPLACE_JSON" bash "${TEST_PATHS[$i]}" >"$dir/$i.log" 2>&1 || rc=$?
+    else
+      bash "${TEST_PATHS[$i]}" >"$dir/$i.log" 2>&1 || rc=$?
+    fi
+    echo "$rc" >"$dir/$i.rc"
+    echo "$(( $(date +%s) - start ))" >"$dir/$i.secs"
+  ) &
+  PIDS+=("$!")
+}
+
+# run_batch JOBS INDEX...: run the queued test files with at most JOBS at once, then
+# print their logs in queue order. It waits for the oldest job first, not with
+# wait -n, because the bash 3.2 on macOS lacks wait -n.
+run_batch() {
+  local jobs="$1" dir i k=0 rc
+  shift
+  [[ $# -gt 0 ]] || return 0
+  dir=$(mktemp -d)
+  PIDS=()
+  for i in "$@"; do
+    while (( ${#PIDS[@]} - k >= jobs )); do
+      wait "${PIDS[$k]}" 2>/dev/null || true
+      k=$((k + 1))
+    done
+    start_test_file "$i" "$dir"
+  done
+  while (( k < ${#PIDS[@]} )); do
+    wait "${PIDS[$k]}" 2>/dev/null || true
+    k=$((k + 1))
+  done
+  for i in "$@"; do
+    echo "== ${TEST_LABELS[$i]}"
+    cat "$dir/$i.log"
+    rc=$(cat "$dir/$i.rc" 2>/dev/null || echo 1)
+    TIMINGS+=("$(cat "$dir/$i.secs" 2>/dev/null || echo 0)"$'\t'"${TEST_LABELS[$i]}")
+    if [[ "$rc" -ne 0 ]]; then
+      fail "${TEST_LABELS[$i]} exited $rc"
+    fi
+  done
+  rm -rf "$dir"
+}
+
+# run_test_files: run the queued test files. The pool runs first, then each serial file
+# alone. A file that VALIDATE_ONLY_FILE omits does not run.
+run_test_files() {
+  local i pool=() serial=() skipped=0 start
+  for i in "${!TEST_LABELS[@]}"; do
+    if [[ -n "${VALIDATE_ONLY_FILE:-}" && "${TEST_LABELS[$i]}" != "ci/lint-skills.sh" ]] \
+       && ! in_list "$VALIDATE_ONLY_FILE" "${TEST_LABELS[$i]}"; then
+      skipped=$((skipped + 1))
+    elif in_list "$VALIDATE_SERIAL_LIST" "${TEST_LABELS[$i]}"; then
+      serial+=("$i")
+    else
+      pool+=("$i")
+    fi
+  done
+  start=$(date +%s)
+  run_batch "$VALIDATE_JOBS" ${pool[@]+"${pool[@]}"}
+  run_batch 1 ${serial[@]+"${serial[@]}"}
+  WALL_SECONDS=$(( $(date +%s) - start ))
+  if [[ $skipped -eq 1 ]]; then
+    echo "1 test file not selected (VALIDATE_ONLY_FILE)"
+  elif [[ $skipped -gt 1 ]]; then
+    echo "$skipped test files not selected (VALIDATE_ONLY_FILE)"
+  fi
+}
+
+WALL_SECONDS=0
 
 validate_plugin() {
   local plugin_dir="$1"
@@ -171,43 +275,35 @@ main() {
 
   [[ $found -gt 0 ]] || { echo "No plugins found in $PLUGINS_DIR"; exit 0; }
 
-  # Layer 1 structural lint runs as a follow-on so existing CI workflow files
-  # don't need to call it separately. Inherits the same PLUGINS_DIR /
-  # MARKETPLACE_JSON env, so validate-test.sh fixtures stay in their own scope.
-  if [[ -x "$SCRIPT_DIR/lint-skills.sh" ]]; then
-    PLUGINS_DIR="$PLUGINS_DIR" MARKETPLACE_JSON="$MARKETPLACE_JSON" \
-      run_timed "ci/lint-skills.sh" bash "$SCRIPT_DIR/lint-skills.sh" || FAILED=$((FAILED+1))
+  # The test files. Each one runs in its own process, so they run in a pool of
+  # VALIDATE_JOBS at a time. A file in VALIDATE_SERIAL_LIST runs alone, after the pool.
+  # Set HOOK_TESTS=skip to run only the skill lint (e.g. environments without git).
+
+  # Layer 1 structural lint. It inherits the same PLUGINS_DIR / MARKETPLACE_JSON env,
+  # so validate-test.sh fixtures stay in their own scope.
+  if [[ -f "$SCRIPT_DIR/lint-skills.sh" ]]; then add_test_file "ci/lint-skills.sh" "$SCRIPT_DIR/lint-skills.sh"; fi
+
+  if [[ "${HOOK_TESTS:-run}" != "skip" ]]; then
+    # Layer 6 hook contract tests: the JSON shape of each hook, its timeouts, and its
+    # silent skip on excluded branches.
+    if [[ -f "$SCRIPT_DIR/hook-tests/run.sh" ]]; then add_test_file "ci/hook-tests/run.sh" "$SCRIPT_DIR/hook-tests/run.sh"; fi
+    # jira-workflow multi-project unit tests: load-config.sh's config-merge fallback
+    # chain and jw_key_pattern's multi-project alternation.
+    local hook_test
+    for hook_test in "$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/load-config-test.sh" \
+                     "$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/key-pattern-test.sh"; do
+      if [[ -f "$hook_test" ]]; then add_test_file "${hook_test#"$PLUGINS_DIR"/}" "$hook_test"; fi
+    done
+    # Shared skill-helper unit tests for every plugin that ships them. The check is
+    # -f, not -x: the test runs through bash, so its mode is irrelevant, and an -x
+    # guard silently skipped any test committed without the executable bit.
+    local helper_test
+    for helper_test in "$PLUGINS_DIR"/*/scripts/tests/*-test.sh; do
+      if [[ -f "$helper_test" ]]; then add_test_file "${helper_test#"$PLUGINS_DIR"/}" "$helper_test"; fi
+    done
   fi
 
-  # Layer 6 hook contract tests. Verifies hook scripts produce the right JSON
-  # shape and respect protections like timeouts and silent skip on excluded
-  # branches. Set HOOK_TESTS=skip to opt out (e.g. environments without git).
-  if [[ "${HOOK_TESTS:-run}" != "skip" && -x "$SCRIPT_DIR/hook-tests/run.sh" ]]; then
-    run_timed "ci/hook-tests/run.sh" bash "$SCRIPT_DIR/hook-tests/run.sh" || FAILED=$((FAILED+1))
-  fi
-
-  # jira-workflow multi-project unit tests: load-config.sh's config-merge
-  # fallback chain and jw_key_pattern's multi-project alternation.
-  local jira_load_config_test="$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/load-config-test.sh"
-  if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$jira_load_config_test" ]]; then
-    run_timed "${jira_load_config_test#"$PLUGINS_DIR"/}" bash "$jira_load_config_test" || FAILED=$((FAILED+1))
-  fi
-
-  local jira_key_pattern_test="$PLUGINS_DIR/jira-workflow/hooks/scripts/tests/key-pattern-test.sh"
-  if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$jira_key_pattern_test" ]]; then
-    run_timed "${jira_key_pattern_test#"$PLUGINS_DIR"/}" bash "$jira_key_pattern_test" || FAILED=$((FAILED+1))
-  fi
-
-  # Shared skill-helper unit tests for every plugin that ships them: the
-  # config-merge and read-modify-write logic skills call instead of inlining.
-  local helper_test
-  for helper_test in "$PLUGINS_DIR"/*/scripts/tests/*-test.sh; do
-    # -f, not -x. The test runs through bash, so its mode is irrelevant, and an
-    # -x guard silently skipped any test committed without the executable bit.
-    if [[ "${HOOK_TESTS:-run}" != "skip" && -f "$helper_test" ]]; then
-      run_timed "${helper_test#"$PLUGINS_DIR"/}" bash "$helper_test" || FAILED=$((FAILED+1))
-    fi
-  done
+  run_test_files
 
   check_workflow_selftests
 
