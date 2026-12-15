@@ -107,7 +107,15 @@ _read_cache() {
   # next put replaces such a file.
   [ -f "$CACHE" ] || { echo '{}'; return 0; }
   jq -sec 'if length == 1 and (.[0] | type) == "object" then .[0] else empty end' \
-    "$CACHE" 2>/dev/null || echo '{}'
+    "$CACHE" 2>/dev/null || { _trace read-fallback "$(wc -c < "$CACHE" 2>/dev/null | tr -d ' ')"; echo '{}'; }
+}
+
+# JW_LOCK_TRACE names a file. When it is set, each lock event appends one line:
+# time, pid, event, detail. Tests use it to see how two writers overlapped.
+# One short append is atomic, so concurrent writers do not mix their lines.
+_trace() {
+  [ -n "${JW_LOCK_TRACE:-}" ] || return 0
+  printf '%s %s %s\n' "${EPOCHREALTIME:-$(date +%s)}" "$$" "$*" >> "$JW_LOCK_TRACE" 2>/dev/null || true
 }
 
 # One writer at a time. Worktree sessions share the main checkout's cache, and
@@ -127,6 +135,10 @@ _read_cache() {
 # that read its pid can find the pid dead while a third writer already holds a
 # fresh lock. Removing "the stale lock" then deletes a live one. So a waiter
 # reclaims only when the same pid is still on file after the liveness check.
+#
+# A writer releases only a lock that still holds its pid. After a takeover the
+# lock belongs to another writer. JW_LOCK_TRACE, when set, logs every acquire,
+# release, reclaim, takeover, and write, so a CI log shows how keys were lost.
 _LOCK="${CACHE}.lock"
 
 _lock_age() {
@@ -143,25 +155,45 @@ _lock() {
     holder=$(cat "$_LOCK/pid" 2>/dev/null || true)
     if [ -n "$holder" ]; then
       if ! kill -0 "$holder" 2>/dev/null; then
-        [ "$(cat "$_LOCK/pid" 2>/dev/null || true)" = "$holder" ] && rm -rf "$_LOCK"
+        if [ "$(cat "$_LOCK/pid" 2>/dev/null || true)" = "$holder" ]; then
+          _trace reclaim-dead "$holder"
+          rm -rf "$_LOCK"
+        fi
         continue
       fi
     elif [ -n "$(find "$_LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
+      _trace reclaim-pidless
       rm -rf "$_LOCK"
       continue
     fi
     if age=$(_lock_age) && [ "$age" -gt "$stale" ]; then
-      [ "$(cat "$_LOCK/pid" 2>/dev/null || true)" = "$holder" ] && rm -rf "$_LOCK"
+      if [ "$(cat "$_LOCK/pid" 2>/dev/null || true)" = "$holder" ]; then
+        _trace takeover "$holder" "$age"
+        rm -rf "$_LOCK"
+      fi
       continue
     fi
     sleep 0.05
   done
-  printf '%s' "$$" > "$_LOCK/pid" 2>/dev/null || true
+  _LOCK_PID=no
+  printf '%s' "$$" > "$_LOCK/pid" 2>/dev/null && _LOCK_PID=yes
+  _trace acquire
   trap _unlock EXIT
 }
 
+# Removes the lock only while it still holds this pid. After a takeover the
+# lock belongs to another writer, and removing it would let a third writer in.
+# A lock whose pid write failed has no owner on file. It is removed only while
+# the pid file is still empty.
 _unlock() {
-  rm -rf "$_LOCK"
+  local owner
+  owner=$(cat "$_LOCK/pid" 2>/dev/null || true)
+  if [ "$owner" = "$$" ] || { [ -z "$owner" ] && [ "${_LOCK_PID:-}" = no ]; }; then
+    _trace release
+    rm -rf "$_LOCK"
+  else
+    _trace release-skip "$owner"
+  fi
   trap - EXIT
 }
 
@@ -171,14 +203,18 @@ _unlock() {
 # and refreshes cached_at.
 _write_cache() {
   local filter="$1"; shift
-  local tmp updated
+  local tmp current updated
   _lock
-  updated=$(_read_cache | jq \
+  current=$(_read_cache)
+  updated=$(printf '%s\n' "$current" | jq \
     --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     "$filter | .cached_at = \$now" "$@")
   tmp=$(mktemp "${CACHE}.XXXXXX")
   printf '%s\n' "$updated" > "$tmp"
   mv "$tmp" "$CACHE"
+  # Each put adds or changes a value, so a size that fails to grow from one
+  # writer to the next shows the writer that read a stale cache.
+  _trace write "${#current}" "${#updated}"
   _unlock
 }
 
