@@ -120,7 +120,8 @@ _trace() {
 
 # One writer at a time. Worktree sessions share the main checkout's cache, and
 # each put is a read-modify-write, so two overlapping puts would lose one key.
-# mkdir is the lock because flock does not exist on macOS.
+# mkdir and an O_EXCL pid file are the lock, because flock does not exist on
+# macOS.
 #
 # The lock never blocks a skill for long. A holder that died leaves its lock
 # behind, so a waiter reclaims a lock whose pid is gone, or a pid-less lock
@@ -148,10 +149,19 @@ _lock_age() {
   echo $((now - m))
 }
 
+# The pid file, not the directory, decides who holds the lock. The uutils
+# mkdir of Ubuntu 26.04 can exit 0 for both of two calls that race to create
+# one directory, so mkdir alone lets two writers in. Noclobber makes bash open
+# the pid file with O_EXCL, and the kernel lets exactly one writer create it.
+# A writer that loses the claim waits and removes nothing.
+_claim_pid() {
+  ( set -C; printf '%s' "$$" > "$_LOCK/pid" ) 2>/dev/null
+}
+
 _lock() {
   local holder age stale="${JW_LOCK_STALE_SECONDS:-10}"
   case "$stale" in '' | *[!0-9]*) stale=10 ;; esac
-  until mkdir "$_LOCK" 2>/dev/null; do
+  until mkdir "$_LOCK" 2>/dev/null && _claim_pid; do
     holder=$(cat "$_LOCK/pid" 2>/dev/null || true)
     if [ -n "$holder" ]; then
       if ! kill -0 "$holder" 2>/dev/null; then
@@ -175,20 +185,16 @@ _lock() {
     fi
     sleep 0.05
   done
-  _LOCK_PID=no
-  printf '%s' "$$" > "$_LOCK/pid" 2>/dev/null && _LOCK_PID=yes
   _trace acquire
   trap _unlock EXIT
 }
 
 # Removes the lock only while it still holds this pid. After a takeover the
 # lock belongs to another writer, and removing it would let a third writer in.
-# A lock whose pid write failed has no owner on file. It is removed only while
-# the pid file is still empty.
 _unlock() {
   local owner
   owner=$(cat "$_LOCK/pid" 2>/dev/null || true)
-  if [ "$owner" = "$$" ] || { [ -z "$owner" ] && [ "${_LOCK_PID:-}" = no ]; }; then
+  if [ "$owner" = "$$" ]; then
     _trace release
     rm -rf "$_LOCK"
   else

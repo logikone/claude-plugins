@@ -449,8 +449,8 @@ if [[ "$out" != "16" ]]; then
   # or a read-fallback names the path that let it happen.
   echo "DIAG: lock trace:"
   sed 's/^/DIAG:   /' "$WORK/lock-trace" 2>/dev/null
-  awk '$3 == "acquire" { if (held != "") print "DIAG: overlap: " $2 " acquired while " held " held the lock"; held = $2 }
-       $3 == "release" && $2 == held { held = "" }' "$WORK/lock-trace" 2>/dev/null
+  awk '$3 == "acquire" { for (p in held) print "DIAG: overlap: " $2 " acquired while " p " held the lock"; held[$2] = 1 }
+       $3 == "release" || $3 == "release-skip" { delete held[$2] }' "$WORK/lock-trace" 2>/dev/null
 fi
 assert_eq "16" "$out" "16 parallel writers each keep their key"
 [[ ! -e "$WORK/.jira-workflow.cache.json.lock" ]]; RC=$?
@@ -555,6 +555,31 @@ assert_eq "0/$OTHER" "$RC/$out" "a writer does not remove a lock that another pr
 grep -q " release-skip $OTHER\$" "$WORK/trace"
 assert_eq "0" "$?" "the trace records a release that left the lock of another holder"
 kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
+rm -rf "$WORK"
+
+# The uutils mkdir of Ubuntu 26.04 can exit 0 for both of two racing calls. A
+# mkdir shim that always exits 0 for an existing directory stands in for it. A
+# put must still wait while a live process holds the lock.
+new_root
+LOCKDIR="$WORK/.jira-workflow.cache.json.lock"
+sleep 30 & holder=$!
+mkdir "$LOCKDIR"; printf '%s' "$holder" > "$LOCKDIR/pid"
+mkdir "$WORK/bin"
+cat > "$WORK/bin/mkdir" <<'EOF'
+#!/usr/bin/env bash
+[ -d "${!#}" ] && exit 0
+exec /bin/mkdir "$@"
+EOF
+chmod +x "$WORK/bin/mkdir"
+PATH="$WORK/bin:$PATH" cache cloud-id put racer >/dev/null &
+writer=$!
+sleep 0.5
+before=$(cache cloud-id get)
+rm -rf "$LOCKDIR"
+wait "$writer"
+after=$(cache cloud-id get)
+kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+assert_eq "/racer" "$before/$after" "a put waits for a live holder even when mkdir reports success"
 rm -rf "$WORK"
 
 # JW_LOCK_TRACE names a file. Each lock event appends one line: time, pid, event.
