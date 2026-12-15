@@ -221,6 +221,78 @@ assert_exit 1 $rc "a workflow line for a missing self-test exits 1"
 assert_output "ci/test/b-test.sh, which does not exist" "$out" "the message names the stale workflow entry"
 rm -rf "$T" "$F"
 
+# Test 14: the test files run in a pool. VALIDATE_JOBS sets its size, and 1 runs them
+# one at a time. Two planted tests each wait for the other's marker file, so they pass
+# only when they run at the same time. No case here measures wall-clock time.
+T=$(mktemp -d); S=$(mktemp -d)
+make_plugin "$T" "valid-plugin"
+mkdir -p "$T/valid-plugin/scripts/tests"
+plant_peer() {
+  local me="$1" peer="$2"
+  cat > "$T/valid-plugin/scripts/tests/$me-test.sh" <<STUB
+#!/bin/bash
+echo "$me output"
+touch "$S/$me"
+for _ in \$(seq 1 50); do [ -e "$S/$peer" ] && exit 0; sleep 0.1; done
+echo "FAIL: $me never saw $peer"
+exit 1
+STUB
+}
+plant_peer a b; plant_peer b a
+printf 'valid-plugin/scripts/tests/a-test.sh\nvalid-plugin/scripts/tests/b-test.sh\n' > "$S/only"
+out=$(VALIDATE_ONLY_FILE="$S/only" VALIDATE_JOBS=2 HOOK_TESTS=run run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 0 $rc "two test files run at the same time with VALIDATE_JOBS=2"
+a_line=$(echo "$out" | grep -n "a output" | cut -d: -f1); b_line=$(echo "$out" | grep -n "b output" | cut -d: -f1)
+if [[ -n "$a_line" && -n "$b_line" && "$a_line" -lt "$b_line" ]]; then
+  echo "PASS: the logs print in name order"; ((PASS++)) || true
+else
+  echo "FAIL: the logs print in name order (a at '$a_line', b at '$b_line')"; ((FAIL++)) || true
+fi
+assert_output "Wall time" "$out" "the summary prints the wall time beside the total"
+rm -f "$S/a" "$S/b"
+out=$(VALIDATE_ONLY_FILE="$S/only" VALIDATE_JOBS=1 HOOK_TESTS=run run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 1 $rc "VALIDATE_JOBS=1 runs one test file at a time"
+assert_output "FAIL: a never saw b" "$out" "a failing pool test prints its log"
+
+# Test 15: VALIDATE_ONLY_FILE runs only the test files that it names.
+printf '#!/bin/bash\necho "FAIL: c ran"\nexit 1\n' > "$T/valid-plugin/scripts/tests/c-test.sh"
+rm -f "$S/a" "$S/b"
+out=$(VALIDATE_ONLY_FILE="$S/only" VALIDATE_JOBS=2 HOOK_TESTS=run run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 0 $rc "a test file that VALIDATE_ONLY_FILE omits does not run"
+assert_no_output "FAIL: c ran" "$out" "the omitted test printed nothing"
+assert_output "2 test files not selected" "$out" "the run says how many test files it skipped"
+
+# Test 16: a test file in VALIDATE_SERIAL_LIST runs alone, after the pool.
+printf '#!/bin/bash\necho "serial output"\n' > "$T/valid-plugin/scripts/tests/0serial-test.sh"
+printf 'valid-plugin/scripts/tests/0serial-test.sh\n' >> "$S/only"
+printf '# comment\nvalid-plugin/scripts/tests/0serial-test.sh\n' > "$S/serial"
+rm -f "$S/a" "$S/b"
+out=$(VALIDATE_SERIAL_LIST="$S/serial" VALIDATE_ONLY_FILE="$S/only" VALIDATE_JOBS=2 HOOK_TESTS=run run_validate "$T" "$T/marketplace.json"); rc=$?
+assert_exit 0 $rc "a serial test file runs and passes"
+s_line=$(echo "$out" | grep -n "serial output" | cut -d: -f1); b_line=$(echo "$out" | grep -n "b output" | cut -d: -f1)
+if [[ -n "$s_line" && -n "$b_line" && "$s_line" -gt "$b_line" ]]; then
+  echo "PASS: a serial test file runs after the pool, though its name sorts first"; ((PASS++)) || true
+else
+  echo "FAIL: a serial test file runs after the pool (serial at '$s_line', b at '$b_line')"; ((FAIL++)) || true
+fi
+rm -rf "$T" "$S"
+
+# Test 17: every entry in the real serial list names a test file that exists.
+REPO_ROOT="$(cd "$CI_DIR/.." && pwd)"
+missing=""
+while IFS= read -r entry; do
+  [[ -z "$entry" || "$entry" == \#* ]] && continue
+  case "$entry" in
+    ci/*) [[ -f "$REPO_ROOT/$entry" ]] || missing="$missing $entry" ;;
+    *) [[ -f "$REPO_ROOT/plugins/$entry" ]] || missing="$missing $entry" ;;
+  esac
+done < "$CI_DIR/serial-tests.txt"
+if [[ -f "$CI_DIR/serial-tests.txt" && -z "$missing" ]]; then
+  echo "PASS: every entry in ci/serial-tests.txt names a test file"; ((PASS++)) || true
+else
+  echo "FAIL: ci/serial-tests.txt is missing, or names missing files:$missing"; ((FAIL++)) || true
+fi
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

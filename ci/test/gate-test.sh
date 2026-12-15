@@ -73,6 +73,7 @@ make_fixture() {
   cat > "$root/ci/validate-plugins.sh" <<STUB
 #!/usr/bin/env bash
 echo "validate saw \$(jq --version)" >> "$T/$1.log"
+if [ -n "\${VALIDATE_ONLY_FILE:-}" ]; then echo "only: \$(tr '\\n' ' ' < "\$VALIDATE_ONLY_FILE")" >> "$T/$1.log"; fi
 [ -z "\${STUB_VALIDATE_FAILS:-}" ]
 STUB
   cat > "$root/ci/check-version-bumps.sh" <<STUB
@@ -240,6 +241,40 @@ OUT=$(STUB_CLAUDE_TEST_FAILS=1 PATH="$T/claudebin:$PATH" GATE_CI_DIR="$T/mods/ci
 assert_eq "1" "$RC" "a failing claude plugin test fails the gate"
 assert_match 'mods +FAIL' "$OUT" "the summary marks the mods stage as failed"
 assert_match 'versions ran' "$(cat "$T/mods.log")" "the version check still runs after a mods failure"
+
+# --- --changed: run the tests of the plugins that the change touches -----------
+
+make_fixture changed
+mkdir -p "$T/changed/plugins/p1/scripts/tests" "$T/changed/plugins/p1/skills/a" "$T/changed/plugins/p2/scripts/tests" "$T/changed/ci/test"
+touch "$T/changed/plugins/p1/scripts/tests/x-test.sh" "$T/changed/plugins/p2/scripts/tests/y-test.sh"
+echo "skill" > "$T/changed/plugins/p1/skills/a/SKILL.md"
+printf '#!/usr/bin/env bash\necho "selftest ran" >> "%s"\n' "$T/changed.log" > "$T/changed/ci/test/s-test.sh"
+git -C "$T/changed" add -A
+git -C "$T/changed" -c user.name=t -c user.email=t@t commit -q -m plugins
+: > "$T/changed.log"
+
+echo "edit" >> "$T/changed/plugins/p1/skills/a/SKILL.md"
+run_gate changed --compat=never --changed
+assert_eq "0" "$RC" "--changed exits 0 when the stages pass"
+assert_match 'only: p1/scripts/tests/x-test.sh $' "$(cat "$T/changed.log")" \
+  "a skill edit in p1 runs the test files of p1 and no others"
+assert_match 'selftests +skipped +\(--changed: no ci/ file changed\)' "$OUT" "--changed skips the self-tests when no ci/ file changed"
+assert_match 'versions ran' "$(cat "$T/changed.log")" "--changed still runs the version check"
+assert_match 'PARTIAL' "$OUT" "the summary says that the run was partial"
+git -C "$T/changed" checkout -q .
+
+: > "$T/changed.log"
+echo "more" >> "$T/changed/README.md"
+run_gate changed --compat=never --changed
+assert_match 'only: $' "$(cat "$T/changed.log")" "a change outside plugins/ and ci/ selects no test file"
+git -C "$T/changed" checkout -q .
+
+: > "$T/changed.log"
+echo "# edit" >> "$T/changed/ci/check-version-bumps.sh"
+run_gate changed --compat=never --changed
+assert_eq "0" "$(grep -c '^only:' "$T/changed.log")" "a ci/ change runs every test file"
+assert_match 'selftest ran' "$(cat "$T/changed.log")" "a ci/ change runs the self-tests"
+git -C "$T/changed" checkout -q .
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

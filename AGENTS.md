@@ -104,8 +104,19 @@ jira-workflow plugin, not here.
 The `mods` stage prints "NOT RUN" when the `claude` CLI is missing. The `compat` stage prints "NOT RUN" when
 it needs jq 1.6 and `JQ_COMPAT_DIR` is unset. Set `JQ_COMPAT_DIR` to a directory that holds a jq 1.6 binary
 named `jq`. A requested pass with an invalid binary exits 2, and so does `--compat=always` without a
-directory. The gate prints the time of each stage. The validator prints its ten slowest checks and a total.
-While you work, run only the test file that your change touches, and run the gate once before the commit.
+directory. The gate prints the time of each stage. The validator prints its ten slowest checks, a total, and
+the wall time.
+
+The validator runs the test files in a pool, `VALIDATE_JOBS` at a time (default: the CPU count, `1` runs them
+one at a time). The logs print in a stable order after the pool ends. Each file gets its own `TMPDIR`, which
+isolates a path built from `${TMPDIR:-/tmp}`. On macOS, a bare `mktemp` ignores `TMPDIR`, but each call
+still makes a unique path. A new test file must not share a fixed path with another test. A
+timing-sensitive file goes in `ci/serial-tests.txt`, and it then runs alone after the pool.
+
+While you work, run `ci/gate.sh --changed`. It runs only the test files of the plugins that your change
+touches. A change under `ci/` or `.github/` runs everything. The structure checks, the skill lint, and the
+version check always run, and the summary says when the run was partial. Run the full gate once before the
+commit.
 
 ## What CI runs
 

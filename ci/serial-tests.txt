@@ -1,0 +1,7 @@
+# Test files that must run alone, after the parallel pool, one label a line.
+# A label is the path under plugins/, or ci/... for a CI script.
+# These tests are timing-sensitive, so the load of a full pool can make them fail.
+jira-workflow/scripts/tests/jw-cache-test.sh
+ci/hook-tests/run.sh
+sentinel/scripts/tests/watch-real-sessions-test.sh
+codex-watch/scripts/tests/watch-codex-test.sh
