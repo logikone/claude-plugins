@@ -7,7 +7,7 @@ description: >
   "write up a ticket".
 version: 0.1.0
 argument-hint: "[project-key] [description] [--type <issue type>] [--epic PROJ-KEY] [--parent PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Edit", "mcp__jira-workflow__issue_types", "mcp__jira-workflow__similar_issues"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "ToolSearch", "mcp__jira-workflow__issue_types", "mcp__jira-workflow__similar_issues"]
 ---
 
 # Jira Create Issue
@@ -38,6 +38,22 @@ Arguments:
   above it. The parent sits one level above the new type, in the same project.
 
 ## Workflow
+
+### Step 0 — Load the Tools and the Cloud ID
+
+In Claude Code, load the tools before the first Jira call. Send this `ToolSearch` call and the
+cloud ID read in one message. See "Before the first Jira call" in
+`$JW_ROOT/references/atlassian-connector.md` for the V1 names and a cache miss.
+
+```text
+ToolSearch({query: "select:mcp__jira-workflow__issue_types,mcp__jira-workflow__similar_issues,mcp__claude_ai_Atlassian_MCP__createJiraIssue,mcp__claude_ai_Atlassian_MCP__getJiraIssue,mcp__claude_ai_Atlassian_MCP__editJiraIssue,mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__executeWrite,mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources"})
+```
+
+```bash
+bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get
+```
+
+Pass the printed ID as `cloudId` on every Jira call.
 
 ### Step 1 — Resolve the Project and Its Issue Type
 
@@ -268,9 +284,7 @@ bash "${JW_ROOT}/scripts/jw-cache.sh" points-field put <project> <issue type> '{
 ### Step 6 — Write to Jira
 
 Call `createJiraIssue` with:
-- `cloudId`: the site ID. Read it with
-  `bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get`. When the
-  cache holds none, use `getAccessibleAtlassianResources`
+- `cloudId`: the site ID from Step 0
 - `projectKey`: the project resolved in Step 1
 - `issueType` (V1 connector: `issueTypeName`): the type resolved in Step 1 — a name from that project's
   own list, exactly as Jira reported it. When the mod is loaded, a guard

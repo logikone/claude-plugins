@@ -3,7 +3,7 @@ name: jira-work
 description: This skill should be used when the user asks to "continue work on PROJ-XXXX", "pick this issue back up", "plan out PROJ-XXXX", "what's next on this ticket", or wants to resume implementation of an issue that is already in progress. Also invoked by jira-start once its quality gate passes.
 version: 0.1.0
 argument-hint: "[PROJ-KEY]"
-allowed-tools: ["Bash", "Read", "Write", "Edit", "Skill", "Agent", "mcp__jira-workflow__issue_brief"]
+allowed-tools: ["Bash", "Read", "Write", "Edit", "Skill", "Agent", "ToolSearch", "mcp__jira-workflow__issue_brief"]
 ---
 
 # jira-work
@@ -25,17 +25,31 @@ hand it to another skill to redo.
 
 ## Step 7a — Depth election
 
+Skip this load when `jira-start` ran it earlier in this session.
+In Claude Code, load the tools before the first Jira call. Send this `ToolSearch` call and the
+cloud ID read in one message. See "Before the first Jira call" in
+`$JW_ROOT/references/atlassian-connector.md` for the V1 names and a cache miss.
+
+```text
+ToolSearch({query: "select:mcp__jira-workflow__issue_brief,AskUserQuestion,mcp__claude_ai_Atlassian_MCP__getJiraIssue,mcp__claude_ai_Atlassian_MCP__editJiraIssue,mcp__claude_ai_Atlassian_MCP__addOrEditJiraIssueComment,mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources"})
+```
+
+```bash
+bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get
+```
+
+Pass the printed ID as `cloudId` on every Jira call.
+
 Use the Step 1 brief and its `Raw:` path when the `jira-start` handoff names both.
 Otherwise, call `issue_brief` with the issue key as `key`.
 Report any tool error and stop. After an error, do not retry through a raw `getJiraIssue`.
-If `issue_brief` is missing from the tool list, call `getJiraIssue` with `fields` set.
+If `issue_brief` is still missing after the ToolSearch load, call `getJiraIssue` with `fields` set.
 On V2, pass `fieldsByKeys: true` with the fallback call.
 Pass the `Raw:` path to a script. Never read the file into the conversation.
 
 Use the type, description, acceptance criteria, points, sprint, and links to recommend a planning depth.
 For a fallback read, request those fields by name or cached field ID.
-Print a short summary and ask the user to choose. `AskUserQuestion` is a deferred tool. Load its schema with `ToolSearch`
-before you call it in Claude Code. In Codex, use the host question prompt or chat.
+Print a short summary and ask the user to choose. In Claude Code, the `ToolSearch` call above loaded `AskUserQuestion`. In Codex, use the host question prompt or chat.
 
 Print the read before the question. Include the repo, because nothing upstream
 proves the working directory is the right one for this issue:

@@ -36,6 +36,22 @@ If you find no PR, ask the user for the URL before you continue.
 
 ## Workflow
 
+### Step 0 — Load the Tools and the Cloud ID
+
+In Claude Code, load the tools before the first Jira call. Send this `ToolSearch` call and the
+cloud ID read in one message. See "Before the first Jira call" in
+`$JW_ROOT/references/atlassian-connector.md` for the V1 names and a cache miss.
+
+```text
+ToolSearch({query: "select:mcp__claude_ai_Atlassian_MCP__transitionJiraIssue,mcp__claude_ai_Atlassian_MCP__addOrEditJiraIssueComment,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources,Monitor"})
+```
+
+```bash
+bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get
+```
+
+Pass the printed ID as `cloudId` on every Jira call.
+
 ### Step 1 — Resolve Issue and PR
 
 Confirm the issue key and the PR URL. Show both for verification before any
@@ -78,7 +94,8 @@ current status and ask whether to proceed.
 
 Show the draft: "Will transition PROJ-1234: In Progress → In Review."
 Confirm before you call `transitionJiraIssue` with
-the resolved transition ID (`transitionId`; V1: `transition: {"id": ...}`).
+the resolved transition ID as a string in `transitionId`. Only V1 takes `transition: {"id": ...}`.
+Take the new status from the reply. Do not read the issue again.
 
 If the transition reports `hasScreen: true`, or the write fails with
 `Field ... is required`, follow the required-field procedure in
@@ -109,8 +126,7 @@ correctly in Jira.
 Opening the PR starts the review. Do not stop at the Jira comment. A review
 that never gets a re-request shows no error, because no call was made.
 
-1. Start the PR watcher under `Monitor`. `Monitor` is a deferred tool, so load
-   its schema with `ToolSearch` first. Read the watcher path from the
+1. Start the PR watcher under `Monitor`. Step 0 loaded `Monitor`. Read the watcher path from the
    `watch_script` setting, as `jira-start --through merge` does. When the
    setting is empty, use `~/.claude/scripts/watch-pr.sh`:
 
