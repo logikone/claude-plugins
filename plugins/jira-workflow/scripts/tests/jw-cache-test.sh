@@ -427,7 +427,8 @@ done
 new_root
 for i in $(seq 1 16); do
   (
-    CLAUDE_PROJECT_DIR="$WORK" bash "$JW_CACHE" issue set-status "WEB-$i" Done >/dev/null 2>"$WORK/err-$i"
+    CLAUDE_PROJECT_DIR="$WORK" JW_LOCK_TRACE="$WORK/lock-trace" \
+      bash "$JW_CACHE" issue set-status "WEB-$i" Done >/dev/null 2>"$WORK/err-$i"
     echo $? >"$WORK/rc-$i"
   ) &
 done
@@ -443,6 +444,13 @@ if [[ "$out" != "16" ]]; then
       echo "DIAG: writer $i exit $rc stderr: $(head -c 300 "$WORK/err-$i" 2>/dev/null)"
     fi
   done
+  # The trace lists the lock events in append order. An acquire while another
+  # pid holds the lock is an overlap. A reclaim, a takeover, a skipped release,
+  # or a read-fallback names the path that let it happen.
+  echo "DIAG: lock trace:"
+  sed 's/^/DIAG:   /' "$WORK/lock-trace" 2>/dev/null
+  awk '$3 == "acquire" { for (p in held) print "DIAG: overlap: " $2 " acquired while " p " held the lock"; held[$2] = 1 }
+       $3 == "release" || $3 == "release-skip" { delete held[$2] }' "$WORK/lock-trace" 2>/dev/null
 fi
 assert_eq "16" "$out" "16 parallel writers each keep their key"
 [[ ! -e "$WORK/.jira-workflow.cache.json.lock" ]]; RC=$?
@@ -525,6 +533,85 @@ out=$(cache cloud-id get)
 kill "$HUNG" 2>/dev/null; wait "$HUNG" 2>/dev/null
 assert_eq "0/taken" "$RC/$out" "a put takes over a lock that a live holder left past the stale age"
 [ "$ELAPSED" -lt 10 ]; assert_eq "0" "$?" "the takeover follows the stale age (took ${ELAPSED}s)"
+rm -rf "$WORK"
+
+# A writer whose lock was taken over must leave the new lock in place. A jq shim
+# hands the lock to another live process while the writer computes its update.
+new_root
+LOCKDIR="$WORK/.jira-workflow.cache.json.lock"
+sleep 300 & OTHER=$!
+mkdir "$WORK/bin"
+cat > "$WORK/bin/jq" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+  *cached_at*) [ -d "$LOCKDIR" ] && printf '%s' "$OTHER" > "$LOCKDIR/pid" ;;
+esac
+exec "$(command -v jq)" "\$@"
+EOF
+chmod +x "$WORK/bin/jq"
+PATH="$WORK/bin:$PATH" JW_LOCK_TRACE="$WORK/trace" cache cloud-id put late >/dev/null; RC=$?
+out=$(cat "$LOCKDIR/pid" 2>/dev/null || echo gone)
+assert_eq "0/$OTHER" "$RC/$out" "a writer does not remove a lock that another process took over"
+grep -q " release-skip $OTHER\$" "$WORK/trace"
+assert_eq "0" "$?" "the trace records a release that left the lock of another holder"
+kill "$OTHER" 2>/dev/null; wait "$OTHER" 2>/dev/null
+rm -rf "$WORK"
+
+# The uutils mkdir of Ubuntu 26.04 can exit 0 for both of two racing calls. A
+# mkdir shim that always exits 0 for an existing directory stands in for it. A
+# put must still wait while a live process holds the lock.
+new_root
+LOCKDIR="$WORK/.jira-workflow.cache.json.lock"
+sleep 30 & holder=$!
+mkdir "$LOCKDIR"; printf '%s' "$holder" > "$LOCKDIR/pid"
+mkdir "$WORK/bin"
+cat > "$WORK/bin/mkdir" <<'EOF'
+#!/usr/bin/env bash
+[ -d "${!#}" ] && exit 0
+exec /bin/mkdir "$@"
+EOF
+chmod +x "$WORK/bin/mkdir"
+PATH="$WORK/bin:$PATH" cache cloud-id put racer >/dev/null &
+writer=$!
+sleep 0.5
+before=$(cache cloud-id get)
+rm -rf "$LOCKDIR"
+wait "$writer"
+after=$(cache cloud-id get)
+kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+assert_eq "/racer" "$before/$after" "a put waits for a live holder even when mkdir reports success"
+rm -rf "$WORK"
+
+# JW_LOCK_TRACE names a file. Each lock event appends one line: time, pid, event.
+new_root
+JW_LOCK_TRACE="$WORK/trace" cache cloud-id put traced >/dev/null
+out=$(awk '{print $3}' "$WORK/trace" | paste -sd, -)
+assert_eq "acquire,write,release" "$out" "a traced put logs an acquire, a write, and a release"
+out=$(awk '{print $2}' "$WORK/trace" | sort -u | wc -l | tr -d ' ')
+assert_eq "1" "$out" "the acquire and the release carry the same pid"
+rm -rf "$WORK"
+
+new_root
+cache cloud-id put untraced >/dev/null
+[ ! -e "$WORK/trace" ]; assert_eq "0" "$?" "a put without JW_LOCK_TRACE writes no trace"
+rm -rf "$WORK"
+
+new_root
+sleep 0 & dead=$!; wait "$dead"
+mkdir "$WORK/.jira-workflow.cache.json.lock"
+printf '%s' "$dead" > "$WORK/.jira-workflow.cache.json.lock/pid"
+JW_LOCK_TRACE="$WORK/trace" cache cloud-id put reclaimed >/dev/null
+grep -q " reclaim-dead $dead\$" "$WORK/trace"
+assert_eq "0" "$?" "the trace records the reclaim of a lock whose holder died"
+rm -rf "$WORK"
+
+# A cache file that exists but does not parse reads as empty. The trace records
+# it, because a false empty read inside the lock also drops keys.
+new_root
+printf 'not json' > "$WORK/.jira-workflow.cache.json"
+JW_LOCK_TRACE="$WORK/trace" cache cloud-id put fresh >/dev/null
+grep -q " read-fallback " "$WORK/trace"
+assert_eq "0" "$?" "the trace records a cache file that read as empty"
 rm -rf "$WORK"
 
 # --- issue-types ------------------------------------------------------------
