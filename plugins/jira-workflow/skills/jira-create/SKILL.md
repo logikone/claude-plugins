@@ -41,13 +41,12 @@ Arguments:
 
 ### Step 0 — Load the Tools and the Cloud ID
 
-In Claude Code, load the tools before the first Jira call. Send this `ToolSearch` call and the
-cloud ID read in one message. See "Before the first Jira call" in
+In Claude Code, load the tools before the first Jira call. Send one `ToolSearch` call that selects
+the full names of these tools, as the deferred tool list shows them for the connected connector.
+Send the cloud ID read in the same message. See "Before the first Jira call" in
 `$JW_ROOT/references/atlassian-connector.md` for the V1 names and a cache miss.
 
-```text
-ToolSearch({query: "select:mcp__jira-workflow__issue_types,mcp__jira-workflow__similar_issues,mcp__claude_ai_Atlassian_MCP__createJiraIssue,mcp__claude_ai_Atlassian_MCP__getJiraIssue,mcp__claude_ai_Atlassian_MCP__editJiraIssue,mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__executeWrite,mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources"})
-```
+Tools to load: `issue_types`, `similar_issues`, `createJiraIssue`, `getJiraIssue`, `editJiraIssue`, `searchJiraIssuesUsingJql`, `executeRead`, `executeWrite`, `getAccessibleAtlassianResources`.
 
 ```bash
 bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get

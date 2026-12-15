@@ -278,7 +278,7 @@ check_issue_brief() {
     fail "$file:$diagnostic"
   done < <(awk '
     { sub(/do not retry through a raw `getJiraIssue`/, ""); gsub(/`/, "") }
-    /getJiraIssue/ && !/issue_brief is still missing after the ToolSearch load|\*all|ToolSearch\(/ {
+    /getJiraIssue/ && !/issue_brief is still missing after the ToolSearch load|\*all|^Tools to load:/ {
       print NR ": getJiraIssue requires a missing tool or a cold cache"
     }
     tolower($0) ~ /(^|[^[:alnum:]_])(cat|read)([^[:alnum:]_]|$).*raw([^[:alnum:]]|$)/ {
