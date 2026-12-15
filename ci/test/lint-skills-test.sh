@@ -166,6 +166,44 @@ assert_exit 1 $rc "jira-start must list issue_brief"
 assert_output "SKILL.md:1:.*allowed-tools" "$out" "missing tool names the skill"
 rm -rf "$T"
 
+# The old fallback condition sent a deferred issue_brief to getJiraIssue.
+T=$(mktemp -d)
+build_plugin "$T" "jira-workflow" "jira-start" "$FIXTURES_DIR/jira-start.md"
+skill="$T/plugins/jira-workflow/skills/jira-start/SKILL.md"
+sed 's/is still missing after the ToolSearch load/is missing from the tool list/' "$FIXTURES_DIR/jira-start.md" > "$skill"
+out=$(run_lint "$T"); rc=$?
+assert_exit 1 $rc "the tool-list fallback condition fails"
+assert_output "SKILL.md:10:.*getJiraIssue" "$out" "the tool-list fallback names the line"
+rm -rf "$T"
+
+# Skills that call Jira load the deferred tools and read the cached cloud ID.
+for case in "ToolSearch:load the deferred tools with ToolSearch" "cloud-id get:read the cloud ID with jw-cache.sh cloud-id get"; do
+  needle="${case%%:*}" message="${case#*:}"
+  T=$(mktemp -d)
+  build_plugin "$T" "jira-workflow" "jira-start" "$FIXTURES_DIR/jira-start.md"
+  skill="$T/plugins/jira-workflow/skills/jira-start/SKILL.md"
+  grep -vF -- "$needle" "$FIXTURES_DIR/jira-start.md" > "$skill"
+  out=$(run_lint "$T"); rc=$?
+  assert_exit 1 $rc "jira-start without $needle fails"
+  assert_output "SKILL.md:1:.*$message" "$out" "the diagnostic names the $needle rule"
+  rm -rf "$T"
+done
+
+T=$(mktemp -d)
+build_plugin "$T" "jira-workflow" "jira-align" "$FIXTURES_DIR/jira-start.md"
+skill="$T/plugins/jira-workflow/skills/jira-align/SKILL.md"
+sed -e 's/^name: jira-start/name: jira-align/' -e '/ToolSearch\|cloud-id get/d' -e '/^allowed-tools:/d' "$FIXTURES_DIR/jira-start.md" > "$skill"
+out=$(run_lint "$T"); rc=$?
+assert_output_absent() { if echo "$2" | grep -q -- "$1"; then echo "FAIL: $3"; ((FAIL++)) || true; else echo "PASS: $3"; ((PASS++)) || true; fi; }
+assert_output_absent "cloud-id get" "$out" "a skill outside the five needs no cloud-id rule"
+rm -rf "$T"
+
+for name in jira-start jira-done jira-create jira-pr jira-work; do
+  skill="$CI_DIR/../plugins/jira-workflow/skills/$name/SKILL.md"
+  grep -q 'ToolSearch' "$skill"; assert_exit 0 $? "$name loads the deferred tools with ToolSearch"
+  grep -q 'cloud-id get' "$skill"; assert_exit 0 $? "$name reads the cached cloud ID"
+done
+
 for name in jira-start jira-quality jira-work jira-done jira-sprint; do
   skill="$CI_DIR/../plugins/jira-workflow/skills/$name/SKILL.md"
   yq -e --front-matter=extract '."allowed-tools"[] | select(. == "mcp__jira-workflow__issue_brief")' "$skill" >/dev/null 2>&1

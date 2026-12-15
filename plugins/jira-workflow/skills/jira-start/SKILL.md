@@ -8,7 +8,7 @@ description: >
   On an Epic or higher issue, it ranks child work and offers a leaf to start.
 version: 0.1.0
 argument-hint: "[issue-key] [--through merge]"
-allowed-tools: ["Bash", "Read", "Write", "Skill", "mcp__jira-workflow__issue_types", "mcp__jira-workflow__issue_brief"]
+allowed-tools: ["Bash", "Read", "Write", "Skill", "ToolSearch", "mcp__jira-workflow__issue_types", "mcp__jira-workflow__issue_brief"]
 ---
 
 # Jira Start Work
@@ -40,11 +40,27 @@ With `--through merge`, start at [Through merge](#through-merge) before Step 1. 
 
 Run these steps in order. Pause to show a draft summary before any Jira write.
 
+### Step 0 — Load the Tools and the Cloud ID
+
+In Claude Code, load the tools before the first Jira call. Send this `ToolSearch` call and the
+cloud ID read in one message. See "Before the first Jira call" in
+`$JW_ROOT/references/atlassian-connector.md` for the V1 names and a cache miss.
+
+```text
+ToolSearch({query: "select:mcp__jira-workflow__issue_brief,mcp__jira-workflow__issue_types,mcp__claude_ai_Atlassian_MCP__getJiraIssue,mcp__claude_ai_Atlassian_MCP__editJiraIssue,mcp__claude_ai_Atlassian_MCP__transitionJiraIssue,mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql,mcp__claude_ai_Atlassian_MCP__executeRead,mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources"})
+```
+
+```bash
+bash "${JW_ROOT}/scripts/jw-cache.sh" cloud-id get
+```
+
+Pass the printed ID as `cloudId` on every Jira call.
+
 ### Step 1 — Load the Issue
 
 Derive the project from the issue key. Run `bash "${JW_ROOT}/scripts/jw-dor.sh" fields <project>`.
 Use the issue key as `key`. For a missing tool, use the printed fields.
-Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. If `issue_brief` is missing from the tool list, call `getJiraIssue` with `fields` set.
+Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. If `issue_brief` is still missing after the ToolSearch load, call `getJiraIssue` with `fields` set.
 On V2, pass `fieldsByKeys: true` with the fallback call.
 Pass the `Raw:` path to a script. Never read the file into the conversation.
 
@@ -231,7 +247,8 @@ bash "${JW_ROOT}/scripts/jw-cache.sh" transition get <project> <issue type> <cur
 
 Show a one-line draft: "Will transition PROJ-1234 → In Progress."
 Confirm before calling `transitionJiraIssue` with
-the resolved transition ID (`transitionId`; V1: `transition: {"id": ...}`).
+the resolved transition ID as a string in `transitionId`. Only V1 takes `transition: {"id": ...}`.
+Take the new status from the reply. Do not read the issue again.
 
 ### Step 5 — Name the Branch
 

@@ -69,7 +69,7 @@ If the project has no open sprint, say so and stop. Do not create one.
 ### Step 2 — Check Current Membership
 
 Use the issue key as `key` and set `description: "none"`.
-Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. If `issue_brief` is missing from the tool list, call `getJiraIssue` with `fields` set.
+Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. In Claude Code, `issue_brief` is deferred: load it with `ToolSearch` first. If `issue_brief` is still missing after the ToolSearch load, call `getJiraIssue` with `fields` set.
 On V2, pass `fieldsByKeys: true` with the fallback call.
 Pass the `Raw:` path to a script. Never read the file into the conversation.
 

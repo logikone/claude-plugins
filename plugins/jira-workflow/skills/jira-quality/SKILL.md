@@ -36,7 +36,7 @@ If the user gives no issue key, extract it from the current branch name.
 
 Derive the project from the issue key. Run `bash "${JW_ROOT}/scripts/jw-dor.sh" fields <project>`.
 Use the issue key as `key`. For a missing tool, use the printed fields.
-Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. If `issue_brief` is missing from the tool list, call `getJiraIssue` with `fields` set.
+Call `issue_brief`. If it returns an error, report the error to the user and stop; do not retry through a raw `getJiraIssue`. In Claude Code, `issue_brief` is deferred: load it with `ToolSearch` first. If `issue_brief` is still missing after the ToolSearch load, call `getJiraIssue` with `fields` set.
 On V2, pass `fieldsByKeys: true` with the fallback call.
 Pass the `Raw:` path to a script. Never read the file into the conversation.
 

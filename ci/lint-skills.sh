@@ -278,13 +278,25 @@ check_issue_brief() {
     fail "$file:$diagnostic"
   done < <(awk '
     { sub(/do not retry through a raw `getJiraIssue`/, ""); gsub(/`/, "") }
-    /getJiraIssue/ && !/issue_brief is missing from the tool list|\*all/ {
+    /getJiraIssue/ && !/issue_brief is still missing after the ToolSearch load|\*all|ToolSearch\(/ {
       print NR ": getJiraIssue requires a missing tool or a cold cache"
     }
     tolower($0) ~ /(^|[^[:alnum:]_])(cat|read)([^[:alnum:]_]|$).*raw([^[:alnum:]]|$)/ {
       print NR ": pass the Raw path to a script"
     }
   ' "$file")
+}
+
+# Skills that call Jira load the deferred tools in one ToolSearch call and read
+# the cached cloud ID, so neither costs a failed call or a site lookup (issue 25).
+check_jira_preload() {
+  local file="$1"
+  case "${file#"$PLUGINS_DIR/jira-workflow/skills/"}" in
+    jira-start/SKILL.md|jira-done/SKILL.md|jira-create/SKILL.md|jira-pr/SKILL.md|jira-work/SKILL.md) ;;
+    *) return 0 ;;
+  esac
+  grep -q 'ToolSearch' "$file" || fail "$file:1: load the deferred tools with ToolSearch before the first Jira call"
+  grep -q 'cloud-id get' "$file" || fail "$file:1: read the cloud ID with jw-cache.sh cloud-id get"
 }
 
 # 6. Config-key consistency — flag near-miss typos
@@ -344,6 +356,7 @@ main() {
     check_cross_refs   "$skill"
     check_tool_annot   "$skill"
     check_issue_brief  "$skill"
+    check_jira_preload "$skill"
     check_config_keys  "$skill"
   done < <(find "$PLUGINS_DIR" -path '*/skills/*/SKILL.md' -type f 2>/dev/null | sort)
 
