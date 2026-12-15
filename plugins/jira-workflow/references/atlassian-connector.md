@@ -27,8 +27,9 @@ the V1 server. It needs no setting.
 
 In Claude Code, the Atlassian tools and the jira-workflow tools are deferred. A call to a deferred
 tool fails until its schema loads, and each failure costs a turn. A skill that calls Jira therefore
-starts with one `ToolSearch` call that selects every tool it needs. This call is the one place where
-a skill writes full tool names:
+starts with one `ToolSearch` call that selects every tool it needs. The skill lists the bare names.
+Select each one by its full name, as the deferred tool list shows it. The prefix depends on the
+connector:
 
 | Tools | Prefix |
 | --- | --- |
@@ -36,8 +37,8 @@ a skill writes full tool names:
 | V1 connector | `mcp__claude_ai_Atlassian__` |
 | jira-workflow tools | `mcp__jira-workflow__` |
 
-The skills select the V2 names. When those names find no match, select the V1 names from
-[Operations that differ](#operations-that-differ) with the V1 prefix. Codex loads its tools without
+On V1, select the V1 names from [Operations that differ](#operations-that-differ). V1 has no
+`executeRead` or `executeWrite`. Codex loads its tools without
 this step, so skip it there.
 
 In the same message as the `ToolSearch` call, read the cloud ID from the cache. Run the command

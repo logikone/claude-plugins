@@ -382,9 +382,10 @@ V1 connector (`claude.ai Atlassian`), which stops working on 2027-03-01
 V1 server only when V2 reports that no MCP tool is connected. It keeps no state (`hooks/lib/jira.ts`). The
 guard matches both create tools and reads `issueType` as well as `issueTypeName`. A skill names an
 operation by its bare name, never by a prefixed tool name, and `references/atlassian-connector.md` maps the
-operations that differ. The one exception is the `ToolSearch` call that opens a skill. It must select full tool names,
-because the Atlassian and mod tools are deferred. The same skills read the cloud ID with `jw-cache.sh cloud-id get`, and
-`ci/lint-skills.sh` checks both for `jira-start`, `jira-done`, `jira-create`, `jira-pr`, and `jira-work`. Two differences bite quietly. The V2 type listing has no `hierarchyLevel`. So on a
+operations that differ. The Atlassian and mod tools are deferred, so
+`jira-start`, `jira-done`, `jira-create`, `jira-pr`, and `jira-work` open with one `ToolSearch` call. The skill lists the
+bare names, and the model selects the full names from its deferred tool list. The same skills read the cloud ID with
+`jw-cache.sh cloud-id get`. `ci/lint-skills.sh` checks both. Two differences bite quietly. The V2 type listing has no `hierarchyLevel`. So on a
 Jira fetch, the `issue_types` tool probes one issue of each non-subtask type that lacks a level. And the V2
 connector files a custom field under `fields.customFields`, by label, and omits a field that has no value.
 `jw-dor.sh` lifts the fields. Pass `--omitted-is-unset` when the saved reply has a top-level `issues` key.
