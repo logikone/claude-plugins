@@ -28,16 +28,40 @@ LOCK_DIR="$REGISTRY.lock"
 mkdir -p "$REGISTRY_DIR"
 [ -f "$REGISTRY" ] || echo '[]' > "$REGISTRY"
 
+# The lock is a directory that holds the pid of its writer. mkdir alone is not
+# exclusive: the uutils mkdir of Ubuntu 26.04 can exit 0 for two racing calls.
+# The writer that creates the pid file with O_EXCL (noclobber) holds the lock.
+_claim_lock() {
+  ( set -C; printf '%s' "$$" > "$LOCK_DIR/pid" ) 2>/dev/null
+}
+
+# Removes the lock only while it holds this pid. rmdir fails when another
+# writer claimed the directory after the pid file went, so that claim stays.
+_release_lock() {
+  if [ "$(cat "$LOCK_DIR/pid" 2>/dev/null || true)" = "$$" ]; then
+    rm -f "$LOCK_DIR/pid"
+    rmdir "$LOCK_DIR" 2>/dev/null || true
+  fi
+}
+
 _with_lock() {
-  local tries=0
-  until mkdir "$LOCK_DIR" 2>/dev/null; do
+  local tries=0 holder
+  until mkdir "$LOCK_DIR" 2>/dev/null && _claim_lock; do
+    holder=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+    # A writer that died holding the lock would block every later write.
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null \
+      && [ "$(cat "$LOCK_DIR/pid" 2>/dev/null || true)" = "$holder" ]; then
+      rm -f "$LOCK_DIR/pid"
+      rmdir "$LOCK_DIR" 2>/dev/null || true
+      continue
+    fi
     tries=$((tries + 1))
     [ "$tries" -gt 50 ] && { echo "registry.sh: lock timeout" >&2; exit 1; }
     sleep 0.1
   done
-  trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+  trap _release_lock EXIT
   "$@"
-  rmdir "$LOCK_DIR" 2>/dev/null || true
+  _release_lock
   trap - EXIT
 }
 

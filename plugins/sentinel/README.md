@@ -96,7 +96,8 @@ per-project. Only `scripts/registry.sh` writes it.
 | `started_at`  | When the sentinel registered, in UTC                 |
 | `last_seen`   | The last heartbeat, in UTC                           |
 
-Writes use a `mkdir` lock, because `flock` does not exist on macOS.
+Writes use a lock directory, because `flock` does not exist on macOS. The uutils `mkdir` of Ubuntu 26.04 can exit 0 for
+two racing calls. So the writer that creates the `pid` file in that directory with `O_EXCL` holds the lock. A write reclaims the lock of a dead writer.
 
 `registry.sh` commands:
 

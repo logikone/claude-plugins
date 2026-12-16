@@ -81,6 +81,56 @@ assert_eq "true" "$ref_reannounce" "update signals reannounce when session_ref c
 
 rm -rf "$WORK"
 
+# The uutils mkdir of Ubuntu 26.04 can exit 0 for both of two racing calls. A
+# mkdir shim that always exits 0 for an existing directory stands in for it.
+make_mkdir_shim() {
+  mkdir "$WORK/bin"
+  cat > "$WORK/bin/mkdir" <<'EOF'
+#!/usr/bin/env bash
+[ -d "${!#}" ] && exit 0
+exec /bin/mkdir "$@"
+EOF
+  chmod +x "$WORK/bin/mkdir"
+}
+
+# A write must wait while a live process holds the lock, even when mkdir
+# reports success.
+new_root
+make_mkdir_shim
+sleep 30 & holder=$!
+mkdir "$SENTINEL_REGISTRY.lock"; printf '%s' "$holder" > "$SENTINEL_REGISTRY.lock/pid"
+PATH="$WORK/bin:$PATH" bash "$REGISTRY_SH" register "racer" "racer" "p" "s" "r" &
+writer=$!
+sleep 0.5
+before=$(jq 'length' "$SENTINEL_REGISTRY")
+rm -rf "$SENTINEL_REGISTRY.lock"
+wait "$writer"
+after=$(jq 'length' "$SENTINEL_REGISTRY")
+kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+assert_eq "0/1" "$before/$after" "a write waits for a live holder even when mkdir reports success"
+rm -rf "$WORK"
+
+# 16 parallel writers each keep their entry, also under the mkdir shim.
+new_root
+make_mkdir_shim
+pids=()
+for i in $(seq 1 16); do
+  PATH="$WORK/bin:$PATH" bash "$REGISTRY_SH" register "id-$i" "n$i" "p" "s" "r" &
+  pids+=("$!")
+done
+for p in "${pids[@]}"; do wait "$p"; done
+assert_eq "16" "$(jq 'length' "$SENTINEL_REGISTRY")" "16 parallel writers each keep their entry"
+assert_eq "0" "$([ -e "$SENTINEL_REGISTRY.lock" ] && echo 1 || echo 0)" "the last writer removes the lock"
+rm -rf "$WORK"
+
+# A lock whose holder died is reclaimed, so a crash does not block every write.
+new_root
+sleep 0 & dead=$!; wait "$dead"
+mkdir "$SENTINEL_REGISTRY.lock"; printf '%s' "$dead" > "$SENTINEL_REGISTRY.lock/pid"
+bash "$REGISTRY_SH" register "after-crash" "n" "p" "s" "r"
+assert_eq "0/1" "$?/$(jq 'length' "$SENTINEL_REGISTRY")" "a write reclaims the lock of a dead holder"
+rm -rf "$WORK"
+
 echo "---"
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -201,6 +201,29 @@ lines=$(printf '%s\n' "$out" | grep -c "reclaimed-session" || true)
 assert_eq "1" "$lines" "a lock dir with no pid file does not wedge the watch forever"
 rm -rf "$WORK"
 
+# --- a live holder still wins when mkdir reports success for an existing dir --
+# The uutils mkdir of Ubuntu 26.04 can exit 0 for both of two racing calls. A
+# mkdir shim that always exits 0 for an existing directory stands in for it.
+
+new_sandbox '
+echo '"'"'[{"pid":11,"cwd":"/some/real/repo","kind":"background","startedAt":11,"sessionId":"shim-session","name":"DEMO-11","status":"busy"}]'"'"'
+'
+echo '[]' > "$WORK/known.json"
+mkdir "$WORK/shimbin"
+cat > "$WORK/shimbin/mkdir" <<'EOF'
+#!/usr/bin/env bash
+[ -d "${!#}" ] && exit 0
+exec /bin/mkdir "$@"
+EOF
+chmod +x "$WORK/shimbin/mkdir"
+sleep 30 & holder=$!
+mkdir "$WORK/known.json.lock"; printf '%s' "$holder" > "$WORK/known.json.lock/pid"
+out=$(PATH="$WORK/shimbin:$PATH" SENTINEL_POLL_INTERVAL=0.2 timeout "$(scaled 1)" bash "$WORK/watch-real-sessions.sh" "$WORK/known.json" 2>/dev/null)
+assert_eq "" "$out" "a second instance exits while a live holder has the lock, even when mkdir reports success"
+assert_eq "$holder" "$(cat "$WORK/known.json.lock/pid" 2>/dev/null)" "the second instance leaves the lock of the holder"
+kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+rm -rf "$WORK"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]
