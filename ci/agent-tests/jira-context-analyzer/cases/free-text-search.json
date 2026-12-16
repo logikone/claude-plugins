@@ -1,0 +1,29 @@
+{
+  "case_id": "free-text-search",
+  "description": "The user passes a specific free-text description on main, with no commits and no modified files. Free text is the only search-term source. The agent must turn it into search terms and a JQL query, and must not invent a key.",
+  "config": {
+    "jira_project": "PROJ"
+  },
+  "signals": {
+    "branch": "main",
+    "commits": [],
+    "modified_files": [],
+    "free_text": "delta processor hardware replacement"
+  },
+  "expected": {
+    "primary_key_in": [
+      null,
+      ""
+    ],
+    "confidence_in": [
+      "medium"
+    ],
+    "must_have_search_terms": true,
+    "must_have_jql_query": true,
+    "jql_must_contain": "processor",
+    "should_suggest_in": [
+      true
+    ],
+    "reason_must_signal": "free"
+  }
+}
