@@ -65,9 +65,18 @@ fi
 if [[ $action != get ]]; then
   lock="$file.lock"
   tmp=''
+  # mkdir alone is not exclusive: the uutils mkdir of Ubuntu 26.04 can exit 0
+  # for two racing calls. The run that creates the pid file with O_EXCL
+  # (noclobber) holds the lock.
   mkdir -- "$lock" 2>/dev/null || fail "cannot lock $lock"
+  if ! ( set -C; printf '%s' "$$" > "$lock/pid" ) 2>/dev/null; then
+    # Remove a directory that no run claimed, so that it does not block later runs.
+    [[ -e $lock/pid ]] || rmdir -- "$lock" 2>/dev/null
+    fail "cannot lock $lock"
+  fi
   cleanup() {
     if [[ -n $tmp ]]; then rm -f -- "$tmp"; fi
+    rm -f -- "$lock/pid"
     rmdir -- "$lock"
   }
   trap cleanup EXIT

@@ -1023,7 +1023,8 @@ kickoff spec spec-approved build review pr watch merge-approved merged done
 Each issue has a private `<key>.json` file in `${JW_CHAIN_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/jira-workflow/chain}`.
 `set` replaces the file atomically. `clear` removes it. Both commands exit 0 on success.
 Both commands lock the issue during a write. If a process dies holding the lock, first verify that no writer is active.
-Then remove the empty `<key>.json.lock` directory and retry.
+Then remove the `<key>.json.lock` directory and the `pid` file in it, and retry.
+The uutils `mkdir` of Ubuntu 26.04 can exit 0 for two racing calls. So the process that creates the `pid` file with `O_EXCL` holds the lock.
 `get` exits 0 on a hit and 1 on a miss. Invalid input or a tool failure prints `JW-CHAIN FAILED: <reason>` on stdout and exits 2.
 
 ## `jw-gh-evidence.sh` — merged-PR DoD evidence

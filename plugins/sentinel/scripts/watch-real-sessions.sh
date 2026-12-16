@@ -60,22 +60,23 @@ known_file="${1:-}"
 
 # Backstop against the caller re-arming Monitor on a live watch (the loop
 # below runs until killed, so a re-arm starts a second instance rather
-# than replacing the first). `mkdir` is atomic even on network/APFS
-# filesystems, unlike `flock`, which Darwin doesn't ship. The lock is
-# self-healing: a stale directory left by a killed process is reclaimed
-# once its pid is confirmed gone, so a crash never wedges future watches.
+# than replacing the first). The lock is a directory that holds the pid of
+# its watcher, because Darwin does not ship `flock`. mkdir alone is not
+# exclusive: the uutils mkdir of Ubuntu 26.04 can exit 0 for two racing
+# calls. The watcher that creates the pid file with O_EXCL (noclobber)
+# holds the lock. The lock is self-healing: a stale directory left by a
+# killed process is reclaimed once its pid is confirmed gone, so a crash
+# never wedges future watches.
 if [ -n "$known_file" ]; then
   lock_dir="${known_file}.lock"
   acquired=""
   for _ in 1 2; do
-    if mkdir "$lock_dir" 2>/dev/null; then
-      # Register cleanup before the pid write: a sandbox that denies
-      # writes under $known_file's path (but still allows the mkdir)
-      # must not leave an un-owned, permanently-stuck lock dir behind.
-      # An empty/missing pid file is handled as "no confirmed holder"
-      # below, not as "reclaim never allowed" — the previous version
-      # only reclaimed a dead pid, so a write failure here wedged every
-      # future watch on this known_file forever.
+    # A sandbox can deny writes under $known_file's path but still allow
+    # the mkdir. Then no pid file exists, and the watch runs without a
+    # confirmed holder. A later watch reclaims an empty lock dir (see
+    # below), so a failed pid write never wedges future watches.
+    if mkdir "$lock_dir" 2>/dev/null &&
+      { ( set -C; echo "$$" > "$lock_dir/pid" ) 2>/dev/null || [ ! -e "$lock_dir/pid" ]; }; then
       # A plain `trap ... EXIT` is not reliably run when bash is killed
       # by SIGTERM while blocked in the poll loop's `sleep` — the signal
       # can terminate the shell before it gets a chance to run the EXIT
@@ -86,7 +87,6 @@ if [ -n "$known_file" ]; then
       # under `exit 0`.
       trap 'rm -rf "$lock_dir"' EXIT
       trap 'rm -rf "$lock_dir"; exit' INT TERM
-      echo "$$" > "$lock_dir/pid" 2>/dev/null || true
       acquired=1
       break
     fi

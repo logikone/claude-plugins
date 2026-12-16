@@ -83,6 +83,30 @@ for setting in watch_script merge_script; do
   assert_eq "/local/${setting%_script}" "$(bash "$SCRIPT_DIR/../jw-config.sh" get "$setting")" "$setting reads the local path"
 done
 
+# The uutils mkdir of Ubuntu 26.04 can exit 0 for both of two racing calls. A
+# mkdir shim that always exits 0 for an existing directory stands in for it. A
+# set must still refuse while a live process holds the lock.
+mkdir "$WORK/bin"
+cat > "$WORK/bin/mkdir" <<'EOF'
+#!/usr/bin/env bash
+[ -d "${!#}" ] && exit 0
+exec /bin/mkdir "$@"
+EOF
+chmod +x "$WORK/bin/mkdir"
+lock_key="$project-77"
+chain set "$lock_key" kickoff
+lock="$JW_CHAIN_DIR/$lock_key.json.lock"
+sleep 30 & holder=$!
+mkdir "$lock"; printf '%s' "$holder" > "$lock/pid"
+PATH="$WORK/bin:$PATH" chain set "$lock_key" spec
+assert_eq "2/JW-CHAIN FAILED: cannot lock $lock" "$RC/$OUT" "set refuses a held lock even when mkdir reports success"
+assert_eq "$holder" "$(cat "$lock/pid")" "the refused set leaves the lock of the holder"
+kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+rm -rf "$lock"
+PATH="$WORK/bin:$PATH" chain set "$lock_key" spec
+assert_eq 0 "$RC" "set takes a free lock under the mkdir shim"
+assert_eq "0" "$([[ -e $lock ]] && echo 1 || echo 0)" "set removes its lock when it ends"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

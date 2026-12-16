@@ -9,7 +9,7 @@
       "name": "jira-workflow",
       "source": "./plugins/jira-workflow",
       "description": "Full Jira lifecycle management with Agile/Scrum best practices — issue discovery, quality gates, sprint management, and scrum master ceremonies.",
-      "version": "0.31.10"
+      "version": "0.31.11"
     },
     {
       "name": "docs-audit",
@@ -27,7 +27,7 @@
       "name": "sentinel",
       "source": "./plugins/sentinel",
       "description": "Turn any Claude Code session into a named watcher that announces itself to new sessions and tells them what to hand off to it.",
-      "version": "0.2.12"
+      "version": "0.2.13"
     },
     {
       "name": "codex-watch",

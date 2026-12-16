@@ -54,6 +54,8 @@ has_text "$DONE" "jira-done says that the review sweeps up what it misses" 'jira
 
 has_text "$HELPERS" "helper-scripts.md has a jw-review.sh section" '## `jw-review.sh`'
 # The text of the jw-review.sh section only, because jw-align.sh has its own prepare and check.
+# The greps read a here-string. A pipe from printf fails under pipefail: grep -q exits at the first
+# match, and the next write of printf gets SIGPIPE.
 REVIEW_SECTION=$(awk '/^## `jw-review.sh`/ { want = 1; print; next } want && /^## / { exit } want { print }' "$HELPERS")
 USAGE=$(CLAUDE_PROJECT_DIR=/nonexistent bash "$PLUGIN_ROOT/scripts/jw-review.sh" 2>&1 >/dev/null || true)
 COMMANDS=$(printf '%s\n' "$USAGE" | grep -o 'jw-review\.sh [a-z]*' | sed 's/^jw-review\.sh //' | sort -u)
@@ -61,13 +63,13 @@ assert_eq "check digest pages paginate plan prepare queries" "$(printf '%s' "$CO
   "the usage text lists seven commands"
 MISSING=""
 for cmd in $COMMANDS; do
-  printf '%s\n' "$REVIEW_SECTION" | grep -qF -- "### \`$cmd\`" || MISSING="$MISSING [$cmd]"
+  grep -qF -- "### \`$cmd\`" <<< "$REVIEW_SECTION" || MISSING="$MISSING [$cmd]"
 done
 assert_eq "" "$MISSING" "the jw-review.sh section documents each command that the usage text lists"
 MISSING=""
 for phrase in 'Exit codes' '`cursor_repeat`' '`no_new_keys`' '`page_bound`' '`meta`' '`counts`' '`findings`' \
               '`orphans`' '`candidates`' '`catch_alls`' '`hints`' '`containers`' '`children`'; do
-  printf '%s\n' "$REVIEW_SECTION" | grep -qF -- "$phrase" || MISSING="$MISSING [$phrase]"
+  grep -qF -- "$phrase" <<< "$REVIEW_SECTION" || MISSING="$MISSING [$phrase]"
 done
 assert_eq "" "$MISSING" "the section documents the exit codes and the report keys"
 
